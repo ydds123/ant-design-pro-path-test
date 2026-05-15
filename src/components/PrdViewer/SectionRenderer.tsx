@@ -33,26 +33,40 @@ export default function SectionRenderer({
         const anchorProps = s.anchor ? { id: `prd-${s.anchor}` } : {};
         return (
           <div key={i} {...anchorProps}>
-            {s.anchor && onSectionClick && (
-              <Tooltip title="定位到页面">
-                <span
-                  onClick={() => onSectionClick(s.anchor!)}
-                  style={{ cursor: 'pointer', marginRight: 6, color: '#1677ff' }}
-                >
-                  <LinkOutlined />
-                </span>
-              </Tooltip>
-            )}
             {s.type === 'html' ? (
-              <HtmlBlock html={s.html} />
+              <>
+                <HtmlBlock html={s.html} />
+                {s.anchor && onSectionClick && (
+                  <Tooltip title="定位到页面">
+                    <span
+                      onClick={() => onSectionClick(s.anchor!)}
+                      style={{ cursor: 'pointer', marginLeft: 8, color: '#1677ff' }}
+                    >
+                      <LinkOutlined />
+                    </span>
+                  </Tooltip>
+                )}
+              </>
             ) : (
-              <div className={styles.tableSection}>
-                <EditableTable
-                  data={s.table}
-                  editable={editable}
-                  onChange={(c) => onChange(tabLabel, c)}
-                />
-              </div>
+              <>
+                {s.anchor && onSectionClick && (
+                  <Tooltip title="定位到页面">
+                    <span
+                      onClick={() => onSectionClick(s.anchor!)}
+                      style={{ cursor: 'pointer', marginRight: 6, color: '#1677ff' }}
+                    >
+                      <LinkOutlined />
+                    </span>
+                  </Tooltip>
+                )}
+                <div className={styles.tableSection}>
+                  <EditableTable
+                    data={s.table}
+                    editable={editable}
+                    onChange={(c) => onChange(tabLabel, c)}
+                  />
+                </div>
+              </>
             )}
           </div>
         );
