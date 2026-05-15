@@ -25,9 +25,15 @@ export function usePrdAnchor({ containerId }: UsePrdAnchorOptions) {
 
     const timer = setTimeout(() => {
       const container = document.querySelector(`[data-prd-container="${containerId}"]`);
-      const elements = container
-        ? container.querySelectorAll('[data-prd-anchor]')
-        : document.querySelectorAll('[data-prd-anchor]');
+      if (!container) {
+        sendAnchorMessage(window.parent, {
+          type: MSG_TYPES.ANCHORS_READY,
+          containerId,
+          keys: [],
+        });
+        return;
+      }
+      const elements = container.querySelectorAll('[data-prd-anchor]');
 
       const keys = Array.from(elements)
         .map(el => el.getAttribute('data-prd-anchor'))
@@ -81,12 +87,14 @@ export function usePrdAnchor({ containerId }: UsePrdAnchorOptions) {
 
   // ── Click anchor → notify PrdViewer ──
   const handleAnchorClick = useCallback((key: string) => {
-    setActiveKey(key);
-    sendAnchorMessage(window.parent, {
-      type: MSG_TYPES.ANCHOR_CLICKED,
-      containerId,
-      anchorKey: key,
-    });
+    try {
+      setActiveKey(key);
+      sendAnchorMessage(window.parent, {
+        type: MSG_TYPES.ANCHOR_CLICKED,
+        containerId,
+        anchorKey: key,
+      });
+    } catch { /* silent */ }
   }, [containerId]);
 
   return {
@@ -94,5 +102,5 @@ export function usePrdAnchor({ containerId }: UsePrdAnchorOptions) {
     activeKey,
     scrollToAnchor,
     handleAnchorClick,
-  } as const;
+  };
 }
