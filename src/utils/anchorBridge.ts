@@ -14,20 +14,19 @@ export interface AnchorItem {
 }
 
 export interface AnchorMessage {
-  type: string;
+  type: typeof MSG_TYPES[keyof typeof MSG_TYPES];
   containerId: string;
   anchorKey?: string;
   keys?: string[];
   items?: AnchorItem[];
 }
 
-const ALLOWED_ORIGINS = [
-  typeof window !== 'undefined' ? window.location.origin : '',
-  'http://localhost:8000',
-];
+const ALLOWED_ORIGINS = typeof window !== 'undefined'
+  ? [window.location.origin, 'http://localhost:8000']
+  : [];
 
 export function isValidOrigin(origin: string): boolean {
-  return ALLOWED_ORIGINS.some(o => origin.startsWith(o));
+  return ALLOWED_ORIGINS.some(o => origin === o);
 }
 
 export function sendAnchorMessage(
