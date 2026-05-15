@@ -316,13 +316,8 @@ const EmergencyPlanList: React.FC = () => {
         onSave={handleSave}
       />
 
-      <div data-prd-anchor="business-rules" style={{ padding: '4px 0', fontSize: 12, color: '#999' }}>
-        业务规则：按钮权限控制、版本流转约束、驳回理由校验等见 PRD
-      </div>
-      <div data-prd-anchor="exceptions" style={{ padding: '4px 0', fontSize: 12, color: '#999' }}>
-        异常处理：审批超时升级提醒、并发编辑冲突提示、误操作二次确认等见 PRD
-      </div>
-      <span data-prd-anchor="exceptions" style={{ display: 'none' }} />
+      <div data-prd-anchor="business-rules" />
+      <div data-prd-anchor="exceptions" />
     </div>
   );
 
