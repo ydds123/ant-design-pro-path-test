@@ -1,30 +1,23 @@
 import { Drawer, Empty, Spin, Tabs } from 'antd';
-import { FileTextOutlined, CloseOutlined, LinkOutlined } from '@ant-design/icons';
+import { FileTextOutlined, CloseOutlined } from '@ant-design/icons';
 import { useLocation, useModel } from '@umijs/max';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import prdMap from '@/prd';
 import type { PrdEntry } from '@/prd/types';
 import { buildPrdPreviewUrl, isPrdPreviewLocation } from '@/utils/prdPreview';
+import { MSG_TYPES, sendAnchorMessage, type AnchorItem } from '@/utils/anchorBridge';
 import styles from './index.module.css';
 import SectionRenderer from './SectionRenderer';
 
-// ── 锚点 ──
-
-interface Anchor {
-  anchor: string;
-  top: number;
-  label: string;
-}
-
-function getAnchorLabel(anchor: string) {
-  const map: Record<string, string> = {
-    'filter-bar': '筛选栏',
-    'plan-table': '预案列表',
-    'action-buttons': '操作按钮',
-    'business-rules': '业务规则',
-    'exceptions': '异常处理',
-  };
-  return map[anchor] || anchor.replace(/-/g, ' ');
+function extractAnchorTitle(section: import('@/prd/types').PrdSection): string | null {
+  if (section.type === 'html' && section.html) {
+    const m = section.html.match(/<h[23][^>]*>(.+?)<\/h[23]>/);
+    if (m) return m[1].replace(/<[^>]+>/g, '').trim();
+  }
+  if (section.type === 'table' && section.table?.name) {
+    return section.table.name;
+  }
+  return null;
 }
 
 const PrdViewer = () => {
@@ -34,7 +27,6 @@ const PrdViewer = () => {
   const [prd, setPrd] = useState<PrdEntry | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('0');
-  const [anchors, setAnchors] = useState<Anchor[]>([]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const canEdit = useMemo(
@@ -52,39 +44,69 @@ const PrdViewer = () => {
 
   useEffect(() => {
     const loader = prdMap[pathname];
-    if (loader) { setLoading(true); setPrd(null); setAnchors([]); setActiveTab('0'); loader().then((m) => { setPrd(m.default); setLoading(false); }); }
-    else { setPrd(null); setAnchors([]); }
+    if (loader) { setLoading(true); setPrd(null); setActiveTab('0'); loader().then((m) => { setPrd(m.default); setLoading(false); }); }
+    else { setPrd(null); }
   }, [pathname]);
 
   // ── iframe 加载后扫描锚点 ──
 
   const handleIframeLoad = useCallback(() => {
-    const iframe = iframeRef.current;
-    if (!iframe) return;
-    try {
-      const doc = iframe.contentDocument;
-      if (!doc) return;
-
-      // 扫描 data-prd-anchor 生成锚点（去重）
-      setTimeout(() => {
-        const elements = doc.querySelectorAll('[data-prd-anchor]');
-        const seen = new Set<string>();
-        const newAnchors: Anchor[] = [];
-        const iframeRect = iframe.getBoundingClientRect();
-        elements.forEach((el) => {
-          const anchor = el.getAttribute('data-prd-anchor');
-          if (!anchor || seen.has(anchor)) return;
-          seen.add(anchor);
-          const label = getAnchorLabel(anchor);
-          if (!label) return;
-          const elRect = el.getBoundingClientRect();
-          const top = elRect.top - iframeRect.top - 4;
-          newAnchors.push({ anchor, top, label });
-        });
-        setAnchors(newAnchors);
-      }, 600);
-    } catch { /* 跨域 */ }
+    // postMessage-based anchor discovery replaces DOM scanning
   }, []);
+
+  // ── Listen for iframe postMessage ──
+
+  useEffect(() => {
+    const handler = (e: MessageEvent) => {
+      const msg = e.data;
+      if (!msg || typeof msg.type !== 'string' || !msg.type.startsWith('AB:')) return;
+
+      switch (msg.type) {
+        case MSG_TYPES.ANCHORS_READY: {
+          if (!msg.keys || !prd) return;
+          const container = prd.containers?.find(c => c.anchorId === msg.containerId);
+          if (!container) return;
+
+          const items: AnchorItem[] = msg.keys
+            .map((key: string) => {
+              const section = container.sections.find(s => s.anchor === key);
+              if (!section) return null;
+              return {
+                key,
+                href: `#prd-${key}`,
+                title: extractAnchorTitle(section) || key,
+              };
+            })
+            .filter(Boolean) as AnchorItem[];
+
+          sendAnchorMessage(iframeRef.current?.contentWindow ?? null, {
+            type: MSG_TYPES.ANCHOR_ITEMS,
+            containerId: msg.containerId,
+            items,
+          });
+          break;
+        }
+
+        case MSG_TYPES.ANCHOR_CLICKED: {
+          if (!msg.anchorKey || !prd) return;
+          for (const c of prd.containers || []) {
+            if (c.anchorId !== msg.containerId) continue;
+            if (c.sections.some(s => s.anchor === msg.anchorKey)) {
+              setTimeout(() => {
+                document.getElementById(`prd-${msg.anchorKey}`)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }, 100);
+              break;
+            }
+          }
+          break;
+        }
+      }
+    };
+
+    window.addEventListener('message', handler);
+    return () => window.removeEventListener('message', handler);
+  }, [prd]);
 
   // ── 锚点点击 → Tab + 滚动 ──
 
@@ -96,9 +118,20 @@ const PrdViewer = () => {
         setTimeout(() => {
           document.getElementById(`prd-${anchor}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }, 150);
-        break;
+        return;
       }
     }
+  }, [prd]);
+
+  const handleSectionClick = useCallback((anchor: string) => {
+    const container = prd?.containers?.find(c =>
+      c.sections.some(s => s.anchor === anchor)
+    );
+    sendAnchorMessage(iframeRef.current?.contentWindow ?? null, {
+      type: MSG_TYPES.SCROLL_TO_ANCHOR,
+      containerId: container?.anchorId || '',
+      anchorKey: anchor,
+    });
   }, [prd]);
 
   // ── iframe 内不渲染按钮 ──
@@ -140,20 +173,13 @@ const PrdViewer = () => {
               <div className={styles.left}>
                 <iframe ref={iframeRef} src={buildPrdPreviewUrl(pathname)} className={styles.iframe}
                   onLoad={handleIframeLoad} title="page-preview" />
-                {anchors.map((a) => (
-                  <div key={a.anchor} className={styles.anchor} style={{ top: a.top }}
-                    onClick={() => scrollToAnchor(a.anchor)}>
-                    <LinkOutlined className={styles.anchorIcon} />
-                    <span className={styles.anchorLabel}>{a.label}</span>
-                  </div>
-                ))}
               </div>
             )}
             {/* 右侧：PRD */}
             <div className={styles.right}>
               <SectionRenderer sections={prd.tabs[Number(activeTab)]?.sections || []}
                 editable={canEdit} tabLabel={prd.tabs[Number(activeTab)]?.label || ''} onChange={handleChange}
-                onSectionClick={scrollToAnchor} />
+                onSectionClick={handleSectionClick} />
             </div>
           </div>
         ) : (
