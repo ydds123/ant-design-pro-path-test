@@ -80,7 +80,7 @@ export function usePrdAnchor({ containerId }: UsePrdAnchorOptions) {
       if (!el) return;
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       el.classList.add('prd-anchor-flash');
-      setTimeout(() => el.classList.remove('prd-anchor-flash'), 2500);
+      setTimeout(() => el.classList.remove('prd-anchor-flash'), 900);
       setActiveKey(key);
     } catch { /* silent */ }
   }, []);

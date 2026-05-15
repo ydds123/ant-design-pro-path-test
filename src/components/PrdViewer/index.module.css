@@ -26,7 +26,7 @@
 
 /* ── 锚点闪烁动画（页面侧，由 usePrdAnchor 动态添加 class） ── */
 :global(.prd-anchor-flash) {
-  animation: prd-anchor-blink 0.5s ease-in-out 5;
+  animation: prd-anchor-blink 0.3s ease-in-out 3;
   box-shadow: 0 0 0 3px #1677ff;
 }
 
