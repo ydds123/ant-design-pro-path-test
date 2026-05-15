@@ -191,7 +191,7 @@ const EmergencyPlanList: React.FC = () => {
             items={anchorItems}
             onClick={(e, link) => {
               e.preventDefault();
-              handleAnchorClick(link.href.replace(/^#/, ''));
+              handleAnchorClick(link.href.replace(/^#prd-/, ''));
             }}
           />
         </div>
