@@ -1,0 +1,2524 @@
+{
+  "spec": {
+    "module": "emergency-plan",
+    "description": "应急预案字段一致性审查（对照页面设计 spec）",
+    "targets": {
+      "table": [
+        "src/pages/emergency-plan/index.tsx"
+      ],
+      "form": [
+        "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "src/pages/emergency-plan/components/StructureModal.tsx",
+        "src/pages/emergency-plan/components/ResponseLevelModal.tsx",
+        "src/pages/emergency-plan/components/LinkGroupModal.tsx",
+        "src/pages/emergency-plan/components/AddMemberModal.tsx",
+        "src/pages/emergency-plan/components/ProcessModal.tsx",
+        "src/pages/emergency-plan/components/MeasureModal.tsx",
+        "src/pages/emergency-plan/components/EvacuationModal.tsx",
+        "src/pages/emergency-plan/components/AssessmentModal.tsx"
+      ],
+      "record": [
+        "src/pages/emergency-plan/components/PlanEditModal.tsx"
+      ],
+      "types": [
+        "src/pages/emergency-plan/data.ts"
+      ]
+    },
+    "sections": [
+      {
+        "key": "listColumns",
+        "view": "table",
+        "fields": [
+          {
+            "name": "planName",
+            "label": "预案名称"
+          },
+          {
+            "name": "planType",
+            "label": "预案类别"
+          },
+          {
+            "name": "planLevel",
+            "label": "预案等级"
+          },
+          {
+            "name": "planReviewedState",
+            "label": "评估状态"
+          },
+          {
+            "name": "reviseState",
+            "label": "修订状态"
+          },
+          {
+            "name": "reviewedRecentlyDate",
+            "label": "最近评估日期"
+          }
+        ]
+      },
+      {
+        "key": "baseForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "planCode",
+            "label": "预案编码",
+            "required": true
+          },
+          {
+            "name": "planName",
+            "label": "预案名称",
+            "required": true
+          },
+          {
+            "name": "areaCode",
+            "label": "行政区划",
+            "required": true
+          },
+          {
+            "name": "preparationDePartment",
+            "label": "编制单位"
+          },
+          {
+            "name": "planType",
+            "label": "预案类别",
+            "required": true
+          },
+          {
+            "name": "planLevel",
+            "label": "预案等级",
+            "required": true
+          },
+          {
+            "name": "planCentralized",
+            "label": "预案归口",
+            "required": true
+          },
+          {
+            "name": "accidentTypeSafety",
+            "label": "事故分类（安全）"
+          },
+          {
+            "name": "isInvolveHazardSource",
+            "label": "是否涉及重大危险源"
+          },
+          {
+            "name": "hazardSourceId",
+            "label": "涉及重大危险源ID"
+          },
+          {
+            "name": "accidentTypeEnvironmentalProtection",
+            "label": "事故分类（环保）"
+          },
+          {
+            "name": "planReviewDate",
+            "label": "预案评审日期",
+            "required": true
+          },
+          {
+            "name": "reviewedRecentlyCycle",
+            "label": "定期评估周期（年）",
+            "required": true
+          },
+          {
+            "name": "planReviewComments",
+            "label": "预案评审意见",
+            "required": true
+          },
+          {
+            "name": "planReviewedState",
+            "label": "评估状态",
+            "required": true
+          },
+          {
+            "name": "planReviewedComments",
+            "label": "评估意见",
+            "required": true
+          },
+          {
+            "name": "reviseState",
+            "label": "修订状态",
+            "required": true
+          },
+          {
+            "name": "reviewedRecentlyDate",
+            "label": "最近评估日期"
+          },
+          {
+            "name": "publishedFirstTimeDate",
+            "label": "初次发布日期"
+          },
+          {
+            "name": "publishedRecentlyDate",
+            "label": "最近发布日期",
+            "required": true
+          },
+          {
+            "name": "riskHasToldYesOrNo",
+            "label": "风险是否告知周边单位"
+          },
+          {
+            "name": "isRecord",
+            "label": "是否需要备案"
+          },
+          {
+            "name": "recordFirstTimeDate",
+            "label": "初次备案日期"
+          },
+          {
+            "name": "recordNumber",
+            "label": "备案编号"
+          },
+          {
+            "name": "recordDepart",
+            "label": "备案部门"
+          },
+          {
+            "name": "recordDepartNature",
+            "label": "备案部门性质"
+          },
+          {
+            "name": "recordedRecentlyDate",
+            "label": "最近备案日期"
+          }
+        ]
+      },
+      {
+        "key": "structureTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "directoryName",
+            "label": "目录名称"
+          }
+        ]
+      },
+      {
+        "key": "structureForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "directoryName",
+            "label": "目录名称",
+            "required": true
+          },
+          {
+            "name": "content",
+            "label": "内容",
+            "required": true
+          }
+        ]
+      },
+      {
+        "key": "responseLevelTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "responseLevel",
+            "label": "响应级别"
+          },
+          {
+            "name": "responseStandard",
+            "label": "响应标准"
+          },
+          {
+            "name": "responseProgram",
+            "label": "响应程序"
+          }
+        ]
+      },
+      {
+        "key": "responseLevelForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "responseLevel",
+            "label": "响应级别",
+            "required": true
+          },
+          {
+            "name": "responseStandard",
+            "label": "响应标准"
+          },
+          {
+            "name": "responseProgram",
+            "label": "响应程序"
+          }
+        ]
+      },
+      {
+        "key": "rescueGroupTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "groupName",
+            "label": "小组名称"
+          },
+          {
+            "name": "groupType",
+            "label": "小组类别"
+          },
+          {
+            "name": "responsibility",
+            "label": "职责"
+          }
+        ]
+      },
+      {
+        "key": "rescueGroupForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "baseGroupId",
+            "label": "小组选择",
+            "required": true
+          },
+          {
+            "name": "responsibility",
+            "label": "职责"
+          }
+        ]
+      },
+      {
+        "key": "rescueMemberTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "personnelName",
+            "label": "人员姓名"
+          },
+          {
+            "name": "personnelType",
+            "label": "人员类型"
+          },
+          {
+            "name": "phone",
+            "label": "联系电话"
+          }
+        ]
+      },
+      {
+        "key": "rescueMemberForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "personnelType",
+            "label": "人员类型",
+            "required": true
+          },
+          {
+            "name": "personnelId",
+            "label": "人员选择",
+            "required": true
+          }
+        ]
+      },
+      {
+        "key": "processTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "processName",
+            "label": "流程名称"
+          }
+        ]
+      },
+      {
+        "key": "processForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "processName",
+            "label": "流程名称",
+            "required": true
+          },
+          {
+            "name": "content",
+            "label": "内容",
+            "required": true
+          },
+          {
+            "name": "attachment",
+            "label": "附件"
+          }
+        ]
+      },
+      {
+        "key": "measureTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "disposalMeasures",
+            "label": "处置措施"
+          }
+        ]
+      },
+      {
+        "key": "measureForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "disposalMeasures",
+            "label": "处置措施",
+            "required": true
+          }
+        ]
+      },
+      {
+        "key": "evacuationTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "routeScope",
+            "label": "路线范围"
+          }
+        ]
+      },
+      {
+        "key": "evacuationForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "evacuationRouteMap",
+            "label": "疏散路线图",
+            "required": true
+          },
+          {
+            "name": "longitude",
+            "label": "经度",
+            "required": true
+          },
+          {
+            "name": "latitude",
+            "label": "纬度",
+            "required": true
+          },
+          {
+            "name": "routeScope",
+            "label": "路线范围",
+            "required": true
+          }
+        ]
+      },
+      {
+        "key": "assessmentTable",
+        "view": "record",
+        "fields": [
+          {
+            "name": "planReviewedDate",
+            "label": "评估日期"
+          },
+          {
+            "name": "publishedRecentlyDate",
+            "label": "最近发布日期"
+          },
+          {
+            "name": "planReviewedState",
+            "label": "评估状态"
+          },
+          {
+            "name": "planReviewedComments",
+            "label": "评估意见"
+          },
+          {
+            "name": "reviseState",
+            "label": "修订状态"
+          },
+          {
+            "name": "isRecord",
+            "label": "是否需要备案"
+          },
+          {
+            "name": "recordNumber",
+            "label": "备案编号"
+          }
+        ]
+      },
+      {
+        "key": "assessmentForm",
+        "view": "form",
+        "fields": [
+          {
+            "name": "planReviewedDate",
+            "label": "评估日期",
+            "required": true
+          },
+          {
+            "name": "planReviewedState",
+            "label": "评估状态",
+            "required": true
+          },
+          {
+            "name": "planReviewedComments",
+            "label": "评估意见",
+            "required": true
+          },
+          {
+            "name": "reviseState",
+            "label": "修订状态",
+            "required": true
+          },
+          {
+            "name": "reviewedRecordFiles",
+            "label": "评估记录附件"
+          },
+          {
+            "name": "planFiles",
+            "label": "应急预案附件"
+          },
+          {
+            "name": "isRecord",
+            "label": "是否需要备案"
+          },
+          {
+            "name": "recordedRecentlyDate",
+            "label": "最近备案日期"
+          },
+          {
+            "name": "recordNumber",
+            "label": "备案编号"
+          },
+          {
+            "name": "recordDepart",
+            "label": "备案部门"
+          },
+          {
+            "name": "recordDepartNature",
+            "label": "备案部门性质"
+          },
+          {
+            "name": "recordReceipt",
+            "label": "备案回执"
+          }
+        ]
+      }
+    ],
+    "ignore": [
+      "id",
+      "emergencyPlanId",
+      "planId",
+      "groupId",
+      "levelId",
+      "responseLevelId",
+      "baseGroupId",
+      "personnelId",
+      "sortOrder",
+      "updatedAt",
+      "companyCode",
+      "createDate",
+      "createBy",
+      "updateDate",
+      "updateBy",
+      "deleted",
+      "attachment",
+      "evacuationRouteMap",
+      "reviewedRecordFiles",
+      "planFiles",
+      "recordReceipt",
+      "riskHasToldMaterial",
+      "planToRecordMaterial"
+    ],
+    "virtualFields": [],
+    "derivedFields": [
+      "emergencyPlanId",
+      "groupId",
+      "responseLevelId",
+      "personnelId",
+      "baseGroupId",
+      "updatedAt"
+    ],
+    "typeInterfaces": [
+      "EmergencyPlanBase",
+      "PlanStructure",
+      "ResponseLevel",
+      "RescueGroup",
+      "RescueMember",
+      "PlanProcess",
+      "PlanMeasure",
+      "PlanEvacuation",
+      "PlanAssessment"
+    ],
+    "allowedCrossViewDifferences": [],
+    "rules": [
+      "missing-field",
+      "label-mismatch",
+      "cross-view-inconsistency",
+      "type-defined-but-not-rendered"
+    ]
+  },
+  "extracted": {
+    "fields": [
+      {
+        "name": "directoryName",
+        "label": "目录名称",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "content",
+        "label": "内容",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "sortOrder",
+        "label": "排序",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "updatedAt",
+        "label": "最后修改时间",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "groupName",
+        "label": "小组名称",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "groupType",
+        "label": "小组类别",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responsibility",
+        "label": "职责",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "personnelName",
+        "label": "人员姓名",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "personnelType",
+        "label": "人员类型",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "phone",
+        "label": "联系电话",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responseLevel",
+        "label": "响应级别",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responseStandard",
+        "label": "响应标准",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responseProgram",
+        "label": "响应程序",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "processName",
+        "label": "流程名称",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "content",
+        "label": "内容",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "attachment",
+        "label": "附件",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "updatedAt",
+        "label": "最后修改时间",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "disposalMeasures",
+        "label": "处置措施",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "updatedAt",
+        "label": "最后修改时间",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "routeScope",
+        "label": "路线范围",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedDate",
+        "label": "评估日期",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "publishedRecentlyDate",
+        "label": "最近发布日期",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedState",
+        "label": "评估状态",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedComments",
+        "label": "评估意见",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "reviseState",
+        "label": "修订状态",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "isRecord",
+        "label": "是否需要备案",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planCode",
+        "label": "预案编码",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planName",
+        "label": "预案名称",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "areaCode",
+        "label": "行政区划",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "preparationDePartment",
+        "label": "编制单位",
+        "component": "ProFormText",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planType",
+        "label": "预案类别",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planLevel",
+        "label": "预案等级",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planCentralized",
+        "label": "预案归口",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "accidentTypeSafety",
+        "label": "事故分类（安全）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "dependency:{['planCentralized']}",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "isInvolveHazardSource",
+        "label": "是否涉及重大危险源",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": true,
+        "condition": "dependency:{['planCentralized']}",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "accidentTypeEnvironmentalProtection",
+        "label": "事故分类（环保）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "dependency:{['planCentralized']}",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "accidentTypeSafety",
+        "label": "事故分类（安全）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "isInvolveHazardSource",
+        "label": "是否涉及重大危险源",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "accidentTypeEnvironmentalProtection",
+        "label": "事故分类（环保）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewDate",
+        "label": "预案评审日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "reviewedRecentlyCycle",
+        "label": "定期评估周期（年）",
+        "component": "ProFormDigit",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewComments",
+        "label": "预案评审意见",
+        "component": "ProFormTextArea",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedState",
+        "label": "评估状态",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedComments",
+        "label": "评估意见",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "reviseState",
+        "label": "修订状态",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "reviewedRecentlyDate",
+        "label": "最近评估日期",
+        "component": "ProFormText",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "publishedFirstTimeDate",
+        "label": "初次发布日期",
+        "component": "ProFormDatePicker",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "publishedRecentlyDate",
+        "label": "最近发布日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "riskHasToldYesOrNo",
+        "label": "风险是否告知周边单位",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "isRecord",
+        "label": "是否需要备案",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordFirstTimeDate",
+        "label": "初次备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepart",
+        "label": "备案部门",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepartNature",
+        "label": "备案部门性质",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "label": "最近备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordFirstTimeDate",
+        "label": "初次备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepart",
+        "label": "备案部门",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepartNature",
+        "label": "备案部门性质",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "label": "最近备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "directoryName",
+        "label": "目录名称",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/StructureModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "sortOrder",
+        "label": "排序",
+        "component": "ProFormDigit",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/StructureModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "content",
+        "label": "内容",
+        "component": "ProFormTextArea",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/StructureModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responseLevel",
+        "label": "响应级别",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/ResponseLevelModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responseStandard",
+        "label": "响应标准",
+        "component": "ProFormTextArea",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/ResponseLevelModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responseProgram",
+        "label": "响应程序",
+        "component": "ProFormTextArea",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/ResponseLevelModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "baseGroupId",
+        "label": "小组选择",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/LinkGroupModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responsibility",
+        "label": "职责",
+        "component": "ProFormText",
+        "required": false,
+        "conditional": true,
+        "condition": "group",
+        "sourceFile": "src/pages/emergency-plan/components/LinkGroupModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "responsibility",
+        "label": "职责",
+        "component": "ProFormText",
+        "required": false,
+        "conditional": true,
+        "condition": "group",
+        "sourceFile": "src/pages/emergency-plan/components/LinkGroupModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "personnelType",
+        "label": "人员类型",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AddMemberModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "personnelId",
+        "label": "人员选择",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AddMemberModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "processName",
+        "label": "流程名称",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/ProcessModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "content",
+        "label": "内容",
+        "component": "ProFormTextArea",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/ProcessModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "disposalMeasures",
+        "label": "处置措施",
+        "component": "ProFormTextArea",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/MeasureModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "longitude",
+        "label": "经度",
+        "component": "ProFormDigit",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/EvacuationModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "latitude",
+        "label": "纬度",
+        "component": "ProFormDigit",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/EvacuationModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "routeScope",
+        "label": "路线范围",
+        "component": "ProFormTextArea",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/EvacuationModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedDate",
+        "label": "评估日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedState",
+        "label": "评估状态",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "planReviewedComments",
+        "label": "评估意见",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "reviseState",
+        "label": "修订状态",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "isRecord",
+        "label": "是否需要备案",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "label": "最近备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepart",
+        "label": "备案部门",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepartNature",
+        "label": "备案部门性质",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "label": "最近备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepart",
+        "label": "备案部门",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "recordDepartNature",
+        "label": "备案部门性质",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/AssessmentModal.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "directoryName",
+        "label": "目录名称",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "content",
+        "label": "内容",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "sortOrder",
+        "label": "排序",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "updatedAt",
+        "label": "最后修改时间",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "groupName",
+        "label": "小组名称",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "groupType",
+        "label": "小组类别",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "responsibility",
+        "label": "职责",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "personnelName",
+        "label": "人员姓名",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "personnelType",
+        "label": "人员类型",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "phone",
+        "label": "联系电话",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "responseLevel",
+        "label": "响应级别",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "responseStandard",
+        "label": "响应标准",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "responseProgram",
+        "label": "响应程序",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "processName",
+        "label": "流程名称",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "content",
+        "label": "内容",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "attachment",
+        "label": "附件",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "updatedAt",
+        "label": "最后修改时间",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "disposalMeasures",
+        "label": "处置措施",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "updatedAt",
+        "label": "最后修改时间",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "routeScope",
+        "label": "路线范围",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewedDate",
+        "label": "评估日期",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "publishedRecentlyDate",
+        "label": "最近发布日期",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewedState",
+        "label": "评估状态",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewedComments",
+        "label": "评估意见",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "reviseState",
+        "label": "修订状态",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "isRecord",
+        "label": "是否需要备案",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "columns",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planCode",
+        "label": "预案编码",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planName",
+        "label": "预案名称",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "areaCode",
+        "label": "行政区划",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "preparationDePartment",
+        "label": "编制单位",
+        "component": "ProFormText",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planType",
+        "label": "预案类别",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planLevel",
+        "label": "预案等级",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planCentralized",
+        "label": "预案归口",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "accidentTypeSafety",
+        "label": "事故分类（安全）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "dependency:{['planCentralized']}",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "isInvolveHazardSource",
+        "label": "是否涉及重大危险源",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": true,
+        "condition": "dependency:{['planCentralized']}",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "accidentTypeEnvironmentalProtection",
+        "label": "事故分类（环保）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "dependency:{['planCentralized']}",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "accidentTypeSafety",
+        "label": "事故分类（安全）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "isInvolveHazardSource",
+        "label": "是否涉及重大危险源",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "hazardSourceId",
+        "label": "涉及重大危险源ID",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "accidentTypeEnvironmentalProtection",
+        "label": "事故分类（环保）",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewDate",
+        "label": "预案评审日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "reviewedRecentlyCycle",
+        "label": "定期评估周期（年）",
+        "component": "ProFormDigit",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewComments",
+        "label": "预案评审意见",
+        "component": "ProFormTextArea",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewedState",
+        "label": "评估状态",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "planReviewedComments",
+        "label": "评估意见",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "reviseState",
+        "label": "修订状态",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "reviewedRecentlyDate",
+        "label": "最近评估日期",
+        "component": "ProFormText",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "publishedFirstTimeDate",
+        "label": "初次发布日期",
+        "component": "ProFormDatePicker",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "publishedRecentlyDate",
+        "label": "最近发布日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "riskHasToldYesOrNo",
+        "label": "风险是否告知周边单位",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "isRecord",
+        "label": "是否需要备案",
+        "component": "ProFormSwitch",
+        "required": false,
+        "conditional": false,
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordFirstTimeDate",
+        "label": "初次备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordDepart",
+        "label": "备案部门",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordDepartNature",
+        "label": "备案部门性质",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "label": "最近备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordFirstTimeDate",
+        "label": "初次备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordNumber",
+        "label": "备案编号",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordDepart",
+        "label": "备案部门",
+        "component": "ProFormText",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordDepartNature",
+        "label": "备案部门性质",
+        "component": "ProFormSelect",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "label": "最近备案日期",
+        "component": "ProFormDatePicker",
+        "required": true,
+        "conditional": true,
+        "condition": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/components/PlanEditModal.tsx",
+        "sourceKind": "record"
+      }
+    ],
+    "typeFields": [
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planCode",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "companyCode",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "areaCode",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "preparationDePartment",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planName",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planType",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planLevel",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planReviewDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planReviewComments",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "riskHasToldYesOrNo",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "riskHasToldMaterial",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "publishedFirstTimeDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "recordFirstTimeDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "recordNumber",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "recordDepart",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "recordDepartNature",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planToRecordMaterial",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planFiles",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "publishedRecentlyDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "reviewedRecentlyDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "reviewedRecentlyCycle",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planReviewedState",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planReviewedComments",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "planCentralized",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "accidentTypeSafety",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "accidentTypeEnvironmentalProtection",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "isInvolveHazardSource",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "hazardSourceId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "reviseState",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "deleted",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "createDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "createBy",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "updateDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "updateBy",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EmergencyPlanBase"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanStructure"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanStructure"
+      },
+      {
+        "name": "directoryName",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanStructure"
+      },
+      {
+        "name": "content",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanStructure"
+      },
+      {
+        "name": "sortOrder",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanStructure"
+      },
+      {
+        "name": "updatedAt",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanStructure"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "ResponseLevel"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "ResponseLevel"
+      },
+      {
+        "name": "responseLevel",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "ResponseLevel"
+      },
+      {
+        "name": "responseStandard",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "ResponseLevel"
+      },
+      {
+        "name": "responseProgram",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "ResponseLevel"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "responseLevelId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "baseGroupId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "groupType",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "groupName",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "responsibility",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueGroup"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "groupId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "personnelType",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "personnelId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "personnelName",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "phone",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "RescueMember"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanProcess"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanProcess"
+      },
+      {
+        "name": "processName",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanProcess"
+      },
+      {
+        "name": "content",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanProcess"
+      },
+      {
+        "name": "attachment",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanProcess"
+      },
+      {
+        "name": "updatedAt",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanProcess"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanMeasure"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanMeasure"
+      },
+      {
+        "name": "disposalMeasures",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanMeasure"
+      },
+      {
+        "name": "updatedAt",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanMeasure"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanEvacuation"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanEvacuation"
+      },
+      {
+        "name": "evacuationRouteMap",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanEvacuation"
+      },
+      {
+        "name": "longitude",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanEvacuation"
+      },
+      {
+        "name": "latitude",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanEvacuation"
+      },
+      {
+        "name": "routeScope",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanEvacuation"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "emergencyPlanId",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "planReviewedDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "publishedRecentlyDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "planReviewedState",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "planReviewedComments",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "reviseState",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "reviewedRecordFiles",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "planFiles",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "isRecord",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "recordedRecentlyDate",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "recordNumber",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "recordDepart",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "recordDepartNature",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "recordReceipt",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanAssessment"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EnterpriseRescueGroupBase"
+      },
+      {
+        "name": "groupName",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EnterpriseRescueGroupBase"
+      },
+      {
+        "name": "groupType",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EnterpriseRescueGroupBase"
+      },
+      {
+        "name": "responsibility",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "EnterpriseRescueGroupBase"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PersonnelInfo"
+      },
+      {
+        "name": "name",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PersonnelInfo"
+      },
+      {
+        "name": "department",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PersonnelInfo"
+      },
+      {
+        "name": "phone",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PersonnelInfo"
+      },
+      {
+        "name": "base",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "structures",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "levels",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "groups",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "members",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "processes",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "measures",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "evacuations",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      },
+      {
+        "name": "assessments",
+        "sourceFile": "src/pages/emergency-plan/data.ts",
+        "interfaceName": "PlanFullData"
+      }
+    ]
+  },
+  "issues": [
+    {
+      "rule": "missing-field",
+      "fieldName": "planName",
+      "message": "listColumns 缺少字段 planName",
+      "expectedLabel": "预案名称",
+      "source": "table"
+    },
+    {
+      "rule": "missing-field",
+      "fieldName": "planType",
+      "message": "listColumns 缺少字段 planType",
+      "expectedLabel": "预案类别",
+      "source": "table"
+    },
+    {
+      "rule": "missing-field",
+      "fieldName": "planLevel",
+      "message": "listColumns 缺少字段 planLevel",
+      "expectedLabel": "预案等级",
+      "source": "table"
+    },
+    {
+      "rule": "missing-field",
+      "fieldName": "planReviewedState",
+      "message": "listColumns 缺少字段 planReviewedState",
+      "expectedLabel": "评估状态",
+      "source": "table"
+    },
+    {
+      "rule": "missing-field",
+      "fieldName": "reviseState",
+      "message": "listColumns 缺少字段 reviseState",
+      "expectedLabel": "修订状态",
+      "source": "table"
+    },
+    {
+      "rule": "missing-field",
+      "fieldName": "reviewedRecentlyDate",
+      "message": "listColumns 缺少字段 reviewedRecentlyDate",
+      "expectedLabel": "最近评估日期",
+      "source": "table"
+    }
+  ]
+}

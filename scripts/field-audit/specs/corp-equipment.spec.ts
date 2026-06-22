@@ -1,0 +1,107 @@
+import type { AuditSpec } from '../engine/types';
+
+const spec: AuditSpec = {
+  module: 'corp-equipment',
+  description: '企业设备管理字段一致性审查',
+  targets: {
+    table: ['src/pages/corp/equipment/index.tsx'],
+    form: ['src/pages/corp/components/EquipmentCreateModal.tsx'],
+    detail: ['src/pages/corp/components/EquipmentCreateModal.tsx'],
+    record: [
+      'src/pages/corp/components/MaintenanceRecordModal.tsx',
+      'src/pages/corp/components/ViewRecordModal.tsx'],
+    types: ['src/pages/corp/data.ts'],
+  },
+  sections: [
+    {
+      key: 'tableColumns',
+      view: 'table',
+      fields: [
+        { name: 'equipName', label: '设备名称' },
+        { name: 'equipCode', label: '设备编码' },
+        { name: 'deviceCategory', label: '设备类别' },
+        { name: 'deviceType', label: '设备类型' },
+        { name: 'tagNum', label: '位号' },
+        { name: 'runningState', label: '运行状态' },
+        { name: 'personChargeId', label: '负责人' },
+        { name: 'useDate', label: '投用日期' },
+      ],
+    },
+    {
+      key: 'baseFormFields',
+      view: 'form',
+      fields: [
+        { name: 'equipName', label: '设备名称', required: true },
+        { name: 'equipCode', label: '设备编码', required: true },
+        { name: 'model', label: '规格型号' },
+        { name: 'tagNum', label: '位号', required: true },
+        { name: 'runningState', label: '运行状态', required: true },
+        { name: 'produceFactory', label: '生产厂家' },
+        { name: 'deviceUsage', label: '设备设施用途' },
+        { name: 'factoryDate', label: '出厂日期' },
+        { name: 'factoryNum', label: '出厂编号' },
+        { name: 'useDate', label: '投用日期', required: true },
+        { name: 'useLife', label: '使用年限（年）', required: true },
+        { name: 'responsibleDepartment', label: '负责部门' },
+        { name: 'personChargeId', label: '负责人', required: true },
+        { name: 'regionId', label: '所在区域位置id', required: true },
+        { name: 'longitude', label: '经度', required: true },
+        { name: 'latitude', label: '纬度', required: true },
+      ],
+    },
+    {
+      key: 'keyEquipmentCommon',
+      view: 'form',
+      fields: [
+        { name: 'isOldEquipment', label: '是否老旧设备', required: true },
+        { name: 'oldEquipmentType', label: '老旧设备类型' },
+        { name: 'isSpecial', label: '是否特种设备', required: true },
+        { name: 'registraDate', label: '注册登记日期' },
+        { name: 'registraCode', label: '注册登记证号' },
+        { name: 'cycle', label: '检验周期' },
+        { name: 'cycleUnit', label: '周期单位' },
+        { name: 'lastInspectionDate', label: '最近检验日期' },
+        { name: 'speciaLmanagId', label: '特种设备管理员' },
+        { name: 'isHazardousChemicals', label: '是否涉及危化品', required: true },
+        { name: 'hazardousChemicals', label: '涉及危化品' },
+        { name: 'hazardousNonchemicals', label: '涉及非危化品信息' },
+      ],
+    },
+    {
+      key: 'maintenanceFields',
+      view: 'record',
+      group: 'maintenance',
+      fields: [
+        { name: 'inspectMaintenanceTime', label: '检维修时间', required: true },
+        { name: 'personName', label: '检修人' },
+        { name: 'remark', label: '备注' },
+        { name: 'inspectMaintenanceRecord', label: '检维修记录附件' },
+      ],
+    },
+    {
+      key: 'inspectionFields',
+      view: 'record',
+      group: 'inspection',
+      fields: [
+        { name: 'inspectionDate', label: '检验时间', required: true },
+        { name: 'personName', label: '检验人' },
+        { name: 'inspectionStatus', label: '检验状态', required: true },
+        { name: 'inspectionReport', label: '检验报告附件', required: true },
+        { name: 'inspectionCertificate', label: '检验合格证附件', required: true },
+        { name: 'remark', label: '备注' },
+      ],
+    },
+  ],
+  virtualFields: ['devicePath'],
+  derivedFields: ['companyCode'],
+  ignore: ['id', 'deviceCategory', 'deviceType', 'equipId', 'inspectMaintenancePersonId', 'inspectorId'],
+  typeInterfaces: ['EquipmentBase', 'KeyEquipmentExt', 'MaintenanceRecord', 'SpecialInspectionRecord'],
+  rules: [
+    'missing-field',
+    'label-mismatch',
+    'cross-view-inconsistency',
+    'type-defined-but-not-rendered',
+  ],
+};
+
+export default spec;

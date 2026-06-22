@@ -1,0 +1,86 @@
+<h2>AnchorBridge 布局方案</h2>
+<p class="subtitle">左侧原型预览区 + Anchor 锚点目录，右侧 PRD 内容</p>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">左侧面板（原型 + 锚点目录）</div>
+    <div class="mockup-body">
+      <!-- Anchor 目录 -->
+      <div style="background:#fff; border:1px solid #e8e8e8; border-radius:6px; padding:12px 0; margin-bottom:12px;">
+        <div style="font-size:12px; color:#999; padding:0 16px 8px; text-transform:uppercase;">锚点目录</div>
+        <div style="display:flex; align-items:center; padding:6px 16px; background:#e6f4ff; border-left:3px solid #1677ff;">
+          <span style="font-size:13px; color:#1677ff; font-weight:500;">筛选栏</span>
+          <span style="margin-left:auto; background:#1677ff; color:#fff; font-size:11px; padding:0 6px; border-radius:10px;">3</span>
+        </div>
+        <div style="display:flex; align-items:center; padding:6px 16px; border-left:3px solid transparent;">
+          <span style="font-size:13px; color:#595959;">预案列表</span>
+          <span style="margin-left:auto; background:#f0f0f0; color:#595959; font-size:11px; padding:0 6px; border-radius:10px;">5</span>
+        </div>
+        <div style="display:flex; align-items:center; padding:6px 16px; border-left:3px solid transparent;">
+          <span style="font-size:13px; color:#595959;">操作按钮</span>
+          <span style="margin-left:auto; background:#f0f0f0; color:#595959; font-size:11px; padding:0 6px; border-radius:10px;">2</span>
+        </div>
+        <div style="display:flex; align-items:center; padding:6px 16px; border-left:3px solid transparent;">
+          <span style="font-size:13px; color:#595959;">业务规则</span>
+          <span style="margin-left:auto; background:#f0f0f0; color:#595959; font-size:11px; padding:0 6px; border-radius:10px;">4</span>
+        </div>
+        <div style="display:flex; align-items:center; padding:6px 16px; border-left:3px solid transparent;">
+          <span style="font-size:13px; color:#595959;">异常处理</span>
+          <span style="margin-left:auto; background:#f0f0f0; color:#595959; font-size:11px; padding:0 6px; border-radius:10px;">2</span>
+        </div>
+      </div>
+      <!-- 原型预览 -->
+      <div style="background:#f5f5f5; border:1px solid #e8e8e8; border-radius:6px; min-height:300px; padding:16px; position:relative;">
+        <div style="background:#fff; border-radius:4px; padding:12px; margin-bottom:8px; border:2px dashed #91caff;">
+          <div style="font-size:11px; color:#1677ff; margin-bottom:4px;">data-prd-anchor="filter-bar"</div>
+          <div style="display:flex; gap:8px;">
+            <div class="mock-input" style="flex:1;"></div>
+            <div class="mock-input" style="flex:1;"></div>
+            <button class="mock-button">查询</button>
+          </div>
+        </div>
+        <div style="background:#fff; border-radius:4px; padding:12px; margin-bottom:8px; border:1px solid #e8e8e8;">
+          <div style="font-size:11px; color:#8c8c8c; margin-bottom:4px;">data-prd-anchor="plan-table"</div>
+          <div class="placeholder" style="height:80px;">ProTable 预案列表</div>
+        </div>
+        <div style="background:#fff; border-radius:4px; padding:12px; border:1px solid #e8e8e8;">
+          <div style="font-size:11px; color:#8c8c8c; margin-bottom:4px;">data-prd-anchor="action-buttons"</div>
+          <button class="mock-button">新增预案</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">右侧面板（PRD 内容）</div>
+    <div class="mockup-body">
+      <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:16px; margin-bottom:8px; border-left:3px solid #1677ff;">
+        <div style="font-size:14px; font-weight:600; margin-bottom:8px;">筛选栏</div>
+        <div style="font-size:12px; color:#666;">
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <tr style="background:#fafafa;"><td style="padding:4px 8px; border:1px solid #f0f0f0;">字段名</td><td style="padding:4px 8px;">控件类型</td><td style="padding:4px 8px;">必填</td></tr>
+            <tr><td style="padding:4px 8px;">预案名称</td><td style="padding:4px 8px;">Input</td><td style="padding:4px 8px;">否</td></tr>
+            <tr><td style="padding:4px 8px;">预案类型</td><td style="padding:4px 8px;">Select</td><td style="padding:4px 8px;">否</td></tr>
+            <tr><td style="padding:4px 8px;">预案级别</td><td style="padding:4px 8px;">Select</td><td style="padding:4px 8px;">否</td></tr>
+          </table>
+        </div>
+      </div>
+      <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:16px; margin-bottom:8px;">
+        <div style="font-size:14px; font-weight:600; margin-bottom:8px;">预案列表</div>
+        <div class="placeholder" style="height:100px;">ProTable 列定义 + 操作列规则</div>
+      </div>
+      <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:16px;">
+        <div style="font-size:14px; font-weight:600; margin-bottom:8px;">操作按钮</div>
+        <div class="placeholder" style="height:60px;">新增/编辑/删除 按钮规则</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:16px; padding:12px; background:#fffbe6; border:1px solid #ffe58f; border-radius:6px;">
+  <h4>交互说明</h4>
+  <p style="font-size:13px; margin:0;">① 锚点目录显示各模块的内容数量（badge）<br>
+  ② 点击锚点 → 右侧 PRD 滚动到对应 section → 锚点高亮切换<br>
+  ③ 右侧 PRD 滚动 → 对应锚点自动高亮（antd Anchor onChange）<br>
+  ④ 左侧原型预览中，高亮锚点对应的页面区域用虚线框标记</p>
+</div>

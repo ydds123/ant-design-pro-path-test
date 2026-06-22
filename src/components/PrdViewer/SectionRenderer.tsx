@@ -48,15 +48,16 @@ export default function SectionRenderer({
   useEffect(() => {
     if (!onSectionClick) return;
     const handler = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      const icon = target.closest?.('.prd-anchor-link-icon');
+      const icon = (e.target as HTMLElement).closest?.('.prd-anchor-link-icon');
       if (icon) {
+        e.preventDefault();
+        e.stopPropagation();
         const anchor = icon.getAttribute('data-anchor');
         if (anchor) onSectionClick(anchor);
       }
     };
-    document.addEventListener('click', handler);
-    return () => document.removeEventListener('click', handler);
+    document.addEventListener('click', handler, true);
+    return () => document.removeEventListener('click', handler, true);
   }, [onSectionClick]);
 
   return (

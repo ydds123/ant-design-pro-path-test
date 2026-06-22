@@ -217,6 +217,11 @@ export default defineConfig({
           loaders: [{ loader: join(__dirname, 'md-raw-loader.cjs') }],
           as: '*.js',
         },
+        '*.html': {
+          loaders: [{ loader: join(__dirname, 'md-raw-loader.cjs') }],
+          as: '*.js',
+          include: [join(__dirname, '..', 'src', 'prd')],
+        },
       },
     },
   },

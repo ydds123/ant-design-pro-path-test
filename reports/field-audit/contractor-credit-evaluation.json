@@ -1,0 +1,428 @@
+{
+  "spec": {
+    "module": "contractor-credit-evaluation",
+    "description": "承包商诚信评价记录字段一致性审查",
+    "targets": {
+      "table": [
+        "src/pages/contractor/credit-evaluation/index.tsx"
+      ],
+      "form": [
+        "src/pages/contractor/credit-evaluation/create.tsx"
+      ],
+      "detail": [
+        "src/pages/contractor/credit-evaluation/detail.tsx"
+      ],
+      "types": [
+        "src/pages/contractor/data.ts"
+      ]
+    },
+    "sections": [
+      {
+        "key": "listFields",
+        "view": "table",
+        "fields": [
+          {
+            "name": "evaluationDate",
+            "label": "评价日期"
+          },
+          {
+            "name": "basisType",
+            "label": "依据类型"
+          },
+          {
+            "name": "totalScore",
+            "label": "评价得分"
+          },
+          {
+            "name": "inBlacklist",
+            "label": "黑名单状态"
+          },
+          {
+            "name": "blacklistReason",
+            "label": "黑名单原因"
+          }
+        ]
+      },
+      {
+        "key": "createFields",
+        "view": "form",
+        "fields": [
+          {
+            "name": "content",
+            "label": "评价项目/内容"
+          },
+          {
+            "name": "controlScore",
+            "label": "控制分值"
+          },
+          {
+            "name": "deductScore",
+            "label": "扣分分值"
+          },
+          {
+            "name": "deductReason",
+            "label": "扣分事项"
+          }
+        ]
+      },
+      {
+        "key": "detailFields",
+        "view": "detail",
+        "fields": [
+          {
+            "name": "contractorName",
+            "label": "单位名称"
+          },
+          {
+            "name": "evaluationDate",
+            "label": "评价日期"
+          },
+          {
+            "name": "basisType",
+            "label": "依据类型"
+          },
+          {
+            "name": "totalScore",
+            "label": "本次得分"
+          },
+          {
+            "name": "inBlacklist",
+            "label": "黑名单状态"
+          },
+          {
+            "name": "blacklistReason",
+            "label": "黑名单原因"
+          }
+        ]
+      }
+    ],
+    "ignore": [
+      "id",
+      "contractorId",
+      "contractorCode",
+      "basisItemId",
+      "evaluationId"
+    ],
+    "derivedFields": [
+      "basisContent"
+    ],
+    "virtualFields": [
+      "content"
+    ],
+    "aliases": {
+      "content": [
+        "basisContent"
+      ]
+    },
+    "allowedCrossViewDifferences": [
+      {
+        "fieldName": "totalScore",
+        "labels": [
+          "评价得分",
+          "本次得分"
+        ]
+      }
+    ],
+    "typeInterfaces": [
+      "CreditEvaluation",
+      "CreditEvaluationItem"
+    ],
+    "rules": [
+      "missing-field",
+      "label-mismatch",
+      "cross-view-inconsistency",
+      "type-defined-but-not-rendered"
+    ]
+  },
+  "extracted": {
+    "fields": [
+      {
+        "name": "evaluationDate",
+        "label": "评价日期",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/index.tsx",
+        "sourceKind": "table"
+      },
+      {
+        "name": "basisType",
+        "label": "依据类型",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/index.tsx",
+        "sourceKind": "table"
+      },
+      {
+        "name": "totalScore",
+        "label": "评价得分",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/index.tsx",
+        "sourceKind": "table"
+      },
+      {
+        "name": "inBlacklist",
+        "label": "黑名单状态",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/index.tsx",
+        "sourceKind": "table"
+      },
+      {
+        "name": "blacklistReason",
+        "label": "黑名单原因",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/index.tsx",
+        "sourceKind": "table"
+      },
+      {
+        "name": "content",
+        "label": "评价项目/内容",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/create.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "controlScore",
+        "label": "控制分值",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/create.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "deductScore",
+        "label": "扣分分值",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/create.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "deductReason",
+        "label": "扣分事项",
+        "component": "columns",
+        "sourceFile": "src/pages/contractor/credit-evaluation/create.tsx",
+        "sourceKind": "form"
+      },
+      {
+        "name": "Item",
+        "label": "单位名称",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "contractorName",
+        "label": "单位名称",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "Item",
+        "label": "评价日期",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "evaluationDate",
+        "label": "评价日期",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "Item",
+        "label": "依据类型",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "basisType",
+        "label": "依据类型",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "Item",
+        "label": "本次得分",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "totalScore",
+        "label": "本次得分",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "Item",
+        "label": "黑名单状态",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "inBlacklist",
+        "label": "黑名单状态",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "Item",
+        "label": "黑名单原因",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      },
+      {
+        "name": "blacklistReason",
+        "label": "黑名单原因",
+        "component": "Descriptions.Item",
+        "conditional": false,
+        "sourceFile": "src/pages/contractor/credit-evaluation/detail.tsx",
+        "sourceKind": "detail"
+      }
+    ],
+    "typeFields": [
+      {
+        "name": "id",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "BehavBasisItem"
+      },
+      {
+        "name": "contractorCode",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "BehavBasisItem"
+      },
+      {
+        "name": "content",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "BehavBasisItem"
+      },
+      {
+        "name": "controlScore",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "BehavBasisItem"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "PerfBasisItem"
+      },
+      {
+        "name": "contractorCode",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "PerfBasisItem"
+      },
+      {
+        "name": "project",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "PerfBasisItem"
+      },
+      {
+        "name": "controlScore",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "PerfBasisItem"
+      },
+      {
+        "name": "standard",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "PerfBasisItem"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "contractorId",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "contractorName",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "contractorCode",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "evaluationDate",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "basisType",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "totalScore",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "inBlacklist",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "blacklistReason",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluation"
+      },
+      {
+        "name": "id",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      },
+      {
+        "name": "evaluationId",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      },
+      {
+        "name": "basisItemId",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      },
+      {
+        "name": "basisContent",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      },
+      {
+        "name": "controlScore",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      },
+      {
+        "name": "deductScore",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      },
+      {
+        "name": "deductReason",
+        "sourceFile": "src/pages/contractor/data.ts",
+        "interfaceName": "CreditEvaluationItem"
+      }
+    ]
+  },
+  "issues": []
+}

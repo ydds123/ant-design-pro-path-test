@@ -1,8 +1,8 @@
 import { PageContainer } from '@ant-design/pro-components';
 import XMarkdown from '@ant-design/x-markdown';
 import '@ant-design/x-markdown/es/XMarkdown/index.css';
-import enUS from '@root/docs/cheatsheet.en-US.md';
-import zhCN from '@root/docs/cheatsheet.zh-CN.md';
+// import enUS from '@root/docs/cheatsheet.en-US.md';
+// import zhCN from '@root/docs/cheatsheet.zh-CN.md';
 import { getLocale, useIntl, useModel } from '@umijs/max';
 import { Card } from 'antd';
 import hljs from 'highlight.js';
@@ -36,8 +36,8 @@ const InfoCard: React.FC<InfoCardProps> = ({ title, index, desc, href }) => (
 );
 
 const mdContent: Record<string, string> = {
-  'zh-CN': zhCN,
-  'en-US': enUS,
+  'zh-CN': '# Cheatsheet\n\n文档暂时不可用',
+  'en-US': '# Cheatsheet\n\nDocumentation temporarily unavailable',
 };
 
 // XMarkdown Renderer passes class names via non-standard props

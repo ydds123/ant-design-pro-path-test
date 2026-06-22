@@ -1,0 +1,2700 @@
+[
+  {
+    "base": {
+      "accidentTypeSafety": "2",
+      "isInvolveHazardSource": "1",
+      "hazardSourceId": "HZ-001,HZ-003",
+      "id": "plan-001",
+      "planCode": "YP-an-001",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "上虞化工园区综合应急预案2312312",
+      "planType": "1",
+      "planLevel": "2",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2025-12-20",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "1",
+      "planReviewedComments": "2",
+      "planCentralized": "1",
+      "reviseState": "1",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s001",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s002",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s003",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s004",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s005",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s006",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s007",
+        "emergencyPlanId": "plan-001",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl001",
+        "emergencyPlanId": "plan-001",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl002",
+        "emergencyPlanId": "plan-001",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl003",
+        "emergencyPlanId": "plan-001",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg001",
+        "emergencyPlanId": "plan-001",
+        "responseLevelId": "rl001",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg002",
+        "emergencyPlanId": "plan-001",
+        "responseLevelId": "rl001",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg003",
+        "emergencyPlanId": "plan-001",
+        "responseLevelId": "rl002",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg004",
+        "emergencyPlanId": "plan-001",
+        "responseLevelId": "rl002",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg005",
+        "emergencyPlanId": "plan-001",
+        "responseLevelId": "rl003",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm001",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg001",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm002",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg001",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm003",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg002",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm004",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg002",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm005",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg002",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm006",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg002",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm007",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg003",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm008",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg004",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm009",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg004",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm010",
+        "emergencyPlanId": "plan-001",
+        "groupId": "rg005",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr001",
+        "emergencyPlanId": "plan-001",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr002",
+        "emergencyPlanId": "plan-001",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr003",
+        "emergencyPlanId": "plan-001",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr004",
+        "emergencyPlanId": "plan-001",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr005",
+        "emergencyPlanId": "plan-001",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm001",
+        "emergencyPlanId": "plan-001",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm002",
+        "emergencyPlanId": "plan-001",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm003",
+        "emergencyPlanId": "plan-001",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm004",
+        "emergencyPlanId": "plan-001",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm005",
+        "emergencyPlanId": "plan-001",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev001",
+        "emergencyPlanId": "plan-001",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev002",
+        "emergencyPlanId": "plan-001",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev003",
+        "emergencyPlanId": "plan-001",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as001",
+        "emergencyPlanId": "plan-001",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as002",
+        "emergencyPlanId": "plan-001",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as003",
+        "emergencyPlanId": "plan-001",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  },
+  {
+    "base": {
+      "accidentTypeSafety": "2",
+      "isInvolveHazardSource": "1",
+      "hazardSourceId": "HZ-001,HZ-003",
+      "id": "plan-002",
+      "planCode": "YP-an-002",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "危险化学品泄漏专项应急预案",
+      "planType": "2",
+      "planLevel": "3",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2025-06-15",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "2",
+      "planReviewedComments": "2",
+      "planCentralized": "1",
+      "reviseState": "2",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s008",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s009",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s010",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s011",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s012",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s013",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s014",
+        "emergencyPlanId": "plan-002",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl004",
+        "emergencyPlanId": "plan-002",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl005",
+        "emergencyPlanId": "plan-002",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl006",
+        "emergencyPlanId": "plan-002",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg006",
+        "emergencyPlanId": "plan-002",
+        "responseLevelId": "rl004",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg007",
+        "emergencyPlanId": "plan-002",
+        "responseLevelId": "rl004",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg008",
+        "emergencyPlanId": "plan-002",
+        "responseLevelId": "rl005",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg009",
+        "emergencyPlanId": "plan-002",
+        "responseLevelId": "rl005",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg010",
+        "emergencyPlanId": "plan-002",
+        "responseLevelId": "rl006",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm011",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg006",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm012",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg006",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm013",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg007",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm014",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg007",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm015",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg007",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm016",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg007",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm017",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg008",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm018",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg009",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm019",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg009",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm020",
+        "emergencyPlanId": "plan-002",
+        "groupId": "rg010",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr006",
+        "emergencyPlanId": "plan-002",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr007",
+        "emergencyPlanId": "plan-002",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr008",
+        "emergencyPlanId": "plan-002",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr009",
+        "emergencyPlanId": "plan-002",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr010",
+        "emergencyPlanId": "plan-002",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm006",
+        "emergencyPlanId": "plan-002",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm007",
+        "emergencyPlanId": "plan-002",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm008",
+        "emergencyPlanId": "plan-002",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm009",
+        "emergencyPlanId": "plan-002",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm010",
+        "emergencyPlanId": "plan-002",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev004",
+        "emergencyPlanId": "plan-002",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev005",
+        "emergencyPlanId": "plan-002",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev006",
+        "emergencyPlanId": "plan-002",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as004",
+        "emergencyPlanId": "plan-002",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as005",
+        "emergencyPlanId": "plan-002",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as006",
+        "emergencyPlanId": "plan-002",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  },
+  {
+    "base": {
+      "accidentTypeSafety": "2",
+      "isInvolveHazardSource": "1",
+      "hazardSourceId": "HZ-001,HZ-003",
+      "id": "plan-003",
+      "planCode": "YP-an-003",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "生产车间火灾现场处置方案",
+      "planType": "3",
+      "planLevel": "3",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2026-03-10",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "1",
+      "planReviewedComments": "2",
+      "planCentralized": "1",
+      "reviseState": "1",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s015",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s016",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s017",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s018",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s019",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s020",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s021",
+        "emergencyPlanId": "plan-003",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl007",
+        "emergencyPlanId": "plan-003",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl008",
+        "emergencyPlanId": "plan-003",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl009",
+        "emergencyPlanId": "plan-003",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg011",
+        "emergencyPlanId": "plan-003",
+        "responseLevelId": "rl007",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg012",
+        "emergencyPlanId": "plan-003",
+        "responseLevelId": "rl007",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg013",
+        "emergencyPlanId": "plan-003",
+        "responseLevelId": "rl008",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg014",
+        "emergencyPlanId": "plan-003",
+        "responseLevelId": "rl008",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg015",
+        "emergencyPlanId": "plan-003",
+        "responseLevelId": "rl009",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm021",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg011",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm022",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg011",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm023",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg012",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm024",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg012",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm025",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg012",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm026",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg012",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm027",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg013",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm028",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg014",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm029",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg014",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm030",
+        "emergencyPlanId": "plan-003",
+        "groupId": "rg015",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr011",
+        "emergencyPlanId": "plan-003",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr012",
+        "emergencyPlanId": "plan-003",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr013",
+        "emergencyPlanId": "plan-003",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr014",
+        "emergencyPlanId": "plan-003",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr015",
+        "emergencyPlanId": "plan-003",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm011",
+        "emergencyPlanId": "plan-003",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm012",
+        "emergencyPlanId": "plan-003",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm013",
+        "emergencyPlanId": "plan-003",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm014",
+        "emergencyPlanId": "plan-003",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm015",
+        "emergencyPlanId": "plan-003",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev007",
+        "emergencyPlanId": "plan-003",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev008",
+        "emergencyPlanId": "plan-003",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev009",
+        "emergencyPlanId": "plan-003",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as007",
+        "emergencyPlanId": "plan-003",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as008",
+        "emergencyPlanId": "plan-003",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as009",
+        "emergencyPlanId": "plan-003",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  },
+  {
+    "base": {
+      "accidentTypeEnvironmentalProtection": "2",
+      "id": "plan-004",
+      "planCode": "YP-an-004",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "重大活动期间安全保障应急预案",
+      "planType": "4",
+      "planLevel": "2",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2025-09-01",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "2",
+      "planReviewedComments": "2",
+      "planCentralized": "2",
+      "reviseState": "2",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s022",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s023",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s024",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s025",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s026",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s027",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s028",
+        "emergencyPlanId": "plan-004",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl010",
+        "emergencyPlanId": "plan-004",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl011",
+        "emergencyPlanId": "plan-004",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl012",
+        "emergencyPlanId": "plan-004",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg016",
+        "emergencyPlanId": "plan-004",
+        "responseLevelId": "rl010",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg017",
+        "emergencyPlanId": "plan-004",
+        "responseLevelId": "rl010",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg018",
+        "emergencyPlanId": "plan-004",
+        "responseLevelId": "rl011",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg019",
+        "emergencyPlanId": "plan-004",
+        "responseLevelId": "rl011",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg020",
+        "emergencyPlanId": "plan-004",
+        "responseLevelId": "rl012",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm031",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg016",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm032",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg016",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm033",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg017",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm034",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg017",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm035",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg017",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm036",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg017",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm037",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg018",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm038",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg019",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm039",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg019",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm040",
+        "emergencyPlanId": "plan-004",
+        "groupId": "rg020",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr016",
+        "emergencyPlanId": "plan-004",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr017",
+        "emergencyPlanId": "plan-004",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr018",
+        "emergencyPlanId": "plan-004",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr019",
+        "emergencyPlanId": "plan-004",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr020",
+        "emergencyPlanId": "plan-004",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm016",
+        "emergencyPlanId": "plan-004",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm017",
+        "emergencyPlanId": "plan-004",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm018",
+        "emergencyPlanId": "plan-004",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm019",
+        "emergencyPlanId": "plan-004",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm020",
+        "emergencyPlanId": "plan-004",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev010",
+        "emergencyPlanId": "plan-004",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev011",
+        "emergencyPlanId": "plan-004",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev012",
+        "emergencyPlanId": "plan-004",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as010",
+        "emergencyPlanId": "plan-004",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as011",
+        "emergencyPlanId": "plan-004",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as012",
+        "emergencyPlanId": "plan-004",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  },
+  {
+    "base": {
+      "accidentTypeEnvironmentalProtection": "2",
+      "id": "plan-005",
+      "planCode": "YP-an-005",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "环保事故专项应急预案",
+      "planType": "2",
+      "planLevel": "3",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2026-01-05",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "1",
+      "planReviewedComments": "2",
+      "planCentralized": "2",
+      "reviseState": "1",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s029",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s030",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s031",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s032",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s033",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s034",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s035",
+        "emergencyPlanId": "plan-005",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl013",
+        "emergencyPlanId": "plan-005",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl014",
+        "emergencyPlanId": "plan-005",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl015",
+        "emergencyPlanId": "plan-005",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg021",
+        "emergencyPlanId": "plan-005",
+        "responseLevelId": "rl013",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg022",
+        "emergencyPlanId": "plan-005",
+        "responseLevelId": "rl013",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg023",
+        "emergencyPlanId": "plan-005",
+        "responseLevelId": "rl014",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg024",
+        "emergencyPlanId": "plan-005",
+        "responseLevelId": "rl014",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg025",
+        "emergencyPlanId": "plan-005",
+        "responseLevelId": "rl015",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm041",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg021",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm042",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg021",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm043",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg022",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm044",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg022",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm045",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg022",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm046",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg022",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm047",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg023",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm048",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg024",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm049",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg024",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm050",
+        "emergencyPlanId": "plan-005",
+        "groupId": "rg025",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr021",
+        "emergencyPlanId": "plan-005",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr022",
+        "emergencyPlanId": "plan-005",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr023",
+        "emergencyPlanId": "plan-005",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr024",
+        "emergencyPlanId": "plan-005",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr025",
+        "emergencyPlanId": "plan-005",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm021",
+        "emergencyPlanId": "plan-005",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm022",
+        "emergencyPlanId": "plan-005",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm023",
+        "emergencyPlanId": "plan-005",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm024",
+        "emergencyPlanId": "plan-005",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm025",
+        "emergencyPlanId": "plan-005",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev013",
+        "emergencyPlanId": "plan-005",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev014",
+        "emergencyPlanId": "plan-005",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev015",
+        "emergencyPlanId": "plan-005",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as013",
+        "emergencyPlanId": "plan-005",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as014",
+        "emergencyPlanId": "plan-005",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as015",
+        "emergencyPlanId": "plan-005",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  },
+  {
+    "base": {
+      "accidentTypeSafety": "2",
+      "isInvolveHazardSource": "1",
+      "hazardSourceId": "HZ-001,HZ-003",
+      "id": "plan-006",
+      "planCode": "YP-an-006",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "罐区泄漏现场处置方案",
+      "planType": "3",
+      "planLevel": "3",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2025-11-30",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "2",
+      "planReviewedComments": "2",
+      "planCentralized": "1",
+      "reviseState": "1",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s036",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s037",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s038",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s039",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s040",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s041",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s042",
+        "emergencyPlanId": "plan-006",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl016",
+        "emergencyPlanId": "plan-006",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl017",
+        "emergencyPlanId": "plan-006",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl018",
+        "emergencyPlanId": "plan-006",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg026",
+        "emergencyPlanId": "plan-006",
+        "responseLevelId": "rl016",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg027",
+        "emergencyPlanId": "plan-006",
+        "responseLevelId": "rl016",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg028",
+        "emergencyPlanId": "plan-006",
+        "responseLevelId": "rl017",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg029",
+        "emergencyPlanId": "plan-006",
+        "responseLevelId": "rl017",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg030",
+        "emergencyPlanId": "plan-006",
+        "responseLevelId": "rl018",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm051",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg026",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm052",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg026",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm053",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg027",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm054",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg027",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm055",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg027",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm056",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg027",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm057",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg028",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm058",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg029",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm059",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg029",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm060",
+        "emergencyPlanId": "plan-006",
+        "groupId": "rg030",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr026",
+        "emergencyPlanId": "plan-006",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr027",
+        "emergencyPlanId": "plan-006",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr028",
+        "emergencyPlanId": "plan-006",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr029",
+        "emergencyPlanId": "plan-006",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr030",
+        "emergencyPlanId": "plan-006",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm026",
+        "emergencyPlanId": "plan-006",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm027",
+        "emergencyPlanId": "plan-006",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm028",
+        "emergencyPlanId": "plan-006",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm029",
+        "emergencyPlanId": "plan-006",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm030",
+        "emergencyPlanId": "plan-006",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev016",
+        "emergencyPlanId": "plan-006",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev017",
+        "emergencyPlanId": "plan-006",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev018",
+        "emergencyPlanId": "plan-006",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as016",
+        "emergencyPlanId": "plan-006",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as017",
+        "emergencyPlanId": "plan-006",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as018",
+        "emergencyPlanId": "plan-006",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  },
+  {
+    "base": {
+      "accidentTypeSafety": "2",
+      "isInvolveHazardSource": "1",
+      "hazardSourceId": "HZ-001,HZ-003",
+      "id": "plan-007",
+      "planCode": "YP-an-007",
+      "companyCode": "COMP001",
+      "areaCode": "330604",
+      "preparationDePartment": "安全管理部",
+      "planName": "公司综合应急预案",
+      "planType": "1",
+      "planLevel": "3",
+      "planReviewDate": "2026-05-14",
+      "planReviewComments": "经评审，预案内容完整，符合相关法律法规要求，同意发布实施。",
+      "riskHasToldYesOrNo": "0",
+      "publishedFirstTimeDate": "2026-05-14",
+      "isRecord": "0",
+      "planFiles": "应急预案附件.pdf",
+      "publishedRecentlyDate": "2026-05-14",
+      "reviewedRecentlyDate": "2026-02-18",
+      "reviewedRecentlyCycle": 3,
+      "planReviewedState": "1",
+      "planReviewedComments": "2",
+      "planCentralized": "1",
+      "reviseState": "2",
+      "deleted": "0",
+      "createDate": "2026-05-14 09:24:37",
+      "createBy": "admin",
+      "updateDate": "2026-05-14 09:24:37",
+      "updateBy": "admin"
+    },
+    "structures": [
+      {
+        "id": "s043",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "总则",
+        "content": "明确应急预案的编制目的、编制依据、适用范围、工作原则等。",
+        "sortOrder": 1,
+        "updatedAt": "2025-11-15 10:30:00"
+      },
+      {
+        "id": "s044",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "危险性分析",
+        "content": "对生产经营单位存在的危险源进行辨识与风险分析，确定可能发生的事故类型及危害程度。",
+        "sortOrder": 2,
+        "updatedAt": "2025-11-15 11:00:00"
+      },
+      {
+        "id": "s045",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "组织机构及职责",
+        "content": "明确应急组织机构设置、人员构成及相应职责分工。",
+        "sortOrder": 3,
+        "updatedAt": "2025-11-16 09:15:00"
+      },
+      {
+        "id": "s046",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "预防与预警",
+        "content": "制定预防措施，明确预警条件、预警级别、预警发布与解除程序。",
+        "sortOrder": 4,
+        "updatedAt": "2025-11-16 14:20:00"
+      },
+      {
+        "id": "s047",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "应急响应",
+        "content": "按事故严重程度分级响应，明确响应程序、处置措施和资源调配。",
+        "sortOrder": 5,
+        "updatedAt": "2025-11-17 08:45:00"
+      },
+      {
+        "id": "s048",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "后期处置",
+        "content": "事故后恢复生产、善后赔偿、事故调查与总结评估。",
+        "sortOrder": 6,
+        "updatedAt": "2025-11-17 16:00:00"
+      },
+      {
+        "id": "s049",
+        "emergencyPlanId": "plan-007",
+        "directoryName": "保障措施",
+        "content": "通信保障、物资装备保障、经费保障、技术保障等。",
+        "sortOrder": 7,
+        "updatedAt": "2025-11-18 10:30:00"
+      }
+    ],
+    "levels": [
+      {
+        "id": "rl019",
+        "emergencyPlanId": "plan-007",
+        "responseLevel": "I级",
+        "responseStandard": "发生重大危险源泄漏、火灾爆炸，或造成3人以上伤亡的事故",
+        "responseProgram": "立即启动全厂应急响应，向园区应急指挥中心报告，所有应急小组投入救援"
+      },
+      {
+        "id": "rl020",
+        "emergencyPlanId": "plan-007",
+        "responseLevel": "II级",
+        "responseStandard": "发生危险化学品少量泄漏、局部火灾，或造成1-2人轻伤的事故",
+        "responseProgram": "启动部门级应急响应，相关应急小组投入，视情况向园区报备"
+      },
+      {
+        "id": "rl021",
+        "emergencyPlanId": "plan-007",
+        "responseLevel": "III级",
+        "responseStandard": "发生设备故障导致生产中断，或轻微有害物质散逸",
+        "responseProgram": "启动车间级应急响应，由当班组长组织处置，必要时通知安全管理人员"
+      }
+    ],
+    "groups": [
+      {
+        "id": "rg031",
+        "emergencyPlanId": "plan-007",
+        "responseLevelId": "rl019",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg032",
+        "emergencyPlanId": "plan-007",
+        "responseLevelId": "rl019",
+        "baseGroupId": "g002",
+        "groupType": "2",
+        "groupName": "生产应急救援一组",
+        "responsibility": "负责生产区域事故现场救援与人员搜救"
+      },
+      {
+        "id": "rg033",
+        "emergencyPlanId": "plan-007",
+        "responseLevelId": "rl020",
+        "baseGroupId": "g001",
+        "groupType": "1",
+        "groupName": "公司应急指挥部",
+        "responsibility": "统一领导、指挥和协调公司应急管理工作"
+      },
+      {
+        "id": "rg034",
+        "emergencyPlanId": "plan-007",
+        "responseLevelId": "rl020",
+        "baseGroupId": "g003",
+        "groupType": "2",
+        "groupName": "生产应急救援二组",
+        "responsibility": "负责危险化学品泄漏处置与环境污染控制"
+      },
+      {
+        "id": "rg035",
+        "emergencyPlanId": "plan-007",
+        "responseLevelId": "rl021",
+        "baseGroupId": "g005",
+        "groupType": "2",
+        "groupName": "医疗救护组",
+        "responsibility": "负责现场伤员急救与转运"
+      }
+    ],
+    "members": [
+      {
+        "id": "rm061",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg031",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm062",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg031",
+        "personnelType": "2",
+        "personnelId": "p002",
+        "personnelName": "李明远",
+        "phone": "139****8901"
+      },
+      {
+        "id": "rm063",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg032",
+        "personnelType": "3",
+        "personnelId": "p003",
+        "personnelName": "王守义",
+        "phone": "137****0123"
+      },
+      {
+        "id": "rm064",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg032",
+        "personnelType": "4",
+        "personnelId": "p004",
+        "personnelName": "赵志强",
+        "phone": "136****3456"
+      },
+      {
+        "id": "rm065",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg032",
+        "personnelType": "5",
+        "personnelId": "p006",
+        "personnelName": "刘大伟",
+        "phone": "133****2345"
+      },
+      {
+        "id": "rm066",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg032",
+        "personnelType": "5",
+        "personnelId": "p007",
+        "personnelName": "周志明",
+        "phone": "132****5678"
+      },
+      {
+        "id": "rm067",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg033",
+        "personnelType": "1",
+        "personnelId": "p001",
+        "personnelName": "张建国",
+        "phone": "138****6789"
+      },
+      {
+        "id": "rm068",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg034",
+        "personnelType": "3",
+        "personnelId": "p005",
+        "personnelName": "陈文博",
+        "phone": "135****7890"
+      },
+      {
+        "id": "rm069",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg034",
+        "personnelType": "5",
+        "personnelId": "p012",
+        "personnelName": "马建平",
+        "phone": "157****0123"
+      },
+      {
+        "id": "rm070",
+        "emergencyPlanId": "plan-007",
+        "groupId": "rg035",
+        "personnelType": "3",
+        "personnelId": "p008",
+        "personnelName": "吴永强",
+        "phone": "131****8901"
+      }
+    ],
+    "processes": [
+      {
+        "id": "pr031",
+        "emergencyPlanId": "plan-007",
+        "processName": "事故发现与报告",
+        "content": "现场人员发现事故后，立即向当班组长报告。组长初步评估事故情况，确认后向公司应急指挥部值班室报告。",
+        "attachment": "事故报告模板.docx",
+        "updatedAt": "2025-12-01 09:00:00"
+      },
+      {
+        "id": "pr032",
+        "emergencyPlanId": "plan-007",
+        "processName": "应急响应启动",
+        "content": "应急指挥部根据事故类型和严重程度确定响应级别，启动相应级别的应急响应程序。",
+        "updatedAt": "2025-12-01 10:30:00"
+      },
+      {
+        "id": "pr033",
+        "emergencyPlanId": "plan-007",
+        "processName": "现场应急处置",
+        "content": "各应急小组按照职责分工开展救援工作：疏散无关人员、控制危险源、搜救被困人员、开展医疗救护。",
+        "updatedAt": "2025-12-01 14:00:00"
+      },
+      {
+        "id": "pr034",
+        "emergencyPlanId": "plan-007",
+        "processName": "扩大应急",
+        "content": "当事故超出企业自身处置能力时，立即向园区应急指挥中心请求增援，并向上级主管部门报告。",
+        "updatedAt": "2025-12-02 08:15:00"
+      },
+      {
+        "id": "pr035",
+        "emergencyPlanId": "plan-007",
+        "processName": "应急结束与恢复",
+        "content": "事故得到控制后，经应急指挥部确认宣布应急结束。组织清理现场、修复设备、进行事故调查和总结评估。",
+        "updatedAt": "2025-12-02 11:00:00"
+      }
+    ],
+    "measures": [
+      {
+        "id": "pm031",
+        "emergencyPlanId": "plan-007",
+        "disposalMeasures": "立即切断事故源，关闭相关阀门和电源，防止事故扩大",
+        "updatedAt": "2025-12-03 08:00:00"
+      },
+      {
+        "id": "pm032",
+        "emergencyPlanId": "plan-007",
+        "disposalMeasures": "组织事故区域人员沿安全路线撤离至集合点，清点人数",
+        "updatedAt": "2025-12-03 08:30:00"
+      },
+      {
+        "id": "pm033",
+        "emergencyPlanId": "plan-007",
+        "disposalMeasures": "穿戴防护装备进入事故现场，搜救被困人员并转移至安全区域",
+        "updatedAt": "2025-12-03 09:00:00"
+      },
+      {
+        "id": "pm034",
+        "emergencyPlanId": "plan-007",
+        "disposalMeasures": "对受伤人员进行现场急救处理后，及时转送医院",
+        "updatedAt": "2025-12-03 10:00:00"
+      },
+      {
+        "id": "pm035",
+        "emergencyPlanId": "plan-007",
+        "disposalMeasures": "对泄漏化学品采用围堵、吸附、中和等方法进行控制与清理",
+        "updatedAt": "2025-12-03 11:00:00"
+      }
+    ],
+    "evacuations": [
+      {
+        "id": "ev019",
+        "emergencyPlanId": "plan-007",
+        "longitude": 120.856123,
+        "latitude": 30.123456,
+        "routeScope": "生产车间A区 → 北侧紧急集合点1（途经厂区北主干道）"
+      },
+      {
+        "id": "ev020",
+        "emergencyPlanId": "plan-007",
+        "longitude": 120.857234,
+        "latitude": 30.124567,
+        "routeScope": "生产车间B区 → 东侧紧急集合点2（途经厂区东侧辅路）"
+      },
+      {
+        "id": "ev021",
+        "emergencyPlanId": "plan-007",
+        "longitude": 120.855678,
+        "latitude": 30.122345,
+        "routeScope": "办公大楼 → 南侧停车场集合点（途经行政楼前广场）"
+      }
+    ],
+    "assessments": [
+      {
+        "id": "as019",
+        "emergencyPlanId": "plan-007",
+        "planReviewedDate": "2025-06-15",
+        "publishedRecentlyDate": "2025-06-15",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2025-06-20",
+        "recordNumber": "YA2025-BA-0038",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      },
+      {
+        "id": "as020",
+        "emergencyPlanId": "plan-007",
+        "planReviewedDate": "2025-12-20",
+        "publishedRecentlyDate": "2025-12-20",
+        "planReviewedState": "2",
+        "planReviewedComments": "1",
+        "reviseState": "2",
+        "isRecord": "0"
+      },
+      {
+        "id": "as021",
+        "emergencyPlanId": "plan-007",
+        "planReviewedDate": "2026-03-10",
+        "publishedRecentlyDate": "2026-03-10",
+        "planReviewedState": "1",
+        "planReviewedComments": "2",
+        "reviseState": "1",
+        "isRecord": "1",
+        "recordedRecentlyDate": "2026-03-15",
+        "recordNumber": "YA2026-BA-0012",
+        "recordDepart": "上虞区应急管理局",
+        "recordDepartNature": "01"
+      }
+    ]
+  }
+]

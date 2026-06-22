@@ -24,6 +24,7 @@ const PREVIEW_LIST_TITLE = '菜单入口：平台功能 / 应急预案';
 const CREATE_ENTRY_TITLE = '触发入口：点击「新增预案」弹出';
 const VIEW_ENTRY_TITLE = '触发入口：点击列表操作列「查看」弹出';
 const EDIT_ENTRY_TITLE = '触发入口：点击列表操作列「编辑」弹出';
+const PREVIEW_ANCHOR_GUTTER = 136;
 
 const EmergencyPlanList: React.FC = () => {
   const { pathname, search } = useLocation();
@@ -175,17 +176,27 @@ const EmergencyPlanList: React.FC = () => {
   const { anchorItems, handleAnchorClick } = usePrdAnchor({ containerId: 'list-area' });
 
   const pageContent = (
-    <div data-prd-container="list-area" style={{ position: 'relative' }}>
+    <div
+      data-prd-container="list-area"
+      style={{
+        position: 'relative',
+        paddingRight: isPrdPreview && anchorItems.length > 0 ? PREVIEW_ANCHOR_GUTTER : 0,
+      }}
+    >
       {anchorItems.length > 0 && (
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          zIndex: 10,
-          background: '#fff',
-          borderRadius: '6px',
-          padding: '4px 0',
-        }}>
+        <div
+          style={{
+            position: 'absolute',
+            top: 0,
+            right: 0,
+            zIndex: 10,
+            width: 120,
+            background: '#fff',
+            borderRadius: '6px',
+            padding: '4px 0',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.06)',
+          }}
+        >
           <Anchor
             affix={false}
             items={anchorItems}

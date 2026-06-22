@@ -20,6 +20,16 @@ function extractAnchorTitle(section: import('@/prd/types').PrdSection): string |
   return null;
 }
 
+function parseAnchorOrder(title: string): number {
+  const match = title.match(/(\d+(?:\.\d+)+|\d+)/);
+  if (!match) return Number.MAX_SAFE_INTEGER;
+  return match[1].split('.').map(Number).reduce((acc, part, i) => acc + part / 100 ** i, 0);
+}
+
+const DEFAULT_RIGHT_PANE_WIDTH = 760;
+const MIN_LEFT_PANE_WIDTH = 520;
+const MIN_RIGHT_PANE_WIDTH = 360;
+
 const PrdViewer = () => {
   const { pathname, search } = useLocation();
   const { initialState } = useModel('@@initialState');
@@ -27,7 +37,11 @@ const PrdViewer = () => {
   const [prd, setPrd] = useState<PrdEntry | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('0');
+  const [leftPaneWidth, setLeftPaneWidth] = useState<number | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const hasCustomPaneWidthRef = useRef(false);
 
   const canEdit = useMemo(
     () => initialState?.currentUser?.access === 'admin',
@@ -139,6 +153,48 @@ const PrdViewer = () => {
     try { return window.self !== window.top; } catch { return true; }
   }, []);
   const isPrdPreview = useMemo(() => isPrdPreviewLocation(pathname, search), [pathname, search]);
+  const isFeatureTab = (prd?.tabs[Number(activeTab)]?.label || '').startsWith('功能需求');
+
+  const clampLeftPaneWidth = useCallback((nextWidth: number) => {
+    const splitWidth = splitRef.current?.getBoundingClientRect().width ?? 0;
+    if (!splitWidth) return nextWidth;
+    return Math.min(Math.max(nextWidth, MIN_LEFT_PANE_WIDTH), splitWidth - MIN_RIGHT_PANE_WIDTH);
+  }, []);
+
+  const syncPaneWidth = useCallback(() => {
+    const splitWidth = splitRef.current?.getBoundingClientRect().width ?? 0;
+    if (!splitWidth) return;
+    const fallbackWidth = splitWidth - DEFAULT_RIGHT_PANE_WIDTH;
+    setLeftPaneWidth((prev) => {
+      const baseWidth = hasCustomPaneWidthRef.current && prev !== null ? prev : fallbackWidth;
+      return clampLeftPaneWidth(baseWidth);
+    });
+  }, [clampLeftPaneWidth]);
+
+  useEffect(() => {
+    if (!open || !isFeatureTab) return;
+    const timer = window.setTimeout(syncPaneWidth, 0);
+    window.addEventListener('resize', syncPaneWidth);
+    return () => { window.clearTimeout(timer); window.removeEventListener('resize', syncPaneWidth); };
+  }, [open, isFeatureTab, syncPaneWidth]);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    const handlePointerMove = (event: MouseEvent) => {
+      const rect = splitRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      hasCustomPaneWidthRef.current = true;
+      setLeftPaneWidth(clampLeftPaneWidth(event.clientX - rect.left));
+    };
+    const handlePointerUp = () => { setIsResizing(false); document.body.style.cursor = ''; document.body.style.userSelect = ''; };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => { window.removeEventListener('pointermove', handlePointerMove); window.removeEventListener('pointerup', handlePointerUp); };
+  }, [isResizing, clampLeftPaneWidth]);
+
+  const handleResizeStart = () => setIsResizing(true);
 
   if (!prdMap[pathname]) return null;
   if (isInIframe) return null;
@@ -167,16 +223,20 @@ const PrdViewer = () => {
         {loading ? (
           <Spin style={{ display: 'block', marginTop: 120 }} />
         ) : prd ? (
-          <div className={styles.split}>
-            {/* 左侧：原型（仅功能需求 Tab 渲染） */}
-            {prd.tabs[Number(activeTab)]?.label === '功能需求' && (
-              <div className={styles.left}>
+          <div ref={splitRef} className={styles.split}>
+            {isFeatureTab && isResizing && <div className={styles.resizeOverlay} />}
+            {isFeatureTab && (
+              <div className={styles.left} style={leftPaneWidth ? { flexBasis: leftPaneWidth } : undefined}>
                 <iframe ref={iframeRef} src={buildPrdPreviewUrl(pathname)} className={styles.iframe}
                   onLoad={handleIframeLoad} title="page-preview" />
               </div>
             )}
-            {/* 右侧：PRD */}
-            <div className={styles.right}>
+            {isFeatureTab && (
+              <div className={styles.resizer} onMouseDown={handleResizeStart} role="separator" aria-orientation="vertical" aria-label="调整预览与需求描述宽度">
+                <span className={styles.resizerGrip} />
+              </div>
+            )}
+            <div className={`${styles.right} ${!isFeatureTab ? styles.rightFull : ''}`} style={!isFeatureTab ? { maxWidth: '66%' } : undefined}>
               <SectionRenderer sections={prd.tabs[Number(activeTab)]?.sections || []}
                 editable={canEdit} tabLabel={prd.tabs[Number(activeTab)]?.label || ''} onChange={handleChange}
                 onSectionClick={handleSectionClick} />

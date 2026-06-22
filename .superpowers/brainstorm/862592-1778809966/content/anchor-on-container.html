@@ -1,0 +1,111 @@
+<h2>AnchorBridge — 锚点位于各容器右上角</h2>
+<p class="subtitle">每个容器右上角一个锚点挂件，吸附跟随，点击展开锚点项列表</p>
+
+<div style="display:flex; gap:12px;">
+  <!-- 左侧：原型预览 -->
+  <div style="flex:1; background:#f5f5f5; border:1px solid #e8e8e8; border-radius:8px; padding:16px; min-width:0;">
+    <div style="font-size:11px; color:#999; margin-bottom:12px;">原型预览 (iframe)</div>
+
+    <!-- 列表区域 容器 -->
+    <div style="background:#fff; border:1px solid #d9d9d9; border-radius:6px; padding:16px; margin-bottom:16px; position:relative;">
+
+      <!-- 锚点挂件 - 吸附在容器右上角 -->
+      <div style="position:absolute; top:-1px; right:-1px; background:#fff; border:1px solid #1677ff; border-radius:0 6px 0 8px; padding:6px 12px; display:flex; align-items:center; gap:20px; box-shadow:0 2px 6px rgba(22,119,255,0.12);">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="2" r="1.5" fill="#1677ff"/><circle cx="6" cy="6" r="1.5" fill="#1677ff"/><circle cx="6" cy="10" r="1.5" fill="#1677ff"/></svg>
+          <span style="font-size:11px; color:#8c8c8c;">锚点</span>
+        </div>
+        <!-- 展开的锚点项 -->
+        <div style="display:flex; gap:12px;">
+          <div style="text-align:center;">
+            <div style="font-size:11px; color:#1677ff; font-weight:500;">筛选栏</div>
+            <div style="font-size:10px; color:#8c8c8c;">4</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:11px; color:#1677ff; font-weight:600; background:#e6f4ff; border-radius:2px; padding:0 4px;">预案列表</div>
+            <div style="font-size:10px; color:#1677ff;">6</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:11px; color:#595959;">操作按钮</div>
+            <div style="font-size:10px; color:#8c8c8c;">2</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:12px; font-weight:600; margin-bottom:8px; margin-top:4px;">📦 列表区域</div>
+      <div style="display:flex; gap:8px; margin-bottom:8px;">
+        <div class="mock-input" style="flex:1;"></div>
+        <div class="mock-input" style="flex:1;"></div>
+        <button class="mock-button">查询</button>
+      </div>
+      <div class="placeholder" style="height:60px;">预案列表 ProTable</div>
+      <button class="mock-button">新增预案</button>
+    </div>
+
+    <!-- 浮层表单 容器 -->
+    <div style="background:#fff; border:1px solid #d9d9d9; border-radius:6px; padding:16px; position:relative;">
+
+      <!-- 锚点挂件 - 吸附在容器右上角 -->
+      <div style="position:absolute; top:-1px; right:-1px; background:#fff; border:1px solid #d9d9d9; border-radius:0 6px 0 8px; padding:6px 12px; display:flex; align-items:center; gap:20px;">
+        <div style="display:flex; align-items:center; gap:6px;">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><circle cx="6" cy="2" r="1.5" fill="#bfbfbf"/><circle cx="6" cy="6" r="1.5" fill="#bfbfbf"/><circle cx="6" cy="10" r="1.5" fill="#bfbfbf"/></svg>
+          <span style="font-size:11px; color:#8c8c8c;">锚点</span>
+        </div>
+        <div style="display:flex; gap:12px;">
+          <div style="text-align:center;">
+            <div style="font-size:11px; color:#595959;">基本信息</div>
+            <div style="font-size:10px; color:#8c8c8c;">8</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:11px; color:#595959;">预案结构</div>
+            <div style="font-size:10px; color:#8c8c8c;">3</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:12px; font-weight:600; margin-bottom:8px; margin-top:4px;">📦 浮层表单</div>
+      <div class="placeholder" style="height:80px;">PlanEditModal 表单</div>
+    </div>
+  </div>
+
+  <!-- 右侧：PRD -->
+  <div style="flex:0.8; background:#fafafa; border:1px solid #e8e8e8; border-radius:8px; padding:16px; min-width:0;">
+    <div style="font-size:11px; color:#999; margin-bottom:12px;">PRD 内容</div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:12px; margin-bottom:8px;">
+      <div style="font-size:13px; font-weight:600; margin-bottom:6px;">筛选栏</div>
+      <table style="width:100%; font-size:11px;"><tr style="background:#fafafa;"><td style="padding:2px 6px;">预案名称</td><td>Input</td></tr><tr><td style="padding:2px 6px;">预案类型</td><td>Select</td></tr><tr style="background:#fafafa;"><td style="padding:2px 6px;">预案级别</td><td>Select</td></tr><tr><td style="padding:2px 6px;">评估状态</td><td>Select</td></tr></table>
+    </div>
+
+    <div style="background:#fff; border:1px solid #1677ff; border-radius:4px; padding:12px; margin-bottom:8px; box-shadow:0 0 0 1px rgba(22,119,255,0.2);">
+      <div style="font-size:13px; font-weight:600; margin-bottom:6px; color:#1677ff;">预案列表 ← active</div>
+      <table style="width:100%; font-size:11px;"><tr style="background:#fafafa;"><td style="padding:2px 6px;">预案名称</td><td>220px</td></tr><tr><td style="padding:2px 6px;">预案类别</td><td>140px</td></tr><tr style="background:#fafafa;"><td style="padding:2px 6px;">预案等级</td><td>140px</td></tr></table>
+    </div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:12px; margin-bottom:8px;">
+      <div style="font-size:13px; font-weight:600; margin-bottom:6px;">操作按钮</div>
+      <div style="font-size:11px; color:#666;">权限控制 · 按钮规则</div>
+    </div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:12px; margin-bottom:8px;">
+      <div style="font-size:13px; font-weight:600; margin-bottom:6px;">基本信息</div>
+      <div style="font-size:11px; color:#666;">8 字段表单</div>
+    </div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:12px;">
+      <div style="font-size:13px; font-weight:600; margin-bottom:6px;">预案结构</div>
+      <div style="font-size:11px; color:#666;">应急机构 · 流程 · 措施</div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:12px; padding:12px; background:#fffbe6; border:1px solid #ffe58f; border-radius:6px;">
+  <h4>定位规则</h4>
+  <p style="font-size:13px; margin:0;">
+  <b>位置</b>：每个容器（列表区域 / 浮层表单）的<b>右上角</b>，吸附在容器边框上<br>
+  <b>内容</b>：显示该容器下所有锚点项 + 各自 PRD 内容计数<br>
+  <b>高亮</b>：当前活跃锚点（对应右侧正在查看的 PRD section）蓝色高亮<br>
+  <b>点击</b>：点击锚点项 → 右侧 PRD 滚动到对应 section<br>
+  <b>折叠</b>：未激活时收缩为小图标；悬停/激活时展开显示完整锚点列表
+  </p>
+</div>

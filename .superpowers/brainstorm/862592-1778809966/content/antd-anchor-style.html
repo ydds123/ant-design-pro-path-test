@@ -1,0 +1,61 @@
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; padding: 20px; }
+</style>
+
+<h2 style="font-size:16px; margin-bottom:4px;">AnchorBridge — 锚点位于各容器右上角</h2>
+<p class="subtitle">antd Anchor 静态样式（affix=false），只保留蓝色指示点和文字链接</p>
+
+<!-- 容器 1: 列表区域 -->
+<div style="margin-bottom:32px; position:relative;">
+  <div style="font-size:13px; font-weight:600; margin-bottom:8px; color:rgba(0,0,0,0.85);">列表区域</div>
+  <div style="background:#fff; border:1px solid #e8e8e8; border-radius:8px; padding:20px 200px 20px 20px; min-height:200px; position:relative;">
+
+    <!-- antd Anchor 静态样式 - 吸附于容器右上角 -->
+    <div style="position:absolute; top:16px; right:16px; width:160px;">
+      <div style="border-left:1px solid #e8e8e8; padding-left:12px; position:relative;">
+        <!-- 蓝色指示点 - 当前激活项 -->
+        <div style="position:absolute; left:-5px; top:0; width:9px; height:9px; background:#1677ff; border-radius:50%; transition:top 0.3s;"></div>
+
+        <a style="display:block; font-size:13px; color:#1677ff; line-height:1.6; text-decoration:none; font-weight:500;">筛选栏</a>
+        <a style="display:block; font-size:13px; color:rgba(0,0,0,0.65); line-height:1.6; text-decoration:none;">预案列表</a>
+        <a style="display:block; font-size:13px; color:rgba(0,0,0,0.65); line-height:1.6; text-decoration:none;">操作按钮</a>
+      </div>
+    </div>
+
+    <!-- 原型内容 -->
+    <div style="display:flex; gap:8px; margin-bottom:12px;">
+      <input style="flex:1; border:1px solid #d9d9d9; border-radius:6px; padding:6px 11px; font-size:13px;" placeholder="预案名称">
+      <input style="flex:1; border:1px solid #d9d9d9; border-radius:6px; padding:6px 11px; font-size:13px;" placeholder="预案类型">
+      <button style="border:1px solid #1677ff; background:#1677ff; color:#fff; border-radius:6px; padding:6px 15px; font-size:13px; cursor:pointer;">查询</button>
+    </div>
+    <div style="background:#fafafa; border:1px solid #f0f0f0; border-radius:6px; height:100px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#bbb;">ProTable 预案列表</div>
+  </div>
+</div>
+
+<!-- 容器 2: 浮层表单 -->
+<div style="margin-bottom:32px; position:relative;">
+  <div style="font-size:13px; font-weight:600; margin-bottom:8px; color:rgba(0,0,0,0.85);">浮层表单</div>
+  <div style="background:#fff; border:1px solid #e8e8e8; border-radius:8px; padding:20px 200px 20px 20px; min-height:150px; position:relative;">
+
+    <!-- antd Anchor 静态样式 -->
+    <div style="position:absolute; top:16px; right:16px; width:160px;">
+      <div style="border-left:1px solid #e8e8e8; padding-left:12px; position:relative;">
+        <div style="position:absolute; left:-5px; top:0; width:9px; height:9px; background:#1677ff; border-radius:50%; transition:top 0.3s;"></div>
+        <a style="display:block; font-size:13px; color:#1677ff; line-height:1.6; text-decoration:none; font-weight:500;">基本信息</a>
+        <a style="display:block; font-size:13px; color:rgba(0,0,0,0.65); line-height:1.6; text-decoration:none;">预案结构</a>
+      </div>
+    </div>
+
+    <!-- 原型内容 -->
+    <div style="background:#fafafa; border:1px solid #f0f0f0; border-radius:6px; height:80px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#bbb;">PlanEditModal 表单区域</div>
+  </div>
+</div>
+
+<div style="padding:12px; background:#fffbe6; border:1px solid #ffe58f; border-radius:6px; font-size:13px;">
+  <b>样式要点</b>：<br>
+  · 左侧灰色竖线 + 蓝色圆点指示器（9px）<br>
+  · 激活项蓝色文字(#1677ff) + 700字重，非激活项 rgba(0,0,0,0.65)<br>
+  · 无边框、无背景、无卡片包裹<br>
+  · 间距：linkPaddingBlock=4, linkPaddingInlineStart=16(≈12px visual)
+</div>

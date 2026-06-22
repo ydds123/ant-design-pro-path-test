@@ -41,9 +41,55 @@
 /* ── HTML 内容样式 ── */
 .content { font-size: 14px; line-height: 1.8; color: #1a1a2e; }
 .content h2 { font-size: 18px; color: #1677FF; margin: 24px 0 14px; padding-bottom: 10px; border-bottom: 2px solid #1677FF; }
-.content h2:first-child { margin-top: 0; }
-.content h3 { font-size: 15px; color: #333; margin: 20px 0 10px; }
+.content h2,
+.content h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.content :global(.prd-anchor-link-icon) {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.content h2:hover :global(.prd-anchor-link-icon),
+.content h3:hover :global(.prd-anchor-link-icon) {
+  opacity: 1;
+}
+.content h4 { font-size: 14px; color: #555; margin: 16px 0 8px; }
+.content code { background: #f5f5f5; border: 1px solid #e8e8e8; border-radius: 3px; padding: 2px 6px; font-family: 'Consolas','Monaco','Courier New',monospace; font-size: 13px; color: #d4380d; }
+.content pre { background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px; padding: 12px 16px; overflow-x: auto; line-height: 1.5; }
+.content pre code { background: transparent; border: none; padding: 0; color: #1a1a2e; font-size: 13px; }
+.content p { margin-bottom: 12px; }
+.content blockquote { margin: 12px 0; padding: 8px 16px; border-left: 3px solid #1677ff; background: #f0f5ff; color: #555; font-size: 13px; }
+.content blockquote p { margin-bottom: 4px; }
+.content ul, .content ol { margin: 8px 0 12px; padding-left: 24px; }
+.content li { line-height: 1.8; margin-bottom: 4px; }
+.content a { color: #1677ff; text-decoration: none; }
+.content a:hover { text-decoration: underline; }
+.content hr { border: none; border-top: 1px solid #e8e8e8; margin: 24px 0; }
+.content strong { font-weight: 600; color: #1a1a2e; }
 .content .callout { padding: 10px 14px; border-radius: 6px; font-size: 13px; line-height: 1.7; margin: 12px 0; }
 .content .callout.warn { background: #fffbe6; border: 1px solid #ffe58f; color: #ad6800; }
 .content .callout strong { font-weight: 600; }
 .tableSection { scroll-margin-top: 16px; }
+
+/* ── 分栏拖拽 ── */
+.resizer {
+  width: 6px; cursor: col-resize; background: #f0f0f0; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.resizer:hover { background: #d9d9d9; }
+.resizerGrip {
+  width: 2px; height: 32px; border-radius: 1px; background: #bfbfbf;
+}
+.resizeOverlay {
+  position: absolute; inset: 0; z-index: 10; cursor: col-resize;
+}
+
+/* ── 非功能需求 Tab 右侧全宽 ── */
+.rightFull { max-width: 66%; margin: 0 auto; }

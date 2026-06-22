@@ -1,0 +1,118 @@
+<h2>AnchorBridge — 锚点吸附在分割线上</h2>
+<p class="subtitle">antd Anchor 组件骑在两栏中间，affix 吸附，随 PRD 滚动联动高亮</p>
+
+<div style="display:flex; gap:0; border:1px solid #e8e8e8; border-radius:8px; overflow:hidden; min-height:500px; position:relative;">
+  <!-- 左侧：原型预览 -->
+  <div style="flex:1; background:#f5f5f5; padding:16px; min-width:0;">
+    <div style="font-size:11px; color:#999; margin-bottom:8px;">原型预览 (iframe)</div>
+    <div style="background:#fff; border-radius:4px; padding:12px; margin-bottom:8px; border:1px solid #e8e8e8;">
+      <div style="font-size:10px; color:#1677ff; margin-bottom:4px;">📦 列表区域</div>
+      <div style="display:flex; gap:6px; margin-bottom:6px;">
+        <div class="mock-input" style="flex:1;"></div>
+        <div class="mock-input" style="flex:1;"></div>
+        <button class="mock-button">查询</button>
+      </div>
+      <div class="placeholder" style="height:60px;">预案列表 ProTable</div>
+      <button class="mock-button">新增预案</button>
+    </div>
+    <div style="background:#fff; border-radius:4px; padding:12px; border:1px solid #e8e8e8;">
+      <div style="font-size:10px; color:#fa8c16; margin-bottom:4px;">📦 浮层表单</div>
+      <div class="placeholder" style="height:80px;">PlanEditModal 表单</div>
+    </div>
+  </div>
+
+  <!-- 分割线区域：锚点组件吸附于此 -->
+  <div style="width:180px; background:#fff; border-left:1px solid #e8e8e8; border-right:1px solid #e8e8e8; position:relative; flex-shrink:0;">
+    <div style="padding:12px 0; position:sticky; top:0;">
+      <div style="font-size:10px; color:#999; padding:0 16px 8px; letter-spacing:1px;">ANCHOR</div>
+
+      <!-- 列表区域 group -->
+      <div style="font-size:10px; color:#bfbfbf; padding:8px 16px 4px; font-weight:600;">列表区域</div>
+
+      <div style="display:flex; align-items:center; padding:6px 16px; position:relative;">
+        <div style="width:2px; height:16px; background:#e8e8e8; position:absolute; left:0; border-radius:0 1px 1px 0;"></div>
+        <a style="font-size:12px; color:#595959; text-decoration:none;">筛选栏</a>
+        <span style="margin-left:auto; font-size:10px; color:#bfbfbf;">4</span>
+      </div>
+
+      <div style="display:flex; align-items:center; padding:6px 16px; position:relative; background:#f0f5ff;">
+        <div style="width:2px; height:16px; background:#1677ff; position:absolute; left:0; border-radius:0 1px 1px 0;"></div>
+        <a style="font-size:12px; color:#1677ff; font-weight:500; text-decoration:none;">预案列表</a>
+        <span style="margin-left:auto; font-size:10px; color:#1677ff; background:#e6f4ff; padding:0 5px; border-radius:8px;">6</span>
+      </div>
+
+      <div style="display:flex; align-items:center; padding:6px 16px; position:relative;">
+        <div style="width:2px; height:16px; background:#e8e8e8; position:absolute; left:0; border-radius:0 1px 1px 0;"></div>
+        <a style="font-size:12px; color:#595959; text-decoration:none;">操作按钮</a>
+        <span style="margin-left:auto; font-size:10px; color:#bfbfbf;">2</span>
+      </div>
+
+      <!-- 浮层表单 group -->
+      <div style="font-size:10px; color:#bfbfbf; padding:12px 16px 4px; font-weight:600; border-top:1px solid #f5f5f5; margin-top:4px;">浮层表单</div>
+
+      <div style="display:flex; align-items:center; padding:6px 16px; position:relative;">
+        <div style="width:2px; height:16px; background:#e8e8e8; position:absolute; left:0; border-radius:0 1px 1px 0;"></div>
+        <a style="font-size:12px; color:#595959; text-decoration:none;">基本信息</a>
+        <span style="margin-left:auto; font-size:10px; color:#bfbfbf;">8</span>
+      </div>
+
+      <div style="display:flex; align-items:center; padding:6px 16px; position:relative;">
+        <div style="width:2px; height:16px; background:#e8e8e8; position:absolute; left:0; border-radius:0 1px 1px 0;"></div>
+        <a style="font-size:12px; color:#595959; text-decoration:none;">预案结构</a>
+        <span style="margin-left:auto; font-size:10px; color:#bfbfbf;">3</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右侧：PRD 内容 -->
+  <div style="flex:1.5; background:#fafafa; padding:16px; overflow-y:auto; min-width:0;">
+    <div style="font-size:11px; color:#999; margin-bottom:8px;">PRD 内容 (可滚动)</div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:14px; margin-bottom:8px;">
+      <div style="font-size:14px; font-weight:600; margin-bottom:8px;">筛选栏</div>
+      <table style="width:100%; border-collapse:collapse; font-size:11px;">
+        <tr style="background:#fafafa;"><td style="padding:3px 8px;">预案名称</td><td>Input</td></tr>
+        <tr><td style="padding:3px 8px;">预案类型</td><td>Select</td></tr>
+        <tr style="background:#fafafa;"><td style="padding:3px 8px;">预案级别</td><td>Select</td></tr>
+        <tr><td style="padding:3px 8px;">评估状态</td><td>Select</td></tr>
+      </table>
+    </div>
+
+    <div style="background:#fff; border:1px solid #1677ff; border-radius:4px; padding:14px; margin-bottom:8px; box-shadow:0 0 0 2px rgba(22,119,255,0.15);">
+      <div style="font-size:14px; font-weight:600; margin-bottom:8px; color:#1677ff;">预案列表 ← 当前</div>
+      <table style="width:100%; border-collapse:collapse; font-size:11px;">
+        <tr style="background:#fafafa;"><td style="padding:3px 8px;">预案名称</td><td>220px</td></tr>
+        <tr><td style="padding:3px 8px;">预案类别</td><td>140px</td></tr>
+        <tr style="background:#fafafa;"><td style="padding:3px 8px;">预案等级</td><td>140px</td></tr>
+        <tr><td style="padding:3px 8px;">评估状态</td><td>100px</td></tr>
+        <tr style="background:#fafafa;"><td style="padding:3px 8px;">修订状态</td><td>100px</td></tr>
+        <tr><td style="padding:3px 8px;">操作</td><td>fixed</td></tr>
+      </table>
+    </div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:14px; margin-bottom:8px;">
+      <div style="font-size:14px; font-weight:600; margin-bottom:8px;">操作按钮</div>
+      <div style="font-size:12px; color:#666;">新增预案按钮 · 权限控制</div>
+    </div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:14px; margin-bottom:8px;">
+      <div style="font-size:14px; font-weight:600; margin-bottom:8px;">基本信息</div>
+      <div style="font-size:12px; color:#666;">表单字段: 预案名称 · 预案类型 · 预案等级 · 适用区域 · 发布单位 · 版本号 · 修订状态 · 评估状态</div>
+    </div>
+
+    <div style="background:#fff; border:1px solid #e8e8e8; border-radius:4px; padding:14px;">
+      <div style="font-size:14px; font-weight:600; margin-bottom:8px;">预案结构</div>
+      <div style="font-size:12px; color:#666;">应急机构 · 应急流程 · 应急措施</div>
+    </div>
+  </div>
+</div>
+
+<div style="margin-top:12px; padding:12px; background:#fffbe6; border:1px solid #ffe58f; border-radius:6px;">
+  <h4>交互规则</h4>
+  <p style="font-size:13px; margin:0;">
+  <b>位置</b>：Anchor 组件固定在左右两栏的分割线上，affix 吸附，不随 PRD 滚动消失<br>
+  <b>高亮</b>：滚动右侧 PRD → onChange 更新当前 section → 对应锚点项蓝色高亮 + 左侧指示条<br>
+  <b>点击</b>：点击锚点项 → 右侧 PRD 平滑滚动到对应 section<br>
+  <b>分组</b>：锚点按容器（列表区域 / 浮层表单）分组，组间有分隔
+  </p>
+</div>

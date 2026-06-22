@@ -1,0 +1,28 @@
+.table {
+  margin: 12px 0 20px;
+  font-size: 13px;
+}
+
+.table :global(td) {
+  white-space: pre-wrap;
+}
+
+.table :global(.ant-table-thead > tr > th) {
+  background: #fafafa;
+  font-weight: 600;
+  color: #555;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.cell {
+  padding-inline-end: 24px;
+  min-height: 22px;
+  cursor: default;
+  white-space: pre-wrap;
+}
+
+.cell:hover {
+  outline: 1px dashed #1677FF;
+  outline-offset: -1px;
+}

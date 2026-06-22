@@ -7,8 +7,8 @@ import {
   FooterToolbar,
   PageContainer,
   ProDescriptions,
-  ProTable,
 } from '@ant-design/pro-components';
+import { CommonTable } from '@/components';
 import { useMutation } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
 import { Button, Drawer, type FormInstance, Input, message } from 'antd';
@@ -240,16 +240,15 @@ const TableList: React.FC = () => {
   return (
     <PageContainer>
       {contextHolder}
-      <ProTable<API.RuleListItem, API.PageParams>
+      <CommonTable<API.RuleListItem>
         headerTitle={intl.formatMessage({
           id: 'pages.searchTable.title',
           defaultMessage: 'Enquiry form',
         })}
-        actionRef={actionRef}
-        rowKey="key"
-        search={{
-          labelWidth: 120,
+        onActionRef={(ref) => {
+          actionRef.current = ref.current ?? null;
         }}
+        rowKey="key"
         toolBarRender={() => [
           <CreateForm key="create" reload={actionRef.current?.reload} />,
         ]}

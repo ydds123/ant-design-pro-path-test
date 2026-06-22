@@ -1,3 +1,4 @@
+import { StepsModalShell } from '@/components';
 import {
   ProFormDateTimePicker,
   ProFormRadio,
@@ -8,7 +9,7 @@ import {
 } from '@ant-design/pro-components';
 import { useMutation } from '@tanstack/react-query';
 import { FormattedMessage, useIntl } from '@umijs/max';
-import { Modal, message } from 'antd';
+import { message } from 'antd';
 import React, { cloneElement, useCallback, useState } from 'react';
 import { updateRule } from '@/services/ant-design-pro/api';
 
@@ -76,24 +77,18 @@ const UpdateForm: React.FC<UpdateFormProps> = (props) => {
         }}
         stepsFormRender={(dom, submitter) => {
           return (
-            <Modal
+            <StepsModalShell
               width={640}
-              styles={{
-                body: {
-                  padding: '32px 40px 48px',
-                },
-              }}
-              destroyOnHidden
               title={intl.formatMessage({
                 id: 'pages.searchTable.updateForm.ruleConfig',
                 defaultMessage: '规则配置',
               })}
               open={open}
               footer={submitter}
-              onCancel={onCancel}
+              onClose={onCancel}
             >
               {dom}
-            </Modal>
+            </StepsModalShell>
           );
         }}
         onFinish={onFinish}
