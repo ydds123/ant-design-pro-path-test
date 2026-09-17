@@ -814,43 +814,50 @@ export function alarmFilterMeta(
 }
 
 /**
- * 报警明细导出：`记录数` 写进条件说明，字段用完整的 alarmColumns（16 列 + 派生列），
- * 一条报警一行——拿出去能直接核数、透视，不会因为分页少一半。
+ * 导出专用的列：**只在 Excel 里出现，页面表格不显示**。
+ * 处理时长原来只有「0小时0分钟52秒」这种给人读的文本，没法求和/平均；
+ * 这里补一列分钟数（Excel 里是数值单元格），做透视、算均值时直接可用。
  */
-export function buildAlarmExportCsv(
+const exportDurationColumn: DetailColumn<AlarmRecord> = {
+  key: 'handleMinutes',
+  title: '处理时长（分钟）',
+  value: (r) => {
+    const seconds = handleDurationSeconds(r);
+    return seconds === null
+      ? '—'
+      : String(Math.round((seconds / 60) * 10) / 10);
+  },
+  width: 110,
+};
+
+/** 报警明细导出的列：源表 16 列 + 派生的「报警状态」+ 导出专用的时长分钟数（紧跟处理时长） */
+export function alarmExportColumns(
+  config: DashboardConfig,
+): DetailColumn<AlarmRecord>[] {
+  const columns = alarmColumns(config);
+  const afterHandle = columns.findIndex((c) => c.key === 'handle') + 1;
+  return [
+    ...columns.slice(0, afterHandle),
+    exportDurationColumn,
+    ...columns.slice(afterHandle),
+  ];
+}
+
+/**
+ * 报警明细导出：一条报警一行，列用 `alarmExportColumns`（字段一个不少）；
+ * 条件说明单独返回——写进 Excel 时它进「说明」工作表，数据表第一行就是表头。
+ */
+export function buildAlarmExport(
   records: AlarmRecord[],
   config: DashboardConfig,
   filter: DetailFilter,
   from: string,
-): { csv: string; count: number } {
+): { rows: AlarmRecord[]; meta: string[] } {
   const rows = queryAlarms(records, filter);
   const meta = [
     from,
     ...alarmFilterMeta(config, filter),
     `记录数：${rows.length}`,
   ];
-  return {
-    csv: buildDetailCsv(rows, alarmColumns(config), meta),
-    count: rows.length,
-  };
-}
-
-/** 明细 CSV：表头 + 每行按列定义取值，导出内容与表格逐格一致 */
-export function buildDetailCsv<T>(
-  rows: T[],
-  columns: DetailColumn<T>[],
-  meta: string[],
-): string {
-  const lines: string[][] = [
-    ['人员定位数据看板 · 明细导出'],
-    ...meta.map((line) => [line]),
-    [],
-    columns.map((c) => c.title),
-    ...rows.map((row) => columns.map((c) => c.value(row))),
-  ];
-  return lines
-    .map((cells) =>
-      cells.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
-    )
-    .join('\r\n');
+  return { rows, meta };
 }

@@ -31,14 +31,12 @@ import {
   useState,
 } from 'react';
 import { GATHER_LEVELS, LOW_BATTERY_THRESHOLD } from './aggregate';
-import { downloadCsv } from './csv';
 import {
-  alarmColumns,
   alarmDetailFields,
+  alarmExportColumns,
   alarmFilterMeta,
   alarmMainColumns,
   type BatteryBucket,
-  buildDetailCsv,
   type DetailColumn,
   type DetailFilter,
   type DrilldownRequest,
@@ -63,6 +61,7 @@ import type {
   DashboardConfig,
   PersonPositionRecord,
 } from './types';
+import { downloadDetailXlsx } from './xlsx';
 
 /** 图表只需声明「我是哪张图」，条件翻译表在 detail.ts（纯逻辑，可单测） */
 export type { DrilldownScope };
@@ -255,6 +254,8 @@ export const DrilldownProvider: FC<{
   const [filter, setFilter] = useState<DetailFilter | null>(null);
   /** 标题栏拖拽出来的位移；每次重新打开弹窗都归零，免得位置一路漂下去 */
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  /** 导出中：exceljs 点导出时才动态加载，按钮要给个转圈 */
+  const [exporting, setExporting] = useState(false);
 
   const buildFilter = (req: DrilldownRequest) =>
     initialDetailFilter(req, base, snapshotDay);
@@ -272,7 +273,8 @@ export const DrilldownProvider: FC<{
     setFilter(null);
   };
 
-  const alarmCols = useMemo(() => alarmColumns(config), [config]);
+  /** 导出用的报警列（比表格多一列「处理时长（分钟）」），表格用 alarmMainCols */
+  const alarmExportCols = useMemo(() => alarmExportColumns(config), [config]);
   /** 主表只放 6 列（不用横向滚），其余 10 个字段进展开行 */
   const alarmMainCols = useMemo(() => alarmMainColumns(config), [config]);
   const alarmExtraFields = useMemo(() => alarmDetailFields(config), [config]);
@@ -403,7 +405,7 @@ export const DrilldownProvider: FC<{
       ? '全部'
       : codes.map((c) => list.find((i) => i.code === c)?.name ?? c).join('、');
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!filter || !request) return;
     const meta = [
       `来源：${request.from}`,
@@ -441,13 +443,26 @@ export const DrilldownProvider: FC<{
     ];
     const rows = isAlarm ? alarmRows : positionRows;
     const cols: DetailColumn<never>[] = (isAlarm
-      ? alarmCols
+      ? // 与看板右上角的导出同款列（含导出专用的「处理时长（分钟）」）
+        alarmExportCols
       : positionCols) as unknown as DetailColumn<never>[];
-    downloadCsv(
-      `人员定位数据看板_明细_${isAlarm ? '报警' : '人员快照'}_${filter.range[0]}_${filter.range[1]}.csv`,
-      buildDetailCsv(rows as never[], cols, meta),
-    );
-    message.success(`已导出 ${rows.length} 条明细`);
+    // 与看板右上角的导出同款：xlsx、数据一张表、条件说明一张表（见 ./xlsx.ts）
+    setExporting(true);
+    try {
+      await downloadDetailXlsx({
+        filename: `人员定位数据看板_明细_${isAlarm ? '报警' : '人员快照'}_${filter.range[0]}_${filter.range[1]}.xlsx`,
+        sheetName: isAlarm ? '报警明细' : '人员快照',
+        columns: cols,
+        rows: rows as never[],
+        meta,
+      });
+      message.success(`已导出 ${rows.length} 条明细`);
+    } catch (error) {
+      message.error('导出失败，请重试');
+      throw error;
+    } finally {
+      setExporting(false);
+    }
   };
 
   /**
@@ -858,7 +873,7 @@ export const DrilldownProvider: FC<{
                   不是「清空条件」——被点对象也是条件的一部分 */}
               <Button onClick={reset}>重置筛选条件</Button>
               {/* 主操作是导出（重置只是回退），给导出主按钮样式，别让两个按钮等权 */}
-              <Button type="primary" onClick={handleExport}>
+              <Button type="primary" loading={exporting} onClick={handleExport}>
                 导出明细
               </Button>
             </Space>

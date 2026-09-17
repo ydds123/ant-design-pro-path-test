@@ -41,11 +41,14 @@ import {
   filterPositions,
   resolveSnapshotPair,
 } from './aggregate';
-import { downloadCsv } from './csv';
 import alarmFile from './data/alarm-records.json';
 import configFile from './data/dashboard-config.json';
 import positionFile from './data/person-positions.json';
-import { buildAlarmExportCsv, detailFromDashboardFilter } from './detail';
+import {
+  alarmExportColumns,
+  buildAlarmExport,
+  detailFromDashboardFilter,
+} from './detail';
 import { DrilldownProvider } from './drilldown';
 import {
   type AlarmFacetDim,
@@ -74,6 +77,7 @@ import type {
   DashboardFilter,
   PersonPositionRecord,
 } from './types';
+import { downloadDetailXlsx } from './xlsx';
 
 const config = configFile as unknown as DashboardConfig;
 const alarms = alarmFile.records as unknown as AlarmRecord[];
@@ -182,6 +186,9 @@ export default function PersonnelPositioningDashboard() {
 
   const [draft, setDraft] = useState<DraftFilter>(INITIAL_DRAFT);
   const [applied, setApplied] = useState<DraftFilter>(INITIAL_DRAFT);
+  /** 导出中：exceljs 是点导出时才动态加载的（体积不小），首次点会等一会儿，
+   *  按钮必须有个转圈，否则像是没反应 */
+  const [exporting, setExporting] = useState(false);
 
   const range = toDateRange(applied);
   const filter = useMemo(() => toFilter(applied), [applied]);
@@ -294,20 +301,36 @@ export default function PersonnelPositioningDashboard() {
     },
   ];
 
-  const handleExport = () => {
+  const handleExport = async () => {
     /**
-     * 导出的是**报警明细**（按看板当前筛选条件），不是聚合汇总：
-     * 一条报警一行、字段一个不少（列定义与明细弹窗共用），拿出去能直接核数、透视。
+     * 导出的是**报警明细**（按看板当前筛选条件），不是聚合汇总：一条报警一行、字段一个不少。
+     * 写 xlsx：数据一个工作表、条件说明一个工作表，列宽/冻结/筛选/日期都带过去，
+     * 打开就能筛选排序，不用先「自动调整列宽 + 分列」。
      */
     const base = detailFromDashboardFilter(toFilter(applied), 'alarms');
-    const { csv, count } = buildAlarmExportCsv(
+    const { rows, meta } = buildAlarmExport(
       alarms,
       config,
       base,
       '来源：人员定位数据看板 · 当前筛选条件',
     );
-    downloadCsv(`人员定位数据看板_报警明细_${range[0]}_${range[1]}.csv`, csv);
-    message.success(`已导出 ${count} 条报警明细`);
+    setExporting(true);
+    try {
+      await downloadDetailXlsx({
+        filename: `人员定位数据看板_报警明细_${range[0]}_${range[1]}.xlsx`,
+        sheetName: '报警明细',
+        columns: alarmExportColumns(config),
+        rows,
+        meta,
+      });
+      message.success(`已导出 ${rows.length} 条报警明细`);
+    } catch (error) {
+      // 导出失败要说出来：按钮转完圈什么都不发生，比报错更难查
+      message.error('导出失败，请重试');
+      throw error;
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -324,7 +347,11 @@ export default function PersonnelPositioningDashboard() {
           title: '人员定位数据看板',
           subTitle: '人员定位分析 / 报警分析 / 聚集风险监测',
           extra: (
-            <Button icon={<DownloadOutlined />} onClick={handleExport}>
+            <Button
+              icon={<DownloadOutlined />}
+              loading={exporting}
+              onClick={handleExport}
+            >
               导出数据
             </Button>
           ),

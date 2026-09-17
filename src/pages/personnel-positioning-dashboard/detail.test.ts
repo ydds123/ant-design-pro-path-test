@@ -5,6 +5,7 @@
  * 所以每个入口都把「图上那个数」和「点击后查出来的条数」摆在一起比。
  */
 
+import ExcelJS from 'exceljs';
 import {
   buildDashboardData,
   closedLoopStateOf,
@@ -19,9 +20,9 @@ import configFile from './data/dashboard-config.json';
 import positionFile from './data/person-positions.json';
 import {
   alarmColumns,
+  alarmExportColumns,
   alarmMainColumns,
-  buildAlarmExportCsv,
-  buildDetailCsv,
+  buildAlarmExport,
   detailFromDashboardFilter,
   initialDetailFilter,
   positionColumns,
@@ -36,6 +37,7 @@ import type {
   DashboardFilter,
   PersonPositionRecord,
 } from './types';
+import { buildDetailWorkbook } from './xlsx';
 
 const config = configFile as unknown as DashboardConfig;
 const allAlarms = alarmFile.records as unknown as AlarmRecord[];
@@ -503,42 +505,42 @@ test('明细筛选：人员聚集等级只筛聚集报警，下拉条数 == 选�
   ).toBe(state.alarms.filter((r) => r.alarm_type === '人员聚集').length);
 });
 
-test('导出的 CSV 行数与弹窗条数一致，列定义与表格共用', () => {
-  const state = dashboardState();
-  const firstType = state.data.alarmByType[0].name;
-  const filter = state.opened('alarmType', { name: firstType });
-  const rows = queryAlarms(allAlarms, filter);
-  const meta = [`来源：报警类型分析 · ${firstType}`, `记录数：${rows.length}`];
-  const csv = buildDetailCsv(rows, alarmColumns(config), meta);
-  const lines = csv.split('\r\n');
-  // 标题 1 + meta n + 空行 1 + 表头 1 + 数据 n
-  expect(lines.length).toBe(rows.length + meta.length + 3);
-  // 前 16 列与顺序对齐 Excel 的「报警记录」表；派生列只多一个「报警状态」放最后
-  expect(csv).toContain(
-    '"报警时间","报警类型","报警对象","报警内容","报警优先级","责任部门","确认状态","确认人","确认时间","处理状态","处理人","处理时间","处理说明","处理时长","消警状态","自动消警时间"',
-  );
-  expect(csv).toContain('"自动消警时间","报警状态"');
+test('明细列定义：前 16 列照源表、每列定宽；人员快照表同款', () => {
+  // 前 16 列与顺序对齐源表的「报警记录」表（导出与表格共用这份定义）
+  expect(
+    alarmColumns(config)
+      .slice(0, 16)
+      .map((c) => c.title),
+  ).toEqual([
+    '报警时间',
+    '报警类型',
+    '报警对象',
+    '报警内容',
+    '报警优先级',
+    '责任部门',
+    '确认状态',
+    '确认人',
+    '确认时间',
+    '处理状态',
+    '处理人',
+    '处理时间',
+    '处理说明',
+    '处理时长',
+    '消警状态',
+    '自动消警时间',
+  ]);
   // 每列都必须定宽：单元格是「限宽 + 换行、不省略」，靠列宽挡住长文本，
   // 否则一条报警内容就能把表格撑到几千像素
   for (const column of alarmColumns(config)) {
     expect(column.width).toBeGreaterThan(0);
   }
-  const contentColumn = alarmColumns(config).find((c) => c.key === 'content');
-  expect(contentColumn?.width).toBeGreaterThan(0);
   // 明细里不再有「人员 / 人员类型」两列（新报警表没有这两个字段）
-  expect(csv).not.toContain('"人员类型"');
-  const positionCsv = buildDetailCsv(
-    queryPositions(
-      allPositions,
-      state.opened('areaPopulation', { name: '液氯罐区' }),
-    ),
-    positionColumns(config),
-    ['来源：区域人数统计 · 液氯罐区'],
-  );
-  expect(positionCsv).toContain(
-    // 「在线状态」列已移除：这份明细恒为在线人员，那一列是常量（meta 里也写明了）
-    '"工号","人员","身份","所属部门/单位","岗位","定位卡号","定位卡电量","当前区域","数据更新时间"',
-  );
+  expect(alarmColumns(config).map((c) => c.title)).not.toContain('人员类型');
+  // 人员快照的「在线状态」列已移除：这份明细恒为在线人员，那一列是常量（说明表里写明了）
+  expect(positionColumns(config).map((c) => c.title)).not.toContain('在线状态');
+  for (const column of positionColumns(config)) {
+    expect(column.width).toBeGreaterThan(0);
+  }
 });
 
 test('报警类型分析下钻：「未消警」= 报警状态里除已消警的 4 片，勾进筛选看得见', () => {
@@ -557,48 +559,81 @@ test('报警类型分析下钻：「未消警」= 报警状态里除已消警的
   expect(alarmCount({ ...opened, closedLoop: [] })).toBeGreaterThan(bar.value);
 });
 
-test('看板右上角导出：导的是报警明细，按当前筛选、字段一个不少', () => {
+test('Excel 导出：数据一张表（表头在第一行）、条件说明一张表，冻结+筛选+真日期都在', async () => {
   const state = dashboardState({ areas: ['液氯罐区'] });
-  const { csv, count } = buildAlarmExportCsv(
+  const { rows, meta } = buildAlarmExport(
     allAlarms,
     config,
     state.base,
     '来源：人员定位数据看板 · 当前筛选条件',
   );
-  const rows = queryAlarms(allAlarms, state.base);
-  expect(count).toBe(rows.length);
-  // 与看板筛选后的条数一致：导出不是聚合汇总，是一条报警一行
-  expect(count).toBe(state.alarms.length);
-  // 标题 1 + 条件 11（来源 / 9 个维度 / 记录数）+ 空行 1 + 表头 1 + 数据 n
-  expect(csv.split('\r\n').length).toBe(rows.length + 11 + 3);
-  // 字段一个不少：源表 16 列 + 派生的「报警状态」
-  const header = [
-    '报警时间',
-    '报警类型',
-    '报警对象',
-    '报警内容',
-    '报警优先级',
-    '责任部门',
-    '确认状态',
-    '确认人',
-    '确认时间',
-    '处理状态',
-    '处理人',
-    '处理时间',
-    '处理说明',
-    '处理时长',
-    '消警状态',
-    '自动消警时间',
-    '报警状态',
-  ]
-    .map((title) => `"${title}"`)
-    .join(',');
-  expect(csv).toContain(header);
+  // 与看板筛选后的条数一致：导的不是聚合汇总，是一条报警一行
+  expect(rows).toHaveLength(state.alarms.length);
   // 条件写全，数字才复现得出来
-  expect(csv).toContain('时间区间：');
-  expect(csv).toContain('区域：液氯罐区');
-  expect(csv).toContain('人员聚集等级：全部');
-  expect(csv).toContain(`记录数：${rows.length}`);
+  expect(meta.join('\n')).toContain('区域：液氯罐区');
+  expect(meta).toContain(`记录数：${rows.length}`);
+
+  const columns = alarmExportColumns(config);
+  // 字段一个不少：源表 16 列 + 报警状态 + 导出专用的「处理时长（分钟）」
+  expect(columns.map((c) => c.title)).toContain('报警状态');
+  expect(columns.map((c) => c.title)).toContain('处理时长（分钟）');
+  expect(columns).toHaveLength(18);
+
+  const workbook = buildDetailWorkbook(ExcelJS, {
+    sheetName: '报警明细',
+    columns,
+    rows,
+    meta,
+  });
+  // 两张表：数据 + 说明（条件说明不再顶在数据前面把表头挤到第 14 行）
+  expect(workbook.worksheets.map((w) => w.name)).toEqual(['报警明细', '说明']);
+
+  const sheet = workbook.getWorksheet('报警明细');
+  if (!sheet) throw new Error('缺少数据表');
+  // 第一行就是表头
+  expect(sheet.getRow(1).getCell(1).value).toBe(columns[0].title);
+  expect(sheet.rowCount).toBe(rows.length + 1);
+  // 冻结首行 + 自动筛选覆盖到数据末行
+  expect(sheet.views?.[0]).toMatchObject({ state: 'frozen', ySplit: 1 });
+  expect(sheet.autoFilter).toMatchObject({
+    from: { row: 1, column: 1 },
+    to: { row: rows.length + 1, column: columns.length },
+  });
+  // 列宽沿用页面表格那套（px → Excel 字符宽）
+  columns.forEach((column, index) => {
+    expect(sheet.getColumn(index + 1).width).toBe(
+      Math.max(8, Math.round((column.width ?? 100) / 7)),
+    );
+  });
+  // 时间戳写进 Excel 是真日期，且墙上时间不变（exceljs 按毫秒时间线换算，必须用 UTC 构造）
+  const firstRow = sheet.getRow(2);
+  const firstTime = firstRow.getCell(1).value;
+  expect(firstTime).toBeInstanceOf(Date);
+  expect((firstTime as Date).toISOString()).toBe(
+    `${rows[0].alarm_time.replace(' ', 'T')}.000Z`,
+  );
+  // 处理时长另给一列可计算的分钟数（数值单元格），不是「0小时0分钟52秒」文本
+  const minutesIndex = columns.findIndex((c) => c.key === 'handleMinutes') + 1;
+  expect(minutesIndex).toBeGreaterThan(1);
+  const minutes = rows.map(
+    (_, index) => sheet.getRow(index + 2).getCell(minutesIndex).value,
+  );
+  expect(
+    minutes.filter((value) => typeof value === 'number').length,
+  ).toBeGreaterThan(0);
+  for (const value of minutes) {
+    expect(typeof value === 'number' || value === '—').toBe(true);
+  }
+
+  // 说明表：两列「项目 / 内容」，条件一条一行
+  const notes = workbook.getWorksheet('说明');
+  if (!notes) throw new Error('缺少说明表');
+  expect(notes.getRow(1).getCell(1).value).toBe('项目');
+  expect(notes.getRow(2).getCell(1).value).toBe('来源');
+  expect(notes.getRow(2).getCell(2).value).toBe(
+    '人员定位数据看板 · 当前筛选条件',
+  );
+  expect(notes.rowCount).toBe(meta.length + 1);
 });
 
 test('处理时长按「确认 → 处理完成」现算，空值显示「—」', () => {
