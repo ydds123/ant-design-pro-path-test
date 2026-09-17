@@ -1,0 +1,712 @@
+/**
+ * 人员定位看板 —— 聚合层（2026-09-16 按真实字段口径重写）
+ *
+ * 唯一的取数入口：面板不许自己过滤明细，所有数字都从这里算出来，
+ * 这样"图上说 128、另一张图说 130"这类不自洽不可能发生。
+ *
+ * 与切换前相比的三处**口径变化**（不是改名）：
+ *   1. 未消警数 = `消警状态 = 未消警`（真实数据里这占九成，量级与旧口径完全不同）
+ *   2. 闭环状态按优先级切 5 片（待确认 ⊂ 待处理，必须互斥切分）
+ *   3. 响应效率的三段时长改从 `确认时间`/`处理时间`/`自动消警时间` 算
+ */
+
+import { PRESET } from './palette';
+import type {
+  AlarmMetrics,
+  AlarmRecord,
+  Coverage,
+  DashboardConfig,
+  DashboardData,
+  DashboardFilter,
+  DeltaInfo,
+  GatherAreaItem,
+  GatherTrendPoint,
+  OnlineStats,
+  PersonPositionRecord,
+  RatioItem,
+  ResponseEfficiencyItem,
+  ResponseStageMetric,
+  StackBreakdown,
+  TrendPoint,
+} from './types';
+
+// ---------------------------------------------------------------------------
+// 日期与小工具
+// ---------------------------------------------------------------------------
+
+export const addDays = (date: string, n: number): string => {
+  const d = new Date(`${date}T00:00:00`);
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+export const diffDays = (from: string, to: string): number =>
+  Math.round(
+    (new Date(`${to}T00:00:00`).getTime() -
+      new Date(`${from}T00:00:00`).getTime()) /
+      86400000,
+  );
+
+export const dateRangeList = (from: string, to: string): string[] => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+};
+
+export const percent = (part: number, whole: number): number =>
+  whole === 0 ? 0 : Math.round((part / whole) * 10000) / 100;
+
+export const deltaPercent = (
+  value: number,
+  previous: number,
+): number | null => {
+  if (previous === 0) return value === 0 ? 0 : null;
+  return Math.round(((value - previous) / previous) * 10000) / 100;
+};
+
+const dateOf = (stamp: string | null): string =>
+  stamp ? stamp.slice(0, 10) : '';
+const secondsBetween = (a: string, b: string): number =>
+  Math.round(
+    (new Date(b.replace(' ', 'T')).getTime() -
+      new Date(a.replace(' ', 'T')).getTime()) /
+      1000,
+  );
+const countBy = <T>(
+  list: T[],
+  key: (item: T) => string,
+): Record<string, number> =>
+  list.reduce<Record<string, number>>((acc, item) => {
+    const k = key(item);
+    acc[k] = (acc[k] ?? 0) + 1;
+    return acc;
+  }, {});
+const buildDelta = (value: number, previous: number): DeltaInfo => ({
+  value,
+  previous,
+  deltaPercent: deltaPercent(value, previous),
+});
+
+// ---------------------------------------------------------------------------
+// 过滤
+// ---------------------------------------------------------------------------
+
+/**
+ * 报警时间是否落在 `[from, to]` 这个**按天**的区间里。
+ *
+ * 只比较日期部分、不看时刻 —— 等价于「左闭右开到次日 00:00」：
+ *   · `2026-09-16 23:59:59`     ∈ 区间
+ *   · `2026-09-16 23:59:59.500` ∈ 区间（带毫秒也照样算当天）
+ *   · `2026-09-17 00:00:00`     ∉ 区间
+ * 不用 `<= "${to} 23:59:59"` 那种字符串比较：时间戳一旦带毫秒或时区后缀，
+ * 它会排在 `23:59:59` 之后被漏掉，于是「图上 N 条、弹窗 N+1 条」。
+ *
+ * **聚合层与明细查询共用这一个函数**——两边各写一份，迟早会分叉。
+ */
+export function inDateRange(
+  alarmTime: string,
+  range: [string, string],
+): boolean {
+  const day = alarmTime.slice(0, 10);
+  const [from, to] = range;
+  return (!from || day >= from) && (!to || day <= to);
+}
+
+/**
+ * 报警口径：日期区间 + 区域 + 报警类型 + 优先级 + 责任部门 + 报警状态
+ * （每个维度空数组 = 全部，维度之间是「与」）。
+ */
+export function filterAlarms(
+  records: AlarmRecord[],
+  filter: DashboardFilter,
+): AlarmRecord[] {
+  return records.filter(
+    (r) =>
+      inDateRange(r.alarm_time, filter.dateRange) &&
+      (filter.areas.length === 0 || filter.areas.includes(r.area)) &&
+      (filter.alarmTypes.length === 0 ||
+        filter.alarmTypes.includes(r.alarm_type)) &&
+      (filter.priorities.length === 0 ||
+        filter.priorities.includes(r.priority)) &&
+      // 责任部门在数据里可能是空的，空值不匹配任何选项
+      (filter.departments.length === 0 ||
+        (r.department !== null && filter.departments.includes(r.department))) &&
+      // 报警状态用派生的闭环 5 片判定，跟饼图、跟明细弹窗是同一份口径
+      (filter.closedLoopStates.length === 0 ||
+        filter.closedLoopStates.includes(closedLoopStateOf(r))),
+  );
+}
+
+/** 人数快照：指定快照日 + 在线（离线的人不计入任何在线口径） */
+export function filterPositions(
+  records: PersonPositionRecord[],
+  filter: DashboardFilter,
+  snapshotDate: string | null,
+): PersonPositionRecord[] {
+  if (!snapshotDate) return [];
+  return records.filter(
+    (r) =>
+      r.snapshot_date === snapshotDate &&
+      r.online &&
+      (filter.identities.length === 0 ||
+        filter.identities.includes(r.identity)) &&
+      (filter.areas.length === 0 || filter.areas.includes(r.area)),
+  );
+}
+
+/**
+ * 选出「当前快照」与「对比快照」：
+ *   当前 = ≤ 区间结束 的最近一天；对比 = 多日区间取 < 区间开始 的最近一天，
+ *   单日区间取前一天。这样"较上期/较昨日"都是从明细算出来的。
+ */
+export function resolveSnapshotPair(
+  snapshotDates: string[],
+  range: [string, string],
+): { current: string | null; previous: string | null } {
+  const sorted = [...snapshotDates].sort();
+  if (sorted.length === 0) return { current: null, previous: null };
+  const current = [...sorted].reverse().find((d) => d <= range[1]) ?? null;
+  const multiDay = diffDays(range[0], range[1]) > 0;
+  const boundary = multiDay ? range[0] : range[1];
+  const previous = [...sorted].reverse().find((d) => d < boundary) ?? null;
+  return { current, previous };
+}
+
+export function previousDateRange(range: [string, string]): [string, string] {
+  const span = diffDays(range[0], range[1]);
+  return [addDays(range[0], -(span + 1)), addDays(range[0], -1)];
+}
+
+// ---------------------------------------------------------------------------
+// 模块 1：当前在线人数
+// ---------------------------------------------------------------------------
+
+/** 低电量口径：定位卡电量低于这个值算低电量 */
+/**
+ * 定位卡电量分档线：低于这个值就算「电量不足」。
+ * **全局唯一口径**——指标卡、明细筛选项（低于 30% / 30% 及以上）、明细标签红点、
+ * 生成脚本里的电量分布与「低于 30%」文案，全都以它为准，别在别处再写一个数。
+ */
+export const LOW_BATTERY_THRESHOLD = 30;
+
+export function computeOnlineStats(
+  positions: PersonPositionRecord[],
+  config: DashboardConfig,
+  filter: DashboardFilter,
+  snapshotPair: { current: string | null; previous: string | null },
+): OnlineStats {
+  const current = filterPositions(positions, filter, snapshotPair.current);
+  const previous = filterPositions(positions, filter, snapshotPair.previous);
+  const currentBy = countBy(current, (r) => r.identity);
+  const previousBy = countBy(previous, (r) => r.identity);
+  return {
+    snapshotDate: snapshotPair.current ?? '',
+    snapshotTime: config.snapshotTime,
+    total: buildDelta(current.length, previous.length),
+    byIdentity: config.identities.map((t) => ({
+      ...buildDelta(currentBy[t.code] ?? 0, previousBy[t.code] ?? 0),
+      code: t.code,
+      name: t.name,
+      color: t.color,
+    })),
+    lowBattery: current.filter((r) => r.card_battery < LOW_BATTERY_THRESHOLD)
+      .length,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 模块 2：报警指标卡组
+// ---------------------------------------------------------------------------
+
+/**
+ * 「未消警」的闭环口径：报警状态（闭环 5 片）里**除「已消警」之外的全部**。
+ *
+ * 全看板对「未消警」只有这一种说法——未消警数指标卡、报警类型分析、以及它们的下钻
+ * 都走它。不要再按原始 `clear_status` 字段单独数一遍：闭环判定有优先级（待确认最先），
+ * 极少数单子「消警状态已是已消警、却还没确认」会被归到「待确认」片，两套数法差那么几条，
+ * 界面上就成了两个都叫「未消警」、数字却不一样的东西。
+ */
+export const notClearedStates = (config: DashboardConfig): string[] =>
+  config.closedLoopStates.filter((s) => s.name !== '已消警').map((s) => s.code);
+
+/** 一条报警算不算「未消警」（闭环口径，见 notClearedStates） */
+export const isNotCleared = (record: AlarmRecord): boolean =>
+  closedLoopStateOf(record) !== '已消警';
+
+export function computeAlarmMetrics(
+  currentAlarms: AlarmRecord[],
+  previousAlarms: AlarmRecord[],
+  todayAlarms: AlarmRecord[],
+): AlarmMetrics {
+  const countWhere = (
+    records: AlarmRecord[],
+    fn: (r: AlarmRecord) => boolean,
+  ) => records.filter(fn).length;
+  return {
+    total: buildDelta(currentAlarms.length, previousAlarms.length),
+    todayNew: todayAlarms.length,
+    /**
+     * 待处理 = 报警状态（闭环 5 片）里的「待处理」那一档，**与占比图同源**：
+     * 已确认且仍待处理。注意它不含「待确认」——那 11 条在饼图里是另一片。
+     * 未消警 = 闭环 5 片里除「已消警」之外的全部（见 notClearedStates）。
+     */
+    pending: buildDelta(
+      countWhere(currentAlarms, (r) => closedLoopStateOf(r) === '待处理'),
+      countWhere(previousAlarms, (r) => closedLoopStateOf(r) === '待处理'),
+    ),
+    toClose: buildDelta(
+      countWhere(currentAlarms, isNotCleared),
+      countWhere(previousAlarms, isNotCleared),
+    ),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 模块 3 / 9：报警类型分析、闭环状态
+// ---------------------------------------------------------------------------
+
+/**
+ * 报警类型分析：**只数还没消警的报警**（报警状态里除「已消警」之外的全部，
+ * 口径见 notClearedStates——和未消警数指标卡是同一个说法）。
+ *
+ * 这张图回答的是「眼下还有哪些类型的报警没消」，不是「区间内一共发生过多少」——
+ * 已自动消警的那些不该混进来，所以这张图的合计正好等于未消警数指标卡。
+ */
+export function computeAlarmByType(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+): RatioItem[] {
+  const open = alarms.filter(isNotCleared);
+  const counts = countBy(open, (r) => r.alarm_type);
+  return (
+    config.alarmTypes
+      .map((t) => ({
+        key: t.code,
+        name: t.name,
+        value: counts[t.code] ?? 0,
+        percent: percent(counts[t.code] ?? 0, open.length),
+        color: t.color,
+      }))
+      // 条数为 0 的类型不画空条
+      .filter((item) => item.value > 0)
+      .sort((a, b) => b.value - a.value)
+  );
+}
+
+/**
+ * 闭环状态：**互斥的 5 片**，判定按优先级、一条都不重复计。
+ *
+ * 为什么必须按优先级而不是并列判定：真实数据里"待确认"的 96 条**就是**"待处理"的
+ * 96 条（没确认自然没处理），并列判定会让它们被两片同时算进去。
+ * 用户明确：待确认一定是待处理，但已确认也可能还是待处理——所以判定顺序是
+ * 待确认 → 待处理（此时必已确认）→ 已忽略未消警 → 已消警 →（兜底）已处理未消警。
+ *
+ * 最后两片按 `clear_status` 互斥（已消警 ⇔ 有自动消警时间），谁先判谁后判结果一样，
+ * 所以**图例顺序和判定顺序不必一致**：图例按 config 的排列读
+ * （待确认 → 待处理 → 已处理未消警 → 已忽略未消警 → 已消警），
+ * 判定永远以本函数的 if 链为准。
+ */
+export function closedLoopStateOf(record: AlarmRecord): string {
+  if (record.confirm_status === '待确认') return '待确认';
+  if (record.handle_status === '待处理') return '待处理';
+  // 到了这一片说明已经处理过（忽略）且没自动消警：名字里带上「未消警」，
+  // 否则光看「已忽略」会以为消警与否已经无关紧要
+  if (record.handle_status === '已忽略') return '已忽略未消警';
+  if (record.clear_status === '已消警') return '已消警';
+  return '已处理未消警';
+}
+
+export function computeClosedLoop(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+): RatioItem[] {
+  const counts = countBy(alarms, closedLoopStateOf);
+  return config.closedLoopStates.map((s) => ({
+    key: s.code,
+    name: s.name,
+    value: counts[s.code] ?? 0,
+    percent: percent(counts[s.code] ?? 0, alarms.length),
+    color: s.color,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// 模块 4：报警趋势
+// ---------------------------------------------------------------------------
+
+/**
+ * 报警趋势：每天新增的报警按**主体**拆开（区域类 / 人员类 / 设备类）。
+ * 主体由报警类型决定（见 config.alarmTypeSubject），所以三条线之和恒等于当天新增总数；
+ * 主体清单和顺序都取自 config，跟「高频报警分析」的堆叠段是同一套词汇。
+ */
+export function computeAlarmTrend(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+  range: [string, string],
+): TrendPoint[] {
+  const byDate = new Map<string, AlarmRecord[]>();
+  for (const r of alarms) {
+    const day = dateOf(r.alarm_time);
+    const list = byDate.get(day);
+    if (list) list.push(r);
+    else byDate.set(day, [r]);
+  }
+  return dateRangeList(range[0], range[1]).map((date) => {
+    const day = byDate.get(date) ?? [];
+    // 没有数据的日期也要有 0，否则折线会断在空白处
+    const bySubject: Record<string, number> = {};
+    for (const s of config.alarmSubjects) bySubject[s.code] = 0;
+    for (const r of day) bySubject[r.subject] = (bySubject[r.subject] ?? 0) + 1;
+    return { date, total: day.length, bySubject };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 模块 5：区域人数统计（区域 × 身份堆叠）
+// ---------------------------------------------------------------------------
+
+export function computeAreaPopulation(
+  positions: PersonPositionRecord[],
+  config: DashboardConfig,
+  filter: DashboardFilter,
+): StackBreakdown[] {
+  const areas =
+    filter.areas.length > 0
+      ? config.areas.filter((a) => filter.areas.includes(a.code))
+      : config.areas;
+  return areas
+    .map((area) => {
+      const inArea = positions.filter((p) => p.area === area.code);
+      return {
+        areaId: area.code,
+        areaName: area.name,
+        total: inArea.length,
+        byType: config.identities
+          .filter(
+            (t) =>
+              filter.identities.length === 0 ||
+              filter.identities.includes(t.code),
+          )
+          .map((t) => ({
+            code: t.code,
+            name: t.name,
+            value: inArea.filter((p) => p.identity === t.code).length,
+          })),
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+}
+
+// ---------------------------------------------------------------------------
+// 模块 6：高频报警分析（区域 × 报警主体堆叠）
+// ---------------------------------------------------------------------------
+
+/**
+ * 堆叠段用**报警主体**（区域类 / 人员类 / 设备类）而不是人员身份：
+ * 新报警表里没有人员身份字段，而主体是这张表能算出来的、且业务含义更贴的组合。
+ */
+export function computeHotspotByArea(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+): StackBreakdown[] {
+  return config.areas
+    .map((area) => {
+      const inArea = alarms.filter((r) => r.area === area.code);
+      return {
+        areaId: area.code,
+        areaName: area.name,
+        total: inArea.length,
+        byType: config.alarmSubjects.map((s) => ({
+          code: s.code,
+          name: s.name,
+          value: inArea.filter((r) => r.subject === s.code).length,
+        })),
+      };
+    })
+    .filter((item) => item.total > 0)
+    .sort((a, b) => b.total - a.total);
+}
+
+// ---------------------------------------------------------------------------
+// 模块 7：聚集风险趋势
+// ---------------------------------------------------------------------------
+
+/** 参与"聚集风险"口径的报警类型（区域类的聚集类）——等级只有这一类报警才有 */
+export const GATHER_ALARM_TYPE = '人员聚集';
+const GATHER_TYPES = [GATHER_ALARM_TYPE];
+
+/**
+ * 人员聚集等级：**只有「人员聚集」报警才有**，其余类型没有等级。
+ *
+ * 分档依据是报警内容里的在场人数（`人数为4`），阈值是业务约定，不是数据里读得出来的，
+ * 所以写死在代码里——**要调阈值只改这里**，气泡文案会跟着变（见 rangeText）。
+ * 数组顺序即图例与折线顺序：越靠前越严重；求等级时按顺序取第一个满足的档。
+ */
+export interface GatherLevel {
+  /** 等级标识，也是明细筛选值与聚合键 */
+  code: string;
+  /** 等级自己的名字，如「红色预警」 */
+  name: string;
+  /** 正文里的颜色词（源系统写的是「…触发聚集黄色报警」），用来校验正文与等级一致 */
+  colorWord: string;
+  color: string;
+  /** 分档下限（含）：人数 ≥ 这个值就落到这一档 */
+  minPeople: number;
+  /** 档位在人话里的写法，气泡直接引用，避免阈值和文案两处各写一份 */
+  rangeText: string;
+}
+
+export const GATHER_LEVELS: GatherLevel[] = [
+  {
+    code: '红色预警',
+    name: '红色预警',
+    colorWord: '红色',
+    color: PRESET.red,
+    minPeople: 7,
+    rangeText: '7 人及以上',
+  },
+  {
+    code: '橙色预警',
+    name: '橙色预警',
+    colorWord: '橙色',
+    color: PRESET.orange,
+    minPeople: 5,
+    rangeText: '5~6 人',
+  },
+  {
+    code: '黄色预警',
+    name: '黄色预警',
+    colorWord: '黄色',
+    color: PRESET.gold,
+    minPeople: 3,
+    rangeText: '3~4 人',
+  },
+];
+
+/** 报警内容里的在场人数，如「人数为4」；解析不出来返回 null */
+function gatherPeople(record: AlarmRecord): number | null {
+  const matched = /人数为(\d+)/.exec(record.alarm_content);
+  return matched ? Number(matched[1]) : null;
+}
+
+/**
+ * 一条报警的人员聚集等级；不是人员聚集报警、或内容里读不出人数时返回 null。
+ * 趋势图、明细筛选、下拉条数三处共用这一个函数——各解一份正则迟早会分叉。
+ */
+export function gatherLevelOf(record: AlarmRecord): string | null {
+  if (!GATHER_TYPES.includes(record.alarm_type)) return null;
+  const people = gatherPeople(record);
+  if (people === null) return null;
+  return GATHER_LEVELS.find((level) => people >= level.minPeople)?.code ?? null;
+}
+
+function averageStage(
+  records: AlarmRecord[],
+  pick: (r: AlarmRecord) => number | null,
+): ResponseStageMetric {
+  const values = records
+    .map(pick)
+    .filter((v): v is number => v != null && Number.isFinite(v));
+  if (values.length === 0) return { minutes: null, samples: 0 };
+  const avg = values.reduce((a, b) => a + b, 0) / values.length;
+  return { minutes: Math.round((avg / 60) * 10) / 10, samples: values.length };
+}
+
+/**
+ * 处理时长 = 确认 → 处理完成（业务口径）。
+ *
+ * 明细文件里的 `handle_duration_sec` / `handle_duration_text` 是「报警 → 处理完成」，
+ * 比业务口径多算了「报警 → 确认」那一段（生成脚本里 handleAt 是从 confirmAt 往后推的，
+ * 而落库的秒数却从 alarm_time 起算），所以看板一律用两个时间戳现算。
+ * 聚集风险趋势和响应效率分析共用这一处，避免两处各算一套口径。
+ *
+ * 没有确认时间或没有处理时间（还没处理完）返回 null——那是「没有这段时长」，不是 0。
+ */
+export function handleDurationSeconds(record: AlarmRecord): number | null {
+  if (!record.confirm_time || !record.handle_time) return null;
+  return Math.max(0, secondsBetween(record.confirm_time, record.handle_time));
+}
+
+export function computeGatherTrend(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+  range: [string, string],
+): GatherTrendPoint[] {
+  void config;
+  const gather = alarms.filter((r) => GATHER_TYPES.includes(r.alarm_type));
+  return dateRangeList(range[0], range[1]).map((date) => {
+    const day = gather.filter((r) => dateOf(r.alarm_time) === date);
+    // 三档都要有键：某天某一档没有报警时折线要走 0，不能断
+    const byLevel: Record<string, number> = {};
+    for (const level of GATHER_LEVELS) byLevel[level.code] = 0;
+    for (const record of day) {
+      const level = gatherLevelOf(record);
+      if (level) byLevel[level] += 1;
+    }
+    return { date, byLevel };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 模块 8：聚集区域分析
+// ---------------------------------------------------------------------------
+
+export function computeGatherAreas(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+): GatherAreaItem[] {
+  const gather = alarms.filter((r) => GATHER_TYPES.includes(r.alarm_type));
+  return config.areas
+    .map((a) => {
+      const inArea = gather.filter((r) => r.area === a.code);
+      // 三档都要有键：堆叠条里某档为 0 时那一段自然不画，但键得在
+      const byLevel: Record<string, number> = {};
+      for (const level of GATHER_LEVELS) byLevel[level.code] = 0;
+      for (const record of inArea) {
+        const level = gatherLevelOf(record);
+        if (level) byLevel[level] += 1;
+      }
+      return {
+        areaId: a.code,
+        areaName: a.name,
+        count: inArea.length,
+        byLevel,
+      };
+    })
+    .filter((item) => item.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
+// ---------------------------------------------------------------------------
+// 模块 10：响应效率分析
+// ---------------------------------------------------------------------------
+
+/**
+ * 每个报警类型的三个响应阶段（三段各自统计自己的样本，互不填补）：
+ *   确认时长      = 报警 → 确认       （confirm_time − alarm_time）
+ *   处理/忽略时长  = 确认 → 处理完成   （handle_time − confirm_time）
+ *   消警时长      = 处理/忽略 → 自动消警（auto_clear_time − handle_time）
+ *
+ * 三段首尾相接，合起来才是「报警到消警」的全过程；每一段都从上一段的结束时刻起算，
+ * 不重复计前面的等待。消警那段的起点是处理/忽略时间——没有被处理过的记录（没确认或
+ * 还挂着）即使后来自动消警，也没有这一段时长，计入 null 而不是拿报警时间凑一个数。
+ *
+ * 次序在数据层定死，卡片和导出共用一份：三项均值之和降序；和相同看「消警时长」，
+ * 再相同看「处理/忽略时长」，最后看「确认时长」——越靠近消警的环节优先级越高。
+ * 缺样本的阶段按 0 参与比较，避免 null 把整行沉底（null 的语义是「没有数据」，
+ * 不是「很快」）。排序留在这里而不是面板里，导出的「响应效率分析」才不会跟
+ * 屏幕上的柱序对不上。
+ */
+export function computeResponseEfficiency(
+  alarms: AlarmRecord[],
+  config: DashboardConfig,
+): ResponseEfficiencyItem[] {
+  const stageMinutes = (
+    item: ResponseEfficiencyItem,
+    key: 'confirm' | 'handle' | 'close',
+  ) => item[key].minutes ?? 0;
+  const totalMinutes = (item: ResponseEfficiencyItem) =>
+    stageMinutes(item, 'confirm') +
+    stageMinutes(item, 'handle') +
+    stageMinutes(item, 'close');
+
+  return config.alarmTypes
+    .map((t) => {
+      const ofType = alarms.filter((r) => r.alarm_type === t.code);
+      return {
+        typeCode: t.code,
+        typeName: t.name,
+        confirm: averageStage(ofType, (r) =>
+          r.confirm_time ? secondsBetween(r.alarm_time, r.confirm_time) : null,
+        ),
+        handle: averageStage(ofType, handleDurationSeconds),
+        close: averageStage(ofType, (r) =>
+          r.handle_time && r.auto_clear_time
+            ? secondsBetween(r.handle_time, r.auto_clear_time)
+            : null,
+        ),
+      };
+    })
+    .sort(
+      (a, b) =>
+        totalMinutes(b) - totalMinutes(a) ||
+        stageMinutes(b, 'close') - stageMinutes(a, 'close') ||
+        stageMinutes(b, 'handle') - stageMinutes(a, 'handle') ||
+        stageMinutes(b, 'confirm') - stageMinutes(a, 'confirm'),
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 数据覆盖
+// ---------------------------------------------------------------------------
+
+export function computeCoverage(
+  config: DashboardConfig,
+  range: [string, string],
+): Coverage {
+  const days = diffDays(range[0], range[1]) + 1;
+  const dataDays = dateRangeList(range[0], range[1]).filter((d) =>
+    config.periodDates.includes(d),
+  ).length;
+  return {
+    from: range[0],
+    to: range[1],
+    days,
+    dataDays,
+    partial: dataDays < days,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 汇总
+// ---------------------------------------------------------------------------
+
+export function buildDashboardData(params: {
+  alarms: AlarmRecord[];
+  positions: PersonPositionRecord[];
+  config: DashboardConfig;
+  filter: DashboardFilter;
+}): DashboardData {
+  const { alarms, positions, config, filter } = params;
+  const range = filter.dateRange;
+  const current = filterAlarms(alarms, filter);
+  const previous = filterAlarms(alarms, {
+    ...filter,
+    dateRange: previousDateRange(range),
+  });
+  const snapshotPair = resolveSnapshotPair(config.snapshotDates, range);
+  const snapshotDay = snapshotPair.current;
+  /**
+   * 「今日新增」= **服务器当天**（= 数据最后一天，每日平移脚本保证它就是当天）发生的报警。
+   *
+   * 刻意**不用统计区间**去掐：这张卡和「报警总数」不是一个尺度——区间选上周、选上个月，
+   * 它都该是今天这个数。之前拿「区间内 + 快照日」去数，区间不含最后一天时会直接掉到 0
+   * （快照日落在区间外 → 一条都匹配不上），看起来就像统计坏了。
+   * 其它维度（区域 / 类型 / 优先级 / 部门 / 报警状态）照常生效——它们不是时间条件。
+   */
+  const today = config.periodDates[config.periodDates.length - 1];
+  const todayAlarms = filterAlarms(alarms, {
+    ...filter,
+    dateRange: [today, today],
+  });
+
+  return {
+    filter,
+    range,
+    online: computeOnlineStats(positions, config, filter, snapshotPair),
+    alarmMetrics: computeAlarmMetrics(current, previous, todayAlarms),
+    alarmByType: computeAlarmByType(current, config),
+    alarmTrend: computeAlarmTrend(current, config, range),
+    areaPopulation: computeAreaPopulation(
+      filterPositions(positions, filter, snapshotDay),
+      config,
+      filter,
+    ),
+    hotspotByArea: computeHotspotByArea(current, config),
+    gatherTrend: computeGatherTrend(current, config, range),
+    gatherAreas: computeGatherAreas(current, config),
+    closedLoop: computeClosedLoop(current, config),
+    responseEfficiency: computeResponseEfficiency(current, config),
+    coverage: computeCoverage(config, range),
+  };
+}
