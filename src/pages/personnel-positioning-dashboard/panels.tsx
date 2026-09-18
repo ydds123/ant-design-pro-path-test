@@ -302,26 +302,44 @@ function rightColumnSeries(opts: {
   /** 单位，压在数值列上方、对齐数字左边缘 */
   unit?: string;
 }) {
-  const headerOffset = opts.unit ? 1 : 0;
-  return {
+  /**
+   * 单位必须是**独立的单点系列**，不能做成数值列里第一个数据项的自定义 label。
+   *
+   * 踩过的坑：把「起」写成 data[0] 的 `label.offset` 后，位移会被 ECharts 复用到
+   * **另一行的数值标签**上——全 0 时实测第 2 行的数值从 y=85 跳到 y=61（正好 -24，
+   * 就是单位的位移），于是那一行出现两个「0」叠在一起。拆成独立系列后，
+   * 单点之间的位移互不影响。
+   */
+  const series: Record<string, unknown>[] = [];
+  if (opts.unit) {
+    series.push({
+      type: 'scatter',
+      symbolSize: 0,
+      silent: true,
+      tooltip: { show: false },
+      z: 10,
+      data: [[opts.axisMax, 0]],
+      label: {
+        show: true,
+        position: 'right',
+        distance: 8,
+        fontSize: 12,
+        fontWeight: 400,
+        color: opts.color,
+        // 抬到首行数字上方：12px 字号 + 24px 位移落在 top 16px 上边距里，
+        // 与数字留出约 9px 间隙（0.5px 会粘在一起，2.5px 仍然显挤）
+        offset: [0, -24],
+        formatter: () => opts.unit,
+      },
+    });
+  }
+  series.push({
     type: 'scatter',
     symbolSize: 0,
     silent: true,
     tooltip: { show: false },
     z: 10,
-    data: [
-      ...(opts.unit
-        ? [
-            {
-              value: [opts.axisMax, 0],
-              // 抬到首行数字上方：12px 字号 + 24px 位移落在 top 16px 上边距里，
-              // 与数字留出约 9px 间隙（0.5px 会粘在一起，2.5px 仍然显挤）
-              label: { offset: [0, -24], fontSize: 12 },
-            },
-          ]
-        : []),
-      ...opts.labels.map((_, i) => [opts.axisMax, i]),
-    ],
+    data: opts.labels.map((_, i) => [opts.axisMax, i]),
     label: {
       show: true,
       position: 'right',
@@ -331,12 +349,10 @@ function rightColumnSeries(opts: {
       // 调用方传的是 token.colorText（≈16:1）；这里原先硬写 PRESET.gray（3.24:1），
       // 把右侧数值列压成了全页最淡的一批字。色值由调用方决定，helper 不覆盖。
       color: opts.color,
-      formatter: (p: { dataIndex: number }) => {
-        const index = p.dataIndex - headerOffset;
-        return index < 0 ? (opts.unit ?? '') : (opts.labels[index] ?? '');
-      },
+      formatter: (p: { dataIndex: number }) => opts.labels[p.dataIndex] ?? '',
     },
-  };
+  });
+  return series;
 }
 
 /**
@@ -730,7 +746,7 @@ export const AlarmTypePanel: FC<{
         backgroundStyle: { color: TRACK_COLOR, borderRadius: 3 },
         data: rows.map((d) => d.value),
       },
-      rightColumnSeries({
+      ...rightColumnSeries({
         axisMax,
         labels: rows.map((d) => String(d.value)),
         color: token.colorText,
@@ -802,6 +818,9 @@ export const AlarmTrendPanel: FC<{
       /** 单位挂在可见的值轴上（横排图的值轴是隐藏的，那里挂不住，见各卡片标题） */
       name: '起',
       nameTextStyle: { color: axis.labelColor },
+      // 全 0 时 max 会退到 1，ECharts 默认切 5 段 → 出现 0.2/0.4 这种刻度；
+      // 报警条数是整数，「0.2 起」讲不通，钉死最小间隔为 1
+      minInterval: 1,
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
     },
@@ -904,7 +923,7 @@ export const AreaPopulationPanel: FC<{
         itemStyle: { color: t.color },
         data: stackedData[index],
       })),
-      rightColumnSeries({
+      ...rightColumnSeries({
         axisMax,
         labels: data.map((a) =>
           visibleTotal(a, personTypes, hiddenSeries).toLocaleString('en-US'),
@@ -1013,7 +1032,7 @@ export const HotspotPanel: FC<{
         backgroundStyle: { color: TRACK_COLOR, borderRadius: 3 },
         data: stackedData[index],
       })),
-      rightColumnSeries({
+      ...rightColumnSeries({
         axisMax,
         labels: rows.map((a) =>
           visibleTotal(a, personTypes, hiddenSeries).toLocaleString('en-US'),
@@ -1091,6 +1110,7 @@ export const GatherTrendPanel: FC<{
       /** 单位压在可见的值轴上；图例在卡片头部，presentation 会按「轴上有 name」多留 24px */
       name: '起',
       nameTextStyle: { color: axis.labelColor },
+      minInterval: 1,
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       splitLine: {
         lineStyle: { type: 'dashed', color: axis.splitLineColor },
@@ -1212,7 +1232,7 @@ export const GatherAreaPanel: FC<{
         backgroundStyle: { color: TRACK_COLOR, borderRadius: 3 },
         data: stackedData[index],
       })),
-      rightColumnSeries({
+      ...rightColumnSeries({
         axisMax,
         labels: rows.map((d) => visibleCount(d).toLocaleString('en-US')),
         color: token.colorText,
@@ -1471,6 +1491,10 @@ export const ResponseEfficiencyPanel: FC<{
        */
       name: '分钟',
       nameTextStyle: { color: axis.labelColor },
+      // 三个阶段全都没样本时（筛选到 0 条）系列全是 null，轴推不出量程会一根刻度都不画，
+      // 整块图看着像坏了；给个 1 分钟的下限，至少留着坐标轴和刻度
+      ...(shown.length > 0 ? {} : { min: 0, max: 1, interval: 1 }),
+      minInterval: 1,
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
     },
