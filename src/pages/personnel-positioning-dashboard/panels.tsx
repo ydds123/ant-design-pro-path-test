@@ -29,7 +29,7 @@ import {
   TruckFilled,
 } from '@ant-design/icons';
 import { Typography, theme } from 'antd';
-import { type FC, useState } from 'react';
+import { type FC, type ReactNode, useState } from 'react';
 import { GATHER_LEVELS, notClearedStates } from './aggregate';
 import type { EChartsCoreOption } from './chart';
 import { Chart, truncateCategoryLabel } from './chart';
@@ -456,6 +456,21 @@ function rankAxisLabel(
 // ---------------------------------------------------------------------------
 // 模块 1：厂区在线人数（指标卡片组）
 // ---------------------------------------------------------------------------
+
+/**
+ * 人员类型图标。
+ *
+ * 键是 config.identities 的 `code`——这份数据里 code 就是中文名（见 data/dashboard-config.json），
+ * **不是** internal / contractor 这类英文键：按英文键取会全部落到兜底分支，
+ * 三张卡就都是一个图标（之前就是这个毛病）。
+ * 换数据时如果身份编码变了，同步改这张表；认不出来的身份退回通用「人员」图标。
+ */
+const IDENTITY_ICONS: Record<string, ReactNode> = {
+  内部员工: <IdcardFilled />,
+  承包商人员: <SafetyCertificateFilled />,
+  '访客/物流司机': <TruckFilled />,
+};
+
 export const OnlinePanel: FC<{
   online: OnlineStats;
 }> = ({ online }) => {
@@ -500,15 +515,7 @@ export const OnlinePanel: FC<{
             title={t.name}
             value={t.value}
             color={t.color}
-            icon={
-              t.code === 'internal' ? (
-                <IdcardFilled />
-              ) : t.code === 'contractor' ? (
-                <SafetyCertificateFilled />
-              ) : (
-                <TruckFilled />
-              )
-            }
+            icon={IDENTITY_ICONS[t.code] ?? <ContactsFilled />}
             onClick={() =>
               drilldown?.open({
                 source: 'positions',
