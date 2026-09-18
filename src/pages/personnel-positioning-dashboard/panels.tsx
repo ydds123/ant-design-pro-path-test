@@ -288,19 +288,18 @@ function niceCeil(max: number): number {
  * 用散点而不是条形自身的 label，是为了让数值落在同一列上——
  * 否则短条形的数字会贴着条形末端，各行参差不齐。
  *
- * 传了 `unit` 就在首行上方多出一个**列表头**（「起 / 人 / 分钟」）：
- * 这四张横向条形图的值轴是 `show: false`（读数全靠这一列），轴名挂不住，
- * 单位只有跟着数值列走才对得上——表头与数字共用 `position: 'right'`，
- * 右边线天然对齐。
+ * `unit` 传了就把单位做成**数值列上方的小号淡字**（对齐数字的左边缘），
+ * 落在图表本来就空着的 top 12px 上边距里——不额外占一行，也不动绘图区高度。
  *
- * 表头**借用首行的锚点再抬高 16px**，而不是把点放到类目带之外（y = -0.75）：
- * 试过后者，散点落在轴范围外会被直接裁掉，一个字都不画。
+ * 两条走不通的路都试过，别再回去：① 单独开一条表头带（grid.top 提到 26），
+ * 图上白空一块，一眼看出是硬塞的；② 把点放到类目带之外（y = -0.75），
+ * 散点落在轴范围外会被直接裁掉，一个字都不画。
  */
 function rightColumnSeries(opts: {
   axisMax: number;
   labels: string[];
   color: string;
-  /** 数值列的表头：单位 */
+  /** 单位，压在数值列上方、对齐数字左边缘 */
   unit?: string;
 }) {
   const headerOffset = opts.unit ? 1 : 0;
@@ -315,7 +314,9 @@ function rightColumnSeries(opts: {
         ? [
             {
               value: [opts.axisMax, 0],
-              label: { offset: [0, -20] },
+              // 抬到首行数字上方：12px 字号 + 24px 位移落在 top 16px 上边距里，
+              // 与数字留出约 9px 间隙（0.5px 会粘在一起，2.5px 仍然显挤）
+              label: { offset: [0, -24], fontSize: 12 },
             },
           ]
         : []),
@@ -694,8 +695,9 @@ export const AlarmTypePanel: FC<{
   const option: EChartsCoreOption = {
     // 四张横向条形图共用一套边距：上下各 12px，绘图区 224px，按 32px 一行正好 7 行。
     // 不给无 X 轴的图补等高留白——那会在图底凭空空出一条，占着位置又不承载信息。
-    // top 26：给右侧数值列的「起」表头留出一条，别压在首行数字上
-    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
+    // top 16 而不是 26：单位用 12px 小字压在数值列上方，占的是原本就空着的上边距，
+    // 不再为它单独开一条表头带（那会让图里的空间白空一块）
+    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -865,8 +867,7 @@ export const AreaPopulationPanel: FC<{
   );
   const option: EChartsCoreOption = {
     // 图例已移到卡片头部；与另外三张横向条形同边距（含 X 轴刻度也按 12px 收）
-    // top 26：给右侧数值列的「人」表头留出一条
-    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
+    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -979,8 +980,7 @@ export const HotspotPanel: FC<{
 
   const option: EChartsCoreOption = {
     // 与「区域人数统计 / 聚集区域分析 / 报警类型分析」同一套边距，四张绘图区等高
-    // top 26：给右侧数值列的「起」表头留出一条
-    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
+    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -1176,8 +1176,7 @@ export const GatherAreaPanel: FC<{
 
   const option: EChartsCoreOption = {
     // 与另外三张横向条形同边距
-    // top 26：给右侧数值列的「起」表头留出一条
-    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
+    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
