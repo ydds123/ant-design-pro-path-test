@@ -25,6 +25,7 @@ import {
   Button,
   Card,
   Col,
+  ConfigProvider,
   DatePicker,
   Row,
   Segmented,
@@ -334,204 +335,231 @@ export default function PersonnelPositioningDashboard() {
   };
 
   return (
-    <DrilldownProvider
-      config={config}
-      alarms={alarms}
-      positions={positions}
-      // 下钻继承看板当前生效的筛选；人员快照的「哪一天」用它当前展示的那张快照
-      base={detailFromDashboardFilter(toFilter(applied), 'alarms')}
-      snapshotDay={data.online.snapshotDate}
+    /**
+     * 只在这个看板里把「辅助文字」抬到 AA 线以上：antd 默认的
+     * colorTextDescription / colorTextTertiary 是 α=0.45（对白底 3.35:1）、
+     * colorTextPlaceholder 是 α=0.25（1.83:1），都低于正文要求的 4.5:1。
+     * 受影响的是筛选行 7 个字段名、卡片副信息与角标、下拉框的「全部…」占位
+     * ——都是 12–14px 的小字，而且占位色 1.83:1 是全页最差的一处。
+     *
+     * 用页面级 ConfigProvider 而不是改全局 theme token：同一个值在其他页面
+     * 用得很广，改全站会顺手改掉一堆没人评审过的界面。要全站统一时，
+     * 把这三个 token 挪到 config/config.ts 的 theme.token 即可。
+     * 0.55 对白底 ≈4.76:1：既过线，又比正文的 0.65 浅，层级没被压平。
+     */
+    <ConfigProvider
+      theme={{
+        token: {
+          colorTextDescription: 'rgba(0, 0, 0, 0.55)',
+          colorTextTertiary: 'rgba(0, 0, 0, 0.55)',
+          colorTextPlaceholder: 'rgba(0, 0, 0, 0.55)',
+        },
+      }}
     >
-      <PageContainer
-        header={{
-          title: '人员定位数据看板',
-          subTitle: '人员定位分析 / 报警分析 / 聚集风险监测',
-          extra: (
-            <Button
-              icon={<DownloadOutlined />}
-              loading={exporting}
-              onClick={handleExport}
-            >
-              导出数据
-            </Button>
-          ),
-        }}
+      <DrilldownProvider
+        config={config}
+        alarms={alarms}
+        positions={positions}
+        // 下钻继承看板当前生效的筛选；人员快照的「哪一天」用它当前展示的那张快照
+        base={detailFromDashboardFilter(toFilter(applied), 'alarms')}
+        snapshotDay={data.online.snapshotDate}
       >
-        <Card
-          variant="borderless"
-          style={{ marginBottom: 16 }}
-          styles={{ body: { padding: 16 } }}
+        <PageContainer
+          header={{
+            title: '人员定位数据看板',
+            subTitle: '人员定位分析 / 报警分析 / 聚集风险监测',
+            extra: (
+              <Button
+                icon={<DownloadOutlined />}
+                loading={exporting}
+                onClick={handleExport}
+              >
+                导出数据
+              </Button>
+            ),
+          }}
         >
-          <Space size={16} wrap>
-            <Space size={8}>
-              <Typography.Text type="secondary">统计区间</Typography.Text>
-              {/* 粒度是区间的决定项，放在同一组里读更顺：先选粒度，再读区间。
+          <Card
+            variant="borderless"
+            style={{ marginBottom: 16 }}
+            styles={{ body: { padding: 16 } }}
+          >
+            <Space size={16} wrap>
+              <Space size={8}>
+                <Typography.Text type="secondary">统计区间</Typography.Text>
+                {/* 粒度是区间的决定项，放在同一组里读更顺：先选粒度，再读区间。
                 用普通 Space 而不是 Space.Compact——Compact 会把两者拼成无缝的一个控件，
                 粒度切换块和日期框之间需要留一点间距才分得开 */}
-              <Space size={8}>
-                <Segmented
-                  options={granularityOptions}
-                  value={draft.granularity}
-                  onChange={(v) =>
-                    setDraft((d) => ({ ...d, granularity: v as Granularity }))
-                  }
-                />
-                <DatePicker.RangePicker
-                  // 默认宽度按「两次完整日期 + 分隔箭头」铺开，占了近 280px，把这一行挤得很长。
-                  // 但收得过头会把日期本身截掉：实测 220px 时两段日期各被切掉 4px
-                  // （内容需要 77px，容器只给到 73）。按「2×77 + 74（内边距/箭头/后缀图标）」
-                  // 算，228 是下限，留几像素余量取 240。
-                  style={{ width: 240 }}
-                  value={[dayjs(draftRange[0]), dayjs(draftRange[1])]}
-                  allowClear={false}
-                  disabled={draft.granularity !== 'custom'}
-                  onChange={(dates) => {
-                    const [start, end] = dates ?? [];
-                    if (start && end) {
-                      setDraft((d) => ({
-                        ...d,
-                        customRange: [
-                          start.format('YYYY-MM-DD'),
-                          end.format('YYYY-MM-DD'),
-                        ],
-                      }));
+                <Space size={8}>
+                  <Segmented
+                    options={granularityOptions}
+                    value={draft.granularity}
+                    onChange={(v) =>
+                      setDraft((d) => ({ ...d, granularity: v as Granularity }))
                     }
-                  }}
-                  disabledDate={(current) =>
-                    current.isBefore(dayjs(DATA_MIN_DATE), 'day') ||
-                    current.isAfter(dayjs(DATA_MAX_DATE), 'day')
-                  }
-                />
+                  />
+                  <DatePicker.RangePicker
+                    // 默认宽度按「两次完整日期 + 分隔箭头」铺开，占了近 280px，把这一行挤得很长。
+                    // 但收得过头会把日期本身截掉：实测 220px 时两段日期各被切掉 4px
+                    // （内容需要 77px，容器只给到 73）。按「2×77 + 74（内边距/箭头/后缀图标）」
+                    // 算，228 是下限，留几像素余量取 240。
+                    style={{ width: 240 }}
+                    value={[dayjs(draftRange[0]), dayjs(draftRange[1])]}
+                    allowClear={false}
+                    disabled={draft.granularity !== 'custom'}
+                    onChange={(dates) => {
+                      const [start, end] = dates ?? [];
+                      if (start && end) {
+                        setDraft((d) => ({
+                          ...d,
+                          customRange: [
+                            start.format('YYYY-MM-DD'),
+                            end.format('YYYY-MM-DD'),
+                          ],
+                        }));
+                      }
+                    }}
+                    disabledDate={(current) =>
+                      current.isBefore(dayjs(DATA_MIN_DATE), 'day') ||
+                      current.isAfter(dayjs(DATA_MAX_DATE), 'day')
+                    }
+                  />
+                </Space>
               </Space>
-            </Space>
-            <Space size={8}>
-              <Typography.Text type="secondary">人员类型</Typography.Text>
-              <Select
-                mode="multiple"
-                allowClear
-                // rc-select 默认拿 value 去匹配（我们这边是 AREA_PROD / out_of_bounds 这种编码），
-                // 所以输中文一个都搜不到；指定按 label 匹配才符合「输入名字就能筛」的预期
-                optionFilterProp="label"
-                placeholder="全部"
-                style={{ minWidth: 128 }}
-                value={draft.identities}
-                onChange={(v) => setDraft((d) => ({ ...d, identities: v }))}
-                // 条数：人员类型只数人数快照（口径见 facets.tsx）
-                options={facetOptions(config.identities, facets.identities)}
-                optionRender={renderFacetOption}
-                maxTagCount="responsive"
-              />
-            </Space>
-            <Space size={8}>
-              <Typography.Text type="secondary">区域</Typography.Text>
-              <Select
-                mode="multiple"
-                allowClear
-                optionFilterProp="label"
-                placeholder="全部区域"
-                style={{ minWidth: 128 }}
-                value={draft.areas}
-                onChange={(v) => setDraft((d) => ({ ...d, areas: v }))}
-                // 区域既筛报警也筛人数，这里取报警口径（与其它五个报警控件一致）
-                options={facetOptions(config.areas, facets.areas)}
-                optionRender={renderFacetOption}
-                maxTagCount="responsive"
-              />
-            </Space>
-            <Space size={8}>
-              <Typography.Text type="secondary">报警类型</Typography.Text>
-              <Select
-                mode="multiple"
-                allowClear
-                optionFilterProp="label"
-                placeholder="全部"
-                style={{ minWidth: 128 }}
-                value={draft.alarmTypes}
-                onChange={(v) => setDraft((d) => ({ ...d, alarmTypes: v }))}
-                options={facetOptions(config.alarmTypes, facets.alarmTypes)}
-                optionRender={renderFacetOption}
-                maxTagCount="responsive"
-              />
-            </Space>
-            {alarmDimensions.map((dim) => (
-              <Space size={8} key={dim.label}>
-                <Typography.Text type="secondary">{dim.label}</Typography.Text>
+              <Space size={8}>
+                <Typography.Text type="secondary">人员类型</Typography.Text>
                 <Select
                   mode="multiple"
                   allowClear
+                  // rc-select 默认拿 value 去匹配（我们这边是 AREA_PROD / out_of_bounds 这种编码），
+                  // 所以输中文一个都搜不到；指定按 label 匹配才符合「输入名字就能筛」的预期
                   optionFilterProp="label"
-                  placeholder={dim.placeholder}
-                  style={{ minWidth: dim.minWidth }}
-                  value={dim.value}
-                  onChange={dim.onChange}
-                  options={dim.options}
+                  placeholder="全部"
+                  style={{ minWidth: 128 }}
+                  value={draft.identities}
+                  onChange={(v) => setDraft((d) => ({ ...d, identities: v }))}
+                  // 条数：人员类型只数人数快照（口径见 facets.tsx）
+                  options={facetOptions(config.identities, facets.identities)}
                   optionRender={renderFacetOption}
                   maxTagCount="responsive"
                 />
               </Space>
-            ))}
-            <Space size={8}>
-              <Button
-                type="primary"
-                icon={<SearchOutlined />}
-                onClick={handleQuery}
-                disabled={!dirty}
-              >
-                查询
-              </Button>
-              <Button icon={<ReloadOutlined />} onClick={handleReset}>
-                重置
-              </Button>
+              <Space size={8}>
+                <Typography.Text type="secondary">区域</Typography.Text>
+                <Select
+                  mode="multiple"
+                  allowClear
+                  optionFilterProp="label"
+                  placeholder="全部区域"
+                  style={{ minWidth: 128 }}
+                  value={draft.areas}
+                  onChange={(v) => setDraft((d) => ({ ...d, areas: v }))}
+                  // 区域既筛报警也筛人数，这里取报警口径（与其它五个报警控件一致）
+                  options={facetOptions(config.areas, facets.areas)}
+                  optionRender={renderFacetOption}
+                  maxTagCount="responsive"
+                />
+              </Space>
+              <Space size={8}>
+                <Typography.Text type="secondary">报警类型</Typography.Text>
+                <Select
+                  mode="multiple"
+                  allowClear
+                  optionFilterProp="label"
+                  placeholder="全部"
+                  style={{ minWidth: 128 }}
+                  value={draft.alarmTypes}
+                  onChange={(v) => setDraft((d) => ({ ...d, alarmTypes: v }))}
+                  options={facetOptions(config.alarmTypes, facets.alarmTypes)}
+                  optionRender={renderFacetOption}
+                  maxTagCount="responsive"
+                />
+              </Space>
+              {alarmDimensions.map((dim) => (
+                <Space size={8} key={dim.label}>
+                  <Typography.Text type="secondary">
+                    {dim.label}
+                  </Typography.Text>
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    optionFilterProp="label"
+                    placeholder={dim.placeholder}
+                    style={{ minWidth: dim.minWidth }}
+                    value={dim.value}
+                    onChange={dim.onChange}
+                    options={dim.options}
+                    optionRender={renderFacetOption}
+                    maxTagCount="responsive"
+                  />
+                </Space>
+              ))}
+              <Space size={8}>
+                <Button
+                  type="primary"
+                  icon={<SearchOutlined />}
+                  onClick={handleQuery}
+                  disabled={!dirty}
+                >
+                  查询
+                </Button>
+                <Button icon={<ReloadOutlined />} onClick={handleReset}>
+                  重置
+                </Button>
+              </Space>
             </Space>
-          </Space>
-        </Card>
+          </Card>
 
-        <Row gutter={[16, 16]}>
-          {/* 两块指标卡组各占一半：两侧都是 4 张卡，等宽分栏才能让八张卡宽度一致 */}
-          <Col xs={24} xl={12}>
-            <OnlinePanel online={data.online} />
-          </Col>
-          <Col xs={24} xl={12}>
-            <AlarmMetricPanel
-              metrics={data.alarmMetrics}
-              range={range}
-              today={TODAY}
-              config={config}
-            />
-          </Col>
+          <Row gutter={[16, 16]}>
+            {/* 两块指标卡组各占一半：两侧都是 4 张卡，等宽分栏才能让八张卡宽度一致 */}
+            <Col xs={24} xl={12}>
+              <OnlinePanel online={data.online} />
+            </Col>
+            <Col xs={24} xl={12}>
+              <AlarmMetricPanel
+                metrics={data.alarmMetrics}
+                range={range}
+                today={TODAY}
+                config={config}
+              />
+            </Col>
 
-          <Col {...CHART_COL}>
-            <AlarmTypePanel data={data.alarmByType} config={config} />
-          </Col>
-          <Col {...CHART_COL}>
-            <AlarmTrendPanel data={data.alarmTrend} config={config} />
-          </Col>
-          <Col {...CHART_COL}>
-            <AreaPopulationPanel data={data.areaPopulation} config={config} />
-          </Col>
+            <Col {...CHART_COL}>
+              <AlarmTypePanel data={data.alarmByType} config={config} />
+            </Col>
+            <Col {...CHART_COL}>
+              <AlarmTrendPanel data={data.alarmTrend} config={config} />
+            </Col>
+            <Col {...CHART_COL}>
+              <AreaPopulationPanel data={data.areaPopulation} config={config} />
+            </Col>
 
-          <Col {...CHART_COL}>
-            <HotspotPanel byAreaType={data.hotspotByArea} config={config} />
-          </Col>
-          <Col {...CHART_COL}>
-            <ClosedLoopPanel
-              data={data.closedLoop}
-              total={data.closedLoop.reduce((acc, item) => acc + item.value, 0)}
-            />
-          </Col>
-          <Col {...CHART_COL}>
-            <ResponseEfficiencyPanel data={data.responseEfficiency} />
-          </Col>
+            <Col {...CHART_COL}>
+              <HotspotPanel byAreaType={data.hotspotByArea} config={config} />
+            </Col>
+            <Col {...CHART_COL}>
+              <ClosedLoopPanel
+                data={data.closedLoop}
+                total={data.closedLoop.reduce(
+                  (acc, item) => acc + item.value,
+                  0,
+                )}
+              />
+            </Col>
+            <Col {...CHART_COL}>
+              <ResponseEfficiencyPanel data={data.responseEfficiency} />
+            </Col>
 
-          {/* 最后一行两张铺满：聚集风险趋势、聚集区域分析 */}
-          <Col {...CHART_COL_WIDE}>
-            <GatherTrendPanel data={data.gatherTrend} config={config} />
-          </Col>
-          <Col {...CHART_COL_WIDE}>
-            <GatherAreaPanel data={data.gatherAreas} config={config} />
-          </Col>
-        </Row>
-      </PageContainer>
-    </DrilldownProvider>
+            {/* 最后一行两张铺满：聚集风险趋势、聚集区域分析 */}
+            <Col {...CHART_COL_WIDE}>
+              <GatherTrendPanel data={data.gatherTrend} config={config} />
+            </Col>
+            <Col {...CHART_COL_WIDE}>
+              <GatherAreaPanel data={data.gatherAreas} config={config} />
+            </Col>
+          </Row>
+        </PageContainer>
+      </DrilldownProvider>
+    </ConfigProvider>
   );
 }

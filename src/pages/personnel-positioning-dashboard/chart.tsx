@@ -41,7 +41,6 @@ import { SVGRenderer } from 'echarts/renderers';
 import { type FC, useEffect, useRef } from 'react';
 import { useChartScope } from './components';
 import { type DrilldownScope, useDrilldown } from './drilldown';
-import { PRESET } from './palette';
 
 echarts.use([
   BarChart,
@@ -426,11 +425,18 @@ export function chartPresentation(
       ...(axis.type === 'value'
         ? { splitNumber: splitNumberFor(horizontal) }
         : {}),
+      /**
+       * 文字色**故意不在这里写**：统一由各面板的 `useChartAxis().labelColor`
+       * （= token.colorTextSecondary，对白底 ≈7:1）决定。
+       *
+       * 这里曾经硬写 `PRESET.gray`（#86909C，对白底只有 3.24:1），把面板里
+       * 已经选好的达标色覆盖掉——轴标签是多达七八十段的小字，是全页对比度
+       * 失分最多的地方。加色值前先确认它 ≥4.5:1。
+       */
       axisLabel: {
         ...axis.axisLabel,
         fontSize: axisFontSize,
         fontWeight: 400,
-        color: PRESET.gray,
         lineHeight: axisFontSize + 4,
         // 放不下时宁可少画几个标签，也不要把数字叠成一团。
         // 分类轴也要开：数据窗口可以被拖动条拉大，拉大后标签必然重叠。
@@ -445,7 +451,6 @@ export function chartPresentation(
         ...axis.nameTextStyle,
         fontSize: 12,
         fontWeight: 400,
-        color: PRESET.gray,
       },
     } as T;
   }

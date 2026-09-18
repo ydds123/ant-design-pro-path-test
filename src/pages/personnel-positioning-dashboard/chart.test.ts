@@ -24,6 +24,9 @@ test('weekly dates fit without scrolling and axis text is consistent', () => {
       xAxis: {
         type: 'category',
         data: Array.from({ length: 7 }, (_, i) => String(i)),
+        // 面板传进来的达标文字色必须原样留着：这里曾经被硬写的 PRESET.gray
+        // （#86909C，对白底 3.24:1）覆盖，七八十段轴标签全都不达标
+        axisLabel: { color: 'rgba(0, 0, 0, 0.65)' },
       },
       yAxis: { type: 'value' },
       grid: {},
@@ -39,11 +42,25 @@ test('weekly dates fit without scrolling and axis text is consistent', () => {
         axisLabel: expect.objectContaining({
           fontSize: 14,
           fontWeight: 400,
-          color: '#86909C',
+          color: 'rgba(0, 0, 0, 0.65)',
         }),
       }),
     ]),
   );
+});
+
+test('轴文字不写死色值：面板没给色时也不注入低对比灰', () => {
+  const option = chartPresentation(
+    {
+      xAxis: { type: 'category', data: ['a'] },
+      yAxis: { type: 'value' },
+      grid: {},
+    },
+    487,
+    248,
+  );
+  const axis = (option.xAxis as { axisLabel?: { color?: string } }[])[0];
+  expect(axis.axisLabel?.color).toBeUndefined();
 });
 
 test('折线的数据窗口可拉伸、按坐标轴对齐，且不丢数据', () => {

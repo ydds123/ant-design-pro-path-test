@@ -133,7 +133,11 @@ type TooltipParam = {
 };
 
 const TOOLTIP_TEXT_COLOR = '#1D2129';
-const TOOLTIP_META_COLOR = '#86909C';
+/**
+ * tooltip 里紧跟数值的单位/百分比。原来沿用调色板灰 #86909C，但它落在
+ * tooltip 的白底行上只有 3.24:1；#6B7280 对白底 ≈4.87:1，既过线又比主文字浅。
+ */
+const TOOLTIP_META_COLOR = '#6B7280';
 
 function escapeTooltipText(value: unknown): string {
   return String(value ?? '').replace(
@@ -302,7 +306,9 @@ function rightColumnSeries(opts: {
       distance: 8,
       fontSize: 14,
       fontWeight: 400,
-      color: PRESET.gray,
+      // 调用方传的是 token.colorText（≈16:1）；这里原先硬写 PRESET.gray（3.24:1），
+      // 把右侧数值列压成了全页最淡的一批字。色值由调用方决定，helper 不覆盖。
+      color: opts.color,
       formatter: (p: { dataIndex: number }) => opts.labels[p.dataIndex] ?? '',
     },
   };
@@ -417,7 +423,7 @@ function rankAxisLabel(
     n: {
       fontSize: 14,
       fontWeight: 400,
-      color: PRESET.gray,
+      color: labelColor,
       padding: [0, 0, 0, 5],
       width: RANK_AXIS_NAME_WIDTH,
       align: 'left',
