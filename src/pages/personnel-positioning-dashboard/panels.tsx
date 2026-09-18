@@ -1422,7 +1422,17 @@ export const ResponseEfficiencyPanel: FC<{
     },
     yAxis: {
       type: 'value',
-      // 单位改写在卡片标题栏：轴名默认落在左上角，会被顶部图例压住
+      /**
+       * 单位必须出现在卡面上：三条系列全是时长，只给一条 0–100 的轴，
+       * 不 hover 根本读不出是分钟还是次数（截图、投屏、打印都会丢 tooltip）。
+       *
+       * 挂在轴名上而不是卡片标题栏：轴名默认落在绘图区左上角，本来会跟图例
+       * 撞，但这里的图例已经搬到卡片头部（ECharts 侧 show:false，不占画布），
+       * chartPresentation 也会按「轴上有 name」多留 24px、nameGap 给到 12，
+       * 与顶部刻度「100」留出约 6px 空隙。
+       */
+      name: '分钟',
+      nameTextStyle: { color: axis.labelColor },
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
     },
