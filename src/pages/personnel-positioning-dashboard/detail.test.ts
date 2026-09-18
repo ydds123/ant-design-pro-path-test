@@ -605,6 +605,18 @@ test('Excel 导出：数据一张表（表头在第一行）、条件说明一�
       Math.max(8, Math.round((column.width ?? 100) / 7)),
     );
   });
+  // 数据溢出折行、默认左对齐：长文本不被切成「####」也不用先自动调整列宽
+  expect(sheet.getRow(1).alignment).toMatchObject({
+    horizontal: 'left',
+    wrapText: true,
+  });
+  for (let index = 2; index <= sheet.rowCount; index += 1) {
+    expect(sheet.getRow(index).alignment).toMatchObject({
+      horizontal: 'left',
+      vertical: 'top',
+      wrapText: true,
+    });
+  }
   // 时间戳写进 Excel 是真日期，且墙上时间不变（exceljs 按毫秒时间线换算，必须用 UTC 构造）
   const firstRow = sheet.getRow(2);
   const firstTime = firstRow.getCell(1).value;
@@ -615,6 +627,11 @@ test('Excel 导出：数据一张表（表头在第一行）、条件说明一�
   // 处理时长另给一列可计算的分钟数（数值单元格），不是「0小时0分钟52秒」文本
   const minutesIndex = columns.findIndex((c) => c.key === 'handleMinutes') + 1;
   expect(minutesIndex).toBeGreaterThan(1);
+  // 数字列也左对齐：整张表一个起点（Excel 默认会把数字靠右）
+  expect(sheet.getRow(2).getCell(minutesIndex).alignment).toMatchObject({
+    horizontal: 'left',
+    wrapText: true,
+  });
   const minutes = rows.map(
     (_, index) => sheet.getRow(index + 2).getCell(minutesIndex).value,
   );
@@ -634,6 +651,10 @@ test('Excel 导出：数据一张表（表头在第一行）、条件说明一�
     '人员定位数据看板 · 当前筛选条件',
   );
   expect(notes.rowCount).toBe(meta.length + 1);
+  expect(notes.getRow(2).alignment).toMatchObject({
+    horizontal: 'left',
+    wrapText: true,
+  });
 });
 
 test('处理时长按「确认 → 处理完成」现算，空值显示「—」', () => {

@@ -8,7 +8,9 @@
  *   · 条件说明另起「说明」工作表（原来是 11 行。挪走之后数据区是干净的一张表，能直接筛选、透视）；
  *   · 列宽沿用页面表格那套（px → Excel 字符宽）；
  *   · 时间戳写成**真日期**，处理时长另给一列**可计算的分钟数**；
- *   · 冻结首行 + 表头自动筛选。
+ *   · 冻结首行 + 表头自动筛选；
+ *   · 单元格一律左对齐 + 自动换行：内容比列宽长就折行（行长不清、不压到隔壁列），
+ *     不用手工「自动调整列宽」也能直接读。
  *
  * exceljs 体积不小，走**动态 import**：不打进首屏包，点导出时才加载。
  */
@@ -27,6 +29,22 @@ const NUMBER_KEYS = new Set(['handleMinutes']);
 
 const DATE_FORMAT = 'yyyy-mm-dd hh:mm:ss';
 const NUMBER_FORMAT = '0.0';
+/**
+ * 单元格默认对齐：左对齐 + 自动换行。
+ * 数字也一并左对齐（Excel 默认把数字靠右），整张表从头到尾一个起点才扫得顺；
+ * 垂直靠上是为了折行后第一行仍与左侧列对齐。
+ */
+const DATA_ALIGNMENT = {
+  horizontal: 'left',
+  vertical: 'top',
+  wrapText: true,
+} as const;
+/** 表头同样左对齐、允许折行（列宽不够时表头也别被切掉），垂直居中更好读 */
+const HEADER_ALIGNMENT = {
+  horizontal: 'left',
+  vertical: 'middle',
+  wrapText: true,
+} as const;
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -100,13 +118,15 @@ export function buildDetailWorkbook<T>(
     // 列宽兜底 14 字符：没声明宽度的列（理论上不该有）也不至于挤成一坨
     width: pxToChars(column.width ?? 100),
   }));
-  sheet.getRow(1).font = { bold: true };
+  const header = sheet.getRow(1);
+  header.font = { bold: true };
+  header.alignment = HEADER_ALIGNMENT;
   // 冻结首行：表头一直在，往下翻不会忘了哪列是什么
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
   for (const row of rows) {
     const values: Record<string, unknown> = {};
     for (const column of columns) values[column.key] = cellValue(column, row);
-    sheet.addRow(values);
+    sheet.addRow(values).alignment = DATA_ALIGNMENT;
   }
   if (rows.length > 0) {
     sheet.autoFilter = {
@@ -125,14 +145,16 @@ export function buildDetailWorkbook<T>(
     { header: '项目', key: 'label', width: 18 },
     { header: '内容', key: 'value', width: 72 },
   ];
-  notes.getRow(1).font = { bold: true };
+  const notesHeader = notes.getRow(1);
+  notesHeader.font = { bold: true };
+  notesHeader.alignment = HEADER_ALIGNMENT;
   for (const line of meta) {
     const at = line.indexOf('：');
-    if (at > 0) {
-      notes.addRow({ label: line.slice(0, at), value: line.slice(at + 1) });
-    } else {
-      notes.addRow({ label: '', value: line });
-    }
+    const added =
+      at > 0
+        ? notes.addRow({ label: line.slice(0, at), value: line.slice(at + 1) })
+        : notes.addRow({ label: '', value: line });
+    added.alignment = DATA_ALIGNMENT;
   }
 
   return workbook;
