@@ -713,7 +713,8 @@ export const AlarmTypePanel: FC<{
 
   return (
     <PanelCard
-      title="报警类型分析"
+      // 值轴是 show:false（读数靠右侧数值列），轴名挂不住 → 单位写进标题
+      title="报警类型分析（起）"
       icon={<BellFilled />}
       iconColor={PANEL_ICON.alarmType}
       scope="alarmType"
@@ -771,6 +772,9 @@ export const AlarmTrendPanel: FC<{
     },
     yAxis: {
       type: 'value',
+      /** 单位挂在可见的值轴上（横排图的值轴是隐藏的，那里挂不住，见各卡片标题） */
+      name: '起',
+      nameTextStyle: { color: axis.labelColor },
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
     },
@@ -885,7 +889,8 @@ export const AreaPopulationPanel: FC<{
 
   return (
     <PanelCard
-      title="区域人数统计"
+      // 同上：横向条形图的值轴藏在右侧数值列里
+      title="区域人数统计（人）"
       icon={<EnvironmentFilled />}
       iconColor={PANEL_ICON.areaPopulation}
       scope="areaPopulation"
@@ -993,7 +998,7 @@ export const HotspotPanel: FC<{
 
   return (
     <PanelCard
-      title="高频报警分析"
+      title="高频报警分析（起）"
       icon={<FireFilled />}
       iconColor={PANEL_ICON.hotspot}
       scope="hotspot"
@@ -1055,6 +1060,9 @@ export const GatherTrendPanel: FC<{
     },
     yAxis: {
       type: 'value',
+      /** 单位压在可见的值轴上；图例在卡片头部，presentation 会按「轴上有 name」多留 24px */
+      name: '起',
+      nameTextStyle: { color: axis.labelColor },
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       splitLine: {
         lineStyle: { type: 'dashed', color: axis.splitLineColor },
@@ -1145,7 +1153,8 @@ export const GatherAreaPanel: FC<{
       trigger: 'axis',
       axisPointer: 'shadow',
       fallbackLabel: '聚集次数',
-      suffix: '次',
+      // 单位与轴名一致：聚集报警按「起」计（原先 tooltip 写「次」，与轴名会对不上）
+      suffix: '起',
     }),
     legend: legendOption,
     // 与「报警类型分析」一致：无 X 轴刻度，靠右侧数值列读数
@@ -1185,7 +1194,7 @@ export const GatherAreaPanel: FC<{
 
   return (
     <PanelCard
-      title="聚集区域分析"
+      title="聚集区域分析（起）"
       icon={<BoxPlotFilled />}
       iconColor={PANEL_ICON.gatherArea}
       scope="gatherArea"
