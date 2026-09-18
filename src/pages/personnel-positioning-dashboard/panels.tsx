@@ -287,19 +287,40 @@ function niceCeil(max: number): number {
  * 右侧固定数值列：零尺寸散点 + 标签。
  * 用散点而不是条形自身的 label，是为了让数值落在同一列上——
  * 否则短条形的数字会贴着条形末端，各行参差不齐。
+ *
+ * 传了 `unit` 就在首行上方多出一个**列表头**（「起 / 人 / 分钟」）：
+ * 这四张横向条形图的值轴是 `show: false`（读数全靠这一列），轴名挂不住，
+ * 单位只有跟着数值列走才对得上——表头与数字共用 `position: 'right'`，
+ * 右边线天然对齐。
+ *
+ * 表头**借用首行的锚点再抬高 16px**，而不是把点放到类目带之外（y = -0.75）：
+ * 试过后者，散点落在轴范围外会被直接裁掉，一个字都不画。
  */
 function rightColumnSeries(opts: {
   axisMax: number;
   labels: string[];
   color: string;
+  /** 数值列的表头：单位 */
+  unit?: string;
 }) {
+  const headerOffset = opts.unit ? 1 : 0;
   return {
     type: 'scatter',
     symbolSize: 0,
     silent: true,
     tooltip: { show: false },
     z: 10,
-    data: opts.labels.map((_, i) => [opts.axisMax, i]),
+    data: [
+      ...(opts.unit
+        ? [
+            {
+              value: [opts.axisMax, 0],
+              label: { offset: [0, -20] },
+            },
+          ]
+        : []),
+      ...opts.labels.map((_, i) => [opts.axisMax, i]),
+    ],
     label: {
       show: true,
       position: 'right',
@@ -309,7 +330,10 @@ function rightColumnSeries(opts: {
       // 调用方传的是 token.colorText（≈16:1）；这里原先硬写 PRESET.gray（3.24:1），
       // 把右侧数值列压成了全页最淡的一批字。色值由调用方决定，helper 不覆盖。
       color: opts.color,
-      formatter: (p: { dataIndex: number }) => opts.labels[p.dataIndex] ?? '',
+      formatter: (p: { dataIndex: number }) => {
+        const index = p.dataIndex - headerOffset;
+        return index < 0 ? (opts.unit ?? '') : (opts.labels[index] ?? '');
+      },
     },
   };
 }
@@ -670,7 +694,8 @@ export const AlarmTypePanel: FC<{
   const option: EChartsCoreOption = {
     // 四张横向条形图共用一套边距：上下各 12px，绘图区 224px，按 32px 一行正好 7 行。
     // 不给无 X 轴的图补等高留白——那会在图底凭空空出一条，占着位置又不承载信息。
-    grid: { left: 4, right: 62, top: 12, bottom: 12, containLabel: true },
+    // top 26：给右侧数值列的「起」表头留出一条，别压在首行数字上
+    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -707,14 +732,14 @@ export const AlarmTypePanel: FC<{
         axisMax,
         labels: rows.map((d) => String(d.value)),
         color: token.colorText,
+        unit: '起',
       }),
     ],
   };
 
   return (
     <PanelCard
-      // 值轴是 show:false（读数靠右侧数值列），轴名挂不住 → 单位写进标题
-      title="报警类型分析（起）"
+      title="报警类型分析"
       icon={<BellFilled />}
       iconColor={PANEL_ICON.alarmType}
       scope="alarmType"
@@ -840,7 +865,8 @@ export const AreaPopulationPanel: FC<{
   );
   const option: EChartsCoreOption = {
     // 图例已移到卡片头部；与另外三张横向条形同边距（含 X 轴刻度也按 12px 收）
-    grid: { left: 4, right: 62, top: 12, bottom: 12, containLabel: true },
+    // top 26：给右侧数值列的「人」表头留出一条
+    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -883,14 +909,14 @@ export const AreaPopulationPanel: FC<{
           visibleTotal(a, personTypes, hiddenSeries).toLocaleString('en-US'),
         ),
         color: token.colorText,
+        unit: '人',
       }),
     ],
   };
 
   return (
     <PanelCard
-      // 同上：横向条形图的值轴藏在右侧数值列里
-      title="区域人数统计（人）"
+      title="区域人数统计"
       icon={<EnvironmentFilled />}
       iconColor={PANEL_ICON.areaPopulation}
       scope="areaPopulation"
@@ -953,7 +979,8 @@ export const HotspotPanel: FC<{
 
   const option: EChartsCoreOption = {
     // 与「区域人数统计 / 聚集区域分析 / 报警类型分析」同一套边距，四张绘图区等高
-    grid: { left: 4, right: 62, top: 12, bottom: 12, containLabel: true },
+    // top 26：给右侧数值列的「起」表头留出一条
+    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -992,13 +1019,14 @@ export const HotspotPanel: FC<{
           visibleTotal(a, personTypes, hiddenSeries).toLocaleString('en-US'),
         ),
         color: token.colorText,
+        unit: '起',
       }),
     ],
   };
 
   return (
     <PanelCard
-      title="高频报警分析（起）"
+      title="高频报警分析"
       icon={<FireFilled />}
       iconColor={PANEL_ICON.hotspot}
       scope="hotspot"
@@ -1148,7 +1176,8 @@ export const GatherAreaPanel: FC<{
 
   const option: EChartsCoreOption = {
     // 与另外三张横向条形同边距
-    grid: { left: 4, right: 62, top: 12, bottom: 12, containLabel: true },
+    // top 26：给右侧数值列的「起」表头留出一条
+    grid: { left: 4, right: 62, top: 26, bottom: 12, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -1188,13 +1217,14 @@ export const GatherAreaPanel: FC<{
         axisMax,
         labels: rows.map((d) => visibleCount(d).toLocaleString('en-US')),
         color: token.colorText,
+        unit: '起',
       }),
     ],
   };
 
   return (
     <PanelCard
-      title="聚集区域分析（起）"
+      title="聚集区域分析"
       icon={<BoxPlotFilled />}
       iconColor={PANEL_ICON.gatherArea}
       scope="gatherArea"
