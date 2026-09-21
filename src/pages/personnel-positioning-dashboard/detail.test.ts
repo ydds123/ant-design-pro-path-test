@@ -322,6 +322,29 @@ test('人员快照：一个关键词同时匹配工号/姓名/卡号（框内 OR
   // 三列都不沾的词 → 0 条
   expect(positionCount({ ...base, keyword: 'ZZZ-不存在' })).toBe(0);
 
+  // 收窄到某一列：姓名只在该列里找，落到工号/卡号上就是 0 条
+  expect(positionCount({ ...base, keyword: '周镇波' })).toBeGreaterThan(0);
+  expect(
+    positionCount({ ...base, keyword: '周镇波', keywordField: 'employeeNo' }),
+  ).toBe(0);
+  expect(
+    positionCount({ ...base, keyword: '周镇波', keywordField: 'personName' }),
+  ).toBe(positionCount({ ...base, keyword: '周镇波' }));
+  // 反过来：卡号只在 cardNo 列里命中，收窄到姓名就查不到
+  expect(
+    positionCount({
+      ...base,
+      keyword: target.card_no,
+      keywordField: 'cardNo',
+    }),
+  ).toBeGreaterThan(0);
+  expect(
+    positionCount({
+      ...base,
+      keyword: target.card_no,
+      keywordField: 'personName',
+    }),
+  ).toBe(0);
   // 对外仍是 AND：关键词叠一个目标没有的岗位 → 查不到他
   const otherPost = [...new Set(pool.map((p) => p.post))].find(
     (post) => post !== target.post,
@@ -330,12 +353,25 @@ test('人员快照：一个关键词同时匹配工号/姓名/卡号（框内 OR
     const combined = queryPositions(allPositions, {
       ...base,
       keyword: target.person_name,
+      keywordField: 'all',
       posts: [otherPost],
     });
     expect(combined.some((r) => r.employee_no === target.employee_no)).toBe(
       false,
     );
     expect(combined.every((r) => r.post === otherPost)).toBe(true);
+
+    // 收窄到姓名列后同样与岗位取交集（不是「收窄就绕过其它条件」）
+    const narrowed = queryPositions(allPositions, {
+      ...base,
+      keyword: target.person_name,
+      keywordField: 'personName',
+      posts: [otherPost],
+    });
+    expect(narrowed.every((r) => r.post === otherPost)).toBe(true);
+    expect(narrowed.some((r) => r.employee_no === target.employee_no)).toBe(
+      false,
+    );
   }
 });
 

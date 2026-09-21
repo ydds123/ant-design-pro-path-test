@@ -67,8 +67,13 @@ export interface DetailFilter {
    * 不一定知道它属于哪一列——分开填要么填错框、要么什么都查不到；
    * 而且三个框并排把筛选行挤到换行。合成一个框后，语义等价于
    * 「这一串在任意一列里出现过」。
+   *
+   * `keywordField` 给需要精确定位某一列的人用：默认 `all` = 三列都匹配，
+   * 选了具体列就只在这一列里找（例如搜「01」时想排除卡号里的 01）。
    */
   keyword: string;
+  /** 关键词匹配哪一列；`all` = 工号 / 人员姓名 / 定位卡号任一命中 */
+  keywordField: KeywordField;
   /** 所属部门/单位（多选，空 = 全部） */
   orgs: string[];
   /** 岗位（多选，空 = 全部） */
@@ -79,6 +84,22 @@ export interface DetailFilter {
 
 /** 定位卡电量的两档：low 低于分档线、ok 分档线及以上；空数组 = 全部 */
 export type BatteryBucket = 'low' | 'ok';
+
+/** 关键词的匹配范围 */
+export type KeywordField = 'all' | 'employeeNo' | 'personName' | 'cardNo';
+
+/**
+ * 关键词下拉的选项：值是 KeywordField，名称同时用于下拉和导出说明。
+ * 只此一份，避免下拉里写「人员」、导出里写「人员姓名」这种对不上的情况。
+ */
+export const KEYWORD_FIELDS: { value: KeywordField; name: string }[] = [
+  // 「全部字段」而不是「全部」：这一个下拉是唯一的范围说明，
+  // 光写「全部」看不出是对哪几个字段而言
+  { value: 'all', name: '全部字段' },
+  { value: 'employeeNo', name: '工号' },
+  { value: 'personName', name: '人员' },
+  { value: 'cardNo', name: '定位卡号' },
+];
 
 export interface DrilldownRequest {
   source: DetailSource;
@@ -112,6 +133,7 @@ export function emptyDetailFilter(source: DetailSource): DetailFilter {
     gatherLevel: [],
     clearStatuses: [],
     keyword: '',
+    keywordField: 'all',
     orgs: [],
     posts: [],
     battery: [],
@@ -387,14 +409,21 @@ export function queryPositions(
 ): PersonPositionRecord[] {
   const day = filter.range[0];
   if (!day) return [];
-  // 关键词对三列做「包含」匹配（任一命中即通过），大小写不敏感；
-  // 先 trim，避免多打一个空格就查不到
+  // 关键词做「包含」匹配，大小写不敏感；先 trim，避免多打一个空格就查不到。
+  // 默认在三列里找，选了具体列就只找那一列
   const keyword = filter.keyword.trim().toLowerCase();
-  const hitKeyword = (r: PersonPositionRecord) =>
-    keyword === '' ||
-    r.employee_no.toLowerCase().includes(keyword) ||
-    r.person_name.toLowerCase().includes(keyword) ||
-    r.card_no.toLowerCase().includes(keyword);
+  const hitKeyword = (r: PersonPositionRecord) => {
+    if (keyword === '') return true;
+    const values =
+      filter.keywordField === 'employeeNo'
+        ? [r.employee_no]
+        : filter.keywordField === 'personName'
+          ? [r.person_name]
+          : filter.keywordField === 'cardNo'
+            ? [r.card_no]
+            : [r.employee_no, r.person_name, r.card_no];
+    return values.some((value) => value.toLowerCase().includes(keyword));
+  };
   return records.filter(
     (r) =>
       r.snapshot_date === day &&

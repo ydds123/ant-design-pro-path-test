@@ -42,6 +42,7 @@ import {
   type DrilldownRequest,
   type DrilldownScope,
   initialDetailFilter,
+  KEYWORD_FIELDS,
   positionColumns,
   queryAlarms,
   queryPositions,
@@ -422,7 +423,15 @@ export const DrilldownProvider: FC<{
       ...(isAlarm
         ? []
         : [
-            `工号/人员/定位卡号：${filter.keyword.trim() || '全部'}`,
+            // 范围是「全部」时写三列的名字，收窄到某一列时只写那一列——
+            // 导出的行数才对得上当时看到的筛选条件
+            `${
+              filter.keywordField === 'all'
+                ? '工号/人员/定位卡号'
+                : (KEYWORD_FIELDS.find(
+                    (field) => field.value === filter.keywordField,
+                  )?.name ?? '关键词')
+            }：${filter.keyword.trim() || '全部'}`,
             `所属部门/单位：${labelOf(positionDims.orgs, filter.orgs)}`,
             `岗位：${labelOf(positionDims.posts, filter.posts)}`,
             `定位卡电量：${
@@ -705,16 +714,33 @@ export const DrilldownProvider: FC<{
                     options={facetOptions(config.identities, facets.identities)}
                     optionRender={renderOption}
                   />
-                  {/* 工号 / 姓名 / 卡号合成一个框：一格同时匹配三列（见 detail.keyword） */}
-                  <Input
-                    allowClear
-                    placeholder="工号 / 人员 / 定位卡号"
-                    style={{ width: 220 }}
-                    value={filter.keyword}
-                    onChange={(e) =>
-                      setFilter({ ...filter, keyword: e.target.value })
-                    }
-                  />
+                  {/* 工号 / 姓名 / 卡号合成一个框：默认一格匹配三列，需要精确时用左边下拉收窄（见 detail.keyword） */}
+                  <Space size={0}>
+                    <Select
+                      style={{ width: 108 }}
+                      value={filter.keywordField}
+                      onChange={(keywordField) =>
+                        setFilter({ ...filter, keywordField })
+                      }
+                      options={KEYWORD_FIELDS.map((field) => ({
+                        value: field.value,
+                        label: field.name,
+                      }))}
+                    />
+                    <Input
+                      allowClear
+                      // 只有 placeholder 的输入框对读屏等于没有标签，补一个
+                      aria-label="关键词"
+                      // 范围交给左边的下拉表达，这里写死「输入关键词」：
+                      // 写成「工号 / 人员 / 定位卡号」在 120px 的可视宽度里会被截断
+                      placeholder="输入关键词"
+                      style={{ width: 160 }}
+                      value={filter.keyword}
+                      onChange={(e) =>
+                        setFilter({ ...filter, keyword: e.target.value })
+                      }
+                    />
+                  </Space>
                   <Select
                     mode="multiple"
                     allowClear
