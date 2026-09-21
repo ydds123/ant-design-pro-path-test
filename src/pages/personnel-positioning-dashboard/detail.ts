@@ -60,12 +60,15 @@ export interface DetailFilter {
    */
   clearStatuses: string[];
   /**
-   * 人员快照专用：**逐列对应**列表字段（见 positionColumns），一个都不少。
-   * 三个文本条件做「包含」匹配，空串 = 不限。
+   * 人员快照专用：一个关键词**同时匹配工号 / 人员姓名 / 定位卡号**三列
+   * （框内 OR、与其它条件 AND），「包含」匹配、大小写不敏感，空串 = 不限。
+   *
+   * 原先这三列各占一个输入框、三个条件彼此 AND。用户手里通常是一串编号，
+   * 不一定知道它属于哪一列——分开填要么填错框、要么什么都查不到；
+   * 而且三个框并排把筛选行挤到换行。合成一个框后，语义等价于
+   * 「这一串在任意一列里出现过」。
    */
-  employeeNo: string;
-  personName: string;
-  cardNo: string;
+  keyword: string;
   /** 所属部门/单位（多选，空 = 全部） */
   orgs: string[];
   /** 岗位（多选，空 = 全部） */
@@ -108,9 +111,7 @@ export function emptyDetailFilter(source: DetailSource): DetailFilter {
     closedLoop: [],
     gatherLevel: [],
     clearStatuses: [],
-    employeeNo: '',
-    personName: '',
-    cardNo: '',
+    keyword: '',
     orgs: [],
     posts: [],
     battery: [],
@@ -386,14 +387,14 @@ export function queryPositions(
 ): PersonPositionRecord[] {
   const day = filter.range[0];
   if (!day) return [];
-  // 文本条件做「包含」匹配，大小写不敏感；三处都先 trim，避免多打一个空格就查不到
-  const needle = {
-    employeeNo: filter.employeeNo.trim().toLowerCase(),
-    personName: filter.personName.trim().toLowerCase(),
-    cardNo: filter.cardNo.trim().toLowerCase(),
-  };
-  const hit = (value: string, key: keyof typeof needle) =>
-    needle[key] === '' || value.toLowerCase().includes(needle[key]);
+  // 关键词对三列做「包含」匹配（任一命中即通过），大小写不敏感；
+  // 先 trim，避免多打一个空格就查不到
+  const keyword = filter.keyword.trim().toLowerCase();
+  const hitKeyword = (r: PersonPositionRecord) =>
+    keyword === '' ||
+    r.employee_no.toLowerCase().includes(keyword) ||
+    r.person_name.toLowerCase().includes(keyword) ||
+    r.card_no.toLowerCase().includes(keyword);
   return records.filter(
     (r) =>
       r.snapshot_date === day &&
@@ -401,9 +402,7 @@ export function queryPositions(
       (filter.identities.length === 0 ||
         filter.identities.includes(r.identity)) &&
       (filter.areas.length === 0 || filter.areas.includes(r.area)) &&
-      hit(r.employee_no, 'employeeNo') &&
-      hit(r.person_name, 'personName') &&
-      hit(r.card_no, 'cardNo') &&
+      hitKeyword(r) &&
       (filter.orgs.length === 0 || filter.orgs.includes(r.org)) &&
       (filter.posts.length === 0 || filter.posts.includes(r.post)) &&
       // 分档线与看板、标签、生成脚本共用 LOW_BATTERY_THRESHOLD（全局唯一口径）

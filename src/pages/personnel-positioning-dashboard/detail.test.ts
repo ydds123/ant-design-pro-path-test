@@ -285,6 +285,60 @@ test('人员快照锁死在看板快照日：换一天必然是 0 条', () => {
   expect(positionCount({ ...locked, range: [otherDay, otherDay] })).toBe(0);
 });
 
+test('人员快照：一个关键词同时匹配工号/姓名/卡号（框内 OR、对外 AND）', () => {
+  const state = dashboardState();
+  const base = initialDetailFilter(
+    { source: 'positions', from: '当前在线人数', patch: {} },
+    state.base,
+    state.snapshotDay,
+  );
+  const day = state.snapshotDay;
+  const pool = allPositions.filter((p) => p.snapshot_date === day && p.online);
+  const target = pool[0];
+  if (!target) throw new Error('快照日没有在线人员');
+
+  // 三列各拿自己的值当关键词，都能查到人（不再要求「填对框」）
+  for (const value of [
+    target.employee_no,
+    target.person_name,
+    target.card_no,
+  ]) {
+    expect(positionCount({ ...base, keyword: value })).toBeGreaterThan(0);
+  }
+
+  // 语义 = 「这一串在三列任意一列里出现过」：逐条比一遍，不是三条件 AND
+  const keyword = target.employee_no;
+  const expected = pool.filter((p) =>
+    [p.employee_no, p.person_name, p.card_no].some((v) =>
+      v.toLowerCase().includes(keyword.toLowerCase()),
+    ),
+  );
+  expect(positionCount({ ...base, keyword })).toBe(expected.length);
+  // 大小写不敏感 + 首尾空格自动忽略
+  expect(
+    positionCount({ ...base, keyword: `  ${keyword.toLowerCase()} ` }),
+  ).toBe(expected.length);
+
+  // 三列都不沾的词 → 0 条
+  expect(positionCount({ ...base, keyword: 'ZZZ-不存在' })).toBe(0);
+
+  // 对外仍是 AND：关键词叠一个目标没有的岗位 → 查不到他
+  const otherPost = [...new Set(pool.map((p) => p.post))].find(
+    (post) => post !== target.post,
+  );
+  if (otherPost) {
+    const combined = queryPositions(allPositions, {
+      ...base,
+      keyword: target.person_name,
+      posts: [otherPost],
+    });
+    expect(combined.some((r) => r.employee_no === target.employee_no)).toBe(
+      false,
+    );
+    expect(combined.every((r) => r.post === otherPost)).toBe(true);
+  }
+});
+
 test('报警指标 KPI：今日新增点下去 == 服务器当天全部报警（与统计区间无关）', () => {
   const today = config.periodDates[config.periodDates.length - 1];
   // 故意把统计区间挪到不含最后一天的一段：卡片上的数不该变，下钻也不该变空

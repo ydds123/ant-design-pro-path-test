@@ -422,11 +422,9 @@ export const DrilldownProvider: FC<{
       ...(isAlarm
         ? []
         : [
-            `工号：${filter.employeeNo.trim() || '全部'}`,
-            `人员：${filter.personName.trim() || '全部'}`,
+            `工号/人员/定位卡号：${filter.keyword.trim() || '全部'}`,
             `所属部门/单位：${labelOf(positionDims.orgs, filter.orgs)}`,
             `岗位：${labelOf(positionDims.posts, filter.posts)}`,
-            `定位卡号：${filter.cardNo.trim() || '全部'}`,
             `定位卡电量：${
               filter.battery.length === 0
                 ? '全部'
@@ -707,22 +705,14 @@ export const DrilldownProvider: FC<{
                     options={facetOptions(config.identities, facets.identities)}
                     optionRender={renderOption}
                   />
+                  {/* 工号 / 姓名 / 卡号合成一个框：一格同时匹配三列（见 detail.keyword） */}
                   <Input
                     allowClear
-                    placeholder="工号"
-                    style={{ width: 140 }}
-                    value={filter.employeeNo}
+                    placeholder="工号 / 人员 / 定位卡号"
+                    style={{ width: 220 }}
+                    value={filter.keyword}
                     onChange={(e) =>
-                      setFilter({ ...filter, employeeNo: e.target.value })
-                    }
-                  />
-                  <Input
-                    allowClear
-                    placeholder="人员"
-                    style={{ width: 140 }}
-                    value={filter.personName}
-                    onChange={(e) =>
-                      setFilter({ ...filter, personName: e.target.value })
+                      setFilter({ ...filter, keyword: e.target.value })
                     }
                   />
                   <Select
@@ -746,15 +736,6 @@ export const DrilldownProvider: FC<{
                     onChange={(posts) => setFilter({ ...filter, posts })}
                     options={facetOptions(positionDims.posts, facets.posts)}
                     optionRender={renderOption}
-                  />
-                  <Input
-                    allowClear
-                    placeholder="定位卡号"
-                    style={{ width: 150 }}
-                    value={filter.cardNo}
-                    onChange={(e) =>
-                      setFilter({ ...filter, cardNo: e.target.value })
-                    }
                   />
                   <Select
                     mode="multiple"
