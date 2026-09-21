@@ -714,8 +714,14 @@ export const DrilldownProvider: FC<{
                     options={facetOptions(config.identities, facets.identities)}
                     optionRender={renderOption}
                   />
-                  {/* 工号 / 姓名 / 卡号合成一个框：默认一格匹配三列，需要精确时用左边下拉收窄（见 detail.keyword） */}
-                  <Space size={0}>
+                  {/*
+                    工号 / 姓名 / 卡号合成一个框：默认一格匹配三列，需要精确时用左边下拉收窄
+                    （见 detail.keyword）。
+                    两个组件不并排硬拼——antd 对这种「合并边框」的场景有专门组件
+                    Space.Compact（官方支持列表里明确含 Select 与 Input），
+                    它负责内边距、圆角和接缝，不需要自己调 size={0} 和宽度去凑。
+                  */}
+                  <Space.Compact>
                     <Select
                       style={{ width: 108 }}
                       value={filter.keywordField}
@@ -740,7 +746,7 @@ export const DrilldownProvider: FC<{
                         setFilter({ ...filter, keyword: e.target.value })
                       }
                     />
-                  </Space>
+                  </Space.Compact>
                   <Select
                     mode="multiple"
                     allowClear
