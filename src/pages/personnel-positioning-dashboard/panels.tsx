@@ -1185,26 +1185,13 @@ export const AreaPopulationPanel: FC<{
   return (
     <PanelCard
       /**
-       * 数据时间并到标题这一行，而不是放进 extra。
+       * 标题里不再挂「数据更新时间」。
        *
-       * 两个约束同时成立：① 提示气泡（ⓘ）是**静态说明**，不该塞会变的日期；
-       * ② 卡头右侧已经被三格图例占满，把时间塞进 extra 会把图例挤到下一行
-       * （实测卡头 65.6 → 90.6px，同一排另外两张图的绘图区被压低、基线不再对齐）。
-       * 放在标题节点里只占标题那一行的剩余宽度，卡头高度不变。
+       * 同一份快照时间，「当前在线人数」卡头已经写过一次；同一排两张卡各写一遍
+       * 反而让人以为是两个不同的时间。实时性诉求由那张卡承载就够了。
+       * 卡头右侧继续留给图例（三格），保持同一排三张图的绘图区基线对齐。
        */
-      title={
-        <span
-          style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}
-        >
-          区域人数统计
-          <Typography.Text
-            type="secondary"
-            style={{ fontSize: 12, fontWeight: 400 }}
-          >
-            数据更新时间 · {toMinute(config.snapshotTime)}
-          </Typography.Text>
-        </span>
-      }
+      title="区域人数统计"
       icon={<EnvironmentFilled />}
       iconColor={PANEL_ICON.areaPopulation}
       scope="areaPopulation"
