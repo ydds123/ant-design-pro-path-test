@@ -39,7 +39,7 @@ import {
   type TrendBucket,
 } from './aggregate';
 import type { EChartsCoreOption } from './chart';
-import { Chart, truncateCategoryLabel } from './chart';
+import { Chart, RIGHT_COLUMN_LABEL_GAP, truncateCategoryLabel } from './chart';
 import {
   ChartLegend,
   MetricStat,
@@ -480,12 +480,20 @@ function axisTicks(dataMax: number): { max: number; interval: number } {
 }
 
 /**
+ * 横向条形图的右侧预留宽度：数值列（每行的合计）就长在这条留白里。
+ *
+ * 只是 grid 的声明值——ECharts 的 containLabel 会按值轴刻度文字宽度把绘图区往里收，
+ * 实际绘图区比它窄十几像素。所以数值列上方的**单位**不按这个数定位，
+ * 而是由 Chart 用 `convertToPixel` 量出来（见 chart.tsx 的 columnUnit）。
+ */
+const RIGHT_COLUMN_WIDTH = 62;
+
+/**
  * 右侧固定数值列：零尺寸散点 + 标签。
  * 用散点而不是条形自身的 label，是为了让数值落在同一列上——
  * 否则短条形的数字会贴着条形末端，各行参差不齐。
  *
- * `unit` 传了就把单位做成**数值列上方的小号淡字**（对齐数字的左边缘），
- * 落在图表本来就空着的 top 12px 上边距里——不额外占一行，也不动绘图区高度。
+ * 这是**数据**（每行一个合计），所以按行给点、跟着行一起滚：窗口一挪，数字跟着自己的行走。
  *
  * 两条走不通的路都试过，别再回去：① 单独开一条表头带（grid.top 提到 26），
  * 图上白空一块，一眼看出是硬塞的；② 把点放到类目带之外（y = -0.75），
@@ -495,60 +503,28 @@ function rightColumnSeries(opts: {
   axisMax: number;
   labels: string[];
   color: string;
-  /** 单位，压在数值列上方、对齐数字左边缘 */
-  unit?: string;
 }) {
-  /**
-   * 单位必须是**独立的单点系列**，不能做成数值列里第一个数据项的自定义 label。
-   *
-   * 踩过的坑：把「起」写成 data[0] 的 `label.offset` 后，位移会被 ECharts 复用到
-   * **另一行的数值标签**上——全 0 时实测第 2 行的数值从 y=85 跳到 y=61（正好 -24，
-   * 就是单位的位移），于是那一行出现两个「0」叠在一起。拆成独立系列后，
-   * 单点之间的位移互不影响。
-   */
-  const series: Record<string, unknown>[] = [];
-  if (opts.unit) {
-    series.push({
+  return [
+    {
       type: 'scatter',
       symbolSize: 0,
       silent: true,
       tooltip: { show: false },
       z: 10,
-      data: [[opts.axisMax, 0]],
+      data: opts.labels.map((_, i) => [opts.axisMax, i]),
       label: {
         show: true,
         position: 'right',
-        distance: 8,
-        fontSize: 12,
+        distance: RIGHT_COLUMN_LABEL_GAP,
+        fontSize: 14,
         fontWeight: 400,
+        // 调用方传的是 token.colorText（≈16:1）；这里原先硬写 PRESET.gray（3.24:1），
+        // 把右侧数值列压成了全页最淡的一批字。色值由调用方决定，helper 不覆盖。
         color: opts.color,
-        // 抬到首行数字上方：12px 字号 + 24px 位移落在 top 16px 上边距里，
-        // 与数字留出约 9px 间隙（0.5px 会粘在一起，2.5px 仍然显挤）
-        offset: [0, -24],
-        formatter: () => opts.unit,
+        formatter: (p: { dataIndex: number }) => opts.labels[p.dataIndex] ?? '',
       },
-    });
-  }
-  series.push({
-    type: 'scatter',
-    symbolSize: 0,
-    silent: true,
-    tooltip: { show: false },
-    z: 10,
-    data: opts.labels.map((_, i) => [opts.axisMax, i]),
-    label: {
-      show: true,
-      position: 'right',
-      distance: 8,
-      fontSize: 14,
-      fontWeight: 400,
-      // 调用方传的是 token.colorText（≈16:1）；这里原先硬写 PRESET.gray（3.24:1），
-      // 把右侧数值列压成了全页最淡的一批字。色值由调用方决定，helper 不覆盖。
-      color: opts.color,
-      formatter: (p: { dataIndex: number }) => opts.labels[p.dataIndex] ?? '',
     },
-  });
-  return series;
+  ];
 }
 
 /**
@@ -959,7 +935,13 @@ export const AlarmTypePanel: FC<{
     // 不给无 X 轴的图补等高留白——那会在图底凭空空出一条，占着位置又不承载信息。
     // top 16 而不是 26：单位用 12px 小字压在数值列上方，占的是原本就空着的上边距，
     // 不再为它单独开一条表头带（那会让图里的空间白空一块）
-    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
+    grid: {
+      left: 4,
+      right: RIGHT_COLUMN_WIDTH,
+      top: 16,
+      bottom: 12,
+      containLabel: true,
+    },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -996,7 +978,6 @@ export const AlarmTypePanel: FC<{
         axisMax,
         labels: rows.map((d) => String(d.value)),
         color: token.colorText,
-        unit: '起',
       }),
     ],
   };
@@ -1015,7 +996,12 @@ export const AlarmTypePanel: FC<{
         </Typography.Text>
       }
     >
-      <Chart option={option} height={CHART_HEIGHT} categoryHover />
+      <Chart
+        option={option}
+        height={CHART_HEIGHT}
+        categoryHover
+        columnUnit={{ text: '起', color: token.colorText }}
+      />
     </PanelCard>
   );
 };
@@ -1150,7 +1136,13 @@ export const AreaPopulationPanel: FC<{
   );
   const option: EChartsCoreOption = {
     // 图例已移到卡片头部；与另外三张横向条形同边距（含 X 轴刻度也按 12px 收）
-    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
+    grid: {
+      left: 4,
+      right: RIGHT_COLUMN_WIDTH,
+      top: 16,
+      bottom: 12,
+      containLabel: true,
+    },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -1197,7 +1189,6 @@ export const AreaPopulationPanel: FC<{
           ),
         ),
         color: token.colorText,
-        unit: '人',
       }),
     ],
   };
@@ -1225,7 +1216,12 @@ export const AreaPopulationPanel: FC<{
       }
     >
       {/* 区域列表本来就是全量给的：没人就是一排 0 长条（空态统一口径） */}
-      <Chart option={option} height={CHART_HEIGHT} categoryHover />
+      <Chart
+        option={option}
+        height={CHART_HEIGHT}
+        categoryHover
+        columnUnit={{ text: '人', color: token.colorText }}
+      />
     </PanelCard>
   );
 };
@@ -1260,7 +1256,13 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
   );
   const option: EChartsCoreOption = {
     // 与「区域人数统计」同边距（含 X 轴刻度也按 12px 收），两张图的绘图区逐像素对齐
-    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
+    grid: {
+      left: 4,
+      right: RIGHT_COLUMN_WIDTH,
+      top: 16,
+      bottom: 12,
+      containLabel: true,
+    },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -1307,7 +1309,6 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
           ),
         ),
         color: token.colorText,
-        unit: '人',
       }),
     ],
   };
@@ -1331,7 +1332,12 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
       }
     >
       {/* 部门是固定列全的：筛选后这个部门没人，就是一排 0 长条（空态统一口径） */}
-      <Chart option={option} height={CHART_HEIGHT} categoryHover />
+      <Chart
+        option={option}
+        height={CHART_HEIGHT}
+        categoryHover
+        columnUnit={{ text: '人', color: token.colorText }}
+      />
     </PanelCard>
   );
 };
@@ -1382,7 +1388,13 @@ export const HotspotPanel: FC<{
 
   const option: EChartsCoreOption = {
     // 与「区域人数统计 / 聚集区域分析 / 报警类型分析」同一套边距，四张绘图区等高
-    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
+    grid: {
+      left: 4,
+      right: RIGHT_COLUMN_WIDTH,
+      top: 16,
+      bottom: 12,
+      containLabel: true,
+    },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -1423,7 +1435,6 @@ export const HotspotPanel: FC<{
           ),
         ),
         color: token.colorText,
-        unit: '起',
       }),
     ],
   };
@@ -1443,7 +1454,12 @@ export const HotspotPanel: FC<{
         />
       }
     >
-      <Chart option={option} height={CHART_HEIGHT} categoryHover />
+      <Chart
+        option={option}
+        height={CHART_HEIGHT}
+        categoryHover
+        columnUnit={{ text: '起', color: token.colorText }}
+      />
     </PanelCard>
   );
 };
@@ -1594,7 +1610,13 @@ export const GatherAreaPanel: FC<{
 
   const option: EChartsCoreOption = {
     // 与另外三张横向条形同边距
-    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
+    grid: {
+      left: 4,
+      right: RIGHT_COLUMN_WIDTH,
+      top: 16,
+      bottom: 12,
+      containLabel: true,
+    },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
@@ -1634,7 +1656,6 @@ export const GatherAreaPanel: FC<{
         axisMax,
         labels: rows.map((d) => visibleCount(d).toLocaleString('en-US')),
         color: token.colorText,
-        unit: '起',
       }),
     ],
   };
@@ -1657,7 +1678,12 @@ export const GatherAreaPanel: FC<{
         />
       }
     >
-      <Chart option={option} height={CHART_HEIGHT} categoryHover />
+      <Chart
+        option={option}
+        height={CHART_HEIGHT}
+        categoryHover
+        columnUnit={{ text: '起', color: token.colorText }}
+      />
     </PanelCard>
   );
 };

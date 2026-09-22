@@ -38,7 +38,7 @@ import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import * as echarts from 'echarts/core';
 import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
-import { type FC, useEffect, useRef } from 'react';
+import { type FC, useEffect, useRef, useState } from 'react';
 import { useChartScope } from './components';
 import { type DrilldownScope, useDrilldown } from './drilldown';
 
@@ -222,6 +222,15 @@ const MIN_WINDOW_CATEGORIES = 3;
  * 而不是让默认视图把点挤成一条实线。
  */
 const MIN_PX_PER_POINT = 7;
+
+/**
+ * 右侧数值列的数字与值轴末端之间的距离（见 panels.rightColumnSeries 的 label.distance）。
+ *
+ * 单位（人 / 起）要跟数字左对齐，所以这个距离在**两处**用到：canvas 里画数字的标签，
+ * 以及 Chart 给单位做定位时加的偏移。写两个数会出现「单位比数字多挪几像素」的错位，
+ * 所以常量放在这里，由两边共用。
+ */
+export const RIGHT_COLUMN_LABEL_GAP = 8;
 
 /**
  * 类目轴上「真的有数据」的那一段，返回首尾下标（无数据返回 null）。
@@ -724,9 +733,26 @@ export const Chart: FC<{
   categoryHover?: boolean;
   /** 声明这张图是「哪张图」，点击后由下钻上下文统一翻译成明细条件 */
   scope?: DrilldownScope;
-}> = ({ option, height = 248, categoryHover = false, scope }) => {
+  /**
+   * 右侧数值列上方的「单位」（人 / 起）。
+   *
+   * 它是**表头家具**，不是数据，必须钉在像素位置上。两次做成数据都失败：
+   *   ① 挂在类目轴上（y = 类目 0）：类目 0 的像素位置随数据窗口平移，
+   *      拖动滚动条时单位被拖着走，滚两格就飞出容器；
+   *   ② 挂在另开的一条隐藏数值轴上：位置稳了，但第二条轴会**污染 axis tooltip**
+   *      ——ECharts 把那条轴上「最近的点」也塞进浮窗参数，于是每次浮窗都多出一行
+   *      别的行的数字（实测悬停任意一行都会多出「承包商人员 79 人」）。
+   * 所以与「图例搬到卡头」同一条：**家具放 DOM，数据放 canvas**。
+   *
+   * 水平位置由图表自己的坐标换算得到（见下面 placeColumnUnit），不按 grid.right 硬算：
+   * containLabel 会按值轴刻度文字宽度把绘图区往里收，硬算实测差 15.3px。
+   */
+  columnUnit?: { text: string; color: string };
+}> = ({ option, height = 248, categoryHover = false, scope, columnUnit }) => {
   const holder = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | null>(null);
+  /** 单位左边缘（像素，相对容器）；量出来之前不渲染，避免先闪一下再对齐 */
+  const [unitLeft, setUnitLeft] = useState<number | null>(null);
   const openDrilldown = useDrilldown();
   // 作用域通常由外层 PanelCard 声明，也允许直接传给 Chart（优先级更高）
   const scopeFromCard = useChartScope();
@@ -1147,5 +1173,62 @@ export const Chart: FC<{
     };
   }, [categoryHover, option]);
 
-  return <div ref={holder} style={{ width: '100%', height }} />;
+  /**
+   * 单位的定位：**问图表自己的坐标**，别猜。
+   *
+   * 数值列的数字是由散点系列的标签画的，锚点在值轴末端、再往右 `RIGHT_COLUMN_LABEL_GAP`；
+   * 值轴末端的像素位置用 `convertToPixel` 直接换算得到——这样无论 ECharts 因为
+   * containLabel 把绘图区收了多少、刻度文字多宽，单位都落在数字的左边缘上。
+   *
+   * 每次 rendered 都量一次、只在真的变化时 setState（ECharts 的 rendered 事件在
+   * 拖动窗口、resize、切粒度时都会触发），所以窗口怎么拖都不会漂。
+   */
+  const unitText = columnUnit?.text;
+  const unitColor = columnUnit?.color;
+  useEffect(() => {
+    const chart = instance.current;
+    if (!chart || !unitText) return;
+    const placeColumnUnit = () => {
+      const axis = (
+        chart.getOption() as { xAxis?: { max?: number }[] } | undefined
+      )?.xAxis?.[0];
+      const max = axis?.max;
+      if (typeof max !== 'number') return;
+      const px = chart.convertToPixel({ xAxisIndex: 0 }, max);
+      if (typeof px !== 'number' || !Number.isFinite(px)) return;
+      const next = px + RIGHT_COLUMN_LABEL_GAP;
+      // 抖动阈值 0.5px：避免每帧都 setState（rendered 在动画期间会连续触发）
+      setUnitLeft((prev) =>
+        prev !== null && Math.abs(prev - next) < 0.5 ? prev : next,
+      );
+    };
+    placeColumnUnit();
+    chart.on('rendered', placeColumnUnit);
+    return () => {
+      chart.off('rendered', placeColumnUnit);
+    };
+  }, [unitText]);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height }}>
+      <div ref={holder} style={{ width: '100%', height }} />
+      {unitText && unitLeft !== null ? (
+        <span
+          style={{
+            position: 'absolute',
+            // 顶边与图表容器齐平：这一行落在 grid.top 那块本来就空着的上边距里
+            top: 0,
+            left: unitLeft,
+            fontSize: 12,
+            lineHeight: '12px',
+            color: unitColor,
+            // 家具不接鼠标：悬停、点击下钻照旧归图表
+            pointerEvents: 'none',
+          }}
+        >
+          {unitText}
+        </span>
+      ) : null}
+    </div>
+  );
 };
