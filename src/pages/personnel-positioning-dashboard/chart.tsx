@@ -759,12 +759,25 @@ export const Chart: FC<{
     const chart = instance.current;
     if (!chart || !drillScope || !openDrilldown) return;
     const onClick = (params: ECElementEvent) => {
+      /**
+       * 趋势图的类目可能是「桶」（周 / 月）：类目名只是桶的起始日，
+       * 真正要筛的区间由面板挂在 option.drillRanges 上（按下标对齐）。
+       * 不带这个区间的话，点一个「周」的点只会筛出第一天，图上条数和明细对不上。
+       */
+      const ranges = (option as { drillRanges?: [from: string, to: string][] })
+        .drillRanges;
+      const range =
+        ranges && typeof params.dataIndex === 'number'
+          ? ranges[params.dataIndex]
+          : undefined;
       openDrilldown.byScope(drillScope, {
         name: typeof params.name === 'string' ? params.name : undefined,
         seriesName:
           typeof params.seriesName === 'string' ? params.seriesName : undefined,
         // 图例关掉的系列不该出现在明细里：把「还开着的」一并交给翻译层
         visibleSeries: readVisibleSeries(chart),
+        from: range?.[0],
+        to: range?.[1],
       });
     };
     chart.on('click', onClick);

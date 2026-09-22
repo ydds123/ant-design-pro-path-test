@@ -766,8 +766,14 @@ export function buildDashboardData(params: {
   positions: PersonPositionRecord[];
   config: DashboardConfig;
   filter: DashboardFilter;
+  /**
+   * 两个趋势图的时间桶（天/周/月）。默认按天——测试与其它调用方不必关心，
+   * 页面按统计区间推出来再传进来（见 index.tsx 的 autoTrendBucket）。
+   * 两张趋势图的下拉是各自独立的，所以调用方要传两次（见 index.tsx 里的 useMemo）。
+   */
+  trendBucket?: TrendBucket;
 }): DashboardData {
-  const { alarms, positions, config, filter } = params;
+  const { alarms, positions, config, filter, trendBucket = 'day' } = params;
   const range = filter.dateRange;
   const current = filterAlarms(alarms, filter);
   const previous = filterAlarms(alarms, {
@@ -796,14 +802,14 @@ export function buildDashboardData(params: {
     online: computeOnlineStats(positions, config, filter, snapshotPair),
     alarmMetrics: computeAlarmMetrics(current, previous, todayAlarms),
     alarmByType: computeAlarmByType(current, config),
-    alarmTrend: computeAlarmTrend(current, config, range),
+    alarmTrend: computeAlarmTrend(current, config, range, trendBucket),
     areaPopulation: computeAreaPopulation(
       filterPositions(positions, filter, snapshotDay),
       config,
       filter,
     ),
     hotspotByArea: computeHotspotByArea(current, config),
-    gatherTrend: computeGatherTrend(current, config, range),
+    gatherTrend: computeGatherTrend(current, config, range, trendBucket),
     gatherAreas: computeGatherAreas(current, config),
     closedLoop: computeClosedLoop(current, config),
     responseEfficiency: computeResponseEfficiency(current, config),

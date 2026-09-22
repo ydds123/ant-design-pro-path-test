@@ -30,7 +30,12 @@ import {
 } from '@ant-design/icons';
 import { Typography, theme } from 'antd';
 import { type FC, type ReactNode, useState } from 'react';
-import { GATHER_LEVELS, notClearedStates, PENDING_STATES } from './aggregate';
+import {
+  GATHER_LEVELS,
+  notClearedStates,
+  PENDING_STATES,
+  type TrendBucket,
+} from './aggregate';
 import type { EChartsCoreOption } from './chart';
 import { Chart, truncateCategoryLabel } from './chart';
 import {
@@ -558,6 +563,25 @@ const periodText = (range: [string, string]) => {
 const toMinute = (value: string) => value.replace('T', ' ').slice(0, 16);
 
 /**
+ * 趋势轴上的类目文案。
+ *
+ *   天 / 周桶 → 日期（'09-21'）：一根点代表一天或一周，报起始日最省字；
+ *   月桶 → '9月'：跨年区间里两个「9月」会分不清，这时带上年份（'2026-09'）。
+ *
+ * 类目名只用于显示；下钻用的真实区间由 `drillRanges` 另带（见 chart.tsx）。
+ */
+const trendAxisLabels = (
+  data: { date: string }[],
+  bucket: TrendBucket,
+): string[] => {
+  if (bucket !== 'month') return data.map((p) => p.date.slice(5));
+  const years = new Set(data.map((p) => p.date.slice(0, 4)));
+  return data.map((p) =>
+    years.size > 1 ? p.date.slice(0, 7) : `${Number(p.date.slice(5, 7))}月`,
+  );
+};
+
+/**
  * 空态的统一口径：**照常画，只是值为 0**，不换成「无数据」占位图。
  *
  * 之前两套策略并存：趋势图（日期轴永远有点）画成一条贴 0 的平线，其余卡片在
@@ -971,9 +995,13 @@ export const AlarmTypePanel: FC<{
 export const AlarmTrendPanel: FC<{
   data: TrendPoint[];
   config: DashboardConfig;
-}> = ({ data, config }) => {
+  /** 时间桶：天 / 周 / 月（由筛选区的统计区间自动推，或卡片头上的下拉手动指定） */
+  bucket: TrendBucket;
+  /** 卡片标题左侧的粒度下拉 */
+  bucketControl?: ReactNode;
+}> = ({ data, config, bucket, bucketControl }) => {
   const axis = useChartAxis();
-  const dates = data.map((p) => p.date.slice(5));
+  const dates = trendAxisLabels(data, bucket);
 
   /**
    * 三条线 = 三类报警主体（区域类 / 人员类 / 设备类）。
@@ -1025,6 +1053,8 @@ export const AlarmTrendPanel: FC<{
       itemStyle: { color: s.color },
       lineStyle: { width: 2, color: s.color },
     })),
+    // 非 ECharts 键：点击下钻时按类目下标取真实区间（见 chart.tsx 的 onClick）
+    drillRanges: data.map((p) => [p.from, p.to]),
   };
 
   return (
@@ -1034,6 +1064,7 @@ export const AlarmTrendPanel: FC<{
       iconColor={PANEL_ICON.alarmTrend}
       scope="alarmTrend"
       hint={HINTS.alarmTrend}
+      titlePrefix={bucketControl}
       extra={
         <ChartLegend
           items={series.map((s) => ({ name: s.name, color: s.color }))}
@@ -1286,9 +1317,12 @@ export const HotspotPanel: FC<{
 export const GatherTrendPanel: FC<{
   data: GatherTrendPoint[];
   config: DashboardConfig;
-}> = ({ data }) => {
+  /** 时间桶：天 / 周 / 月；与「报警新增趋势」同一套规则，但下拉各自独立 */
+  bucket: TrendBucket;
+  bucketControl?: ReactNode;
+}> = ({ data, bucket, bucketControl }) => {
   const axis = useChartAxis();
-  const dates = data.map((p) => p.date.slice(5));
+  const dates = trendAxisLabels(data, bucket);
   /**
    * 三条线的名字就是等级名（红色预警 / 橙色预警 / 黄色预警）。这张图本身就只画人员聚集，
    * 图例里不再重复「人员聚集/」前缀（明细里才拼接，见 detail.alarmColumns）。
@@ -1341,6 +1375,8 @@ export const GatherTrendPanel: FC<{
       itemStyle: { color: s.color },
       lineStyle: { width: 2, color: s.color },
     })),
+    // 同「报警新增趋势」：非 ECharts 键，供点击下钻取真实区间
+    drillRanges: data.map((p) => [p.from, p.to]),
   };
 
   return (
@@ -1350,6 +1386,7 @@ export const GatherTrendPanel: FC<{
       iconColor={PANEL_ICON.gatherTrend}
       scope="gatherTrend"
       hint={HINTS.gatherTrend}
+      titlePrefix={bucketControl}
       extra={
         <ChartLegend
           items={series.map((s) => ({

@@ -347,6 +347,12 @@ export const PanelCard: FC<{
   extra?: ReactNode;
   /** 这张图的说明（作用 / 口径 / 操作），紧跟在标题后面常驻显示 */
   hint?: PanelHintContent;
+  /**
+   * 标题**左侧**的插槽：放在色块图标与标题之前。
+   * 右侧已经被 extra 的图例占住了，趋势图的「时间粒度」下拉需要自己的位置——
+   * 挤进 extra 会把图例推到第二行。
+   */
+  titlePrefix?: ReactNode;
   /** 下钻作用域；声明后卡片里的图表即可点击下钻 */
   scope?: string;
   style?: CSSProperties;
@@ -357,6 +363,7 @@ export const PanelCard: FC<{
   iconColor = PRESET.blue,
   extra,
   hint,
+  titlePrefix,
   scope,
   style,
   children,
@@ -369,6 +376,7 @@ export const PanelCard: FC<{
       variant="borderless"
       title={
         <span className={styles.titleWrap}>
+          {titlePrefix}
           {icon ? (
             <span className={styles.titleIcon} style={{ color: iconColor }}>
               {icon}

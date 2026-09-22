@@ -37,8 +37,15 @@ import {
   theme,
 } from 'antd';
 import dayjs from 'dayjs';
-import { type FC, type ReactNode, useMemo, useState } from 'react';
-import { addDays, buildDashboardData, filterAlarms } from './aggregate';
+import { type FC, type ReactNode, useEffect, useMemo, useState } from 'react';
+import {
+  addDays,
+  buildDashboardData,
+  computeAlarmTrend,
+  computeGatherTrend,
+  filterAlarms,
+  type TrendBucket,
+} from './aggregate';
 import { PanelHint, type PanelHintContent } from './components';
 import alarmFile from './data/alarm-records.json';
 import configFile from './data/dashboard-config.json';
@@ -128,6 +135,60 @@ const FILTER_ROW: React.CSSProperties = {
   alignItems: 'center',
   gap: '12px 16px',
 };
+
+/**
+ * 趋势轴的时间桶怎么定（自动档）：
+ *
+ *   日 / 周 → 按天：一周之内一天一个点，正好；
+ *   月     → 按周：30 天左右，一天一个点太密，一周一个点读得出来；
+ *   年     → 按月：365 天按月收成 12 个点；
+ *   自定义 → 按天数分档：>360 天按月、>30 天按周、其余按天。
+ *
+ * 边界取「大于」：正好 30 天按天（一个月的日线还看得过来），正好 360 天按周。
+ */
+const autoTrendBucket = (
+  granularity: Granularity,
+  range: [string, string],
+): TrendBucket => {
+  if (granularity === 'day' || granularity === 'week') return 'day';
+  if (granularity === 'month') return 'week';
+  if (granularity === 'year') return 'month';
+  const days =
+    Math.round(
+      (new Date(`${range[1]}T00:00:00Z`).getTime() -
+        new Date(`${range[0]}T00:00:00Z`).getTime()) /
+        86_400_000,
+    ) + 1;
+  return days > 360 ? 'month' : days > 30 ? 'week' : 'day';
+};
+
+/** 手动粒度选择：auto = 跟着统计区间自动推 */
+type BucketChoice = TrendBucket | 'auto';
+
+const BUCKET_OPTIONS: { value: BucketChoice; label: string }[] = [
+  { value: 'auto', label: '自动' },
+  { value: 'day', label: '日' },
+  { value: 'week', label: '周' },
+  { value: 'month', label: '月' },
+];
+
+/** 趋势图标题左侧的粒度下拉：只管自己那张图 */
+const BucketSelect: FC<{
+  value: BucketChoice;
+  onChange: (value: BucketChoice) => void;
+}> = ({ value, onChange }) => (
+  <Select
+    size="small"
+    variant="borderless"
+    style={{ width: 68 }}
+    value={value}
+    onChange={onChange}
+    options={BUCKET_OPTIONS}
+    // 与标题同排，点开时别把标题挤走
+    popupMatchSelectWidth={false}
+    aria-label="时间粒度"
+  />
+);
 
 /**
  * 筛选项的作用范围说明。与卡片标题旁的 ⓘ 同一套观感（13px、次级色、可聚焦），
@@ -257,10 +318,51 @@ export default function PersonnelPositioningDashboard() {
   const range = toDateRange(applied);
   const filter = useMemo(() => toFilter(applied), [applied]);
 
+  /**
+   * 两张趋势图的粒度：默认「自动」（按统计区间推），卡片头上的下拉可各自手动切换。
+   * 统计区间一变就回到自动——手动选的「周」是相对当时那段区间选的，换了区间还沿用
+   * 会得到一段没人预期的聚合（比如年区间还按天画，365 个点糊成一片）。
+   */
+  const [alarmBucket, setAlarmBucket] = useState<BucketChoice>('auto');
+  const [gatherBucket, setGatherBucket] = useState<BucketChoice>('auto');
+  const rangeKey = `${range[0]}~${range[1]}`;
+  useEffect(() => {
+    setAlarmBucket('auto');
+    setGatherBucket('auto');
+  }, [rangeKey]);
+  const autoBucket = autoTrendBucket(applied.granularity, range);
+  const resolveBucket = (choice: BucketChoice): TrendBucket =>
+    choice === 'auto' ? autoBucket : choice;
+
   // 所有模块的数字都从这一次聚合里出，是自洽性的来源
   const data = useMemo(
     () => buildDashboardData({ config, alarms, positions, filter }),
     [filter],
+  );
+
+  /**
+   * 两张趋势图的时间桶**各自独立**（卡片头上各有下拉），所以不能共用
+   * buildDashboardData 里那一份（它按天算）。这里按解析出的桶单独聚合：
+   * 过滤一遍 3396 条报警的开销可以忽略，换来的是两张图各按各的粒度画。
+   */
+  const trendAlarms = useMemo(
+    () => filterAlarms(alarms, filter),
+    [filter, alarms],
+  );
+  const alarmTrend = useMemo(
+    () =>
+      computeAlarmTrend(trendAlarms, config, range, resolveBucket(alarmBucket)),
+    [trendAlarms, config, range, alarmBucket, autoBucket],
+  );
+  const gatherTrend = useMemo(
+    () =>
+      computeGatherTrend(
+        trendAlarms,
+        config,
+        range,
+        resolveBucket(gatherBucket),
+      ),
+    [trendAlarms, config, range, gatherBucket, autoBucket],
   );
 
   const dirty = !sameFilter(draft, applied);
@@ -623,7 +725,14 @@ export default function PersonnelPositioningDashboard() {
               <AlarmTypePanel data={data.alarmByType} config={config} />
             </Col>
             <Col {...CHART_COL}>
-              <AlarmTrendPanel data={data.alarmTrend} config={config} />
+              <AlarmTrendPanel
+                data={alarmTrend}
+                config={config}
+                bucket={resolveBucket(alarmBucket)}
+                bucketControl={
+                  <BucketSelect value={alarmBucket} onChange={setAlarmBucket} />
+                }
+              />
             </Col>
             <Col {...CHART_COL}>
               <AreaPopulationPanel data={data.areaPopulation} config={config} />
@@ -647,7 +756,17 @@ export default function PersonnelPositioningDashboard() {
 
             {/* 最后一行两张铺满：聚集风险趋势、聚集区域分析 */}
             <Col {...CHART_COL_WIDE}>
-              <GatherTrendPanel data={data.gatherTrend} config={config} />
+              <GatherTrendPanel
+                data={gatherTrend}
+                config={config}
+                bucket={resolveBucket(gatherBucket)}
+                bucketControl={
+                  <BucketSelect
+                    value={gatherBucket}
+                    onChange={setGatherBucket}
+                  />
+                }
+              />
             </Col>
             <Col {...CHART_COL_WIDE}>
               <GatherAreaPanel data={data.gatherAreas} config={config} />

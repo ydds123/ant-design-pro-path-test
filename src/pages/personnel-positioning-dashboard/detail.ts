@@ -217,6 +217,12 @@ export function translate(
     seriesName?: string;
     /** 图例里还开着的系列名；由 Chart 从图表实例上读，见 chart.tsx */
     visibleSeries?: string[];
+    /**
+     * 趋势图的「桶」区间（含首尾）。趋势轴按天/周/月分桶时，类目名只是桶起始日，
+     * 下钻要按桶的真实区间筛——只筛起始那一天会出现「图上 N 条、明细 1 条」。
+     */
+    from?: string;
+    to?: string;
   },
   config: DashboardConfig,
   base: DetailFilter,
@@ -225,9 +231,16 @@ export function translate(
   const area = config.areas.find((a) => a.name === name);
   const type = config.alarmTypes.find((t) => t.name === name);
   const state = config.closedLoopStates.find((s) => s.name === name);
-  // 趋势类图的类目是 'MM-DD'，年份取当前区间起点补全
+  // 趋势类图的类目是 'MM-DD'，年份取当前区间起点补全（未分桶时的旧路径）
   const day = `${base.range[0].slice(0, 4)}-${name}`;
   const isDay = /^\d{4}-\d{2}-\d{2}$/.test(day);
+  /** 分桶后的趋势区间；没有桶信息时退回到「单日」 */
+  const trendRange: [string, string] | null =
+    params.from && params.to
+      ? [params.from, params.to]
+      : isDay
+        ? [day, day]
+        : null;
 
   switch (scope) {
     case 'alarmType':
@@ -248,7 +261,7 @@ export function translate(
        * 三条线是「当天新增」按主体的拆解。点哪天就是那天的行，但**图例关掉的主体不算数**——
        * 看不见的线不该出现在明细里；三条全关就没有可下钻的行。
        */
-      if (!isDay) return null;
+      if (!trendRange) return null;
       const types = alarmTypesOfVisibleSubjects(
         config,
         params.visibleSeries,
@@ -257,8 +270,11 @@ export function translate(
       if (types !== null && types.length === 0) return null;
       return {
         source: 'alarms',
-        from: `报警新增趋势 · ${day}`,
-        patch: { range: [day, day], ...(types ? { alarmTypes: types } : {}) },
+        from:
+          trendRange[0] === trendRange[1]
+            ? `报警新增趋势 · ${trendRange[0]}`
+            : `报警新增趋势 · ${trendRange[0]} ~ ${trendRange[1]}`,
+        patch: { range: trendRange, ...(types ? { alarmTypes: types } : {}) },
       };
     }
     case 'areaPopulation': {
@@ -298,14 +314,17 @@ export function translate(
        * 点哪天都是「**看得见的**当天」：只看图例里还开着的等级——线都关掉了就不该出现在
        * 明细里。但**不按点在哪根线上收窄**：点在红色线上，橙色、黄色只要开着就照样算进来。
        */
-      if (!isDay) return null;
+      if (!trendRange) return null;
       const levels = visibleGatherLevels(params.visibleSeries);
       if (levels !== null && levels.length === 0) return null;
       return {
         source: 'alarms',
-        from: `聚集风险趋势 · ${day}`,
+        from:
+          trendRange[0] === trendRange[1]
+            ? `聚集风险趋势 · ${trendRange[0]}`
+            : `聚集风险趋势 · ${trendRange[0]} ~ ${trendRange[1]}`,
         patch: {
-          range: [day, day],
+          range: trendRange,
           alarmTypes: ['人员聚集'],
           ...(levels ? { gatherLevel: levels } : {}),
         },

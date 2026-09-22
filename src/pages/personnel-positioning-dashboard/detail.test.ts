@@ -287,6 +287,44 @@ test('人员快照锁死在看板快照日：换一天必然是 0 条', () => {
   expect(positionCount({ ...locked, range: [otherDay, otherDay] })).toBe(0);
 });
 
+test('趋势分桶下钻：按桶的真实区间筛，不是只筛起始那一天', () => {
+  const state = dashboardState();
+  const base = initialDetailFilter(
+    { source: 'alarms', from: '报警新增趋势', patch: {} },
+    state.base,
+    state.snapshotDay,
+  );
+  // 月桶：类目名只是桶起始日，真正要筛的是整月
+  const month = translate(
+    'alarmTrend',
+    { name: '09-01', from: '2026-09-01', to: '2026-09-30' },
+    config,
+    base,
+  );
+  expect(month?.patch.range).toEqual(['2026-09-01', '2026-09-30']);
+  const wholeMonth = queryAlarms(allAlarms, { ...base, ...month?.patch });
+  const firstDay = queryAlarms(allAlarms, {
+    ...base,
+    range: ['2026-09-01', '2026-09-01'],
+  });
+  // 只筛起始那一天的话，图上那个点代表的条数会比明细多——这里必须严格更多
+  expect(wholeMonth.length).toBeGreaterThan(firstDay.length);
+
+  // 没有桶信息时（天桶 / 旧调用方）仍然只筛那一天
+  const single = translate('alarmTrend', { name: '09-01' }, config, base);
+  expect(single?.patch.range).toEqual(['2026-09-01', '2026-09-01']);
+
+  // 聚集风险趋势同理
+  const gather = translate(
+    'gatherTrend',
+    { name: '09-01', from: '2026-09-01', to: '2026-09-30' },
+    config,
+    base,
+  );
+  expect(gather?.patch.range).toEqual(['2026-09-01', '2026-09-30']);
+  expect(gather?.patch.alarmTypes).toEqual(['人员聚集']);
+});
+
 test('人员快照：一个关键词同时匹配工号/姓名/卡号（框内 OR、对外 AND）', () => {
   const state = dashboardState();
   const base = initialDetailFilter(

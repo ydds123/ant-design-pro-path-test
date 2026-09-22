@@ -71,9 +71,10 @@ export type { DrilldownScope };
 
 export interface DrilldownCaller {
   /** 图表用：把「哪张图 + 点到谁」翻译成条件后开弹窗 */
+  // 参数类型直接取自 translate：加一个字段（如趋势的桶区间 from/to）不必两处改
   byScope: (
     scope: DrilldownScope,
-    params: { name?: string; seriesName?: string; visibleSeries?: string[] },
+    params: Parameters<typeof translate>[1],
   ) => void;
   /** 指标卡用：条件本来就明确，直接给请求 */
   open: (request: DrilldownRequest) => void;
