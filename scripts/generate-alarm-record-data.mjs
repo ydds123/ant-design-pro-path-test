@@ -370,12 +370,13 @@ function buildContent(type, unit, person, department, seconds, at) {
     case '人员聚集': {
       const count = randInt(3, 9);
       /**
-       * 正文里的颜色词必须等于这条报警的等级（3~4 人黄 / 5~6 人橙 / 7 人及以上红），
-       * 阈值与看板的 `src/pages/.../aggregate.ts` 的 GATHER_LEVELS 一一对应。
+       * 正文里的颜色词必须等于这条报警的等级，阈值按 AQ 3064.3-2025：
+       * 3 人黄 / 4~6 人橙（≤6 人）/ 红色 ＞6 人（7 人及以上）。
+       * 与看板的 `src/pages/.../aggregate.ts` 的 GATHER_LEVELS 一一对应。
        * 两边写岔就会出现「正文说黄色、看板按人数算成红色」的自相矛盾。
        * 注意：颜色只由 count 算出来，**不能再抽一次随机数**，否则整份数据的随机流会错位。
        */
-      const level = count >= 7 ? '红色' : count >= 5 ? '橙色' : '黄色';
+      const level = count >= 7 ? '红色' : count >= 4 ? '橙色' : '黄色';
       return `在${unit}的15米内，人数为${count}，超过规定的人数：${count}人触发聚集${level}报警。，已持续${mins}分钟,请疏散相关聚集人员。`;
     }
     case '超员': {
