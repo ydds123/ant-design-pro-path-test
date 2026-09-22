@@ -233,6 +233,14 @@ export const notClearedStates = (config: DashboardConfig): string[] =>
 export const isNotCleared = (record: AlarmRecord): boolean =>
   closedLoopStateOf(record) !== '已消警';
 
+/**
+ * 「还没处理完」的两片：**待确认 + 待处理**。
+ *
+ * 指标卡的「待处理数」用它，卡片下钻的筛选项也是这两片——现场口径：没人确认过的
+ * 报警同样属于「还没处理完」，不能因为它还没进到「待处理」片就不算。
+ */
+export const PENDING_STATES = ['待确认', '待处理'];
+
 export function computeAlarmMetrics(
   currentAlarms: AlarmRecord[],
   previousAlarms: AlarmRecord[],
@@ -246,13 +254,21 @@ export function computeAlarmMetrics(
     total: buildDelta(currentAlarms.length, previousAlarms.length),
     todayNew: todayAlarms.length,
     /**
-     * 待处理 = 报警状态（闭环 5 片）里的「待处理」那一档，**与占比图同源**：
-     * 已确认且仍待处理。注意它不含「待确认」——那 11 条在饼图里是另一片。
+     * 待处理 = 报警状态（闭环 5 片）里的**「待确认」+「待处理」**两片，与占比图同源。
+     *
+     * 现场口径：没人确认过的报警同样是「还没处理完」，必须算进来——只数「待处理」
+     * 那一片会出现「待处理数 0、饼图里却挂着 11 条待确认」这种自相矛盾的界面
+     * （实测就是这么显示的）。卡片、卡片下钻的筛选项、气泡文案三处保持同一口径。
+     *
      * 未消警 = 闭环 5 片里除「已消警」之外的全部（见 notClearedStates）。
      */
     pending: buildDelta(
-      countWhere(currentAlarms, (r) => closedLoopStateOf(r) === '待处理'),
-      countWhere(previousAlarms, (r) => closedLoopStateOf(r) === '待处理'),
+      countWhere(currentAlarms, (r) =>
+        PENDING_STATES.includes(closedLoopStateOf(r)),
+      ),
+      countWhere(previousAlarms, (r) =>
+        PENDING_STATES.includes(closedLoopStateOf(r)),
+      ),
     ),
     toClose: buildDelta(
       countWhere(currentAlarms, isNotCleared),
@@ -438,9 +454,15 @@ const GATHER_TYPES = [GATHER_ALARM_TYPE];
 /**
  * 人员聚集等级：**只有「人员聚集」报警才有**，其余类型没有等级。
  *
- * 分档依据是报警内容里的在场人数（`人数为4`），阈值是业务约定，不是数据里读得出来的，
- * 所以写死在代码里——**要调阈值只改这里**，气泡文案会跟着变（见 rangeText）。
- * 数组顺序即图例与折线顺序：越靠前越严重；求等级时按顺序取第一个满足的档。
+ * 分档依据是报警内容里的同一特定区域内聚集人数（`人数为4`），按 **AQ 3064.3-2025**：
+ * **黄色 3 人、橙色 ≤6 人（4~6 人）、红色 ＞6 人（7 人及以上）**——现场口径明确
+ * 「6 人仍算橙色」，所以红色下限是 7，三档之间不再重叠。
+ * 求等级时按数组顺序取第一个满足的档，所以数组**从重到轻**排。
+ *
+ * 阈值不是数据里读得出来的，所以写死在代码里——**要调阈值只改这里和生成脚本**
+ * （`scripts/generate-alarm-record-data.mjs` 按同一套规则写正文里的颜色词；
+ * 两边写岔会出现「正文说橙色、看板算成红色」的自相矛盾，有单测守着）。
+ * 数组顺序即图例与折线顺序：越靠前越严重。
  */
 export interface GatherLevel {
   /** 等级标识，也是明细筛选值与聚合键 */
@@ -470,8 +492,8 @@ export const GATHER_LEVELS: GatherLevel[] = [
     name: '橙色预警',
     colorWord: '橙色',
     color: PRESET.orange,
-    minPeople: 5,
-    rangeText: '5~6 人',
+    minPeople: 4,
+    rangeText: '4~6 人',
   },
   {
     code: '黄色预警',
@@ -479,7 +501,7 @@ export const GATHER_LEVELS: GatherLevel[] = [
     colorWord: '黄色',
     color: PRESET.gold,
     minPeople: 3,
-    rangeText: '3~4 人',
+    rangeText: '3 人',
   },
 ];
 

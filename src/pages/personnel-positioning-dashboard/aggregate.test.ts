@@ -21,6 +21,7 @@ import {
   inDateRange,
   LOW_BATTERY_THRESHOLD,
   notClearedStates,
+  PENDING_STATES,
   previousDateRange,
   resolveSnapshotPair,
 } from './aggregate';
@@ -134,11 +135,16 @@ test('未消警口径 = 报警状态里除「已消警」之外的全部', () =>
   // 与饼图同源：未消警数 + 已消警片 == 区间报警总数
   const cleared = data.closedLoop.find((s) => s.name === '已消警')?.value ?? 0;
   expect(notCleared + cleared).toBe(current.length);
-  // 待处理数 = 报警状态（闭环 5 片）里的「待处理」，与占比图同源
-  const pending = current.filter(
-    (r) => closedLoopStateOf(r) === '待处理',
+  // 待处理数 = 报警状态（闭环 5 片）里的「待确认 + 待处理」，与占比图同源：
+  // 没人确认过的也属于「还没处理完」，否则会出现「待处理数 0、饼图里却挂着待确认」
+  const pending = current.filter((r) =>
+    PENDING_STATES.includes(closedLoopStateOf(r)),
   ).length;
   expect(data.alarmMetrics.pending.value).toBe(pending);
+  // 这一档里「待确认」必须真的有数，否则「包含待确认」这件事根本没被测到
+  expect(
+    current.filter((r) => closedLoopStateOf(r) === '待确认').length,
+  ).toBeGreaterThan(0);
 });
 
 test('今日新增 = 服务器当天全部报警，换统计区间也不变', () => {
@@ -228,8 +234,9 @@ test('人员聚集等级：按人数分档、只有聚集报警有、三档之�
   const expectedLevel = (record: AlarmRecord): string | null => {
     if (record.alarm_type !== '人员聚集') return null;
     const people = Number(/人数为(\d+)/.exec(record.alarm_content)?.[1] ?? 0);
+    // AQ 3064.3-2025：3 人黄 / 4~6 人橙（≤6）/ 红色 ＞6 人（7 人及以上）
     if (people >= 7) return '红色预警';
-    if (people >= 5) return '橙色预警';
+    if (people >= 4) return '橙色预警';
     if (people >= 3) return '黄色预警';
     return null;
   };
@@ -287,11 +294,12 @@ test('聚集报警正文里的颜色词 == 该条的等级（正文和等级不�
 });
 
 test('指标卡数字 == 点进去的条数：待处理、未消警都按闭环片', () => {
-  // 待处理数：与占比图同源（闭环 5 片里的「待处理」）
+  // 待处理数：与占比图同源（闭环 5 片里的「待确认 + 待处理」——
+  // 没人确认过的也算没处理完，现场口径）
   const pendingFilter: DetailFilter = {
     ...emptyDetailFilter('alarms'),
     range: DEFAULT_RANGE,
-    closedLoop: ['待处理'],
+    closedLoop: [...PENDING_STATES],
   };
   expect(queryAlarms(alarms, pendingFilter).length).toBe(
     data.alarmMetrics.pending.value,
