@@ -573,8 +573,10 @@ export default function PersonnelPositioningDashboard() {
               筛选区按「影响范围」分两行，不是排版折行：
                 第一行 = 对下面全部图表都生效的条件（统计区间、区域）；
                 第二行 = 只对报警类图表生效的条件（报警类型 / 优先级 / 责任部门 / 报警状态），
-                        右侧留着放「只对人员生效」的条件（目前没有，先空着）。
-              每行末尾一个 ⓘ 说明这一行到底影响哪些图——不写的话，用户只能靠试。
+                       右侧留着放「只对人员生效」的条件（目前没有，先空着）。
+              每行**行首**一个 ⓘ 说明这一行到底影响哪些图——不写的话，用户只能靠试。
+              放行首而不是行尾：行尾那个位置紧挨着「查询 / 重置」，读起来像是它们的说明；
+              放行首则是「这一整行是什么」的注脚，从左边读起正好先看到它。
             */}
             <div
               style={{
@@ -584,6 +586,7 @@ export default function PersonnelPositioningDashboard() {
               }}
             >
               <div style={FILTER_ROW}>
+                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警、区域人数统计和部门电量分布。" />
                 <Space size={8}>
                   <Typography.Text type="secondary">统计区间</Typography.Text>
                   {/* 粒度是区间的决定项，放在同一组里读更顺：先选粒度，再读区间。
@@ -645,9 +648,9 @@ export default function PersonnelPositioningDashboard() {
                     {...FACET_POPUP}
                   />
                 </Space>
-                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警、区域人数统计和部门电量分布。" />
               </div>
               <div style={FILTER_ROW}>
+                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计、部门电量分布不受影响。" />
                 <Space size={8}>
                   <Typography.Text type="secondary">报警类型</Typography.Text>
                   <Select
@@ -688,7 +691,6 @@ export default function PersonnelPositioningDashboard() {
                     />
                   </Space>
                 ))}
-                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计、部门电量分布不受影响。" />
                 {/* 查询 / 重置 作用于整组条件，放在表单末尾 */}
                 <Space size={8} style={{ marginLeft: 'auto' }}>
                   <Button
@@ -721,6 +723,13 @@ export default function PersonnelPositioningDashboard() {
               />
             </Col>
 
+            {/* 两张人员口径的图排最前：它们看的是「此刻厂区里的人」，是这张看板的起点 */}
+            <Col {...CHART_COL}>
+              <AreaPopulationPanel data={data.areaPopulation} config={config} />
+            </Col>
+            <Col {...CHART_COL}>
+              <BatteryPanel data={data.batteryByOrg} />
+            </Col>
             <Col {...CHART_COL}>
               <AlarmTypePanel data={data.alarmByType} config={config} />
             </Col>
@@ -733,9 +742,6 @@ export default function PersonnelPositioningDashboard() {
                   <BucketSelect value={alarmBucket} onChange={setAlarmBucket} />
                 }
               />
-            </Col>
-            <Col {...CHART_COL}>
-              <AreaPopulationPanel data={data.areaPopulation} config={config} />
             </Col>
 
             <Col {...CHART_COL}>
@@ -754,7 +760,7 @@ export default function PersonnelPositioningDashboard() {
               <ResponseEfficiencyPanel data={data.responseEfficiency} />
             </Col>
 
-            {/* 最后一行三张：聚集风险趋势、聚集区域分析、部门电量分布 */}
+            {/* 最后两张：聚集风险趋势、聚集区域分析 */}
             <Col {...CHART_COL}>
               <GatherTrendPanel
                 data={gatherTrend}
@@ -770,9 +776,6 @@ export default function PersonnelPositioningDashboard() {
             </Col>
             <Col {...CHART_COL}>
               <GatherAreaPanel data={data.gatherAreas} config={config} />
-            </Col>
-            <Col {...CHART_COL}>
-              <BatteryPanel data={data.batteryByOrg} />
             </Col>
           </Row>
         </PageContainer>
