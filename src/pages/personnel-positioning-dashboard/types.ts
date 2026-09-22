@@ -191,7 +191,11 @@ export interface AlarmMetrics {
 }
 
 export interface TrendPoint {
+  /** 这个点代表的时间段起始日（天/周/月桶都取起始日）；轴上的文案由面板格式化 */
   date: string;
+  /** 这个点覆盖的**真实**起止日期（含首尾）：下钻按它查，不能只用 date */
+  from: string;
+  to: string;
   /** 当天新增报警总数（= 各主体之和） */
   total: number;
   /**
@@ -212,7 +216,11 @@ export interface StackBreakdown {
 }
 
 export interface GatherTrendPoint {
+  /** 这个点代表的时间段起始日（天/周/月桶都取起始日） */
   date: string;
+  /** 这个点覆盖的真实起止日期（含首尾） */
+  from: string;
+  to: string;
   /**
    * 当天各等级的聚集报警条数（key = GATHER_LEVELS 的 code）。
    * 【只有人员聚集报警才有等级】，所以三档之和就是当天全部聚集报警；

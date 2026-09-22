@@ -53,6 +53,56 @@ export const dateRangeList = (from: string, to: string): string[] => {
   return out;
 };
 
+/**
+ * 趋势轴的时间桶：天 / 周（**周一起算**）/ 月。
+ *
+ * 桶只影响「一根点代表多长时间」，不影响统计区间——区间还是筛选区给的那段，
+ * 桶把它切成若干份再求和。所以点上的 from/to 要带出去：下钻时按桶的真实起止
+ * 查明细，而不是按桶起始的那一天查（否则点一周只筛出一天的数据）。
+ */
+export type TrendBucket = 'day' | 'week' | 'month';
+
+/** 某一天落在哪个桶里，返回该桶的起始日（月桶返回当月 1 日） */
+export const bucketStartOf = (date: string, bucket: TrendBucket): string => {
+  if (bucket === 'day') return date;
+  const day = new Date(`${date}T00:00:00Z`);
+  if (bucket === 'week') {
+    // getUTCDay() 周日是 0，(day + 6) % 7 才是「距本周一几天」
+    return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  }
+  return `${date.slice(0, 7)}-01`;
+};
+
+/**
+ * 按桶把「一天一个点」合并成「一个桶一个点」。
+ *
+ * `merge` 负责把桶内若干天的点合成一个桶的值；合并后的日期用**桶起始日**存，
+ * 轴上的显示文案（「3月」还是「03-16」）由面板按桶类型决定——数据和展示分开，
+ * 免得标签里带着「月」字又被当成日期去筛明细。
+ */
+const mergeByBucket = <T extends { date: string }, R>(
+  points: T[],
+  bucket: TrendBucket,
+  merge: (group: T[], from: string, to: string) => R,
+): R[] => {
+  if (bucket === 'day') {
+    return points.map((p) => merge([p], p.date, p.date));
+  }
+  const groups = new Map<string, T[]>();
+  for (const point of points) {
+    const key = bucketStartOf(point.date, bucket);
+    const list = groups.get(key);
+    if (list) list.push(point);
+    else groups.set(key, [point]);
+  }
+  return [...groups.entries()].map(([from, group]) =>
+    // 桶的右端取桶内最后一天，但不超过统计区间（首尾桶可能是半个桶）
+    merge(group, from, group[group.length - 1].date),
+  );
+};
+
 export const percent = (part: number, whole: number): number =>
   whole === 0 ? 0 : Math.round((part / whole) * 10000) / 100;
 
@@ -359,6 +409,7 @@ export function computeAlarmTrend(
   alarms: AlarmRecord[],
   config: DashboardConfig,
   range: [string, string],
+  bucket: TrendBucket = 'day',
 ): TrendPoint[] {
   const byDate = new Map<string, AlarmRecord[]>();
   for (const r of alarms) {
@@ -367,13 +418,29 @@ export function computeAlarmTrend(
     if (list) list.push(r);
     else byDate.set(day, [r]);
   }
-  return dateRangeList(range[0], range[1]).map((date) => {
+  const daily = dateRangeList(range[0], range[1]).map((date) => {
     const day = byDate.get(date) ?? [];
     // 没有数据的日期也要有 0，否则折线会断在空白处
     const bySubject: Record<string, number> = {};
     for (const s of config.alarmSubjects) bySubject[s.code] = 0;
     for (const r of day) bySubject[r.subject] = (bySubject[r.subject] ?? 0) + 1;
     return { date, total: day.length, bySubject };
+  });
+  return mergeByBucket(daily, bucket, (group, from, to) => {
+    const bySubject: Record<string, number> = {};
+    for (const s of config.alarmSubjects) {
+      bySubject[s.code] = group.reduce(
+        (sum, p) => sum + (p.bySubject[s.code] ?? 0),
+        0,
+      );
+    }
+    return {
+      date: from,
+      from,
+      to,
+      total: group.reduce((sum, p) => sum + p.total, 0),
+      bySubject,
+    };
   });
 }
 
@@ -553,10 +620,11 @@ export function computeGatherTrend(
   alarms: AlarmRecord[],
   config: DashboardConfig,
   range: [string, string],
+  bucket: TrendBucket = 'day',
 ): GatherTrendPoint[] {
   void config;
   const gather = alarms.filter((r) => GATHER_TYPES.includes(r.alarm_type));
-  return dateRangeList(range[0], range[1]).map((date) => {
+  const daily = dateRangeList(range[0], range[1]).map((date) => {
     const day = gather.filter((r) => dateOf(r.alarm_time) === date);
     // 三档都要有键：某天某一档没有报警时折线要走 0，不能断
     const byLevel: Record<string, number> = {};
@@ -566,6 +634,16 @@ export function computeGatherTrend(
       if (level) byLevel[level] += 1;
     }
     return { date, byLevel };
+  });
+  return mergeByBucket(daily, bucket, (group, from, to) => {
+    const byLevel: Record<string, number> = {};
+    for (const level of GATHER_LEVELS) {
+      byLevel[level.code] = group.reduce(
+        (sum, p) => sum + (p.byLevel[level.code] ?? 0),
+        0,
+      );
+    }
+    return { date: from, from, to, byLevel };
   });
 }
 
