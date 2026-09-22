@@ -70,6 +70,7 @@ import {
   AlarmTrendPanel,
   AlarmTypePanel,
   AreaPopulationPanel,
+  BatteryPanel,
   ClosedLoopPanel,
   GatherAreaPanel,
   GatherTrendPanel,
@@ -235,12 +236,11 @@ const granularityOptions = (
 
 /**
  * 图表面板栅格：一行最多 3 个（xl 断点 24/8=3）。
- * 8 个图表面板 → 3 + 3 + 2 排布；最后一行只剩两张，用 CHART_COL_WIDE 铺满整行，
- * 不留右边那 1/3 空白。md 断点降为 2 个一行，xs 单列。
+ * 9 个图表面板 → 3 + 3 + 3 排布，每张都占三分之一，最后一行不留空白
+ * （补「部门电量分布」之前是 3 + 3 + 2，最后一行要拉宽才铺得满）。
+ * md 断点降为 2 个一行，xs 单列。
  */
 const CHART_COL = { xs: 24, sm: 24, md: 12, xl: 8 } as const;
-/** 最后一行的两张：xl 下各占一半，把整行铺满 */
-const CHART_COL_WIDE = { xs: 24, sm: 24, md: 12, xl: 12 } as const;
 
 /** 草稿态筛选条件：改它不影响图表，点「查询」才生效 */
 interface DraftFilter {
@@ -287,15 +287,15 @@ const sameFilter = (a: DraftFilter, b: DraftFilter) =>
 /**
  * 看板级说明，挂在标题旁的 ⓘ 上。
  *
- * 八张图各自有 ⓘ 讲「这张图看什么」，但没有一处回答「整个看板是干什么的」——
- * 第一次打开的人得把八张图挨个 hover 一遍才能拼出来。这里用同一套三段式写成总览，
+ * 九张图各自有 ⓘ 讲「这张图看什么」，但没有一处回答「整个看板是干什么的」——
+ * 第一次打开的人得把九张图挨个 hover 一遍才能拼出来。这里用同一套三段式写成总览，
  * 一句话说清三个板块、怎么看、能点什么。
  */
 const BOARD_HINT: PanelHintContent = {
   what: '厂区里有哪些人、都在哪个区域；报警多不多、处理得怎么样；有没有人员聚集风险',
   read: [
     '左边两组指标卡：人数与报警的总量、当前积压',
-    '中间八张图：分布（谁在哪个区域、哪类最多）、趋势（每天怎么变）、效率（处理得快不快）',
+    '中间九张图：分布（谁在哪个区域/部门、哪类最多）、趋势（每天怎么变）、效率（处理得快不快）',
     '顶部筛选：统计区间与六个维度；改完点「查询」生效，点「重置」回到初始条件',
   ],
   actions: [
@@ -645,7 +645,7 @@ export default function PersonnelPositioningDashboard() {
                     {...FACET_POPUP}
                   />
                 </Space>
-                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警和人数统计。" />
+                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警、区域人数统计和部门电量分布。" />
               </div>
               <div style={FILTER_ROW}>
                 <Space size={8}>
@@ -688,7 +688,7 @@ export default function PersonnelPositioningDashboard() {
                     />
                   </Space>
                 ))}
-                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计不受影响。" />
+                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计、部门电量分布不受影响。" />
                 {/* 查询 / 重置 作用于整组条件，放在表单末尾 */}
                 <Space size={8} style={{ marginLeft: 'auto' }}>
                   <Button
@@ -754,8 +754,8 @@ export default function PersonnelPositioningDashboard() {
               <ResponseEfficiencyPanel data={data.responseEfficiency} />
             </Col>
 
-            {/* 最后一行两张铺满：聚集风险趋势、聚集区域分析 */}
-            <Col {...CHART_COL_WIDE}>
+            {/* 最后一行三张：聚集风险趋势、聚集区域分析、部门电量分布 */}
+            <Col {...CHART_COL}>
               <GatherTrendPanel
                 data={gatherTrend}
                 config={config}
@@ -768,8 +768,11 @@ export default function PersonnelPositioningDashboard() {
                 }
               />
             </Col>
-            <Col {...CHART_COL_WIDE}>
+            <Col {...CHART_COL}>
               <GatherAreaPanel data={data.gatherAreas} config={config} />
+            </Col>
+            <Col {...CHART_COL}>
+              <BatteryPanel data={data.batteryByOrg} />
             </Col>
           </Row>
         </PageContainer>

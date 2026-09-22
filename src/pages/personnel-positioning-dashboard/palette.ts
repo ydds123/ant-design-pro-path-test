@@ -159,6 +159,7 @@ export const PANEL_ICON = {
   alarmType: PRESET.blue,
   alarmTrend: PRESET.blue,
   areaPopulation: PRESET.cyan,
+  battery: PRESET.gold,
   hotspot: PRESET.orange,
   gatherTrend: PRESET.blue,
   gatherArea: PRESET.geekblue,

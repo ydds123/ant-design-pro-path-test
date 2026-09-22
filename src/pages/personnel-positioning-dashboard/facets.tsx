@@ -12,9 +12,10 @@
 import { theme } from 'antd';
 import type { FC, ReactNode } from 'react';
 import {
+  batteryLevelOf,
   closedLoopStateOf,
   gatherLevelOf,
-  LOW_BATTERY_THRESHOLD,
+  lowDurationBucketOf,
 } from './aggregate';
 import type { AlarmRecord, PersonPositionRecord } from './types';
 
@@ -41,8 +42,13 @@ export type AlarmFacetDim =
   | 'closedLoop'
   | 'gatherLevel';
 
-/** 人员侧的三个维度（区域另有报警口径，见各调用方注释） */
-export type PositionFacetDim = 'identities' | 'orgs' | 'posts' | 'battery';
+/** 人员侧的维度（区域另有报警口径，见各调用方注释） */
+export type PositionFacetDim =
+  | 'identities'
+  | 'orgs'
+  | 'posts'
+  | 'battery'
+  | 'lowDuration';
 
 /** 数每个取值剩多少行 */
 export function countBy<T>(
@@ -83,7 +89,7 @@ export function alarmFacetCounts(
   };
 }
 
-/** 人员侧三个维度的计数，omit 的含义同上 */
+/** 人员侧各维度的计数，omit 的含义同上 */
 export function positionFacetCounts(
   omit: (dim: PositionFacetDim) => PersonPositionRecord[],
 ): Record<PositionFacetDim, Map<string, number>> {
@@ -91,9 +97,16 @@ export function positionFacetCounts(
     identities: countBy(omit('identities'), (r) => r.identity),
     orgs: countBy(omit('orgs'), (r) => r.org),
     posts: countBy(omit('posts'), (r) => r.post),
-    // 电量分档线全局唯一（与看板、标签、生成脚本同源）
-    battery: countBy(omit('battery'), (r) =>
-      r.card_battery < LOW_BATTERY_THRESHOLD ? 'low' : 'ok',
+    // 电量三档：分档线全局唯一（与看板电量图、明细标签、生成脚本同源）
+    battery: countBy(omit('battery'), (r) => batteryLevelOf(r.card_battery)),
+    /**
+     * 低电量持续时长：**先只留低电量的人再分档**。这段时长只有低电量才有，
+     * 若按全部人数，选项上的条数会和筛出来的行数对不上。
+     * 解析不出档位的（非低电量）落在空键上，而选项只从三档生成，空键不会显示。
+     */
+    lowDuration: countBy(
+      omit('lowDuration').filter((r) => lowDurationBucketOf(r) !== null),
+      (r) => lowDurationBucketOf(r) ?? '',
     ),
   };
 }

@@ -14,6 +14,7 @@ import { PRESET } from './palette';
 import type {
   AlarmMetrics,
   AlarmRecord,
+  BatteryBreakdown,
   Coverage,
   DashboardConfig,
   DashboardData,
@@ -234,10 +235,78 @@ export function previousDateRange(range: [string, string]): [string, string] {
 /** 低电量口径：定位卡电量低于这个值算低电量 */
 /**
  * 定位卡电量分档线：低于这个值就算「电量不足」。
- * **全局唯一口径**——指标卡、明细筛选项（低于 30% / 30% 及以上）、明细标签红点、
- * 生成脚本里的电量分布与「低于 30%」文案，全都以它为准，别在别处再写一个数。
+ * **全局唯一口径**——指标卡、电量三档（低 ＜30% / 中 30%~69% / 高 ≥70%）、
+ * 明细标签红点、生成脚本里的电量分布与「低于 30%」文案，全都以它为准，
+ * 别在别处再写一个数。
  */
 export const LOW_BATTERY_THRESHOLD = 30;
+
+/**
+ * 电量「高」的下限。分档线共三条边界，全局唯一：
+ *   低 ＜30%（= LOW_BATTERY_THRESHOLD）｜中 30%~69%｜高 ≥70%
+ * 三个数只在生成脚本与这里各写一份，别在别处再写死一个 70。
+ */
+export const BATTERY_HIGH_THRESHOLD = 70;
+
+export type BatteryLevelCode = 'high' | 'medium' | 'low';
+
+export interface BatteryLevel {
+  code: BatteryLevelCode;
+  /** 图例与堆叠段的名字（图例栏窄，只写「电量高」这种短名） */
+  name: string;
+  color: string;
+  /** 区间的文字说明，给筛选下拉和 ⓘ 用：`30%~69%` */
+  rangeText: string;
+}
+
+/**
+ * 电量三档，**数组顺序即图例顺序与堆叠顺序**：高 → 中 → 低。
+ * 从「够用」排到「要换电池」，最需要处理的那一档落在条形的最右端，
+ * 扫一眼条形的右端就知道哪个部门该去催换卡。
+ */
+export const BATTERY_LEVELS: BatteryLevel[] = [
+  {
+    code: 'high',
+    name: '电量高',
+    color: PRESET.green,
+    rangeText: `≥${BATTERY_HIGH_THRESHOLD}%`,
+  },
+  {
+    code: 'medium',
+    name: '电量中',
+    color: PRESET.gold,
+    // 70% 已经算「高」（见 BATTERY_HIGH_THRESHOLD），所以这里上界写 69 才不重叠
+    rangeText: `${LOW_BATTERY_THRESHOLD}%~${BATTERY_HIGH_THRESHOLD - 1}%`,
+  },
+  {
+    code: 'low',
+    name: '电量低',
+    color: PRESET.red,
+    rangeText: `＜${LOW_BATTERY_THRESHOLD}%`,
+  },
+];
+
+/** 一个人的电量落在哪一档（明细筛选项、堆叠段、分面计数共用这一个判定） */
+export function batteryLevelOf(battery: number): BatteryLevel['code'] {
+  if (battery < LOW_BATTERY_THRESHOLD) return 'low';
+  return battery >= BATTERY_HIGH_THRESHOLD ? 'high' : 'medium';
+}
+
+/**
+ * 低电量持续时长的三档：不足 1 小时 / 1~4 小时 / 4 小时以上。
+ * 口径与生成脚本的分档自检、明细筛选项一致（边界含 1 小时、含 4 小时）。
+ */
+export type LowDurationBucket = 'lt1h' | 'h1to4' | 'gt4h';
+
+export function lowDurationBucketOf(
+  record: PersonPositionRecord,
+): LowDurationBucket | null {
+  const minutes = record.low_battery_duration_min;
+  // 非低电量没有这段时长，任何时长条件都匹配不上它（null 不等于「很短」）
+  if (minutes === null) return null;
+  if (minutes < 60) return 'lt1h';
+  return minutes <= 240 ? 'h1to4' : 'gt4h';
+}
 
 export function computeOnlineStats(
   positions: PersonPositionRecord[],
@@ -475,6 +544,50 @@ export function computeAreaPopulation(
             name: t.name,
             value: inArea.filter((p) => p.identity === t.code).length,
           })),
+      };
+    })
+    .sort((a, b) => b.total - a.total);
+}
+
+/**
+ * 部门（所属部门/单位）词表：整份人员文件里出现过的部门，按人数降序。
+ *
+ * 为什么要单独给一份词表：区域有 config 里的固定清单（11 个功能分区），
+ * 部门没有——它是「人数统计表」这一列的取值。电量图要跟「区域人数统计」同一个脾气：
+ * **部门固定列全，筛选后没人就画一排 0**，而不是那一行凭空消失（空态口径统一）。
+ */
+export function orgVocabulary(positions: PersonPositionRecord[]): string[] {
+  const tally = new Map<string, number>();
+  for (const record of positions) {
+    tally.set(record.org, (tally.get(record.org) ?? 0) + 1);
+  }
+  return [...tally.entries()].sort((a, b) => b[1] - a[1]).map(([org]) => org);
+}
+
+/**
+ * 部门电量分布：部门 × 电量档（高 / 中 / 低）堆叠条，人数多的部门排前面。
+ *
+ * 与「区域人数统计」同一套人员快照口径（同一张快照、同一批筛选后的人员），
+ * 所以两张图的「总计」列加起来都等于在线人数，不会出现「这张图 1247、那张 1249」。
+ * 传进来的 `orgs` 是全量词表：图上部门一个不少，只是数字会跟着筛选变小。
+ */
+export function computeBatteryByDepartment(
+  positions: PersonPositionRecord[],
+  orgs: string[],
+): BatteryBreakdown[] {
+  return orgs
+    .map((org) => {
+      const inOrg = positions.filter((r) => r.org === org);
+      return {
+        org,
+        total: inOrg.length,
+        byLevel: BATTERY_LEVELS.map((level) => ({
+          code: level.code,
+          name: level.name,
+          value: inOrg.filter(
+            (r) => batteryLevelOf(r.card_battery) === level.code,
+          ).length,
+        })),
       };
     })
     .sort((a, b) => b.total - a.total);
@@ -807,6 +920,11 @@ export function buildDashboardData(params: {
       filterPositions(positions, filter, snapshotDay),
       config,
       filter,
+    ),
+    // 与区域人数统计同一批人（同一张快照 + 同一套筛选），部门词表取全量
+    batteryByOrg: computeBatteryByDepartment(
+      filterPositions(positions, filter, snapshotDay),
+      orgVocabulary(positions),
     ),
     hotspotByArea: computeHotspotByArea(current, config),
     gatherTrend: computeGatherTrend(current, config, range, trendBucket),

@@ -60,6 +60,44 @@ const pick = (arr) => arr[Math.floor(rng() * arr.length)];
  */
 const LOW_BATTERY_THRESHOLD = 30;
 
+/**
+ * 低电量持续时长 —— 电量跌破分档线之后，已经持续了多久。
+ *
+ * 为什么要有这个字段：低电量本身只说明「现在电量不足」，说不清是刚掉下来的还是已经
+ * 掉了大半天。现场关心的是后者（卡快没电又一直没人换），所以按人补一条持续时长，
+ * 明细里可以据此筛「不足 1 小时 / 1~4 小时 / 4 小时以上」。
+ *
+ * 取值规则：**电量越低持续越久**（3% 的卡不可能刚刚才掉下来），再叠一层抖动，
+ * 免得同一档电量的人时长整齐划一。分钟数封顶 96 小时（4 天），不会出现「低电量 20 天」。
+ *
+ * 随机数取自**独立子流**（按人员序号派生），不动主随机流——否则整份数据的
+ * 姓名/部门/区域都会跟着漂，每次改这个字段都等于重掷一遍骰子。
+ */
+const LOW_BATTERY_DURATION_SEED = 20260922;
+function lowBatteryMinutes(battery, seq) {
+  // 电量每低 1% 持续时长上一个台阶（差 20% 就差约 4 倍），再叠 0.55~1.45 的抖动
+  const jitter = mulberry32(LOW_BATTERY_DURATION_SEED + seq * 7919)();
+  const raw = 30 * (LOW_BATTERY_THRESHOLD - battery) ** 1.2 * (0.55 + 0.9 * jitter);
+  return Math.min(Math.max(Math.round(raw), 5), 96 * 60);
+}
+
+/**
+ * 低电量时的电量取值：**偏向分档线**，不是 3~29 均匀分布。
+ *
+ * 两个理由：① 真实情况里多数低电量卡是「刚跌破」，不是「掉到个位数」；
+ * ② 持续时长是「电量越低越久」的单调映射，电量若均匀分布，「4 小时以上」会吃掉
+ * 八成样本、「不足 1 小时」只剩十几个——明细里的时长筛选项就形同虚设。
+ * pow(rng, 1.8) 把取值压向 29：约 16% 落在 29、8% 落在 28。
+ */
+function lowBatteryValue() {
+  return LOW_BATTERY_THRESHOLD - 1 - Math.floor(rng() ** 1.8 * 26);
+}
+
+/** 持续时长的展示文本：`X时XX分`（与「处理时长」一样的「几时几分」写法） */
+function formatLowBatteryDuration(minutes) {
+  return `${Math.floor(minutes / 60)}时${pad(minutes % 60, 2)}分`;
+}
+
 /** 最大余数法：把 total 按权重精确拆成整数，保证边际分布完全可控 */
 function largestRemainder(total, weights) {
   const keys = Object.keys(weights);
@@ -175,6 +213,16 @@ const AREA_BY_UNIT = {
  */
 const NEW_AREAS = ['储运罐区', '污水处理区', '检维修区', '成品包装区', '消防应急区'];
 const AREAS = [...new Set([...Object.values(AREA_BY_UNIT), ...NEW_AREAS])];
+
+/**
+ * 有装置单元的 6 个分区 —— **人员所在的区域只能是这 6 个**。
+ *
+ * 5 个新分区是先有分区、后补数据（没有对应装置单元，也没有人常驻），
+ * 由 spreadToNewAreas() 搬报警进去；人员快照一直在原有 6 个分区里分布，
+ * 「区域人数统计」也一直是这 6 条。生成人员时若直接 `pick(AREAS)`，
+ * 人会被摊到 11 个分区、每区只剩一百来人，和看板上已有的那张图对不上。
+ */
+const AREAS_WITH_UNITS = [...new Set(Object.values(AREA_BY_UNIT))];
 
 const UNITS = [
   '530氯处理', '环氧氯丙烷生产装置单元', '三期氯处理', '一期液氯冷冻',
@@ -424,7 +472,12 @@ function buildPositions() {
   for (const [identity, count] of Object.entries(IDENTITIES)) {
     for (let i = 0; i < count; i += 1) {
       seq += 1;
-      roster.push({
+      /**
+       * 属性顺序 = 主随机流的取数顺序，**不能改**：在中间插一次 `rng()`，
+       * 后面所有人的姓名、部门、岗位、区域都会跟着漂。低电量持续时长因此放在
+       * 对象建好之后再补（走独立子流，不占主随机流）。
+       */
+      const person = {
         seq,
         identity,
         name: pick(PERSON_NAMES),
@@ -445,12 +498,18 @@ function buildPositions() {
         // 电量：多数在分档线以上，约 8% 低于分档线（低电量口径有数据可用）
         battery:
           rng() < 0.08
-            ? randInt(3, LOW_BATTERY_THRESHOLD - 1)
+            ? lowBatteryValue()
             : randInt(LOW_BATTERY_THRESHOLD, 100),
-        // 当前区域按用户要求用功能分区，不用装置单元
-        area: pick(AREAS),
+        // 当前区域按用户要求用功能分区，不用装置单元；人员只在有装置单元的 6 个分区里
+        area: pick(AREAS_WITH_UNITS),
         seed: rng(),
-      });
+      };
+      // 只有低于分档线的人才有持续时长；正常电量写 null（没这个数据 ≠ 持续 0 小时）
+      person.lowMinutes =
+        person.battery < LOW_BATTERY_THRESHOLD
+          ? lowBatteryMinutes(person.battery, seq)
+          : null;
+      roster.push(person);
     }
   }
 
@@ -473,6 +532,14 @@ function buildPositions() {
         online,
         card_no: p.card,
         card_battery: p.battery,
+        /**
+         * 低电量持续时长：分钟数给筛选 / Excel 用，文本给人读（`X时XX分`）。
+         * 非低电量为 null——「没这个数据」和「持续 0 分钟」是两件事，
+         * 落成 0 会让「不足 1 小时」这个筛选项把正常电量的人一起捞进来。
+         */
+        low_battery_duration_min: p.lowMinutes,
+        low_battery_duration_text:
+          p.lowMinutes === null ? null : formatLowBatteryDuration(p.lowMinutes),
         area: p.area,
         area_name: p.area,
         updated_at: snap,
@@ -656,3 +723,18 @@ console.log(
   positions.filter((p) => p.online && p.card_battery < LOW_BATTERY_THRESHOLD)
     .length,
 );
+// 持续时长三档：明细筛选项就是这三档，生成完先自检一遍有没有数据可筛
+console.log('低电量持续时长分档（全部快照、含离线）：', {
+  '不足1小时': positions.filter(
+    (p) => p.low_battery_duration_min !== null && p.low_battery_duration_min < 60,
+  ).length,
+  '1~4小时': positions.filter(
+    (p) =>
+      p.low_battery_duration_min !== null &&
+      p.low_battery_duration_min >= 60 &&
+      p.low_battery_duration_min <= 240,
+  ).length,
+  '4小时以上': positions.filter(
+    (p) => p.low_battery_duration_min !== null && p.low_battery_duration_min > 240,
+  ).length,
+});

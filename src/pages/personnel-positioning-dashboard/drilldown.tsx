@@ -30,7 +30,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { GATHER_LEVELS, LOW_BATTERY_THRESHOLD } from './aggregate';
+import { BATTERY_LEVELS, GATHER_LEVELS } from './aggregate';
 import {
   alarmDetailFields,
   alarmExportColumns,
@@ -43,7 +43,10 @@ import {
   type DrilldownScope,
   initialDetailFilter,
   KEYWORD_FIELDS,
+  LOW_DURATION_OPTIONS,
+  type LowDurationBucket,
   positionColumns,
+  positionExportColumns,
   queryAlarms,
   queryPositions,
   sameDetailFilter,
@@ -296,6 +299,11 @@ export const DrilldownProvider: FC<{
   const alarmMainCols = useMemo(() => alarmMainColumns(config), [config]);
   const alarmExtraFields = useMemo(() => alarmDetailFields(config), [config]);
   const positionCols = useMemo(() => positionColumns(config), [config]);
+  /** 人员侧导出比表格多一列「低电量持续时长（分钟）」，理由同报警侧的处理时长 */
+  const positionExportCols = useMemo(
+    () => positionExportColumns(config),
+    [config],
+  );
   const isAlarm = filter?.source === 'alarms';
 
   const alarmRows = useMemo(
@@ -329,17 +337,20 @@ export const DrilldownProvider: FC<{
         orgs: empty,
         posts: empty,
         battery: empty,
+        lowDuration: empty,
       };
     }
     /**
-     * 摘掉某一维自己的条件。注意电量是**单值枚举**：摘掉 = 回到 'all'，
-     * 不能像多选那样清成空数组——空数组会被判成「只要分档线以上」，
-     * 于是「低于分档线」那一档永远数出 0。
+     * 摘掉某一维自己的条件（多选一律清成空数组）。
+     * 电量这一支单列是为了让 `{ ...filter, [omit]: [] }` 拿到字面量 key，
+     * 免得把 DetailFilter 推成索引签名；语义上和其它维度完全一样。
      */
     const without = (omit: keyof DetailFilter): DetailFilter =>
       omit === 'battery'
         ? { ...filter, battery: [] }
-        : { ...filter, [omit]: [] };
+        : omit === 'lowDuration'
+          ? { ...filter, lowDuration: [] }
+          : { ...filter, [omit]: [] };
     if (filter.source === 'positions') {
       return {
         ...positionFacetCounts((dim) =>
@@ -363,6 +374,7 @@ export const DrilldownProvider: FC<{
       orgs: empty,
       posts: empty,
       battery: empty,
+      lowDuration: empty,
     };
   }, [filter, alarms, positions]);
 
@@ -401,24 +413,30 @@ export const DrilldownProvider: FC<{
   }, [positions]);
 
   /**
-   * 定位卡电量的两档。条数也按「选它会有多少条」算，跟其他维度同一套分面口径；
-   * 不选择任何档位即「全部」。
+   * 定位卡电量三档（高/中/低）。档位名与边界取自 aggregate.BATTERY_LEVELS——
+   * 看板电量图的图例、明细列的红点、生成脚本全用这一套，别在这里另写 70 / 30。
+   *
+   * 条数按「选它会有多少条」算，跟其他维度同一套分面口径；不选任何档位即「全部」。
+   * 档位名带边界（「电量高（≥70%）」），因为选项里只写「高」没人知道高到哪算高。
    */
-  const batteryOptions: FacetOption[] = [
-    {
-      value: 'low',
-      label: `低于 ${LOW_BATTERY_THRESHOLD}%`,
-      count: facets.battery.get('low') ?? 0,
-      // 电量分档数的是人（人员快照口径）
-      unit: '人',
-    },
-    {
-      value: 'ok',
-      label: `${LOW_BATTERY_THRESHOLD}% 及以上`,
-      count: facets.battery.get('ok') ?? 0,
-      unit: '人',
-    },
-  ];
+  const batteryOptions: FacetOption[] = BATTERY_LEVELS.map((level) => ({
+    value: level.code,
+    label: `${level.name}（${level.rangeText}）`,
+    count: facets.battery.get(level.code) ?? 0,
+    // 电量分档数的是人（人员快照口径）
+    unit: '人',
+  }));
+
+  /**
+   * 低电量持续时长三档。条数是「在已选的其它条件之下，落在这一档的有多少人」——
+   * 非低电量的人没有这段时长，所以这三档的合计等于低电量人数，不是在线人数。
+   */
+  const durationOptions: FacetOption[] = LOW_DURATION_OPTIONS.map((option) => ({
+    value: option.value,
+    label: option.label,
+    count: facets.lowDuration.get(option.value) ?? 0,
+    unit: '人',
+  }));
 
   const dataMin = config.periodDates[0] ?? '';
   const dataMax = config.periodDates[config.periodDates.length - 1] ?? '';
@@ -470,6 +488,18 @@ export const DrilldownProvider: FC<{
                     )
                     .join('、')
             }`,
+            // 这三档只有低电量的人有值，所以行数会和「低电量」口径对上
+            `低电量持续时长：${
+              filter.lowDuration.length === 0
+                ? '全部'
+                : filter.lowDuration
+                    .map(
+                      (value) =>
+                        LOW_DURATION_OPTIONS.find((o) => o.value === value)
+                          ?.label ?? value,
+                    )
+                    .join('、')
+            }`,
           ]),
       `记录数：${(isAlarm ? alarmRows : positionRows).length}`,
     ];
@@ -477,7 +507,7 @@ export const DrilldownProvider: FC<{
     const cols: DetailColumn<never>[] = (isAlarm
       ? // 与看板右上角的导出同款列（含导出专用的「处理时长（分钟）」）
         alarmExportCols
-      : positionCols) as unknown as DetailColumn<never>[];
+      : positionExportCols) as unknown as DetailColumn<never>[];
     // 与看板右上角的导出同款：xlsx、数据一张表、条件说明一张表（见 ./xlsx.ts）
     setExporting(true);
     try {
@@ -504,7 +534,8 @@ export const DrilldownProvider: FC<{
   const renderValue = <T,>(column: DetailColumn<T>, row: T) => {
     const text = column.value(row);
     if (!column.tag) return <span className={styles.cellText}>{text}</span>;
-    const color = column.tag(text);
+    // 第二个参数给整行：有的列（低电量持续时长）判色要读原始字段，不能只看文本
+    const color = column.tag(text, row);
     return (
       <span
         className={styles.cellTag}
@@ -812,8 +843,8 @@ export const DrilldownProvider: FC<{
                     mode="multiple"
                     allowClear
                     optionFilterProp="label"
-                    placeholder="全部定位卡电量"
-                    style={{ minWidth: 150 }}
+                    placeholder="全部电量档"
+                    style={{ minWidth: 180 }}
                     value={filter.battery}
                     onChange={(battery) =>
                       setFilter({
@@ -822,6 +853,24 @@ export const DrilldownProvider: FC<{
                       })
                     }
                     options={batteryOptions}
+                    optionRender={renderOption}
+                    maxTagCount="responsive"
+                    {...FACET_POPUP}
+                  />
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    optionFilterProp="label"
+                    placeholder="全部低电量时长"
+                    style={{ minWidth: 180 }}
+                    value={filter.lowDuration}
+                    onChange={(lowDuration) =>
+                      setFilter({
+                        ...filter,
+                        lowDuration: lowDuration as LowDurationBucket[],
+                      })
+                    }
+                    options={durationOptions}
                     optionRender={renderOption}
                     maxTagCount="responsive"
                     {...FACET_POPUP}

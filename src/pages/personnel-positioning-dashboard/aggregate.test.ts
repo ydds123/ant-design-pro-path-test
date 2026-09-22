@@ -9,6 +9,9 @@
  */
 
 import {
+  BATTERY_HIGH_THRESHOLD,
+  BATTERY_LEVELS,
+  batteryLevelOf,
   buildDashboardData,
   closedLoopStateOf,
   computeAlarmByType,
@@ -20,6 +23,7 @@ import {
   gatherLevelOf,
   inDateRange,
   LOW_BATTERY_THRESHOLD,
+  lowDurationBucketOf,
   notClearedStates,
   PENDING_STATES,
   previousDateRange,
@@ -356,6 +360,85 @@ test('快照口径：在线才算人数，低电量按卡电量阈值统计', ()
   expect(data.online.lowBattery).toBe(
     online.filter((r) => r.card_battery < LOW_BATTERY_THRESHOLD).length,
   );
+});
+
+test('电量三档：边界与低电量口径一致（29/30 切低中，69/70 切中高）', () => {
+  expect([29, 30, 31, 69, 70, 100].map(batteryLevelOf)).toEqual([
+    'low',
+    'medium',
+    'medium',
+    'medium',
+    'high',
+    'high',
+  ]);
+  // 三档的边界文字必须和判定函数对得上，否则下拉里写着 ≥70% 却被归到「中」
+  expect(BATTERY_LEVELS.map((l) => l.rangeText)).toEqual([
+    `≥${BATTERY_HIGH_THRESHOLD}%`,
+    `${LOW_BATTERY_THRESHOLD}%~${BATTERY_HIGH_THRESHOLD - 1}%`,
+    `＜${LOW_BATTERY_THRESHOLD}%`,
+  ]);
+  expect(BATTERY_LEVELS.map((l) => l.code)).toEqual(['high', 'medium', 'low']);
+});
+
+test('低电量持续时长：只有低电量才有值，文本与分钟数一致，档位边界不含糊', () => {
+  const low = positions.filter((r) => r.card_battery < LOW_BATTERY_THRESHOLD);
+  const normal = positions.filter(
+    (r) => r.card_battery >= LOW_BATTERY_THRESHOLD,
+  );
+  expect(low.length).toBeGreaterThan(0);
+  expect(low.every((r) => r.low_battery_duration_min !== null)).toBe(true);
+  // 非低电量必须是 null——落成 0 会让「不足 1 小时」把正常电量的人捞进来
+  expect(normal.every((r) => r.low_battery_duration_min === null)).toBe(true);
+  expect(normal.every((r) => r.low_battery_duration_text === null)).toBe(true);
+  // 文本 `X时XX分` 里的数字 == 分钟数（两处不一样就是同一件事两种说法）
+  for (const r of low) {
+    const [h, m] = (r.low_battery_duration_text ?? '').match(/\d+/g) ?? [];
+    expect(Number(h) * 60 + Number(m)).toBe(r.low_battery_duration_min);
+  }
+  // 分档边界：59 分钟算「不足 1 小时」、60 / 240 算「1~4 小时」、241 算「4 小时以上」
+  const withMinutes = (minutes: number | null) =>
+    lowDurationBucketOf({
+      ...positions[0],
+      low_battery_duration_min: minutes,
+    });
+  expect([null, 5, 59, 60, 240, 241].map(withMinutes)).toEqual([
+    null,
+    'lt1h',
+    'lt1h',
+    'h1to4',
+    'h1to4',
+    'gt4h',
+  ]);
+  // 三档都要有数据可筛（真生成出来的样本里不能有一档是空的）
+  for (const bucket of ['lt1h', 'h1to4', 'gt4h']) {
+    expect(
+      low.filter((r) => lowDurationBucketOf(r) === bucket).length,
+    ).toBeGreaterThan(0);
+  }
+});
+
+test('部门电量分布：部门之和 == 在线总人数，各档之和 == 该部门人数', () => {
+  const rows = data.batteryByOrg;
+  expect(rows.length).toBeGreaterThan(0);
+  expect(rows.reduce((acc, row) => acc + row.total, 0)).toBe(
+    data.online.total.value,
+  );
+  // 部门按人数降序，与明细下拉同序
+  const totals = rows.map((row) => row.total);
+  expect([...totals].sort((a, b) => b - a)).toEqual(totals);
+  const snapshot = resolveSnapshotPair(config.snapshotDates, DEFAULT_RANGE);
+  const online = filterPositions(positions, filter, snapshot.current);
+  for (const row of rows) {
+    const inOrg = online.filter((r) => r.org === row.org);
+    expect(row.total).toBe(inOrg.length);
+    expect(row.byLevel.reduce((acc, l) => acc + l.value, 0)).toBe(row.total);
+    for (const level of row.byLevel) {
+      expect(level.value).toBe(
+        inOrg.filter((r) => batteryLevelOf(r.card_battery) === level.code)
+          .length,
+      );
+    }
+  }
 });
 
 test('响应效率三段各自统计样本，缺样本为 null 而不是 0', () => {

@@ -1,5 +1,5 @@
 /**
- * 人员定位数据看板 —— 10 个模块面板
+ * 人员定位数据看板 —— 11 个模块面板
  *
  * 约定：每个面板只接收「聚合层算好的结果」，组件内部不做任何取数、
  * 求和或换算。页面里出现的每个数字都能在 aggregate.ts 里找到出处。
@@ -26,11 +26,13 @@ import {
   IdcardFilled,
   PlusCircleFilled,
   SafetyCertificateFilled,
+  ThunderboltFilled,
   TruckFilled,
 } from '@ant-design/icons';
 import { Typography, theme } from 'antd';
 import { type FC, type ReactNode, useState } from 'react';
 import {
+  BATTERY_LEVELS,
   GATHER_LEVELS,
   notClearedStates,
   PENDING_STATES,
@@ -56,6 +58,7 @@ import {
 } from './palette';
 import type {
   AlarmMetrics,
+  BatteryBreakdown,
   DashboardConfig,
   GatherAreaItem,
   GatherTrendPoint,
@@ -124,6 +127,20 @@ const HINTS = {
     actions: [
       ['点击条形', '看该区域的人员明细'],
       ['点图例', '隐藏某一类，右侧数字同步变'],
+      PAN_ACTION,
+    ],
+  },
+  battery: {
+    what: '哪个部门的定位卡快没电了、有多少人的卡要换',
+    read: [
+      '条形总长＝该部门此刻的在线人数，按人数从多到少排',
+      '颜色＝电量档：低 ＜30%／中 30%~69%／高 ≥70%',
+      '只统计在线人员，与「区域人数统计」同一张快照、同一批人',
+      '条形右端的红段越长＝这个部门要做换卡/充电的人越多',
+    ],
+    actions: [
+      ['点击条形', '看该部门的人员明细（带着这一档电量）'],
+      ['点图例', '只看某一档，右侧数字同步变'],
       PAN_ACTION,
     ],
   },
@@ -208,16 +225,17 @@ const STACK_END_RADIUS: [number, number, number, number] = [0, 3, 3, 0];
  * 否则条变短了、旁边的数还是完整合计，两边对不上。
  */
 function visibleTotal(
-  row: StackBreakdown,
-  /** 堆叠段：人数统计传身份，高频报警传报警主体 */
-  segments: DashboardConfig['identities'] | DashboardConfig['alarmSubjects'],
+  /** 这一行的段：StackBreakdown 取 byType、BatteryBreakdown 取 byLevel */
+  values: { code: string; value: number }[],
+  /** 堆叠段的清单：人数统计传身份，高频报警传报警主体，电量图传三档电量 */
+  segments: readonly { code: string; name: string }[],
   hidden: string[],
 ) {
   return segments.reduce(
     (sum, type) =>
       hidden.includes(type.name)
         ? sum
-        : sum + (row.byType.find((x) => x.code === type.code)?.value ?? 0),
+        : sum + (values.find((x) => x.code === type.code)?.value ?? 0),
     0,
   );
 }
@@ -1174,7 +1192,9 @@ export const AreaPopulationPanel: FC<{
       ...rightColumnSeries({
         axisMax,
         labels: data.map((a) =>
-          visibleTotal(a, personTypes, hiddenSeries).toLocaleString('en-US'),
+          visibleTotal(a.byType, personTypes, hiddenSeries).toLocaleString(
+            'en-US',
+          ),
         ),
         color: token.colorText,
         unit: '人',
@@ -1205,6 +1225,112 @@ export const AreaPopulationPanel: FC<{
       }
     >
       {/* 区域列表本来就是全量给的：没人就是一排 0 长条（空态统一口径） */}
+      <Chart option={option} height={CHART_HEIGHT} categoryHover />
+    </PanelCard>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 模块 5b：部门电量分布（部门 × 电量档的堆叠横向条形）
+//
+//   与「区域人数统计」共用一副骨架（段内数字、右侧数值列、图例在卡头），
+//   只有两处不同：维度换成「所属部门/单位」、堆叠段换成电量三档。
+//   为什么要这张图：低电量人数指标只在顶部给了一个总数，看不出「该催哪个部门」，
+//   按部门摊开之后，「谁的人快没电了」直接读条形的红段长度。
+// ---------------------------------------------------------------------------
+
+export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
+  const axis = useChartAxis();
+  const { token } = theme.useToken();
+  const levels = BATTERY_LEVELS;
+  const { max: axisMax, interval: axisInterval } = axisTicks(
+    Math.max(...data.map((a) => a.total), 1),
+  );
+  const { hiddenSeries, toggleSeries, legendOption } = useSeriesVisibility(
+    levels.map((level) => level.name),
+  );
+  const stackedData = stackedBarData(
+    levels.map((level) =>
+      data.map(
+        (row) => row.byLevel.find((x) => x.code === level.code)?.value ?? 0,
+      ),
+    ),
+    levels.map((level) => level.name),
+    hiddenSeries,
+  );
+  const option: EChartsCoreOption = {
+    // 与「区域人数统计」同边距（含 X 轴刻度也按 12px 收），两张图的绘图区逐像素对齐
+    grid: { left: 4, right: 62, top: 16, bottom: 12, containLabel: true },
+    tooltip: chartTooltip({
+      trigger: 'axis',
+      axisPointer: 'shadow',
+      suffix: '人',
+    }),
+    legend: legendOption,
+    xAxis: {
+      type: 'value',
+      max: axisMax,
+      interval: axisInterval,
+      axisLabel: { color: axis.labelColor, fontSize: 11 },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
+    },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: data.map((row) => row.org),
+      axisLabel: {
+        color: axis.labelColor,
+        fontSize: 12,
+        // 部门名最长 12 个字（浙江镇洋发展股份有限公司），标签列统一按四字宽截断，
+        // 与另外三张横向条形图的左边界对齐
+        formatter: (name: string) => truncateCategoryLabel(name, 12),
+      },
+      axisLine: { show: false },
+      axisTick: { show: false },
+    },
+    series: [
+      ...levels.map((level, index) => ({
+        name: level.name,
+        type: 'bar',
+        stack: 'total',
+        barWidth: 16,
+        itemStyle: { color: level.color },
+        data: stackedData[index],
+      })),
+      ...rightColumnSeries({
+        axisMax,
+        labels: data.map((row) =>
+          visibleTotal(row.byLevel, levels, hiddenSeries).toLocaleString(
+            'en-US',
+          ),
+        ),
+        color: token.colorText,
+        unit: '人',
+      }),
+    ],
+  };
+
+  return (
+    <PanelCard
+      title="部门电量分布"
+      icon={<ThunderboltFilled />}
+      iconColor={PANEL_ICON.battery}
+      scope="battery"
+      hint={HINTS.battery}
+      extra={
+        <ChartLegend
+          items={levels.map((level) => ({
+            name: level.name,
+            color: level.color,
+          }))}
+          hidden={hiddenSeries}
+          onToggle={toggleSeries}
+        />
+      }
+    >
+      {/* 部门是固定列全的：筛选后这个部门没人，就是一排 0 长条（空态统一口径） */}
       <Chart option={option} height={CHART_HEIGHT} categoryHover />
     </PanelCard>
   );
@@ -1292,7 +1418,9 @@ export const HotspotPanel: FC<{
       ...rightColumnSeries({
         axisMax,
         labels: rows.map((a) =>
-          visibleTotal(a, personTypes, hiddenSeries).toLocaleString('en-US'),
+          visibleTotal(a.byType, personTypes, hiddenSeries).toLocaleString(
+            'en-US',
+          ),
         ),
         color: token.colorText,
         unit: '起',

@@ -133,6 +133,14 @@ export interface PersonPositionRecord {
   card_no: string;
   /** 定位卡电量（0–100） */
   card_battery: number;
+  /**
+   * 低电量持续时长（分钟）：电量跌破分档线（<30%）之后已经持续了多久。
+   * **只有低电量才有值**，其余为 null——「没这个数据」和「持续 0 分钟」是两件事，
+   * 落成 0 会让明细里的「不足 1 小时」把正常电量的人也捞进来。
+   */
+  low_battery_duration_min: number | null;
+  /** 低电量持续时长的展示文本，如 `3时05分`；非低电量为 null */
+  low_battery_duration_text: string | null;
   /** 当前区域（功能分区之一） */
   area: string;
   area_name: string;
@@ -215,6 +223,20 @@ export interface StackBreakdown {
   byType: { code: string; name: string; value: number }[];
 }
 
+/**
+ * 部门 × 电量档 的堆叠条（部门电量分布）。
+ *
+ * 不复用 StackBreakdown：那个类型的字段名是 areaId / areaName（区域维度），
+ * 塞部门进去会让「区域人数」和「部门电量」两张图的代码看着像在算同一件事。
+ */
+export interface BatteryBreakdown {
+  /** 所属部门/单位 */
+  org: string;
+  total: number;
+  /** 堆叠段：电量高 / 中 / 低（顺序即图例顺序） */
+  byLevel: { code: string; name: string; value: number }[];
+}
+
 export interface GatherTrendPoint {
   /** 这个点代表的时间段起始日（天/周/月桶都取起始日） */
   date: string;
@@ -261,6 +283,8 @@ export interface DashboardData {
   alarmByType: RatioItem[];
   alarmTrend: TrendPoint[];
   areaPopulation: StackBreakdown[];
+  /** 部门电量分布：部门 × 电量档（人员快照口径） */
+  batteryByOrg: BatteryBreakdown[];
   /** 高频报警分析：区域 × 报警主体 */
   hotspotByArea: StackBreakdown[];
   gatherTrend: GatherTrendPoint[];

@@ -7,12 +7,16 @@
 
 import ExcelJS from 'exceljs';
 import {
+  BATTERY_LEVELS,
+  batteryLevelOf,
   buildDashboardData,
   closedLoopStateOf,
   filterAlarms,
   filterPositions,
   GATHER_LEVELS,
   gatherLevelOf,
+  LOW_BATTERY_THRESHOLD,
+  lowDurationBucketOf,
   resolveSnapshotPair,
 } from './aggregate';
 import alarmFile from './data/alarm-records.json';
@@ -23,9 +27,13 @@ import {
   alarmExportColumns,
   alarmMainColumns,
   buildAlarmExport,
+  type DetailFilter,
   detailFromDashboardFilter,
+  emptyDetailFilter,
   initialDetailFilter,
+  LOW_DURATION_OPTIONS,
   positionColumns,
+  positionExportColumns,
   queryAlarms,
   queryPositions,
   sameDetailFilter,
@@ -143,6 +151,42 @@ describe.each(scenarios)('下钻条数 == 图上数值 · %s', (_label, input) =
       expect(
         positionCount(state.opened('areaPopulation', { name: bar.areaName })),
       ).toBe(bar.total);
+    }
+  });
+
+  test('部门电量分布：每个部门 == 该部门在线人数，单开某一档 == 该档人数', () => {
+    const rows = state.data.batteryByOrg;
+    expect(rows.length).toBeGreaterThan(0);
+    // 与「区域人数统计」同一批人：部门之和也等于在线总人数
+    expect(rows.reduce((acc, row) => acc + row.total, 0)).toBe(
+      state.data.online.total.value,
+    );
+    for (const row of rows) {
+      // 点类目（图例全开）== 整个部门，与区域人数统计同一条规则
+      expect(positionCount(state.opened('battery', { name: row.org }))).toBe(
+        row.total,
+      );
+      for (const level of row.byLevel) {
+        expect(
+          positionCount(
+            state.opened('battery', {
+              name: row.org,
+              seriesName: level.name,
+              // 只留这一档，另外两档在图例里被关掉
+              visibleSeries: [level.name],
+            }),
+          ),
+        ).toBe(level.value);
+      }
+      // 三档全开着 = 不加电量约束（与「图例全开时不加条件」一致）
+      expect(
+        positionCount(
+          state.opened('battery', {
+            name: row.org,
+            visibleSeries: BATTERY_LEVELS.map((level) => level.name),
+          }),
+        ),
+      ).toBe(row.total);
     }
   });
 
@@ -532,6 +576,8 @@ test('枚举列贴标签、其余列保持纯文本', () => {
     'org',
     'post',
     'battery',
+    // 低电量持续时长：4 小时以上才标红（见列上的注释）
+    'lowDuration',
     'area',
   ]);
 
@@ -548,6 +594,82 @@ test('枚举列贴标签、其余列保持纯文本', () => {
   // 分档线是 30%（低于 30% 标红），跟看板 20% 的低电量指标不是一回事
   expect(batteryTag?.('29%')).toBe('#F53F3F');
   expect(batteryTag?.('30%')).toBeUndefined();
+});
+
+test('人员明细的电量三档与低电量时长：三档互斥且完整，时长只覆盖低电量的人', () => {
+  const state = dashboardState();
+  const base: DetailFilter = {
+    ...emptyDetailFilter('positions'),
+    range: [state.snapshotDay, state.snapshotDay],
+  };
+  const all = queryPositions(allPositions, base);
+  expect(all.length).toBeGreaterThan(0);
+
+  // 电量三档：每档只收自己那一段，三档相加 == 在线人数（不多不少）
+  const byBattery = BATTERY_LEVELS.map((level) =>
+    queryPositions(allPositions, { ...base, battery: [level.code] }),
+  );
+  expect(byBattery.reduce((acc, rows) => acc + rows.length, 0)).toBe(
+    all.length,
+  );
+  BATTERY_LEVELS.forEach((level, index) => {
+    expect(
+      byBattery[index].every(
+        (r) => batteryLevelOf(r.card_battery) === level.code,
+      ),
+    ).toBe(true);
+  });
+
+  // 持续时长三档：只捞低电量的人，三档相加 == 低电量人数
+  const low = queryPositions(allPositions, { ...base, battery: ['low'] });
+  const byDuration = LOW_DURATION_OPTIONS.map((option) =>
+    queryPositions(allPositions, { ...base, lowDuration: [option.value] }),
+  );
+  expect(byDuration.reduce((acc, rows) => acc + rows.length, 0)).toBe(
+    low.length,
+  );
+  LOW_DURATION_OPTIONS.forEach((option, index) => {
+    expect(
+      byDuration[index].every((r) => lowDurationBucketOf(r) === option.value),
+    ).toBe(true);
+  });
+});
+
+test('明细的低电量持续时长列：非低电量写「—」，低电量写「X时XX分」', () => {
+  const column = positionColumns(config).find((c) => c.key === 'lowDuration');
+  if (!column) throw new Error('缺少低电量持续时长列');
+  expect(column.title).toBe('低电量持续时长');
+  const long = allPositions.find(
+    (r) => (r.low_battery_duration_min ?? 0) > 240,
+  );
+  const normal = allPositions.find(
+    (r) => r.card_battery >= LOW_BATTERY_THRESHOLD,
+  );
+  if (!long || !normal) throw new Error('样本缺失');
+  expect(column.value(long)).toBe(long.low_battery_duration_text);
+  expect(column.value(long)).toMatch(/^\d+时\d{2}分$/);
+  expect(column.value(normal)).toBe('—');
+  // 4 小时以上标红；1 小时以内和「—」都走中性灰
+  expect(column.tag?.('', long)).toBe('#F53F3F');
+  expect(column.tag?.('', normal)).toBeUndefined();
+});
+
+test('人员导出：在页面那 10 列之上补「低电量持续时长（分钟）」，位置紧跟时长列', () => {
+  const exported = positionExportColumns(config);
+  expect(exported.map((c) => c.key)).toEqual(
+    positionColumns(config).flatMap((c) =>
+      c.key === 'lowDuration' ? [c.key, 'lowDurationMinutes'] : [c.key],
+    ),
+  );
+  const minutes = exported.find((c) => c.key === 'lowDurationMinutes');
+  if (!minutes) throw new Error('缺少导出专用的分钟列');
+  expect(minutes.title).toBe('低电量持续时长（分钟）');
+  const low = allPositions.find((r) => r.low_battery_duration_min !== null);
+  const normal = allPositions.find((r) => r.low_battery_duration_min === null);
+  if (!low || !normal) throw new Error('样本缺失');
+  // 数值单元格：不带单位、不带「分」，Excel 里能直接求和排序
+  expect(minutes.value(low)).toBe(String(low.low_battery_duration_min));
+  expect(minutes.value(normal)).toBe('—');
 });
 
 test('明细的报警类型列：人员聚集拼上等级，其余类型原样', () => {

@@ -11,12 +11,16 @@
  */
 
 import {
+  BATTERY_LEVELS,
+  batteryLevelOf,
   closedLoopStateOf,
   GATHER_LEVELS,
   gatherLevelOf,
   handleDurationSeconds,
   inDateRange,
   LOW_BATTERY_THRESHOLD,
+  type LowDurationBucket,
+  lowDurationBucketOf,
   notClearedStates,
 } from './aggregate';
 import type {
@@ -78,12 +82,39 @@ export interface DetailFilter {
   orgs: string[];
   /** 岗位（多选，空 = 全部） */
   posts: string[];
-  /** 定位卡电量：低于阈值（与看板「低电量」同源）/ 不低于阈值；空数组 = 全部 */
+  /**
+   * 定位卡电量三档：高 ≥70% / 中 30%~69% / 低 ＜30%（与看板电量图同一套分档，
+   * 见 aggregate.BATTERY_LEVELS）；空数组 = 全部。
+   */
   battery: BatteryBucket[];
+  /**
+   * 低电量持续时长三档：不足 1 小时 / 1~4 小时 / 4 小时以上。
+   * **只有低电量的人有这段时长**，所以选了它就等于同时限定「低电量」——
+   * 正常电量的人这段是 null，不会被任何时长条件捞进来。
+   */
+  lowDuration: LowDurationBucket[];
 }
 
-/** 定位卡电量的两档：low 低于分档线、ok 分档线及以上；空数组 = 全部 */
-export type BatteryBucket = 'low' | 'ok';
+/** 定位卡电量的三档，取值与 aggregate.BATTERY_LEVELS 的 code 一致 */
+export type BatteryBucket = 'high' | 'medium' | 'low';
+
+/** 低电量持续时长的三档，取值与 aggregate.LowDurationBucket 一致 */
+export type { LowDurationBucket };
+
+/**
+ * 低电量持续时长的筛选项：三档的取值、名称、顺序只有这一份，
+ * 下拉和导出的条件说明共用它——两处各写一份，措辞迟早会对不上
+ * （下拉写「1~4 小时」、导出写「1-4h」，看的人就得自己猜是不是同一个条件）。
+ * 边界与 aggregate.lowDurationBucketOf 一致：不足 1 小时 / 1~4 小时（含 4 小时）/ 4 小时以上。
+ */
+export const LOW_DURATION_OPTIONS: {
+  value: LowDurationBucket;
+  label: string;
+}[] = [
+  { value: 'lt1h', label: '不足 1 小时' },
+  { value: 'h1to4', label: '1~4 小时' },
+  { value: 'gt4h', label: '4 小时以上' },
+];
 
 /** 关键词的匹配范围 */
 export type KeywordField = 'all' | 'employeeNo' | 'personName' | 'cardNo';
@@ -114,6 +145,7 @@ export type DrilldownScope =
   | 'alarmType'
   | 'alarmTrend'
   | 'areaPopulation'
+  | 'battery'
   | 'hotspot'
   | 'gatherTrend'
   | 'gatherArea'
@@ -137,6 +169,7 @@ export function emptyDetailFilter(source: DetailSource): DetailFilter {
     orgs: [],
     posts: [],
     battery: [],
+    lowDuration: [],
   };
 }
 
@@ -193,6 +226,21 @@ function visibleGatherLevels(visibleSeries?: string[]): string[] | null {
   const on = GATHER_LEVELS.filter((l) => visibleSeries.includes(l.name));
   if (on.length === GATHER_LEVELS.length) return null;
   return on.map((l) => l.code);
+}
+
+/**
+ * 同上，换成电量三档（部门电量分布的堆叠段）。
+ * 返回 null = 不加约束（没有图例信息，或三档都还开着）；返回 [] = 一段都没开，不下钻。
+ */
+function visibleBatteryLevels(
+  visibleSeries?: string[],
+): BatteryBucket[] | null {
+  if (!visibleSeries) return null;
+  const on = BATTERY_LEVELS.filter((level) =>
+    visibleSeries.includes(level.name),
+  );
+  if (on.length === BATTERY_LEVELS.length) return null;
+  return on.map((level) => level.code);
 }
 
 /** 同上，换成人身份这一维（区域人数统计的堆叠段） */
@@ -291,6 +339,25 @@ export function translate(
         patch: {
           areas: [area.code],
           ...(identities ? { identities } : {}),
+        },
+      };
+    }
+    /**
+     * 部门电量分布：类目是部门（不是区域），堆叠段是电量三档。
+     * 部门名与人员快照的 `org` 一一对应，直接按 `orgs` 下钻；
+     * 图例关掉的电量档不算数（与其它堆叠图同一条规则）。
+     */
+    case 'battery': {
+      // 类目名就是部门本身（轴标签虽然截断显示，但 ECharts 的类目值仍是全名）
+      if (!name) return null;
+      const levels = visibleBatteryLevels(params.visibleSeries);
+      if (levels !== null && levels.length === 0) return null;
+      return {
+        source: 'positions',
+        from: `部门电量分布 · ${name}`,
+        patch: {
+          orgs: [name],
+          ...(levels ? { battery: levels } : {}),
         },
       };
     }
@@ -489,8 +556,10 @@ export function queryPositions(
             : [r.employee_no, r.person_name, r.card_no];
     return values.some((value) => value.toLowerCase().includes(keyword));
   };
-  return records.filter(
-    (r) =>
+  return records.filter((r) => {
+    // 与 queryAlarms 一样用块体：持续时长要解一次就知道有没有，写成表达式得解两遍
+    const duration = lowDurationBucketOf(r);
+    return (
       r.snapshot_date === day &&
       r.online &&
       (filter.identities.length === 0 ||
@@ -499,12 +568,14 @@ export function queryPositions(
       hitKeyword(r) &&
       (filter.orgs.length === 0 || filter.orgs.includes(r.org)) &&
       (filter.posts.length === 0 || filter.posts.includes(r.post)) &&
-      // 分档线与看板、标签、生成脚本共用 LOW_BATTERY_THRESHOLD（全局唯一口径）
+      // 电量三档与看板、标签、生成脚本共用同一套分档（见 aggregate.BATTERY_LEVELS）
       (filter.battery.length === 0 ||
-        filter.battery.includes(
-          r.card_battery < LOW_BATTERY_THRESHOLD ? 'low' : 'ok',
-        )),
-  );
+        filter.battery.includes(batteryLevelOf(r.card_battery))) &&
+      // 持续时长只有低电量才有：非低电量解析出 null，任何时长条件都匹配不上它
+      (filter.lowDuration.length === 0 ||
+        (duration !== null && filter.lowDuration.includes(duration)))
+    );
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -524,8 +595,13 @@ export interface DetailColumn<T> {
    * 枚举型字段：给了它就渲染成标签，返回值是标签颜色（`#RRGGBB`），
    * 返回 undefined 走中性灰。
    * 只给「取值就那么几个」的列——时间、编号、人名、自由文本贴标签只会更吵。
+   *
+   * 第二个参数是整行：标签颜色偶尔要看**别的字段**才能定（低电量持续时长那列
+   * 要读 `low_battery_duration_min` 才判得出档位），光看格式化后的文本会逼着
+   * 实现方去反解字符串——分档线就有两份了。用不上的列照旧只写 value 一个参数，
+   * 所以它是可选的。
    */
-  tag?: (value: string) => string | undefined;
+  tag?: (value: string, row?: T) => string | undefined;
   /**
    * 是否进主表。
    *
@@ -810,9 +886,8 @@ export function positionColumns(
    * 那一列永远写着「在线」，标题旁和导出 meta 里也都注明了「仅在线人员」，
    * 摆一列常量只是占宽度。
    *
-   * 列宽是**按内容量出来的预算**：9 列合计 1034px，小于弹窗里表格的可视宽度
-   * 1117px（1180 − 左右内边距 63），所以不需要横向滚动。之前的 1180 正好把表格
-   * 顶出容器，底部多出一条滚动条还压着最后一行。
+   * 列宽是**按内容量出来的预算**：10 列合计 1144px，小于弹窗里表格的可视宽度
+   * ≈1297px（弹窗 `min(1360px, 94vw)` − 左右内边距 63），所以不需要横向滚动。
    * 每列下限 = 最长内容（或表头）× 实测字宽 + 单元格内边距；标签列额外留出
    * 标签的左右内边距 12px——标签不折行，宽度必须给够。逐列写在注释里。
    */
@@ -862,6 +937,23 @@ export function positionColumns(
         Number(value.replace('%', '')) < LOW_BATTERY_THRESHOLD
           ? '#F53F3F'
           : undefined,
+    },
+    /**
+     * 低电量持续时长：电量为「低于 30%」的人才有值，正常电量给「—」。
+     *
+     * 紧跟在电量的右边——两列要连着读（「28%，6 小时」= 这张卡早该换了）。
+     * 展示直接用数据里的文本（`6时03分`），不在这里做换算：筛选与导出的分钟数
+     * 走 `low_battery_duration_min`，两处是同一个数的两种写法。
+     */
+    {
+      key: 'lowDuration',
+      title: '低电量持续时长',
+      value: (r) => r.low_battery_duration_text ?? '—',
+      width: 114, // 表头 7 个字（98）+ 单元格内边距
+      // 掉电超过 4 小时还没换卡才标红：1 小时以内属于正常巡检节奏，
+      // 整列都发红等于没提醒（分档线只认 lowDurationBucketOf，别在这里再写一遍阈值）
+      tag: (_value, row) =>
+        row && lowDurationBucketOf(row) === 'gt4h' ? '#F53F3F' : undefined,
     },
     {
       key: 'area',
@@ -922,6 +1014,34 @@ const exportDurationColumn: DetailColumn<AlarmRecord> = {
   },
   width: 110,
 };
+
+/**
+ * 人员侧同理：「低电量持续时长」在页面上是 `26时11分`，这种写法排不出大小、
+ * 也算不了平均，所以导出的 Excel 里紧跟一列分钟数（数值单元格）。
+ * 非低电量为空，不写 0——0 会被透视表当成「持续 0 分钟」。
+ */
+const exportLowBatteryMinutesColumn: DetailColumn<PersonPositionRecord> = {
+  key: 'lowDurationMinutes',
+  title: '低电量持续时长（分钟）',
+  value: (r) =>
+    r.low_battery_duration_min === null
+      ? '—'
+      : String(r.low_battery_duration_min),
+  width: 150,
+};
+
+/** 人员明细导出的列：页面那 10 列 + 导出专用的「低电量持续时长（分钟）」 */
+export function positionExportColumns(
+  config: DashboardConfig,
+): DetailColumn<PersonPositionRecord>[] {
+  const columns = positionColumns(config);
+  const afterDuration = columns.findIndex((c) => c.key === 'lowDuration') + 1;
+  return [
+    ...columns.slice(0, afterDuration),
+    exportLowBatteryMinutesColumn,
+    ...columns.slice(afterDuration),
+  ];
+}
 
 /** 报警明细导出的列：源表 16 列 + 派生的「报警状态」+ 导出专用的时长分钟数（紧跟处理时长） */
 export function alarmExportColumns(
