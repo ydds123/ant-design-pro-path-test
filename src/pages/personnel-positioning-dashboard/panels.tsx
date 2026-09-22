@@ -491,6 +491,30 @@ function axisTicks(dataMax: number): { max: number; interval: number } {
 const RIGHT_COLUMN_WIDTH = 62;
 
 /**
+ * 满量程的浅灰底轨：**独立系列**，不进图例、也不跟着图例隐藏。
+ *
+ * 它原来是数据系列的 `showBackground: true`，于是图例把系列全部关掉时底轨也一起没了
+ * （实测「高频报警分析」27 条 → 0 条、「聚集区域分析」21 条 → 0 条）。可底轨是这把
+ * 尺子的刻度底——跟哪条系列开着没关系；而且「图例全关」本身也是一种空态，
+ * 这个看板的空态口径是**图还在、只是没有数据**（见文件顶部注释），底轨留着才对。
+ *
+ * 两个细节：
+ *   · `barGap: '-100%'` 让它压在柱子上，不额外占一个槽位——柱子的粗细与位置保持原样；
+ *   · `z: -1` 画在柱子下面；**故意不 silent**：点条形之外那段底轨，下钻结果与点条形相同。
+ */
+function trackSeries(opts: { count: number; axisMax: number }) {
+  return {
+    type: 'bar',
+    barWidth: 16,
+    barGap: '-100%',
+    z: -1,
+    tooltip: { show: false },
+    itemStyle: { color: TRACK_COLOR, borderRadius: 3 },
+    data: Array.from({ length: opts.count }, () => opts.axisMax),
+  };
+}
+
+/**
  * 右侧固定数值列：零尺寸散点 + 标签。
  * 用散点而不是条形自身的 label，是为了让数值落在同一列上——
  * 否则短条形的数字会贴着条形末端，各行参差不齐。
@@ -971,11 +995,10 @@ export const AlarmTypePanel: FC<{
         type: 'bar',
         barWidth: 16,
         itemStyle: { color: CHART.bar, borderRadius: [0, 3, 3, 0] },
-        // 浅灰底轨：所有行等长，长度即坐标轴满量程
-        showBackground: true,
-        backgroundStyle: { color: TRACK_COLOR, borderRadius: 3 },
         data: rows.map((d) => d.value),
       },
+      // 浅灰底轨：所有行等长，长度即坐标轴满量程（独立系列，见 trackSeries）
+      trackSeries({ count: rows.length, axisMax }),
       ...rightColumnSeries({
         axisMax,
         labels: rows.map((d) => String(d.value)),
@@ -1447,11 +1470,10 @@ export const HotspotPanel: FC<{
         stack: 'total',
         barWidth: 16,
         itemStyle: { color: t.color },
-        // 灰色底轨：与「聚集区域分析 / 报警类型分析」一致，让不等的条形有同一条视觉基准
-        showBackground: true,
-        backgroundStyle: { color: TRACK_COLOR, borderRadius: 3 },
         data: stackedData[index],
       })),
+      // 灰色底轨：与「聚集区域分析 / 报警类型分析」一致，让不等的条形有同一条视觉基准
+      trackSeries({ count: rows.length, axisMax }),
       ...rightColumnSeries({
         axisMax,
         labels: rows.map((a) =>
@@ -1672,11 +1694,10 @@ export const GatherAreaPanel: FC<{
         stack: 'total',
         barWidth: 16,
         itemStyle: { color: level.color },
-        // 灰色底轨：条形总长不等，给它们一条共同的视觉基准
-        showBackground: true,
-        backgroundStyle: { color: TRACK_COLOR, borderRadius: 3 },
         data: stackedData[index],
       })),
+      // 灰色底轨：条形总长不等，给它们一条共同的视觉基准（独立系列，见 trackSeries）
+      trackSeries({ count: rows.length, axisMax }),
       ...rightColumnSeries({
         axisMax,
         labels: rows.map((d) => visibleCount(d).toLocaleString('en-US')),
