@@ -179,7 +179,8 @@ const HINTS = {
   closedLoop: {
     what: '这些报警现在走到哪一步了',
     read: [
-      '一片＝一个状态，从待确认一路到已消警',
+      '一片＝一个状态：待确认未消警 → 待处理未消警 → 已处理未消警 → 已忽略未消警 → 已消警',
+      '前四片都还没消警，只是卡在不同环节；只有「已消警」是收口的',
       '百分比＝占区间内报警总数的比例',
       '最大的一片就是当前的积压',
     ],
@@ -210,7 +211,8 @@ const HINTS = {
     read: [
       '报警总数／待处理数／未消警数按统计区间统计',
       '今日新增只数服务器当天',
-      '「待处理数」＝待确认＋待处理：还没人确认的也算没处理完',
+      '「待处理数」＝待确认未消警＋待处理未消警：还没人确认的也算没处理完',
+      '「未消警数」＝报警状态里除「已消警」之外的四片',
     ],
     actions: [['点击卡片', '看对应条件的报警明细']],
   },
@@ -837,7 +839,7 @@ export const AlarmMetricPanel: FC<{
       value: metrics.pending.value,
       color: token.colorWarning,
       icon: <ClockCircleFilled />,
-      // 与占比图同源：闭环 5 片里的「待确认 + 待处理」（见 PENDING_STATES）
+      // 与占比图同源：闭环 5 片里的「待确认未消警 + 待处理未消警」（见 PENDING_STATES）
       patch: { closedLoop: PENDING_STATES },
     },
     {

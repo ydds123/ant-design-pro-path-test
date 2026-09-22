@@ -105,8 +105,8 @@ test('报警状态筛选项 == 饼图那 5 片：单选取该片，多选取各�
 test('闭环 5 片互斥且完整，且顺序就是判定优先级', () => {
   const names = config.closedLoopStates.map((s) => s.name);
   expect(names).toEqual([
-    '待确认',
-    '待处理',
+    '待确认未消警',
+    '待处理未消警',
     '已处理未消警',
     '已忽略未消警',
     '已消警',
@@ -131,6 +131,29 @@ test('业务约定：「待确认」必然是「待处理」；已消警必定�
   }
 });
 
+test('闭环片口径：已消警优先，任何「未消警」片里都不会混进已消警的单子', () => {
+  const cleared = current.filter((r) => r.clear_status === '已消警');
+  expect(cleared.length).toBeGreaterThan(0);
+  // 每一条已消警的都落在「已消警」片，哪怕它还没确认/还没处理（数据里有 22 条这种）
+  for (const r of cleared) {
+    expect(closedLoopStateOf(r)).toBe('已消警');
+  }
+  expect(
+    cleared.filter(
+      (r) => r.confirm_status === '待确认' || r.handle_status === '待处理',
+    ).length,
+  ).toBeGreaterThan(0);
+  // 反过来：四个「未消警」片里的记录，消警状态一律是未消警
+  for (const r of current) {
+    const state = closedLoopStateOf(r);
+    if (state !== '已消警') expect(r.clear_status).toBe('未消警');
+  }
+  // 于是「未消警数」与原始 clear_status 是同一个集合（两边同数）
+  expect(data.alarmMetrics.toClose.value).toBe(
+    current.filter((r) => r.clear_status === '未消警').length,
+  );
+});
+
 test('未消警口径 = 报警状态里除「已消警」之外的全部', () => {
   const notCleared = current.filter(
     (r) => closedLoopStateOf(r) !== '已消警',
@@ -147,7 +170,7 @@ test('未消警口径 = 报警状态里除「已消警」之外的全部', () =>
   expect(data.alarmMetrics.pending.value).toBe(pending);
   // 这一档里「待确认」必须真的有数，否则「包含待确认」这件事根本没被测到
   expect(
-    current.filter((r) => closedLoopStateOf(r) === '待确认').length,
+    current.filter((r) => closedLoopStateOf(r) === '待确认未消警').length,
   ).toBeGreaterThan(0);
 });
 

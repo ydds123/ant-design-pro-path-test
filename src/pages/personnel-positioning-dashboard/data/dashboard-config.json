@@ -403,13 +403,13 @@
   ],
   "closedLoopStates": [
     {
-      "code": "待确认",
-      "name": "待确认",
+      "code": "待确认未消警",
+      "name": "待确认未消警",
       "color": "#F53F3F"
     },
     {
-      "code": "待处理",
-      "name": "待处理",
+      "code": "待处理未消警",
+      "name": "待处理未消警",
       "color": "#FF7D00"
     },
     {
