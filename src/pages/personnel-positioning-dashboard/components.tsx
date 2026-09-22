@@ -376,7 +376,6 @@ export const PanelCard: FC<{
       variant="borderless"
       title={
         <span className={styles.titleWrap}>
-          {titlePrefix}
           {icon ? (
             <span className={styles.titleIcon} style={{ color: iconColor }}>
               {icon}
@@ -384,6 +383,7 @@ export const PanelCard: FC<{
           ) : null}
           {title}
           {hint ? <PanelHint content={hint} /> : null}
+          {titlePrefix}
         </span>
       }
       extra={extra}

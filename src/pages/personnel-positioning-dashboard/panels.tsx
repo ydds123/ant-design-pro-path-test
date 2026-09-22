@@ -247,6 +247,7 @@ function stackedBarData(matrix: number[][], names: string[], hidden: string[]) {
 type TooltipParam = {
   axisValueLabel?: string;
   color?: unknown;
+  dataIndex?: number;
   name?: string;
   percent?: number;
   seriesName?: string;
@@ -296,6 +297,11 @@ function chartTooltip(opts: {
   ratioDetails?: boolean;
   marker?: 'line' | 'circle';
   suffix: string | ((param: TooltipParam) => string);
+  /**
+   * 自定义标题。分桶后的趋势图要用它：轴上的类目名只是桶的起始日，
+   * 而「周 / 月」该写成区间（08-31 ~ 09-06），否则看不出这根点覆盖了多久。
+   */
+  titleOf?: (params: TooltipParam[]) => string | undefined;
 }) {
   return {
     trigger: opts.trigger,
@@ -349,7 +355,11 @@ function chartTooltip(opts: {
       if (params.length === 0) return '';
 
       const title =
-        params[0].axisValueLabel ?? params[0].name ?? opts.fallbackLabel ?? '';
+        opts.titleOf?.(params) ??
+        params[0].axisValueLabel ??
+        params[0].name ??
+        opts.fallbackLabel ??
+        '';
       const rows = params
         .map((param) => {
           const seriesName = /^series\d+$/.test(param.seriesName ?? '')
@@ -580,6 +590,10 @@ const trendAxisLabels = (
     years.size > 1 ? p.date.slice(0, 7) : `${Number(p.date.slice(5, 7))}月`,
   );
 };
+
+/** 分桶后的时间文案：天桶是单日，周/月桶是区间（08-31 ~ 09-06） */
+const bucketRangeText = (from: string, to: string) =>
+  from === to ? from : `${from} ~ ${to}`;
 
 /**
  * 空态的统一口径：**照常画，只是值为 0**，不换成「无数据」占位图。
@@ -1021,7 +1035,16 @@ export const AlarmTrendPanel: FC<{
   const option: EChartsCoreOption = {
     // 图例已移到卡片头部，画布顶部不再为它留高度
     grid: { left: 4, right: 16, top: 12, bottom: 4, containLabel: true },
-    tooltip: chartTooltip({ trigger: 'axis', suffix: '起', marker: 'line' }),
+    tooltip: chartTooltip({
+      trigger: 'axis',
+      suffix: '起',
+      marker: 'line',
+      // 分桶后一根点代表一段时间：悬浮要读得出区间，不能只给起始日
+      titleOf: (params) => {
+        const point = data[params[0]?.dataIndex ?? -1];
+        return point ? bucketRangeText(point.from, point.to) : undefined;
+      },
+    }),
     legend: legendOption,
     xAxis: {
       type: 'category',
@@ -1345,6 +1368,11 @@ export const GatherTrendPanel: FC<{
       trigger: 'axis',
       suffix: '起',
       marker: 'line',
+      // 同「报警新增趋势」：分桶后要显示区间
+      titleOf: (params) => {
+        const point = data[params[0]?.dataIndex ?? -1];
+        return point ? bucketRangeText(point.from, point.to) : undefined;
+      },
     }),
     legend: legendOption,
     xAxis: {
