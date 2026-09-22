@@ -28,6 +28,8 @@ import {
   positionColumns,
   queryAlarms,
   queryPositions,
+  sameDetailFilter,
+  sameFilterState,
   translate,
 } from './detail';
 import { alarmFacetCounts } from './facets';
@@ -774,4 +776,58 @@ test('处理时长按「确认 → 处理完成」现算，空值显示「—」
     // 文件里的文本从报警时间起算，比业务口径多一段「报警 → 确认」，两者不该相等
     expect(handleColumn?.value(handled)).not.toBe(handled.handle_duration_text);
   }
+});
+
+test('重置判断：条件没变（含多选顺序不同）算初始状态，任一条件变了就不算', () => {
+  const state = dashboardState();
+  const opened = initialDetailFilter(
+    {
+      source: 'positions',
+      from: '当前在线人数',
+      patch: { identities: ['employee'] },
+    },
+    state.base,
+    state.snapshotDay,
+  );
+
+  // 原样、以及「多选只是顺序不同」都算已经回到初始状态——否则点重置照样没反应
+  expect(sameDetailFilter(opened, { ...opened })).toBe(true);
+  expect(
+    sameDetailFilter(
+      { ...opened, posts: ['a', 'b'] },
+      { ...opened, posts: ['b', 'a'] },
+    ),
+  ).toBe(true);
+
+  // 关键词、多选增删、区间变化、单值枚举档位变化——都必须算「改过」
+  expect(sameDetailFilter({ ...opened, keyword: 'HY0001' }, opened)).toBe(
+    false,
+  );
+  expect(sameDetailFilter({ ...opened, identities: [] }, opened)).toBe(false);
+  expect(
+    sameDetailFilter(
+      { ...opened, range: ['2026-09-01', '2026-09-02'] },
+      opened,
+    ),
+  ).toBe(false);
+  expect(sameDetailFilter({ ...opened, battery: ['low'] }, opened)).toBe(false);
+});
+
+test('通用筛选比较：orderedKeys 里的字段讲顺序，其余字段按集合比', () => {
+  const a = {
+    range: ['2026-09-15', '2026-09-21'],
+    areas: ['液氯罐区', '氯处理区'],
+    granularity: 'week',
+  };
+  const keys = ['range'];
+  // 多选顺序不同 = 同一个状态
+  expect(
+    sameFilterState(a, { ...a, areas: ['氯处理区', '液氯罐区'] }, keys),
+  ).toBe(true);
+  // 区间顺序不同 = 不同状态（起止反了）
+  expect(
+    sameFilterState(a, { ...a, range: ['2026-09-21', '2026-09-15'] }, keys),
+  ).toBe(false);
+  // 单值字段变了就是变了
+  expect(sameFilterState(a, { ...a, granularity: 'month' }, keys)).toBe(false);
 });

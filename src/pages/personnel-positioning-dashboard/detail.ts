@@ -361,6 +361,52 @@ export function initialDetailFilter(
 }
 
 /**
+ * 两个筛选状态是不是同一个——「重置」按钮用它判断还有没有可回退的东西。
+ * 明细弹窗（DetailFilter）和看板顶部筛选区（DraftFilter）共用这一份。
+ *
+ * 逐字段比、而不是手写一份字段清单：以后给任一筛选结构加条件时不用回来改这里。
+ * 忘了改的后果很隐蔽——只动了新加的那个条件，点重置却提示「已是初始条件」，
+ * 而且真的不回退。
+ *
+ * 数组按**集合**比：用户把「区域」勾上又取消，内容一样、只是顺序不同，查询结果
+ * 完全一致，这种就该算已经回到初始状态；直接拼字符串比会把「顺序不同」判成有变化，
+ * 于是点重置又变成没反应。`orderedKeys` 里的字段例外（区间 [起, 止] 反过来不是同一个
+ * 区间，要先还原顺序再说）。
+ */
+export function sameFilterState<T extends object>(
+  a: T,
+  b: T,
+  orderedKeys: readonly string[] = [],
+): boolean {
+  const av = a as Record<string, unknown>;
+  const bv = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(av), ...Object.keys(bv)]);
+  for (const key of keys) {
+    const x = av[key];
+    const y = bv[key];
+    if (Array.isArray(x) || Array.isArray(y)) {
+      if (!Array.isArray(x) || !Array.isArray(y)) return false;
+      if (orderedKeys.includes(key)) {
+        if (x.length !== y.length || x.some((v, i) => v !== y[i])) return false;
+      } else {
+        const sx = [...x].sort();
+        const sy = [...y].sort();
+        if (sx.length !== sy.length || sx.some((v, i) => v !== sy[i]))
+          return false;
+      }
+    } else if (x !== y) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** 明细弹窗的筛选条件比较：只有 range 那一对讲顺序 */
+export function sameDetailFilter(a: DetailFilter, b: DetailFilter): boolean {
+  return sameFilterState(a, b, ['range']);
+}
+
+/**
  * 报警明细查询。
  *
  * 排序是「最近报警在最上面」：数据文件是按生成顺序落盘的，跟报警时间无关，
