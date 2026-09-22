@@ -831,10 +831,24 @@ export const Chart: FC<{
         | { dataZoom?: { startValue?: number; endValue?: number }[] }
         | undefined;
       const zoomState = previousOption?.dataZoom?.[0];
-      chart.setOption(next, {
-        notMerge: true,
-        lazyUpdate: true,
-      });
+      chart.setOption(
+        {
+          ...next,
+          /**
+           * 类目数变了 = 换了一批点（切粒度 / 换统计区间）。折线的更新补间是「按下标
+           * 把旧的点搬到新的点」，点数一变，补间就把旧折线拉扯成断成两截、其中一段还
+           * 飞出绘图区被裁掉的中间态——实测「周 → 月」是 2 点变 4 点，切换途中蓝线在
+           * 09-07 处向上冲过轴顶，09-14 之后另起一段，看着像图坏了。
+           * 这种切换本来就不是连续变化（整条轴都换了），不做补间才对：直接跳到新状态。
+           * 只掐「更新」这一档，入场动画仍是 animationDuration 的 200ms。
+           */
+          ...(keepWindow ? {} : { animationDurationUpdate: 0 }),
+        },
+        {
+          notMerge: true,
+          lazyUpdate: true,
+        },
+      );
       if (
         keepWindow &&
         zoomState?.startValue != null &&
