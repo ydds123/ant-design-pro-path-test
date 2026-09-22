@@ -36,6 +36,7 @@ import {
   alarmExportColumns,
   alarmFilterMeta,
   alarmMainColumns,
+  areaFacetUnit,
   type BatteryBucket,
   type DetailColumn,
   type DetailFilter,
@@ -751,7 +752,12 @@ export const DrilldownProvider: FC<{
                 style={{ minWidth: 200 }}
                 value={filter.areas}
                 onChange={(areas) => setFilter({ ...filter, areas })}
-                options={facetOptions(config.areas, facets.areas, '起')}
+                // 单位跟着明细来源走（见 areaFacetUnit）：人员明细数人、报警明细数起
+                options={facetOptions(
+                  config.areas,
+                  facets.areas,
+                  areaFacetUnit(filter.source),
+                )}
                 optionRender={renderOption}
                 {...FACET_POPUP}
               />

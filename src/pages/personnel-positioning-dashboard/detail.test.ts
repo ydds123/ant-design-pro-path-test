@@ -26,6 +26,7 @@ import {
   alarmColumns,
   alarmExportColumns,
   alarmMainColumns,
+  areaFacetUnit,
   buildAlarmExport,
   type DetailFilter,
   detailFromDashboardFilter,
@@ -652,6 +653,37 @@ test('明细的低电量持续时长列：非低电量写「—」，低电量�
   // 4 小时以上标红；1 小时以内和「—」都走中性灰
   expect(column.tag?.('', long)).toBe('#F53F3F');
   expect(column.tag?.('', normal)).toBeUndefined();
+});
+
+test('区域筛选的单位跟着明细来源走：人员明细数人、报警明细数起', () => {
+  expect(areaFacetUnit('positions')).toBe('人');
+  expect(areaFacetUnit('alarms')).toBe('起');
+
+  // 计数本身也要跟着来源：同一天，同一个区域，人员明细数的是人、报警明细数的是起
+  const state = dashboardState();
+  const day = state.snapshotDay;
+  const areaCode = config.areas[0].code;
+  const people = queryPositions(allPositions, {
+    ...emptyDetailFilter('positions'),
+    range: [day, day],
+    areas: [areaCode],
+  }).length;
+  const alarms = queryAlarms(allAlarms, {
+    ...emptyDetailFilter('alarms'),
+    range: [day, day],
+    areas: [areaCode],
+  }).length;
+  // 两个数各自成立：人员的分面计数读 queryPositions（人）、报警的读 queryAlarms（起）
+  expect(people).toBe(
+    allPositions.filter(
+      (r) => r.snapshot_date === day && r.online && r.area === areaCode,
+    ).length,
+  );
+  expect(alarms).toBe(
+    allAlarms.filter(
+      (r) => r.alarm_time.slice(0, 10) === day && r.area === areaCode,
+    ).length,
+  );
 });
 
 test('人员导出：在页面那 10 列之上补「低电量持续时长（分钟）」，位置紧跟时长列', () => {

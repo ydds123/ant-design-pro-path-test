@@ -141,6 +141,17 @@ export interface DrilldownRequest {
   patch: Partial<DetailFilter>;
 }
 
+/**
+ * 「区域」这一维的分面计数单位。
+ *
+ * 区域是唯一**两种明细都用**的维度（报警按发生区域筛、人员按所在区域筛），
+ * 而分面计数本来就跟着明细来源走（报警数报警条数、人员数人数，见 facets 的调用处）：
+ * 单位写死「起」的话，人员明细里会出现「液氯罐区 225 起」这种自相矛盾的说法。
+ * 抽成函数是为了让这条规则能被单测钉住——写在 JSX 的三元里没法测。
+ */
+export const areaFacetUnit = (source: DetailSource): string =>
+  source === 'positions' ? '人' : '起';
+
 /** 图表只需声明「我是哪张图」，条件翻译表在 translate 里 */
 export type DrilldownScope =
   | 'alarmType'
