@@ -18,11 +18,18 @@ import {
 } from './aggregate';
 import type { AlarmRecord, PersonPositionRecord } from './types';
 
-/** 下拉选项：label 给眼睛看，count 是分面计数 */
+/**
+ * 下拉选项：label 给眼睛看，count 是分面计数，unit 是这个数在数什么。
+ *
+ * 单位跟着**数据口径**走，不跟维度的名字走：同一个「区域」维度，
+ * 看板筛选行数的是报警条数（起），人员快照里数的是人数（人）。
+ */
 export interface FacetOption {
   value: string;
   label: string;
   count: number;
+  /** 计数的单位：报警口径「起」、人员快照口径「人」 */
+  unit?: string;
 }
 
 /** 报警侧的六个维度 */
@@ -98,12 +105,30 @@ export function positionFacetCounts(
 export const facetOptions = (
   list: { code: string; name: string }[],
   counts?: Map<string, number>,
+  unit?: string,
 ): FacetOption[] =>
   list.map((item) => ({
     value: item.code,
     label: item.name,
     count: counts?.get(item.code) ?? 0,
+    unit,
   }));
+
+/**
+ * 分面下拉的面板宽度，看板筛选行与明细弹窗共用。
+ *
+ * 默认 `popupMatchSelectWidth` 为 true：面板宽度 = 控件宽度。控件为了排得下只给到
+ * 128px，而选项是「已处理未消警 271起」这种「长名字 + 条数」，跟同宽就会被截成
+ * 「已处理未消…」——正是这一栏最需要看清的东西。所以面板改成按内容自适应，
+ * 并留一个 200px 下限，免得选项短时面板比控件还窄、点起来别扭。
+ *
+ * 用 `styles.popup.root` 而不是 `dropdownStyle`：后者在 v6 已废弃
+ * （官方提示 "use styles.popup.root instead"）。
+ */
+export const FACET_POPUP = {
+  popupMatchSelectWidth: false,
+  styles: { popup: { root: { minWidth: 200 } } },
+} as const;
 
 /**
  * 选项内容：左边名称、右边条数，条数右对齐、等宽、次要色。
@@ -111,10 +136,12 @@ export const facetOptions = (
  * 只接一个参数——它要直接交给 antd 的 `optionRender`，第二个参数是 `{ index }`，
  * 多写一个形参会被顶掉。所以调用方包一层箭头函数把 option.data.count 传进来。
  */
-export const FacetOptionContent: FC<{ label?: ReactNode; count?: number }> = ({
-  label,
-  count,
-}) => {
+export const FacetOptionContent: FC<{
+  label?: ReactNode;
+  count?: number;
+  /** 计数单位（起 / 人）；不传就只显示数字 */
+  unit?: string;
+}> = ({ label, count, unit }) => {
   const { token } = theme.useToken();
   return (
     <span
@@ -143,6 +170,7 @@ export const FacetOptionContent: FC<{ label?: ReactNode; count?: number }> = ({
         }}
       >
         {count ?? 0}
+        {unit ? <span style={{ marginLeft: 2 }}>{unit}</span> : null}
       </span>
     </span>
   );

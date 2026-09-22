@@ -16,6 +16,7 @@
 
 import {
   DownloadOutlined,
+  InfoCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -31,17 +32,14 @@ import {
   Segmented,
   Select,
   Space,
+  Tooltip,
   Typography,
+  theme,
 } from 'antd';
 import dayjs from 'dayjs';
-import { type ReactNode, useMemo, useState } from 'react';
-import {
-  addDays,
-  buildDashboardData,
-  filterAlarms,
-  filterPositions,
-  resolveSnapshotPair,
-} from './aggregate';
+import { type FC, type ReactNode, useMemo, useState } from 'react';
+import { addDays, buildDashboardData, filterAlarms } from './aggregate';
+import { PanelHint, type PanelHintContent } from './components';
 import alarmFile from './data/alarm-records.json';
 import configFile from './data/dashboard-config.json';
 import positionFile from './data/person-positions.json';
@@ -49,15 +47,15 @@ import {
   alarmExportColumns,
   buildAlarmExport,
   detailFromDashboardFilter,
+  sameFilterState,
 } from './detail';
 import { DrilldownProvider } from './drilldown';
 import {
   type AlarmFacetDim,
   alarmFacetCounts,
+  FACET_POPUP,
   FacetOptionContent,
   facetOptions,
-  type PositionFacetDim,
-  positionFacetCounts,
 } from './facets';
 
 import {
@@ -95,35 +93,78 @@ const DEFAULT_RANGE: [string, string] = [addDays(TODAY, -6), TODAY];
 type Granularity = 'day' | 'week' | 'month' | 'year' | 'custom';
 
 /**
- * 各粒度对应的统计区间：**四个粒度都是「最近 N 天」的滚动窗口**。
+ * 各粒度对应的统计区间：**自然周期**，右端一律是 TODAY（= 数据最后一天）。
  *
- *   日 = 最近 1 天、周 = 最近 7 天、月 = 最近 30 天、年 = 最近 365 天。
+ *   日 = 今天、周 = 本周（**周一起算**）、月 = 本月 1 日起、年 = 本年 1 月 1 日起。
  *
- * 右端一律是 TODAY（= **数据最后一天**，不是系统当天），所以四个粒度共用一套
- * 算法，页面上「近 N 天」的文案也就名实相符。
- * 不用自然月/自然年：数据只到 DATA_MAX_DATE，自然区间会在末尾拖出一大段空白，
- * 折线突然掉到 0，看起来像报警量骤降。
+ * 右端用**数据最后一天**而不是系统当天：数据比系统时间旧时才不会在末尾拖出
+ * 一段没有数据的空白（折线掉到 0，看起来像报警量骤降）。数据刷新到当天时，
+ * 两者是同一个日期，也就没有差别。
  */
 const GRANULARITY_RANGES: Record<
   Exclude<Granularity, 'custom'>,
   [string, string]
 > = {
   day: [TODAY, TODAY],
-  week: DEFAULT_RANGE,
-  month: [addDays(TODAY, -29), TODAY],
-  year: [addDays(TODAY, -364), TODAY],
+  // 本周一：dayjs 的 day() 周日是 0，(day + 6) % 7 才是「距本周一几天」
+  week: [
+    dayjs(TODAY)
+      .subtract((dayjs(TODAY).day() + 6) % 7, 'day')
+      .format('YYYY-MM-DD'),
+    TODAY,
+  ],
+  month: [dayjs(TODAY).startOf('month').format('YYYY-MM-DD'), TODAY],
+  year: [dayjs(TODAY).startOf('year').format('YYYY-MM-DD'), TODAY],
 };
 
 /**
  * 粒度选项。标签保持一字，省横向空间；真实含义挂在 title 上——
- * 「月」实际是最近 30 天、「年」实际是最近 365 天，鼠标一悬停就能确认。
+ * 四个都是自然周期，鼠标一悬停就能确认起止口径。
  */
+/** 筛选区的行容器：换行 + 统一间距，两行共用 */
+const FILTER_ROW: React.CSSProperties = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '12px 16px',
+};
+
+/**
+ * 筛选项的作用范围说明。与卡片标题旁的 ⓘ 同一套观感（13px、次级色、可聚焦），
+ * 但内容只有一句话——这里要回答的是「这行条件影响哪些图」，不是「这张图怎么读」，
+ * 所以不套用卡片那套「看什么 / 怎么读 / 能做什么」三段式。
+ *
+ * `padding: 6 + margin: -6`：把命中区撑到约 25px，同时不占额外排版位置。
+ */
+const ScopeHint: FC<{ text: string }> = ({ text }) => {
+  const { token } = theme.useToken();
+  return (
+    <Tooltip
+      title={text}
+      trigger={['hover', 'focus']}
+      styles={{ root: { maxWidth: 380 } }}
+    >
+      <InfoCircleOutlined
+        tabIndex={0}
+        aria-label="筛选范围说明"
+        style={{
+          fontSize: 13,
+          color: token.colorTextTertiary,
+          cursor: 'help',
+          padding: 6,
+          margin: -6,
+        }}
+      />
+    </Tooltip>
+  );
+};
+
 const granularityOptions = (
   [
-    ['日', 'day', '最近 1 天'],
-    ['周', 'week', '最近 7 天'],
-    ['月', 'month', '最近 30 天'],
-    ['年', 'year', '最近 365 天'],
+    ['日', 'day', '今天'],
+    ['周', 'week', '本周（周一起算）'],
+    ['月', 'month', '本月'],
+    ['年', 'year', '本年'],
     ['自定义', 'custom', '自己选起止日期'],
   ] as const
 ).map(([label, value, hint]) => ({
@@ -182,6 +223,28 @@ const sameFilter = (a: DraftFilter, b: DraftFilter) =>
   JSON.stringify({ ...a, customRange: toDateRange(a) }) ===
   JSON.stringify({ ...b, customRange: toDateRange(b) });
 
+/**
+ * 看板级说明，挂在标题旁的 ⓘ 上。
+ *
+ * 八张图各自有 ⓘ 讲「这张图看什么」，但没有一处回答「整个看板是干什么的」——
+ * 第一次打开的人得把八张图挨个 hover 一遍才能拼出来。这里用同一套三段式写成总览，
+ * 一句话说清三个板块、怎么看、能点什么。
+ */
+const BOARD_HINT: PanelHintContent = {
+  what: '厂区里有哪些人、都在哪个区域；报警多不多、处理得怎么样；有没有人员聚集风险',
+  read: [
+    '左边两组指标卡：人数与报警的总量、当前积压',
+    '中间八张图：分布（谁在哪个区域、哪类最多）、趋势（每天怎么变）、效率（处理得快不快）',
+    '顶部筛选：统计区间与六个维度；改完点「查询」生效，点「重置」回到初始条件',
+  ],
+  actions: [
+    ['点击图形', '卡片 / 条形 / 折线点 / 扇区都能打开明细'],
+    ['点图例', '只看或隐藏某一类'],
+    ['图标题后的 ⓘ', '这张图的口径与操作'],
+    ['右上角导出数据', '导出当前条件下的报警明细'],
+  ],
+};
+
 export default function PersonnelPositioningDashboard() {
   const { message } = App.useApp();
 
@@ -209,8 +272,9 @@ export default function PersonnelPositioningDashboard() {
    * 「选它会有多少条」。不摘自己的话，选了液氯罐区之后其余区域全是 0。
    *
    * 用**草稿态**算（你正在编辑的这组条件），所以勾选时数字会跟着动。
-   * 数据源：报警维度数报警；「区域」两者都能筛，这里取**报警口径**（另外五个报警控件
-   * 都挂着它）；「人员类型」数人数快照。
+   * 数据源：总筛选区现在只剩报警维度和「区域」，全部按**报警口径**数。
+   * （原先还数一份人员快照口径的「人员类型」，那个筛选项已按需求移除，
+   * 少算一份分面也少一次全量过滤。）
    */
   const facets = useMemo(() => {
     const baseFilter = toFilter(draft);
@@ -223,29 +287,20 @@ export default function PersonnelPositioningDashboard() {
       else next[dim] = [];
       return next;
     };
-    /**
-     * 人员侧只摘「人员类型」——总筛选区就这一维；
-     * orgs / posts / battery 是明细弹窗专有的，这里没有可摘的条件。
-     */
-    const withoutPosition = (dim: PositionFacetDim): DashboardFilter => ({
-      ...baseFilter,
-      identities: dim === 'identities' ? [] : baseFilter.identities,
-    });
-    const snapshotDay =
-      resolveSnapshotPair(config.snapshotDates, draftRange).current ?? '';
-    return {
-      ...alarmFacetCounts((dim) => filterAlarms(alarms, withoutAlarm(dim))),
-      ...positionFacetCounts((dim) =>
-        filterPositions(positions, withoutPosition(dim), snapshotDay),
-      ),
-    };
+    return alarmFacetCounts((dim) => filterAlarms(alarms, withoutAlarm(dim)));
   }, [draft]);
 
   /** 选项右侧的条数；渲染组件与明细弹窗同款 */
   const renderFacetOption = (option: {
     label?: ReactNode;
-    data?: { count?: number };
-  }) => <FacetOptionContent label={option.label} count={option.data?.count} />;
+    data?: { count?: number; unit?: string };
+  }) => (
+    <FacetOptionContent
+      label={option.label}
+      count={option.data?.count}
+      unit={option.data?.unit}
+    />
+  );
 
   const handleQuery = () => {
     setApplied(draft);
@@ -253,6 +308,21 @@ export default function PersonnelPositioningDashboard() {
   };
 
   const handleReset = () => {
+    /**
+     * 草稿和已应用的条件都是初始值时才提示。
+     *
+     * 必须**两边都比**：只比 draft 的话，用户改了条件、点过查询，之后自己把表单又
+     * 调回初始的样子（没再点查询），这时点重置会让数据真的变一次——提示「无需重置」
+     * 就是错的。反过来只比 applied 也不行：表单上有没提交的改动时，点重置会把这些
+     * 改动抹掉，控件看得见地回退，那种情况不该提示。
+     */
+    if (
+      sameFilterState(draft, INITIAL_DRAFT, ['customRange']) &&
+      sameFilterState(applied, INITIAL_DRAFT, ['customRange'])
+    ) {
+      message.info('当前已是初始筛选条件，无需重置');
+      return;
+    }
     setDraft(INITIAL_DRAFT);
     setApplied(INITIAL_DRAFT);
   };
@@ -279,7 +349,8 @@ export default function PersonnelPositioningDashboard() {
       placeholder: '全部',
       minWidth: 128,
       value: draft.priorities,
-      options: facetOptions(config.priorities, facets.priorities),
+      // 报警口径 → 起
+      options: facetOptions(config.priorities, facets.priorities, '起'),
       onChange: (priorities) => setDraft((d) => ({ ...d, priorities })),
     },
     {
@@ -288,7 +359,7 @@ export default function PersonnelPositioningDashboard() {
       // 部门名最长 12 个字（浙江镇洋发展股份有限公司），窄了下拉里读不全
       minWidth: 200,
       value: draft.departments,
-      options: facetOptions(config.departments, facets.departments),
+      options: facetOptions(config.departments, facets.departments, '起'),
       onChange: (departments) => setDraft((d) => ({ ...d, departments })),
     },
     {
@@ -296,7 +367,7 @@ export default function PersonnelPositioningDashboard() {
       placeholder: '全部状态',
       minWidth: 128,
       value: draft.closedLoopStates,
-      options: facetOptions(config.closedLoopStates, facets.closedLoop),
+      options: facetOptions(config.closedLoopStates, facets.closedLoop, '起'),
       onChange: (closedLoopStates) =>
         setDraft((d) => ({ ...d, closedLoopStates })),
     },
@@ -366,7 +437,19 @@ export default function PersonnelPositioningDashboard() {
       >
         <PageContainer
           header={{
-            title: '人员定位数据看板',
+            title: (
+              <span
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              >
+                人员定位数据看板
+                <PanelHint
+                  content={BOARD_HINT}
+                  whatLabel="这个看板看什么"
+                  ariaLabel="看板说明"
+                  maxWidth={360}
+                />
+              </span>
+            ),
             subTitle: '人员定位分析 / 报警分析 / 聚集风险监测',
             extra: (
               <Button
@@ -384,130 +467,142 @@ export default function PersonnelPositioningDashboard() {
             style={{ marginBottom: 16 }}
             styles={{ body: { padding: 16 } }}
           >
-            <Space size={16} wrap>
-              <Space size={8}>
-                <Typography.Text type="secondary">统计区间</Typography.Text>
-                {/* 粒度是区间的决定项，放在同一组里读更顺：先选粒度，再读区间。
+            {/*
+              筛选区按「影响范围」分两行，不是排版折行：
+                第一行 = 对下面全部图表都生效的条件（统计区间、区域）；
+                第二行 = 只对报警类图表生效的条件（报警类型 / 优先级 / 责任部门 / 报警状态），
+                        右侧留着放「只对人员生效」的条件（目前没有，先空着）。
+              每行末尾一个 ⓘ 说明这一行到底影响哪些图——不写的话，用户只能靠试。
+            */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+              }}
+            >
+              <div style={FILTER_ROW}>
+                <Space size={8}>
+                  <Typography.Text type="secondary">统计区间</Typography.Text>
+                  {/* 粒度是区间的决定项，放在同一组里读更顺：先选粒度，再读区间。
                 用普通 Space 而不是 Space.Compact——Compact 会把两者拼成无缝的一个控件，
                 粒度切换块和日期框之间需要留一点间距才分得开 */}
-                <Space size={8}>
-                  <Segmented
-                    options={granularityOptions}
-                    value={draft.granularity}
-                    onChange={(v) =>
-                      setDraft((d) => ({ ...d, granularity: v as Granularity }))
-                    }
-                  />
-                  <DatePicker.RangePicker
-                    // 默认宽度按「两次完整日期 + 分隔箭头」铺开，占了近 280px，把这一行挤得很长。
-                    // 但收得过头会把日期本身截掉：实测 220px 时两段日期各被切掉 4px
-                    // （内容需要 77px，容器只给到 73）。按「2×77 + 74（内边距/箭头/后缀图标）」
-                    // 算，228 是下限，留几像素余量取 240。
-                    style={{ width: 240 }}
-                    value={[dayjs(draftRange[0]), dayjs(draftRange[1])]}
-                    allowClear={false}
-                    disabled={draft.granularity !== 'custom'}
-                    onChange={(dates) => {
-                      const [start, end] = dates ?? [];
-                      if (start && end) {
+                  <Space size={8}>
+                    <Segmented
+                      options={granularityOptions}
+                      value={draft.granularity}
+                      onChange={(v) =>
                         setDraft((d) => ({
                           ...d,
-                          customRange: [
-                            start.format('YYYY-MM-DD'),
-                            end.format('YYYY-MM-DD'),
-                          ],
-                        }));
+                          granularity: v as Granularity,
+                        }))
                       }
-                    }}
-                    disabledDate={(current) =>
-                      current.isBefore(dayjs(DATA_MIN_DATE), 'day') ||
-                      current.isAfter(dayjs(DATA_MAX_DATE), 'day')
-                    }
-                  />
+                    />
+                    <DatePicker.RangePicker
+                      // 默认宽度按「两次完整日期 + 分隔箭头」铺开，占了近 280px，把这一行挤得很长。
+                      // 但收得过头会把日期本身截掉：实测 220px 时两段日期各被切掉 4px
+                      // （内容需要 77px，容器只给到 73）。按「2×77 + 74（内边距/箭头/后缀图标）」
+                      // 算，228 是下限，留几像素余量取 240。
+                      style={{ width: 240 }}
+                      value={[dayjs(draftRange[0]), dayjs(draftRange[1])]}
+                      allowClear={false}
+                      disabled={draft.granularity !== 'custom'}
+                      onChange={(dates) => {
+                        const [start, end] = dates ?? [];
+                        if (start && end) {
+                          setDraft((d) => ({
+                            ...d,
+                            customRange: [
+                              start.format('YYYY-MM-DD'),
+                              end.format('YYYY-MM-DD'),
+                            ],
+                          }));
+                        }
+                      }}
+                      disabledDate={(current) =>
+                        current.isBefore(dayjs(DATA_MIN_DATE), 'day') ||
+                        current.isAfter(dayjs(DATA_MAX_DATE), 'day')
+                      }
+                    />
+                  </Space>
                 </Space>
-              </Space>
-              <Space size={8}>
-                <Typography.Text type="secondary">人员类型</Typography.Text>
-                <Select
-                  mode="multiple"
-                  allowClear
-                  // rc-select 默认拿 value 去匹配（我们这边是 AREA_PROD / out_of_bounds 这种编码），
-                  // 所以输中文一个都搜不到；指定按 label 匹配才符合「输入名字就能筛」的预期
-                  optionFilterProp="label"
-                  placeholder="全部"
-                  style={{ minWidth: 128 }}
-                  value={draft.identities}
-                  onChange={(v) => setDraft((d) => ({ ...d, identities: v }))}
-                  // 条数：人员类型只数人数快照（口径见 facets.tsx）
-                  options={facetOptions(config.identities, facets.identities)}
-                  optionRender={renderFacetOption}
-                  maxTagCount="responsive"
-                />
-              </Space>
-              <Space size={8}>
-                <Typography.Text type="secondary">区域</Typography.Text>
-                <Select
-                  mode="multiple"
-                  allowClear
-                  optionFilterProp="label"
-                  placeholder="全部区域"
-                  style={{ minWidth: 128 }}
-                  value={draft.areas}
-                  onChange={(v) => setDraft((d) => ({ ...d, areas: v }))}
-                  // 区域既筛报警也筛人数，这里取报警口径（与其它五个报警控件一致）
-                  options={facetOptions(config.areas, facets.areas)}
-                  optionRender={renderFacetOption}
-                  maxTagCount="responsive"
-                />
-              </Space>
-              <Space size={8}>
-                <Typography.Text type="secondary">报警类型</Typography.Text>
-                <Select
-                  mode="multiple"
-                  allowClear
-                  optionFilterProp="label"
-                  placeholder="全部"
-                  style={{ minWidth: 128 }}
-                  value={draft.alarmTypes}
-                  onChange={(v) => setDraft((d) => ({ ...d, alarmTypes: v }))}
-                  options={facetOptions(config.alarmTypes, facets.alarmTypes)}
-                  optionRender={renderFacetOption}
-                  maxTagCount="responsive"
-                />
-              </Space>
-              {alarmDimensions.map((dim) => (
-                <Space size={8} key={dim.label}>
-                  <Typography.Text type="secondary">
-                    {dim.label}
-                  </Typography.Text>
+                <Space size={8}>
+                  <Typography.Text type="secondary">区域</Typography.Text>
                   <Select
                     mode="multiple"
                     allowClear
                     optionFilterProp="label"
-                    placeholder={dim.placeholder}
-                    style={{ minWidth: dim.minWidth }}
-                    value={dim.value}
-                    onChange={dim.onChange}
-                    options={dim.options}
+                    placeholder="全部区域"
+                    style={{ minWidth: 128 }}
+                    value={draft.areas}
+                    onChange={(v) => setDraft((d) => ({ ...d, areas: v }))}
+                    // 区域既筛报警也筛人数，这里取报警口径（与其它五个报警控件一致）→ 起
+                    options={facetOptions(config.areas, facets.areas, '起')}
                     optionRender={renderFacetOption}
                     maxTagCount="responsive"
+                    {...FACET_POPUP}
                   />
                 </Space>
-              ))}
-              <Space size={8}>
-                <Button
-                  type="primary"
-                  icon={<SearchOutlined />}
-                  onClick={handleQuery}
-                  disabled={!dirty}
-                >
-                  查询
-                </Button>
-                <Button icon={<ReloadOutlined />} onClick={handleReset}>
-                  重置
-                </Button>
-              </Space>
-            </Space>
+                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警和人数统计。" />
+              </div>
+              <div style={FILTER_ROW}>
+                <Space size={8}>
+                  <Typography.Text type="secondary">报警类型</Typography.Text>
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    optionFilterProp="label"
+                    placeholder="全部"
+                    style={{ minWidth: 128 }}
+                    value={draft.alarmTypes}
+                    onChange={(v) => setDraft((d) => ({ ...d, alarmTypes: v }))}
+                    options={facetOptions(
+                      config.alarmTypes,
+                      facets.alarmTypes,
+                      '起',
+                    )}
+                    optionRender={renderFacetOption}
+                    maxTagCount="responsive"
+                    {...FACET_POPUP}
+                  />
+                </Space>
+                {alarmDimensions.map((dim) => (
+                  <Space size={8} key={dim.label}>
+                    <Typography.Text type="secondary">
+                      {dim.label}
+                    </Typography.Text>
+                    <Select
+                      mode="multiple"
+                      allowClear
+                      optionFilterProp="label"
+                      placeholder={dim.placeholder}
+                      style={{ minWidth: dim.minWidth }}
+                      value={dim.value}
+                      onChange={dim.onChange}
+                      options={dim.options}
+                      optionRender={renderFacetOption}
+                      maxTagCount="responsive"
+                      {...FACET_POPUP}
+                    />
+                  </Space>
+                ))}
+                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计不受影响。" />
+                {/* 查询 / 重置 作用于整组条件，放在表单末尾 */}
+                <Space size={8} style={{ marginLeft: 'auto' }}>
+                  <Button
+                    type="primary"
+                    icon={<SearchOutlined />}
+                    onClick={handleQuery}
+                    disabled={!dirty}
+                  >
+                    查询
+                  </Button>
+                  <Button icon={<ReloadOutlined />} onClick={handleReset}>
+                    重置
+                  </Button>
+                </Space>
+              </div>
+            </div>
           </Card>
 
           <Row gutter={[16, 16]}>

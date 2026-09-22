@@ -46,11 +46,13 @@ import {
   positionColumns,
   queryAlarms,
   queryPositions,
+  sameDetailFilter,
   translate,
 } from './detail';
 import {
   alarmFacetCounts,
   countBy,
+  FACET_POPUP,
   type FacetOption,
   FacetOptionContent,
   facetOptions,
@@ -267,7 +269,20 @@ export const DrilldownProvider: FC<{
     setDragOffset({ x: 0, y: 0 });
   };
   const reset = () => {
-    if (request) setFilter(buildFilter(request));
+    if (!request || !filter) return;
+    /**
+     * 已经是初始条件时给一句提示再返回。
+     *
+     * 以前这里是静默 `setFilter`：条件本来就一样，表格一个像素都不会变，按钮又
+     * 没有任何反馈，用户只能理解为「点了没反应 / 按钮坏了」。现在明确告诉他
+     * 已经是初始状态，省掉这次怀疑。
+     */
+    const initial = buildFilter(request);
+    if (sameDetailFilter(filter, initial)) {
+      message.info('当前已是初始筛选条件，无需重置');
+      return;
+    }
+    setFilter(initial);
   };
   const close = () => {
     setRequest(null);
@@ -353,8 +368,14 @@ export const DrilldownProvider: FC<{
   /** 选项右侧的条数；组件在 facets.tsx，与总筛选区共用同一份渲染 */
   const renderOption = (option: {
     label?: ReactNode;
-    data?: { count?: number };
-  }) => <FacetOptionContent label={option.label} count={option.data?.count} />;
+    data?: { count?: number; unit?: string };
+  }) => (
+    <FacetOptionContent
+      label={option.label}
+      count={option.data?.count}
+      unit={option.data?.unit}
+    />
+  );
 
   /**
    * 人员快照的「所属部门/单位」「岗位」没有 config 清单——config.departments 是报警侧的
@@ -387,11 +408,14 @@ export const DrilldownProvider: FC<{
       value: 'low',
       label: `低于 ${LOW_BATTERY_THRESHOLD}%`,
       count: facets.battery.get('low') ?? 0,
+      // 电量分档数的是人（人员快照口径）
+      unit: '人',
     },
     {
       value: 'ok',
       label: `${LOW_BATTERY_THRESHOLD}% 及以上`,
       count: facets.battery.get('ok') ?? 0,
+      unit: '人',
     },
   ];
 
@@ -514,7 +538,7 @@ export const DrilldownProvider: FC<{
     }));
 
   /**
-   * 分页用 antd 的完整形态：总数、每页条数、跳页都在（默认仍是 50 条/页）。
+   * 分页用 antd 的完整形态：总数、每页条数、跳页都在（默认 100 条/页）。
    *
    * 总数只在这里出现一次——表格上方原来还有一行「共 N 条」，两处重复。
    * 文案只保留「共 N 条」：先前并进来的「（仅在线人员，与看板同源）」按要求去掉了。
@@ -524,9 +548,11 @@ export const DrilldownProvider: FC<{
    * 用户选完条数会被这个常量按回去（实测选 10 条/页后表格仍是 50 行）。
    */
   const pagination = {
-    // 20 条/页：表格可视区大约能放下 20 行（见下面 scroll.y 的算法），
-    // 默认值跟一屏对齐，打开就是"一屏数据、不用先滚一下"。
-    defaultPageSize: 20,
+    // 100 条/页：明细动辄几百上千条（实测在线人员 1247 条），20 条/页要翻几十页，
+    // 排查问题得来回点；100 是 antd 默认选项（10/20/50/100）里的最大值，选择框里
+    // 再往小调还有余地。表格高度仍由下面的 scroll.y 兜住，弹窗不会被撑高，
+    // 超出的行在表格内滚动。
+    defaultPageSize: 100,
     showSizeChanger: true,
     showQuickJumper: true,
     className: styles.pagination,
@@ -693,8 +719,9 @@ export const DrilldownProvider: FC<{
                 style={{ minWidth: 200 }}
                 value={filter.areas}
                 onChange={(areas) => setFilter({ ...filter, areas })}
-                options={facetOptions(config.areas, facets.areas)}
+                options={facetOptions(config.areas, facets.areas, '起')}
                 optionRender={renderOption}
+                {...FACET_POPUP}
               />
               {/* 人员类型只对人员快照有意义：报警表里没有人员身份字段，
                   queryAlarms 也不看 identities，摆在报警明细里就是个不生效的控件 */}
@@ -711,8 +738,13 @@ export const DrilldownProvider: FC<{
                     onChange={(identities) =>
                       setFilter({ ...filter, identities })
                     }
-                    options={facetOptions(config.identities, facets.identities)}
+                    options={facetOptions(
+                      config.identities,
+                      facets.identities,
+                      '人',
+                    )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   {/*
                     工号 / 姓名 / 卡号合成一个框：默认一格匹配三列，需要精确时用左边下拉收窄
@@ -755,8 +787,9 @@ export const DrilldownProvider: FC<{
                     style={{ minWidth: 220 }}
                     value={filter.orgs}
                     onChange={(orgs) => setFilter({ ...filter, orgs })}
-                    options={facetOptions(positionDims.orgs, facets.orgs)}
+                    options={facetOptions(positionDims.orgs, facets.orgs, '人')}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   <Select
                     mode="multiple"
@@ -766,8 +799,13 @@ export const DrilldownProvider: FC<{
                     style={{ minWidth: 200 }}
                     value={filter.posts}
                     onChange={(posts) => setFilter({ ...filter, posts })}
-                    options={facetOptions(positionDims.posts, facets.posts)}
+                    options={facetOptions(
+                      positionDims.posts,
+                      facets.posts,
+                      '人',
+                    )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   <Select
                     mode="multiple"
@@ -785,6 +823,7 @@ export const DrilldownProvider: FC<{
                     options={batteryOptions}
                     optionRender={renderOption}
                     maxTagCount="responsive"
+                    {...FACET_POPUP}
                   />
                 </>
               )}
@@ -803,8 +842,13 @@ export const DrilldownProvider: FC<{
                     onChange={(alarmTypes) =>
                       setFilter({ ...filter, alarmTypes })
                     }
-                    options={facetOptions(config.alarmTypes, facets.alarmTypes)}
+                    options={facetOptions(
+                      config.alarmTypes,
+                      facets.alarmTypes,
+                      '起',
+                    )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   <Select
                     mode="multiple"
@@ -816,8 +860,13 @@ export const DrilldownProvider: FC<{
                     onChange={(priorities) =>
                       setFilter({ ...filter, priorities })
                     }
-                    options={facetOptions(config.priorities, facets.priorities)}
+                    options={facetOptions(
+                      config.priorities,
+                      facets.priorities,
+                      '起',
+                    )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   <Select
                     mode="multiple"
@@ -832,8 +881,10 @@ export const DrilldownProvider: FC<{
                     options={facetOptions(
                       config.departments,
                       facets.departments,
+                      '起',
                     )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   {/* 报警状态只留这一套（闭环 5 片）：确认/处理/消警三列是它的原始字段，
                       再摆三个原始状态的下拉，同一个状态就有两种说法了。
@@ -851,8 +902,10 @@ export const DrilldownProvider: FC<{
                     options={facetOptions(
                       config.closedLoopStates,
                       facets.closedLoop,
+                      '起',
                     )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                   {/* 等级只有人员聚集报警才有：选中即隐含「报警类型 = 人员聚集」
                       （见 queryAlarms），所以这里的条数也只数聚集报警 */}
@@ -866,8 +919,13 @@ export const DrilldownProvider: FC<{
                     onChange={(gatherLevel) =>
                       setFilter({ ...filter, gatherLevel })
                     }
-                    options={facetOptions(GATHER_LEVELS, facets.gatherLevel)}
+                    options={facetOptions(
+                      GATHER_LEVELS,
+                      facets.gatherLevel,
+                      '起',
+                    )}
                     optionRender={renderOption}
+                    {...FACET_POPUP}
                   />
                 </>
               ) : null}

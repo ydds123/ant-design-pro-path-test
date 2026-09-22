@@ -30,10 +30,15 @@ import {
 } from '@ant-design/icons';
 import { Typography, theme } from 'antd';
 import { type FC, type ReactNode, useState } from 'react';
-import { GATHER_LEVELS, notClearedStates } from './aggregate';
+import { GATHER_LEVELS, notClearedStates, PENDING_STATES } from './aggregate';
 import type { EChartsCoreOption } from './chart';
 import { Chart, truncateCategoryLabel } from './chart';
-import { ChartLegend, MetricStat, PanelCard } from './components';
+import {
+  ChartLegend,
+  MetricStat,
+  PanelCard,
+  type PanelHintContent,
+} from './components';
 import { useDrilldown } from './drilldown';
 import {
   CHART,
@@ -63,20 +68,131 @@ const CHART_HEIGHT = 248;
 const TRACK_COLOR = CHART.track;
 
 /**
- * 标题栏提示语，与 chart.tsx 里的手势一一对应，按「动作 | 手势」两列排。
+ * 手势文案，与 chart.tsx 里的实现一一对应，按「动作 | 手势」两列排。
  * 动作在前——先看能得到什么，再看怎么操作；同一个动作有多个入口并成一行，
  * 不让「平移窗口」重复出现。
  * 滚轮一律限定在滚动条上（绘图区里滚轮归页面），所以手势列都带了这个前提。
  * 跨度锁死的图（条形）不写缩放——那不是它的能力，写了等于骗人。
  */
-const WINDOW_HINT_PAN: [string, string][] = [
-  ['平移窗口', '滚动条上滚轮、拖动滑块'],
-];
-const WINDOW_HINT_ZOOM: [string, string][] = [
-  ['平移窗口', '滚动条上滚轮、拖动滑块'],
-  ['缩放跨度', '滚动条上 Ctrl / ⌘ + 滚轮'],
-  ['拉伸窗口', '拖动滑块两端'],
-];
+const PAN_ACTION: [string, string] = ['平移窗口', '滚动条上滚轮、拖动滑块'];
+const ZOOM_ACTION: [string, string] = ['缩放跨度', '滚动条上 Ctrl / ⌘ + 滚轮'];
+const STRETCH_ACTION: [string, string] = ['拉伸窗口', '拖动滑块两端'];
+
+/**
+ * 每张图标题旁 ⓘ 里的说明，统一三段：**这张图看什么 / 怎么读 / 能做什么**。
+ *
+ * 「看什么」是给第一次打开看板的人写的——只说操作（平移、缩放）的话，hover 完
+ * 还是不知道这张图在讲什么事；「怎么读」写口径（数字怎么来的、和谁相等），
+ * 免得同一个数在两处对不上时不知道信哪个；「能做什么」把下钻和图例切换也写出来，
+ * 这两条比平移缩放更常用，但光看图看不出来。
+ */
+const HINTS = {
+  alarmType: {
+    what: '眼下哪类报警积压最多',
+    read: [
+      '条形长度＝未消警的报警条数，从多到少排',
+      '图上合计＝「未消警数」指标卡',
+    ],
+    actions: [['点击条形', '看这类报警的明细'], PAN_ACTION],
+  },
+  alarmTrend: {
+    what: '每天新增多少报警、以哪类主体为主',
+    read: [
+      '三条线之和＝当天新增报警总数',
+      '区域类：人员聚集、超员、缺员',
+      '人员类：闯入、SOS、静默报警',
+      '设备类：低电量报警',
+    ],
+    actions: [
+      ['点击折线上的点', '看当天的报警明细'],
+      ['点图例', '只看某一类主体'],
+      ZOOM_ACTION,
+      STRETCH_ACTION,
+    ],
+  },
+  areaPopulation: {
+    what: '此刻各区域有多少人、都是谁',
+    read: [
+      '条形总长＝该区域的在线人数',
+      '颜色＝内部员工／承包商／访客·物流司机',
+    ],
+    actions: [
+      ['点击条形', '看该区域的人员明细'],
+      ['点图例', '隐藏某一类，右侧数字同步变'],
+      PAN_ACTION,
+    ],
+  },
+  hotspot: {
+    what: '哪个区域报警最多、报警以什么为主',
+    read: ['条形按报警数从多到少排', '颜色＝区域类／人员类／设备类'],
+    actions: [
+      ['点击条形', '看该区域的报警明细'],
+      ['点图例', '隐藏某一类，右侧数字同步变'],
+      PAN_ACTION,
+    ],
+  },
+  gatherTrend: {
+    what: '每天的人员聚集报警走势，分三档预警',
+    read: [
+      '等级依据 AQ 3064.3-2025，按同一特定区域内的聚集人数分档',
+      '黄色 3 人｜橙色 4~6 人｜红色 7 人及以上（即超过 6 人）',
+      '三条线各数各的档，加起来＝当天聚集报警条数',
+    ],
+    actions: [
+      ['点击折线上的点', '看当天的聚集明细'],
+      ['点图例', '只看某一档'],
+      ZOOM_ACTION,
+      STRETCH_ACTION,
+    ],
+  },
+  gatherArea: {
+    what: '哪些区域发生过人员聚集、严重程度如何',
+    read: ['条形按聚集报警数从多到少排', '颜色＝红／橙／黄三档预警'],
+    actions: [
+      ['点击条形', '看该区域的聚集明细'],
+      ['点图例', '只看某一档'],
+      PAN_ACTION,
+    ],
+  },
+  closedLoop: {
+    what: '这些报警现在走到哪一步了',
+    read: [
+      '一片＝一个状态，从待确认一路到已消警',
+      '百分比＝占区间内报警总数的比例',
+      '最大的一片就是当前的积压',
+    ],
+    actions: [['点击扇区', '看该状态的报警明细']],
+  },
+  response: {
+    what: '各类报警处置得快不快',
+    read: [
+      '每根柱＝该类报警在该阶段的平均用时（分钟）',
+      '确认时长：报警 → 确认',
+      '处理／忽略时长：确认 → 处理完成',
+      '消警时长：处理／忽略 → 自动消警',
+      '三段各自统计样本、互不填补：没处理过的记录没有消警那段，图上不画柱',
+    ],
+    actions: [
+      ['点击柱子', '看该类报警的明细'],
+      ['点图例', '只看某一阶段'],
+      PAN_ACTION,
+    ],
+  },
+  online: {
+    what: '此刻厂区里有多少人、人员构成',
+    read: ['数字是最近一次人员快照的在线人数，不是区间累计'],
+    actions: [['点击卡片', '看这类人员的明细']],
+  },
+  alarmMetric: {
+    what: '区间内的报警总量、当天新增和当前积压',
+    read: [
+      '报警总数／待处理数／未消警数按统计区间统计',
+      '今日新增只数服务器当天',
+      '「待处理数」＝待确认＋待处理：还没人确认的也算没处理完',
+    ],
+    actions: [['点击卡片', '看对应条件的报警明细']],
+  },
+} satisfies Record<string, PanelHintContent>;
 
 /** 堆叠条最外端的圆角，与「报警类型分析」单条的右端（3px）对齐 */
 const STACK_END_RADIUS: [number, number, number, number] = [0, 3, 3, 0];
@@ -284,6 +400,53 @@ function niceCeil(max: number): number {
 }
 
 /**
+ * 间隔只允许取 1/2/5×10ⁿ（含 25、250 这类），保证刻度线和标签都是「整数好读」的。
+ * 按数量级生成到百万级，避免写死的列表到大数据量时被截断、退回几十段。
+ */
+const AXIS_INTERVALS = (() => {
+  const out: number[] = [];
+  for (let exp = 0; exp <= 6; exp++) {
+    out.push(10 ** exp, 2 * 10 ** exp, 5 * 10 ** exp, 2.5 * 10 ** exp);
+  }
+  return out.filter(Number.isInteger).sort((a, b) => a - b);
+})();
+
+/**
+ * 轴刻度：**间隔一定整除最大值**。
+ *
+ * 不这么做会怎样：以前只给 `max`（niceCeil 把 225 抬到 250），间隔交给 ECharts
+ * 自己挑，它挑了 30 —— 有标签的刻度停在 240，240 到轴末端 250 不够一格，
+ * ECharts 就在轴末端补了最后一条 splitLine。那条线离 240 只有 10 个单位（≈11px）
+ * 而且没有刻度标签，看上去就是「最右侧两根线贴在一起」。数据一变（最大值正好是
+ * 间隔整数倍）它又会自己消失，典型的时有时无。
+ *
+ * 现在先定 max（沿用 niceCeil，条形长度和数值列位置都不变），再从固定档位里挑一个
+ * **能整除它**的间隔，尽量落在 5 段上下（4~9 段）；挑不到才退回「先定间隔再抬 max」，
+ * 无论如何都保证画出来的格子等距。
+ */
+function axisTicks(dataMax: number): { max: number; interval: number } {
+  const top = Math.max(dataMax, 1);
+  const max = niceCeil(top);
+  const fits = AXIS_INTERVALS.filter(
+    (interval) =>
+      max % interval === 0 && max / interval >= 4 && max / interval <= 9,
+  );
+  if (fits.length) {
+    // 段数最接近 5 的优先（同段数取更细的间隔）
+    const interval = fits.reduce((best, candidate) =>
+      Math.abs(max / candidate - 5) < Math.abs(max / best - 5)
+        ? candidate
+        : best,
+    );
+    return { max, interval };
+  }
+  const interval =
+    AXIS_INTERVALS.find((i) => Math.ceil(top / i) <= 5) ??
+    AXIS_INTERVALS[AXIS_INTERVALS.length - 1];
+  return { max: Math.ceil(top / interval) * interval, interval };
+}
+
+/**
  * 右侧固定数值列：零尺寸散点 + 标签。
  * 用散点而不是条形自身的 label，是为了让数值落在同一列上——
  * 否则短条形的数字会贴着条形末端，各行参差不齐。
@@ -358,18 +521,41 @@ function rightColumnSeries(opts: {
 /**
  * 面板标题栏用的**相对周期**标签。
  * 原先 7 个面板各印一遍完整绝对区间（与筛选条重复 7 次），
- * 改成「当日 / 近 N 天」这种相对说法：既有上下文，又不冗余。
+ * 改成「当日 / 本周 / 本月 / 本年 / 近 N 天」这种相对说法：既有上下文，又不冗余。
+ *
+ * 自然周期的判定靠**起点相等于哪个自然边界**：本月 1 日、本年 1 月 1 日、本周一
+ * （周一起算）。先判年再判月——1 月 1 日同时满足两个条件，写反了会把本年说成本月。
+ *
+ * 用 UTC 零点构造再比较，跟图里其它日期计算一致：本地时区会把 '2026-09-22'
+ * 解析成前一天 16:00，差一天就会把「本周」判成「近 N 天」。
  */
 const periodText = (range: [string, string]) => {
-  if (range[0] === range[1]) return '当日';
+  const [from, to] = range;
+  if (from === to) return '当日';
+  const end = new Date(`${to}T00:00:00Z`);
+  const startOfYear = `${to.slice(0, 4)}-01-01`;
+  const startOfMonth = `${to.slice(0, 7)}-01`;
+  // 周一起算：getUTCDay() 周日是 0，(day + 6) % 7 才是「距本周一几天」
+  const startOfWeek = new Date(
+    end.getTime() - ((end.getUTCDay() + 6) % 7) * 86_400_000,
+  )
+    .toISOString()
+    .slice(0, 10);
+  if (from === startOfYear) return '本年';
+  if (from === startOfMonth) return '本月';
+  if (from === startOfWeek) return '本周';
   const days =
     Math.round(
-      (new Date(`${range[1]}T00:00:00Z`).getTime() -
-        new Date(`${range[0]}T00:00:00Z`).getTime()) /
-        86_400_000,
+      (end.getTime() - new Date(`${from}T00:00:00Z`).getTime()) / 86_400_000,
     ) + 1;
   return `近 ${days} 天`;
 };
+
+/**
+ * 卡面的时间显示到分。数据里的时间戳带秒（2026-09-22 14:28:36），
+ * 但「数据更新时间」只需要到分——秒既没人读，又让这行看起来像机器日志。
+ */
+const toMinute = (value: string) => value.replace('T', ' ').slice(0, 16);
 
 /**
  * 空态的统一口径：**照常画，只是值为 0**，不换成「无数据」占位图。
@@ -529,9 +715,10 @@ export const OnlinePanel: FC<{
       title="当前在线人数"
       icon={<ContactsFilled />}
       iconColor={PANEL_ICON.online}
+      hint={HINTS.online}
       extra={
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          数据更新时间 · {online.snapshotTime}
+          数据更新时间 · {toMinute(online.snapshotTime)}
         </Typography.Text>
       }
     >
@@ -618,8 +805,8 @@ export const AlarmMetricPanel: FC<{
       value: metrics.pending.value,
       color: token.colorWarning,
       icon: <ClockCircleFilled />,
-      // 与占比图同源：就是闭环 5 片里的「待处理」（不含待确认）
-      patch: { closedLoop: ['待处理'] },
+      // 与占比图同源：闭环 5 片里的「待确认 + 待处理」（见 PENDING_STATES）
+      patch: { closedLoop: PENDING_STATES },
     },
     {
       key: 'toClose',
@@ -641,6 +828,7 @@ export const AlarmMetricPanel: FC<{
       title="报警指标"
       icon={<BellFilled />}
       iconColor={PANEL_ICON.alarmMetric}
+      hint={HINTS.alarmMetric}
       extra={
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {/* 组里四张卡不是同一个尺度：三张按区间累计，「今日新增」只数服务器当天。
@@ -706,7 +894,9 @@ export const AlarmTypePanel: FC<{
           percent: 0,
           color: t.color,
         }));
-  const axisMax = niceCeil(Math.max(...rows.map((d) => d.value), 1));
+  const { max: axisMax, interval: axisInterval } = axisTicks(
+    Math.max(...rows.map((d) => d.value), 1),
+  );
 
   const option: EChartsCoreOption = {
     // 四张横向条形图共用一套边距：上下各 12px，绘图区 224px，按 32px 一行正好 7 行。
@@ -721,7 +911,7 @@ export const AlarmTypePanel: FC<{
       suffix: '起',
     }),
     // 原型此图无 X 轴刻度，靠右侧数值列读数
-    xAxis: { type: 'value', max: axisMax, show: false },
+    xAxis: { type: 'value', max: axisMax, interval: axisInterval, show: false },
     yAxis: {
       type: 'category',
       inverse: true,
@@ -761,7 +951,7 @@ export const AlarmTypePanel: FC<{
       icon={<BellFilled />}
       iconColor={PANEL_ICON.alarmType}
       scope="alarmType"
-      hintItems={WINDOW_HINT_PAN}
+      hint={HINTS.alarmType}
       // 口径与别的图不一样（只看未消警），必须写在卡面上——否则没人能从图上看出这件事
       extra={
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -843,7 +1033,7 @@ export const AlarmTrendPanel: FC<{
       icon={<FundFilled />}
       iconColor={PANEL_ICON.alarmTrend}
       scope="alarmTrend"
-      hintItems={WINDOW_HINT_ZOOM}
+      hint={HINTS.alarmTrend}
       extra={
         <ChartLegend
           items={series.map((s) => ({ name: s.name, color: s.color }))}
@@ -870,7 +1060,9 @@ export const AreaPopulationPanel: FC<{
   const axis = useChartAxis();
   const { token } = theme.useToken();
   const personTypes = config.identities;
-  const axisMax = niceCeil(Math.max(...data.map((a) => a.total), 1));
+  const { max: axisMax, interval: axisInterval } = axisTicks(
+    Math.max(...data.map((a) => a.total), 1),
+  );
   const { hiddenSeries, toggleSeries, legendOption } = useSeriesVisibility(
     personTypes.map((t) => t.name),
   );
@@ -896,6 +1088,8 @@ export const AreaPopulationPanel: FC<{
     xAxis: {
       type: 'value',
       max: axisMax,
+      // 间隔必须整除 max，否则轴末端会多出一条贴着最后一格的网格线
+      interval: axisInterval,
       axisLabel: { color: axis.labelColor, fontSize: 11 },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -936,11 +1130,31 @@ export const AreaPopulationPanel: FC<{
 
   return (
     <PanelCard
-      title="区域人数统计"
+      /**
+       * 数据时间并到标题这一行，而不是放进 extra。
+       *
+       * 两个约束同时成立：① 提示气泡（ⓘ）是**静态说明**，不该塞会变的日期；
+       * ② 卡头右侧已经被三格图例占满，把时间塞进 extra 会把图例挤到下一行
+       * （实测卡头 65.6 → 90.6px，同一排另外两张图的绘图区被压低、基线不再对齐）。
+       * 放在标题节点里只占标题那一行的剩余宽度，卡头高度不变。
+       */
+      title={
+        <span
+          style={{ display: 'inline-flex', alignItems: 'baseline', gap: 8 }}
+        >
+          区域人数统计
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 12, fontWeight: 400 }}
+          >
+            数据更新时间 · {toMinute(config.snapshotTime)}
+          </Typography.Text>
+        </span>
+      }
       icon={<EnvironmentFilled />}
       iconColor={PANEL_ICON.areaPopulation}
       scope="areaPopulation"
-      hintItems={WINDOW_HINT_PAN}
+      hint={HINTS.areaPopulation}
       extra={
         <ChartLegend
           items={personTypes.map((t) => ({ name: t.name, color: t.color }))}
@@ -982,7 +1196,9 @@ export const HotspotPanel: FC<{
           total: 0,
           byType: [],
         }));
-  const axisMax = niceCeil(Math.max(...rows.map((a) => a.total), 1));
+  const { max: axisMax, interval: axisInterval } = axisTicks(
+    Math.max(...rows.map((a) => a.total), 1),
+  );
   const { hiddenSeries, toggleSeries, legendOption } = useSeriesVisibility(
     personTypes.map((t) => t.name),
   );
@@ -1006,7 +1222,7 @@ export const HotspotPanel: FC<{
       suffix: '起',
     }),
     legend: legendOption,
-    xAxis: { type: 'value', max: axisMax, show: false },
+    xAxis: { type: 'value', max: axisMax, interval: axisInterval, show: false },
     yAxis: {
       type: 'category',
       inverse: true,
@@ -1049,7 +1265,7 @@ export const HotspotPanel: FC<{
       icon={<FireFilled />}
       iconColor={PANEL_ICON.hotspot}
       scope="hotspot"
-      hintItems={WINDOW_HINT_PAN}
+      hint={HINTS.hotspot}
       extra={
         <ChartLegend
           items={personTypes.map((t) => ({ name: t.name, color: t.color }))}
@@ -1133,7 +1349,7 @@ export const GatherTrendPanel: FC<{
       icon={<AppstoreFilled />}
       iconColor={PANEL_ICON.gatherTrend}
       scope="gatherTrend"
-      hintItems={WINDOW_HINT_ZOOM}
+      hint={HINTS.gatherTrend}
       extra={
         <ChartLegend
           items={series.map((s) => ({
@@ -1172,7 +1388,9 @@ export const GatherAreaPanel: FC<{
           count: 0,
           byLevel: {},
         }));
-  const axisMax = niceCeil(Math.max(...rows.map((d) => d.count), 1));
+  const { max: axisMax, interval: axisInterval } = axisTicks(
+    Math.max(...rows.map((d) => d.count), 1),
+  );
   const { hiddenSeries, toggleSeries, legendOption } = useSeriesVisibility(
     GATHER_LEVELS.map((level) => level.name),
   );
@@ -1206,7 +1424,7 @@ export const GatherAreaPanel: FC<{
     }),
     legend: legendOption,
     // 与「报警类型分析」一致：无 X 轴刻度，靠右侧数值列读数
-    xAxis: { type: 'value', max: axisMax, show: false },
+    xAxis: { type: 'value', max: axisMax, interval: axisInterval, show: false },
     yAxis: {
       type: 'category',
       inverse: true,
@@ -1247,7 +1465,7 @@ export const GatherAreaPanel: FC<{
       icon={<BoxPlotFilled />}
       iconColor={PANEL_ICON.gatherArea}
       scope="gatherArea"
-      hintItems={WINDOW_HINT_PAN}
+      hint={HINTS.gatherArea}
       extra={
         <ChartLegend
           items={GATHER_LEVELS.map((level) => ({
@@ -1331,6 +1549,7 @@ export const ClosedLoopPanel: FC<{
       icon={<CheckCircleFilled />}
       iconColor={PANEL_ICON.closedLoop}
       scope="closedLoop"
+      hint={HINTS.closedLoop}
     >
       {/* 一条报警都没有：环里不画扇区、不标 0%，但图例（5 片）照旧列出来 */}
       <div
@@ -1516,7 +1735,7 @@ export const ResponseEfficiencyPanel: FC<{
       icon={<ClockCircleFilled />}
       iconColor={PANEL_ICON.response}
       scope="response"
-      hintItems={WINDOW_HINT_PAN}
+      hint={HINTS.response}
       extra={
         <ChartLegend
           items={stages.map((s) => ({ name: s.name, color: s.color }))}
