@@ -335,6 +335,27 @@ test('人数口径自洽：区域各条之和 == 身份各条之和 == 在线总
   }
 });
 
+test('人数为 0 的区域不占行（与高频报警分析同一口径），但等式不受影响', () => {
+  // 11 个功能分区里有 5 个没有人员安排，图上不该给它们留行
+  expect(data.areaPopulation.length).toBeGreaterThan(0);
+  expect(data.areaPopulation.every((a) => a.total > 0)).toBe(true);
+  expect(data.areaPopulation.length).toBeLessThan(config.areas.length);
+  expect(data.hotspotByArea.every((a) => a.total > 0)).toBe(true);
+  // 0 行不贡献数字，所以「各区域之和 == 在线总人数」这条等式照旧成立
+  expect(data.areaPopulation.reduce((acc, a) => acc + a.total, 0)).toBe(
+    data.online.total.value,
+  );
+  // 全 0 时（没有快照落在区间里）聚合层返回空数组——面板会补回分区画一排 0（空态口径）
+  const empty = buildDashboardData({
+    alarms,
+    positions,
+    config,
+    filter: { ...filter, dateRange: ['2026-01-01', '2026-01-02'] },
+  });
+  expect(empty.areaPopulation).toEqual([]);
+  expect(empty.online.total.value).toBe(0);
+});
+
 test('高频报警按报警主体堆叠，每段之和 == 该区域报警数', () => {
   const names = config.alarmSubjects.map((s) => s.name);
   expect(names).toEqual(['区域类', '人员类', '设备类']);

@@ -526,27 +526,35 @@ export function computeAreaPopulation(
     filter.areas.length > 0
       ? config.areas.filter((a) => filter.areas.includes(a.code))
       : config.areas;
-  return areas
-    .map((area) => {
-      const inArea = positions.filter((p) => p.area === area.code);
-      return {
-        areaId: area.code,
-        areaName: area.name,
-        total: inArea.length,
-        byType: config.identities
-          .filter(
-            (t) =>
-              filter.identities.length === 0 ||
-              filter.identities.includes(t.code),
-          )
-          .map((t) => ({
-            code: t.code,
-            name: t.name,
-            value: inArea.filter((p) => p.identity === t.code).length,
-          })),
-      };
-    })
-    .sort((a, b) => b.total - a.total);
+  return (
+    areas
+      .map((area) => {
+        const inArea = positions.filter((p) => p.area === area.code);
+        return {
+          areaId: area.code,
+          areaName: area.name,
+          total: inArea.length,
+          byType: config.identities
+            .filter(
+              (t) =>
+                filter.identities.length === 0 ||
+                filter.identities.includes(t.code),
+            )
+            .map((t) => ({
+              code: t.code,
+              name: t.name,
+              value: inArea.filter((p) => p.identity === t.code).length,
+            })),
+        };
+      })
+      /**
+       * 没人的区域不占一行。11 个功能分区里有 5 个本来就没安排人员（新分区是给报警搬
+       * 数据用的），把它们列出来就是 5 行「0 人」的纯噪音，还会把有数据的行挤出窗口。
+       * 与「高频报警分析」同一条口径（那边也是 `.filter(total > 0)`）。
+       */
+      .filter((item) => item.total > 0)
+      .sort((a, b) => b.total - a.total)
+  );
 }
 
 /**

@@ -1118,8 +1118,22 @@ export const AreaPopulationPanel: FC<{
   const axis = useChartAxis();
   const { token } = theme.useToken();
   const personTypes = config.identities;
+  /**
+   * 没人（总数 0）的区域不画——聚合层已经把它们滤掉了（见 computeAreaPopulation）。
+   * 一个人都没有时（快照不在区间内、或条件筛空了）再把分区补回域，值都是 0：
+   * 空态照旧是「一排 0 长条」而不是占位图，与「高频报警分析」同一套处理。
+   */
+  const rows: StackBreakdown[] =
+    data.length > 0
+      ? data
+      : config.areas.map((a) => ({
+          areaId: a.code,
+          areaName: a.name,
+          total: 0,
+          byType: [],
+        }));
   const { max: axisMax, interval: axisInterval } = axisTicks(
-    Math.max(...data.map((a) => a.total), 1),
+    Math.max(...rows.map((a) => a.total), 1),
   );
   const { hiddenSeries, toggleSeries, legendOption } = useSeriesVisibility(
     personTypes.map((t) => t.name),
@@ -1127,7 +1141,7 @@ export const AreaPopulationPanel: FC<{
   // 堆叠条的最外端加圆角：整摞的右侧收成圆头，和「报警类型分析」的单条一致
   const stackedData = stackedBarData(
     personTypes.map((t) =>
-      data.map(
+      rows.map(
         (area) => area.byType.find((x) => x.code === t.code)?.value ?? 0,
       ),
     ),
@@ -1154,7 +1168,15 @@ export const AreaPopulationPanel: FC<{
       max: axisMax,
       // 间隔必须整除 max，否则轴末端会多出一条贴着最后一格的网格线
       interval: axisInterval,
-      axisLabel: { color: axis.labelColor, fontSize: 11 },
+      /**
+       * 底部那排刻度数字不画：右侧数值列已经在报每一行的合计，横轴再排一遍
+       * 0/50/100… 只是重复，还把绘图区压掉约 24px。
+       *
+       * 只关刻度文字，**保留虚线网格**（网格是读长度的基准，不能一起关）。
+       * 关掉之后 `chartPresentation` 的 hasBottomAxis 会跟着变成 false，
+       * 底部不再为文字留空间——绘图区自己变高，这就是「高度自适应」。
+       */
+      axisLabel: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
@@ -1162,7 +1184,7 @@ export const AreaPopulationPanel: FC<{
     yAxis: {
       type: 'category',
       inverse: true,
-      data: data.map((a) => a.areaName),
+      data: rows.map((a) => a.areaName),
       axisLabel: {
         color: axis.labelColor,
         fontSize: 12,
@@ -1183,7 +1205,7 @@ export const AreaPopulationPanel: FC<{
       })),
       ...rightColumnSeries({
         axisMax,
-        labels: data.map((a) =>
+        labels: rows.map((a) =>
           visibleTotal(a.byType, personTypes, hiddenSeries).toLocaleString(
             'en-US',
           ),
@@ -1273,7 +1295,8 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
       type: 'value',
       max: axisMax,
       interval: axisInterval,
-      axisLabel: { color: axis.labelColor, fontSize: 11 },
+      // 与「区域人数统计」同一处理：底部刻度数字不要，保留虚线网格（见那边的注释）
+      axisLabel: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
