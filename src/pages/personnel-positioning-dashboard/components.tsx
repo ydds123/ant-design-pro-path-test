@@ -215,54 +215,125 @@ const useStyles = createStyles(({ token }) => ({
     },
   },
   hintPanel: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+    // 宽度由调用方给（默认 300：约一行 20 个汉字）；太窄「怎么读」会频繁折行，
+    // 太宽一行读完要转头
+  },
+  hintSection: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 3,
+  },
+  hintSectionTitle: {
+    // 深色气泡里的分节标题：只调不透明度，换主题（含暗色）不用跟着改
+    fontSize: 12,
+    fontWeight: 600,
+    opacity: 0.62,
+  },
+  hintText: {
+    // 口径那几句是长句，允许折行
     display: 'block',
+    lineHeight: 1.5,
   },
   hintList: {
     display: 'grid',
-    gridTemplateColumns: 'auto auto',
-    columnGap: 14,
+    // 动作列按内容占满、不折行；手势列允许折行。反过来（手势 nowrap）会把
+    // 「点击折线上的点」挤成「点击折线 / 上的点」，看着像写坏了
+    gridTemplateColumns: 'max-content minmax(0, 1fr)',
+    columnGap: 12,
     rowGap: 3,
   },
   hintAction: {
     // 两列靠明度分层，不写死颜色：气泡是深色的，正文色由 antd 给，
     // 这里只调不透明度，换主题（含暗色模式）都不用跟着改。
     opacity: 0.72,
+    whiteSpace: 'nowrap',
   },
   hintGesture: {
-    whiteSpace: 'nowrap',
+    // 长手势（滚动条上 Ctrl / ⌘ + 滚轮）允许折到第二行
+    whiteSpace: 'normal',
   },
 }));
 
 /**
- * 标题栏最右侧的提示图标：hover 展开这张图支持的手势。
+ * 标题栏最右侧的提示图标：hover 展开这张图的三段说明。
+ *
+ * 只有手势说明是不够的——不知道这个看板的人 hover 完还是不知道这张图在讲什么，
+ * 所以固定三段：**这张图看什么**（一句话作用）、**怎么读**（口径，数字怎么来的）、
+ * **能做什么**（下钻 / 图例 / 平移缩放）。八张图都按这个形状写，扫一眼就知道去哪找什么。
  *
  * 常驻显示，不跟数据窗口联动——按时间粒度决定显不显示，会在切粒度时忽隐忽现，
  * 反而像是出了 bug；说明文案本身对「当前有没有滚动条」也不敏感。
  */
+export interface PanelHintContent {
+  /** 这张图看什么：一句话说清它回答什么问题 */
+  what: string;
+  /** 怎么读：口径要点，一行一条 */
+  read: string[];
+  /** 能做什么：按「动作 | 手势」两列排 */
+  actions: [action: string, gesture: string][];
+}
+
 export const PanelHint: FC<{
-  /** 该类图表支持的操作，按「动作 | 手势」两列排 */
-  items: [action: string, gesture: string][];
-}> = ({ items }) => {
+  content: PanelHintContent;
+  /** 第一段的小标题；卡片级是「这张图看什么」，看板级换成「这个看板看什么」 */
+  whatLabel?: string;
+  ariaLabel?: string;
+  /**
+   * 气泡最大宽度。默认 300px 够卡片级用；看板级的句子更长、动作名也更长，
+   * 需要放宽，否则动作列会把右侧说明挤成一列单字。
+   */
+  maxWidth?: number;
+}> = ({
+  content,
+  whatLabel = '这张图看什么',
+  ariaLabel = '这张图的说明',
+  maxWidth = 300,
+}) => {
   const { styles } = useStyles();
   return (
     <Tooltip
       // 键盘聚焦也要能看到说明：只挂 hover 的话，Tab 到这个图标等于撞上一个死焦点
       trigger={['hover', 'focus']}
+      /**
+       * antd 的气泡自己在**根节点**上带 max-width（默认 250），只改内层 div 是撑不开的：
+       * 那样内容会被压窄、长句子被拆成一列单字。这里把根节点放到「内容宽度 + 内边距」。
+       */
+      styles={{ root: { maxWidth: maxWidth + 32 } }}
       title={
-        <span className={styles.hintList}>
-          {items.map(([action, gesture]) => (
-            <Fragment key={action}>
-              <span className={styles.hintAction}>{action}</span>
-              <span className={styles.hintGesture}>{gesture}</span>
-            </Fragment>
-          ))}
-        </span>
+        <div className={styles.hintPanel} style={{ maxWidth }}>
+          <div className={styles.hintSection}>
+            <span className={styles.hintSectionTitle}>{whatLabel}</span>
+            <span className={styles.hintText}>{content.what}</span>
+          </div>
+          <div className={styles.hintSection}>
+            <span className={styles.hintSectionTitle}>怎么读</span>
+            {content.read.map((line) => (
+              <span className={styles.hintText} key={line}>
+                {line}
+              </span>
+            ))}
+          </div>
+          <div className={styles.hintSection}>
+            <span className={styles.hintSectionTitle}>能做什么</span>
+            <span className={styles.hintList}>
+              {content.actions.map(([action, gesture]) => (
+                <Fragment key={action}>
+                  <span className={styles.hintAction}>{action}</span>
+                  <span className={styles.hintGesture}>{gesture}</span>
+                </Fragment>
+              ))}
+            </span>
+          </div>
+        </div>
       }
     >
       <InfoCircleOutlined
         className={styles.hintIcon}
         tabIndex={0}
-        aria-label="操作说明"
+        aria-label={ariaLabel}
       />
     </Tooltip>
   );
@@ -274,8 +345,8 @@ export const PanelCard: FC<{
   icon?: ReactNode;
   iconColor?: string;
   extra?: ReactNode;
-  /** 该类图表的操作提示，紧跟在标题后面常驻显示 */
-  hintItems?: [action: string, gesture: string][];
+  /** 这张图的说明（作用 / 口径 / 操作），紧跟在标题后面常驻显示 */
+  hint?: PanelHintContent;
   /** 下钻作用域；声明后卡片里的图表即可点击下钻 */
   scope?: string;
   style?: CSSProperties;
@@ -285,7 +356,7 @@ export const PanelCard: FC<{
   icon,
   iconColor = PRESET.blue,
   extra,
-  hintItems,
+  hint,
   scope,
   style,
   children,
@@ -304,7 +375,7 @@ export const PanelCard: FC<{
             </span>
           ) : null}
           {title}
-          {hintItems ? <PanelHint items={hintItems} /> : null}
+          {hint ? <PanelHint content={hint} /> : null}
         </span>
       }
       extra={extra}
