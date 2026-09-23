@@ -130,19 +130,15 @@ const HINTS = {
       PAN_ACTION,
     ],
   },
-  battery: {
-    what: '哪个部门的定位卡快没电了、有多少人的卡要换',
+  lowBattery: {
+    what: '哪个部门有多少人的定位卡快没电了',
     read: [
-      '条形总长＝该部门此刻的在线人数，按人数从多到少排',
-      '颜色＝电量档：低 ＜30%／中 30%~69%／高 ≥70%',
+      '条形长度＝该部门此刻**电量低（＜30%）**的在线人数，按人数从多到少排',
       '只统计在线人员，与「区域人数统计」同一张快照、同一批人',
-      '条形右端的红段越长＝这个部门要做换卡/充电的人越多',
+      '它是「区域人数统计」那批人里电量低的那一档，不是另算的一批人',
+      '电量高／中的拆分不在这张图上——点进明细后可用「定位卡电量」筛选项自己看',
     ],
-    actions: [
-      ['点击条形', '看该部门的人员明细（带着这一档电量）'],
-      ['点图例', '只看某一档，右侧数字同步变'],
-      PAN_ACTION,
-    ],
+    actions: [['点击条形', '看该部门电量低的人员明细'], PAN_ACTION],
   },
   hotspot: {
     what: '哪个区域报警最多、报警以什么为主',
@@ -227,9 +223,9 @@ const STACK_END_RADIUS: [number, number, number, number] = [0, 3, 3, 0];
  * 否则条变短了、旁边的数还是完整合计，两边对不上。
  */
 function visibleTotal(
-  /** 这一行的段：StackBreakdown 取 byType、BatteryBreakdown 取 byLevel */
+  /** 这一行的段：两个堆叠图（区域人数统计 / 高频报警分析）传的是各自的 byType */
   values: { code: string; value: number }[],
-  /** 堆叠段的清单：人数统计传身份，高频报警传报警主体，电量图传三档电量 */
+  /** 堆叠段的清单：人数统计传身份，高频报警传报警主体 */
   segments: readonly { code: string; name: string }[],
   hidden: string[],
 ) {
@@ -1274,35 +1270,27 @@ export const AreaPopulationPanel: FC<{
 };
 
 // ---------------------------------------------------------------------------
-// 模块 5b：部门电量分布（部门 × 电量档的堆叠横向条形）
+// 模块 5b：低电量人数统计（部门 × 电量低人数的横向条形）
 //
-//   与「区域人数统计」共用一副骨架（段内数字、右侧数值列、图例在卡头），
-//   只有两处不同：维度换成「所属部门/单位」、堆叠段换成电量三档。
-//   为什么要这张图：低电量人数指标只在顶部给了一个总数，看不出「该催哪个部门」，
-//   按部门摊开之后，「谁的人快没电了」直接读条形的红段长度。
+//   与「报警类型分析」共用一副骨架（单系列 + 浅灰底轨 + 右侧数值列 + 头部的口径注记），
+//   只有两处不同：维度是「所属部门/单位」、数的是**电量低（＜30%）**的在线人数。
+//   为什么要这张图：低电量人数只在顶部给了一个总数，看不出「该催哪个部门」；
+//   按部门摊开之后，「谁的人快没电了」直接读条形长度。
+//   电量高/中/低的完整拆分不在这张图上——明细弹窗里的「定位卡电量」三档筛选项照旧，
+//   点进来之后可以自己改档位看。
 // ---------------------------------------------------------------------------
 
-export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
+export const LowBatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
   const axis = useChartAxis();
   const { token } = theme.useToken();
-  const levels = BATTERY_LEVELS;
+  /** 电量低那一档的颜色：与图例/堆叠段同一份定义（见 aggregate.BATTERY_LEVELS） */
+  const lowColor =
+    BATTERY_LEVELS.find((level) => level.code === 'low')?.color ?? PRESET.red;
   const { max: axisMax, interval: axisInterval } = axisTicks(
     Math.max(...data.map((a) => a.total), 1),
   );
-  const { hiddenSeries, toggleSeries, legendOption } = useSeriesVisibility(
-    levels.map((level) => level.name),
-  );
-  const stackedData = stackedBarData(
-    levels.map((level) =>
-      data.map(
-        (row) => row.byLevel.find((x) => x.code === level.code)?.value ?? 0,
-      ),
-    ),
-    levels.map((level) => level.name),
-    hiddenSeries,
-  );
   const option: EChartsCoreOption = {
-    // 与「区域人数统计」同边距（含 X 轴刻度也按 12px 收），两张图的绘图区逐像素对齐
+    // 与另外四张横向条形图同一套边距，同排的绘图区逐像素对齐
     grid: {
       left: 4,
       right: RIGHT_COLUMN_WIDTH,
@@ -1315,17 +1303,8 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
       axisPointer: 'shadow',
       suffix: '人',
     }),
-    legend: legendOption,
-    xAxis: {
-      type: 'value',
-      max: axisMax,
-      interval: axisInterval,
-      // 与「区域人数统计」同一处理：底部刻度数字不要，保留虚线网格（见那边的注释）
-      axisLabel: { show: false },
-      axisLine: { show: false },
-      axisTick: { show: false },
-      splitLine: { lineStyle: { type: 'dashed', color: axis.splitLineColor } },
-    },
+    // 没有可切换的系列：数值靠右侧数值列读，X 轴不画刻度（同「报警类型分析」）
+    xAxis: { type: 'value', max: axisMax, interval: axisInterval, show: false },
     yAxis: {
       type: 'category',
       inverse: true,
@@ -1341,21 +1320,17 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
       axisTick: { show: false },
     },
     series: [
-      ...levels.map((level, index) => ({
-        name: level.name,
+      {
+        name: '低电量人数',
         type: 'bar',
-        stack: 'total',
         barWidth: 16,
-        itemStyle: { color: level.color },
-        data: stackedData[index],
-      })),
+        itemStyle: { color: lowColor, borderRadius: [0, 3, 3, 0] },
+        data: data.map((row) => row.total),
+      },
+      trackSeries({ count: data.length, axisMax }),
       ...rightColumnSeries({
         axisMax,
-        labels: data.map((row) =>
-          visibleTotal(row.byLevel, levels, hiddenSeries).toLocaleString(
-            'en-US',
-          ),
-        ),
+        labels: data.map((row) => row.total.toLocaleString('en-US')),
         color: token.colorText,
       }),
     ],
@@ -1363,23 +1338,19 @@ export const BatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
 
   return (
     <PanelCard
-      title="部门电量分布"
+      title="低电量人数统计"
       icon={<ThunderboltFilled />}
       iconColor={PANEL_ICON.battery}
       scope="battery"
-      hint={HINTS.battery}
+      hint={HINTS.lowBattery}
+      // 口径与别的图不一样（只看电量低），写在卡面上——同「报警类型分析」的处理
       extra={
-        <ChartLegend
-          items={levels.map((level) => ({
-            name: level.name,
-            color: level.color,
-          }))}
-          hidden={hiddenSeries}
-          onToggle={toggleSeries}
-        />
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          仅统计电量低（＜30%）
+        </Typography.Text>
       }
     >
-      {/* 部门是固定列全的：筛选后这个部门没人，就是一排 0 长条（空态统一口径） */}
+      {/* 部门是固定列全的：筛选后没有低电量人员的部门不占行（口径见聚合层） */}
       <Chart
         option={option}
         height={CHART_HEIGHT}

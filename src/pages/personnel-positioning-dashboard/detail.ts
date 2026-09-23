@@ -240,21 +240,6 @@ function visibleGatherLevels(visibleSeries?: string[]): string[] | null {
   return on.map((l) => l.code);
 }
 
-/**
- * 同上，换成电量三档（部门电量分布的堆叠段）。
- * 返回 null = 不加约束（没有图例信息，或三档都还开着）；返回 [] = 一段都没开，不下钻。
- */
-function visibleBatteryLevels(
-  visibleSeries?: string[],
-): BatteryBucket[] | null {
-  if (!visibleSeries) return null;
-  const on = BATTERY_LEVELS.filter((level) =>
-    visibleSeries.includes(level.name),
-  );
-  if (on.length === BATTERY_LEVELS.length) return null;
-  return on.map((level) => level.code);
-}
-
 /** 同上，换成人身份这一维（区域人数统计的堆叠段） */
 function visibleIdentities(
   config: DashboardConfig,
@@ -355,22 +340,19 @@ export function translate(
       };
     }
     /**
-     * 部门电量分布：类目是部门（不是区域），堆叠段是电量三档。
-     * 部门名与人员快照的 `org` 一一对应，直接按 `orgs` 下钻；
-     * 图例关掉的电量档不算数（与其它堆叠图同一条规则）。
+     * 低电量人数统计：类目是部门（不是区域），条形的长度就是该部门**电量低**的人数。
+     *
+     * 下钻必须把「电量低」一并带上，否则弹窗会把它当「该部门全部在线人员」——
+     * 图上 12 条、弹窗 114 条。这一档在弹窗里是可以改的（「定位卡电量」筛选项照旧三档），
+     * 所以只是**预置**，不是锁死。
      */
     case 'battery': {
       // 类目名就是部门本身（轴标签虽然截断显示，但 ECharts 的类目值仍是全名）
       if (!name) return null;
-      const levels = visibleBatteryLevels(params.visibleSeries);
-      if (levels !== null && levels.length === 0) return null;
       return {
         source: 'positions',
-        from: `部门电量分布 · ${name}`,
-        patch: {
-          orgs: [name],
-          ...(levels ? { battery: levels } : {}),
-        },
+        from: `低电量人数统计 · ${name}`,
+        patch: { orgs: [name], battery: ['low'] },
       };
     }
     case 'hotspot': {

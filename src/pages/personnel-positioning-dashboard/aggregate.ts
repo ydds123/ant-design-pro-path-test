@@ -581,32 +581,37 @@ export function orgVocabulary(positions: PersonPositionRecord[]): string[] {
 }
 
 /**
- * 部门电量分布：部门 × 电量档（高 / 中 / 低）堆叠条，人数多的部门排前面。
+ * 低电量人数统计：部门 × **电量低**的在线人数，人数多的部门排前面。
  *
  * 与「区域人数统计」同一套人员快照口径（同一张快照、同一批筛选后的人员），
- * 所以两张图的「总计」列加起来都等于在线人数，不会出现「这张图 1247、那张 1249」。
+ * 所以「区域人数统计」的总计正好等于在线人数，而这张图的总计等于在线人数里电量低的那部分
+ * （两者是包含关系，不是并列关系——同一批人，这张图只挑出电量低的那一档）。
+ *
  * 传进来的 `orgs` 是全量词表：图上部门一个不少，只是数字会跟着筛选变小。
  */
-export function computeBatteryByDepartment(
+export function computeLowBatteryByDepartment(
   positions: PersonPositionRecord[],
   orgs: string[],
 ): BatteryBreakdown[] {
-  return orgs
+  const rows = orgs
     .map((org) => {
       const inOrg = positions.filter((r) => r.org === org);
       return {
         org,
-        total: inOrg.length,
-        byLevel: BATTERY_LEVELS.map((level) => ({
-          code: level.code,
-          name: level.name,
-          value: inOrg.filter(
-            (r) => batteryLevelOf(r.card_battery) === level.code,
-          ).length,
-        })),
+        total: inOrg.filter((r) => r.card_battery < LOW_BATTERY_THRESHOLD)
+          .length,
       };
     })
-    .sort((a, b) => b.total - a.total);
+    // 一个低电量都没有的部门不占行（与「区域人数统计」「高频报警分析」同一条口径）
+    .filter((item) => item.total > 0);
+  /**
+   * 全厂一个低电量都没有时（没有快照落在区间里、或条件筛空了），把部门补回域、值都是 0：
+   * 空态照旧是「一排 0 长条」而不是一张空图——与「区域人数统计」「高频报警分析」同一条
+   * 空态口径。兜底放这里而不是面板里：**部门词表只有数据层有**（面板拿不到），
+   * 而区域/报警主体在 config 里，所以那两张图的兜底放在面板。
+   */
+  if (rows.length === 0) return orgs.map((org) => ({ org, total: 0 }));
+  return rows.sort((a, b) => b.total - a.total);
 }
 
 // ---------------------------------------------------------------------------
@@ -938,7 +943,7 @@ export function buildDashboardData(params: {
       filter,
     ),
     // 与区域人数统计同一批人（同一张快照 + 同一套筛选），部门词表取全量
-    batteryByOrg: computeBatteryByDepartment(
+    lowBatteryByOrg: computeLowBatteryByDepartment(
       filterPositions(positions, filter, snapshotDay),
       orgVocabulary(positions),
     ),

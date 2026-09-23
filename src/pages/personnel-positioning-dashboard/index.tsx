@@ -70,11 +70,11 @@ import {
   AlarmTrendPanel,
   AlarmTypePanel,
   AreaPopulationPanel,
-  BatteryPanel,
   ClosedLoopPanel,
   GatherAreaPanel,
   GatherTrendPanel,
   HotspotPanel,
+  LowBatteryPanel,
   OnlinePanel,
   ResponseEfficiencyPanel,
 } from './panels';
@@ -237,7 +237,7 @@ const granularityOptions = (
 /**
  * 图表面板栅格：一行最多 3 个（xl 断点 24/8=3）。
  * 9 个图表面板 → 3 + 3 + 3 排布，每张都占三分之一，最后一行不留空白
- * （补「部门电量分布」之前是 3 + 3 + 2，最后一行要拉宽才铺得满）。
+ * （补「低电量人数统计」之前是 3 + 3 + 2，最后一行要拉宽才铺得满）。
  * md 断点降为 2 个一行，xs 单列。
  */
 const CHART_COL = { xs: 24, sm: 24, md: 12, xl: 8 } as const;
@@ -586,7 +586,7 @@ export default function PersonnelPositioningDashboard() {
               }}
             >
               <div style={FILTER_ROW}>
-                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警、区域人数统计和部门电量分布。" />
+                <ScopeHint text="统计区间与区域对下面全部图表生效：区间决定时间范围；区域同时收窄报警、区域人数统计和低电量人数统计。" />
                 <Space size={8}>
                   <Typography.Text type="secondary">统计区间</Typography.Text>
                   {/* 粒度是区间的决定项，放在同一组里读更顺：先选粒度，再读区间。
@@ -650,7 +650,7 @@ export default function PersonnelPositioningDashboard() {
                 </Space>
               </div>
               <div style={FILTER_ROW}>
-                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计、部门电量分布不受影响。" />
+                <ScopeHint text="只影响报警类的图：报警类型分析、报警新增趋势、高频报警分析、报警状态、聚集风险趋势、聚集区域分析、响应效率分析。区域人数统计、低电量人数统计不受影响。" />
                 <Space size={8}>
                   <Typography.Text type="secondary">报警类型</Typography.Text>
                   <Select
@@ -728,7 +728,7 @@ export default function PersonnelPositioningDashboard() {
               <AreaPopulationPanel data={data.areaPopulation} config={config} />
             </Col>
             <Col {...CHART_COL}>
-              <BatteryPanel data={data.batteryByOrg} />
+              <LowBatteryPanel data={data.lowBatteryByOrg} />
             </Col>
             <Col {...CHART_COL}>
               <AlarmTypePanel data={data.alarmByType} config={config} />

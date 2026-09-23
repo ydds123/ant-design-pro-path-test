@@ -155,39 +155,24 @@ describe.each(scenarios)('下钻条数 == 图上数值 · %s', (_label, input) =
     }
   });
 
-  test('部门电量分布：每个部门 == 该部门在线人数，单开某一档 == 该档人数', () => {
-    const rows = state.data.batteryByOrg;
+  test('低电量人数统计：每个部门 == 该部门电量低的人数（预置「电量低」，但可改）', () => {
+    const rows = state.data.lowBatteryByOrg;
     expect(rows.length).toBeGreaterThan(0);
-    // 与「区域人数统计」同一批人：部门之和也等于在线总人数
+    // 全图合计 == 顶部「低电量」口径（同一张快照、同一批筛选后的人）
     expect(rows.reduce((acc, row) => acc + row.total, 0)).toBe(
-      state.data.online.total.value,
+      state.data.online.lowBattery,
     );
     for (const row of rows) {
-      // 点类目（图例全开）== 整个部门，与区域人数统计同一条规则
-      expect(positionCount(state.opened('battery', { name: row.org }))).toBe(
+      const opened = state.opened('battery', { name: row.org });
+      // 点条形 == 该部门电量低的人数：弹窗里预置了「电量低」，所以条数对得上
+      expect(opened.orgs).toEqual([row.org]);
+      expect(opened.battery).toEqual(['low']);
+      expect(positionCount(opened)).toBe(row.total);
+      // 只是**预置**不是锁死：把电量档放开就是该部门的全部在线人数，
+      // 用户仍可自己改成「电量高 / 中」看（对应「明细里可以任意调整」）
+      expect(positionCount({ ...opened, battery: [] })).toBeGreaterThan(
         row.total,
       );
-      for (const level of row.byLevel) {
-        expect(
-          positionCount(
-            state.opened('battery', {
-              name: row.org,
-              seriesName: level.name,
-              // 只留这一档，另外两档在图例里被关掉
-              visibleSeries: [level.name],
-            }),
-          ),
-        ).toBe(level.value);
-      }
-      // 三档全开着 = 不加电量约束（与「图例全开时不加条件」一致）
-      expect(
-        positionCount(
-          state.opened('battery', {
-            name: row.org,
-            visibleSeries: BATTERY_LEVELS.map((level) => level.name),
-          }),
-        ),
-      ).toBe(row.total);
     }
   });
 

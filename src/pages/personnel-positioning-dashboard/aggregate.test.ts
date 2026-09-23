@@ -461,28 +461,47 @@ test('低电量持续时长：只有低电量才有值，文本与分钟数一�
   }
 });
 
-test('部门电量分布：部门之和 == 在线总人数，各档之和 == 该部门人数', () => {
-  const rows = data.batteryByOrg;
+test('低电量人数统计：只数电量低的人，部门之和 == 在线人数里电量低的那部分', () => {
+  const rows = data.lowBatteryByOrg;
   expect(rows.length).toBeGreaterThan(0);
+  // 全图合计 == 顶部「低电量」口径（同一张快照、同一批筛选后的人）
   expect(rows.reduce((acc, row) => acc + row.total, 0)).toBe(
-    data.online.total.value,
+    data.online.lowBattery,
   );
+  // 一个低电量都没有的部门不占行
+  expect(rows.every((row) => row.total > 0)).toBe(true);
   // 部门按人数降序，与明细下拉同序
   const totals = rows.map((row) => row.total);
   expect([...totals].sort((a, b) => b - a)).toEqual(totals);
+
   const snapshot = resolveSnapshotPair(config.snapshotDates, DEFAULT_RANGE);
   const online = filterPositions(positions, filter, snapshot.current);
   for (const row of rows) {
-    const inOrg = online.filter((r) => r.org === row.org);
-    expect(row.total).toBe(inOrg.length);
-    expect(row.byLevel.reduce((acc, l) => acc + l.value, 0)).toBe(row.total);
-    for (const level of row.byLevel) {
-      expect(level.value).toBe(
-        inOrg.filter((r) => batteryLevelOf(r.card_battery) === level.code)
-          .length,
-      );
-    }
+    const low = online.filter(
+      (r) => r.org === row.org && batteryLevelOf(r.card_battery) === 'low',
+    );
+    expect(row.total).toBe(low.length);
   }
+  // 它一定是「区域人数统计」那批人的子集，不是另算的一批
+  expect(data.online.lowBattery).toBeLessThan(data.online.total.value);
+});
+
+test('低电量人数统计的空态：全厂一个低电量都没有时，部门照列、值全为 0', () => {
+  // 造一个「没有低电量人员」的快照：把电量全部抬到分档线以上
+  const healthy = positions.map((r) => ({
+    ...r,
+    card_battery: Math.max(r.card_battery, 90),
+  }));
+  const empty = buildDashboardData({
+    alarms,
+    positions: healthy,
+    config,
+    filter,
+  });
+  expect(empty.online.lowBattery).toBe(0);
+  // 聚合层补回部门词表（词表只有数据层有），所以图上是一排 0 而不是空图
+  expect(empty.lowBatteryByOrg.length).toBeGreaterThan(0);
+  expect(empty.lowBatteryByOrg.every((row) => row.total === 0)).toBe(true);
 });
 
 test('响应效率三段各自统计样本，缺样本为 null 而不是 0', () => {

@@ -224,17 +224,19 @@ export interface StackBreakdown {
 }
 
 /**
- * 部门 × 电量档 的堆叠条（部门电量分布）。
+ * 部门 × 低电量人数（低电量人数统计）。
+ *
+ * 只留「人数」一列：这张图只数**电量低（＜30%）**的在线人员，不像「区域人数统计」
+ * 那样按身份堆叠。电量三档的完整拆分仍在明细弹窗里（那边可以按档位自由筛）。
  *
  * 不复用 StackBreakdown：那个类型的字段名是 areaId / areaName（区域维度），
- * 塞部门进去会让「区域人数」和「部门电量」两张图的代码看着像在算同一件事。
+ * 塞部门进去会让「区域人数」和「低电量人数」两张图的代码看着像在算同一件事。
  */
 export interface BatteryBreakdown {
   /** 所属部门/单位 */
   org: string;
+  /** 该部门**电量低**的在线人数 */
   total: number;
-  /** 堆叠段：电量高 / 中 / 低（顺序即图例顺序） */
-  byLevel: { code: string; name: string; value: number }[];
 }
 
 export interface GatherTrendPoint {
@@ -283,8 +285,8 @@ export interface DashboardData {
   alarmByType: RatioItem[];
   alarmTrend: TrendPoint[];
   areaPopulation: StackBreakdown[];
-  /** 部门电量分布：部门 × 电量档（人员快照口径） */
-  batteryByOrg: BatteryBreakdown[];
+  /** 低电量人数统计：部门 × 低电量在线人数（人员快照口径） */
+  lowBatteryByOrg: BatteryBreakdown[];
   /** 高频报警分析：区域 × 报警主体 */
   hotspotByArea: StackBreakdown[];
   gatherTrend: GatherTrendPoint[];
