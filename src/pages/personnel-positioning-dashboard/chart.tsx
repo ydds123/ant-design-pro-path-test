@@ -395,7 +395,18 @@ export function chartPresentation(
     vertical || hasBarSeries
       ? count > readable
       : count > WINDOW_THRESHOLD && count > readable;
-  const minBottom = overflow && !vertical ? 26 : 4;
+  /**
+   * 底部至少要留的高度。
+   *
+   * 类目在 X 轴、又开了数据窗口的图（目前只有「响应效率分析」，以及区间拉长后的两张
+   * 趋势图）底部还压着一条滑块，所以要给滑块 + 轴标签留位置。
+   *
+   * 26 → 16 是量出来的：滑块本身画在**容器底边**上（slider 的 bottom 是相对容器的），
+   * 不占 grid 的下边距，26px 里真正被用掉的只有轴标签那 ~16px。多留的 10px 全变成
+   * 绘图区下面的空白——实测「响应效率分析」底部留白 51px，而同排别的图只有 28~32px，
+   * 绘图区因此矮了 20px（165 vs 183~189）。
+   */
+  const minBottom = overflow && !vertical ? 16 : 4;
 
   // 折线（boundaryGap: false）的首尾类目点是贴着轴线两端的，而类目标签居中在点上，
   // 于是两头各向外溢出**半个标签宽**：实测 485px 宽的卡片里「04-20」左缘比轴线起点

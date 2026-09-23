@@ -1923,8 +1923,16 @@ export const ResponseEfficiencyPanel: FC<{
   );
 
   const option: EChartsCoreOption = {
-    // 图例移到卡片头部后顶部只留 12；底部 26 给滑块（类目放不下时会开窗口）
-    grid: { left: 4, right: 8, top: 12, bottom: 26, containLabel: true },
+    /**
+     * 图例移到卡片头部后顶部只留 12。
+     *
+     * 底部从 26 收到 18：滑块是画在**容器底边**上的（slider 的 bottom 相对容器），
+     * 不占 grid 的下边距，26px 里真正用掉的只有 X 轴那几个类目标签（约 16px），
+     * 多留的 10px 全成了绘图区下面的空白——实测这张图底部留白 51px，同排别的图只有
+     * 28~32px，绘图区因此矮了 20px（165 vs 183~189）。收到 18 之后仍比标签需要的多几像素，
+     * 标签与滑块之间也还有一段安全间距。
+     */
+    grid: { left: 4, right: 8, top: 12, bottom: 18, containLabel: true },
     tooltip: chartTooltip({
       trigger: 'axis',
       axisPointer: 'shadow',
