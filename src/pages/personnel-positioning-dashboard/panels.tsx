@@ -32,7 +32,6 @@ import {
 import { Typography, theme } from 'antd';
 import { type FC, type ReactNode, useState } from 'react';
 import {
-  BATTERY_LEVELS,
   GATHER_LEVELS,
   notClearedStates,
   PENDING_STATES,
@@ -1283,9 +1282,14 @@ export const AreaPopulationPanel: FC<{
 export const LowBatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
   const axis = useChartAxis();
   const { token } = theme.useToken();
-  /** 电量低那一档的颜色：与图例/堆叠段同一份定义（见 aggregate.BATTERY_LEVELS） */
-  const lowColor =
-    BATTERY_LEVELS.find((level) => level.code === 'low')?.color ?? PRESET.red;
+  /**
+   * 条形用橙色，**不用电量低那档的红色**（`BATTERY_LEVELS` 里 low 仍是红）。
+   *
+   * 红在这块看板里是「分级/紧急」的语义（红色预警、一级紧急报警、电量不足的红点），
+   * 而这张图数的是「该换卡的**人数分布**」——右侧数值列报的是人数，不是严重度，
+   * 涂红会把「量」读成「险」。橙色既提示「要处理」，又不抢红的语义。
+   */
+  const barColor = PRESET.orange;
   const { max: axisMax, interval: axisInterval } = axisTicks(
     Math.max(...data.map((a) => a.total), 1),
   );
@@ -1324,7 +1328,7 @@ export const LowBatteryPanel: FC<{ data: BatteryBreakdown[] }> = ({ data }) => {
         name: '低电量人数',
         type: 'bar',
         barWidth: 16,
-        itemStyle: { color: lowColor, borderRadius: [0, 3, 3, 0] },
+        itemStyle: { color: barColor, borderRadius: [0, 3, 3, 0] },
         data: data.map((row) => row.total),
       },
       trackSeries({ count: data.length, axisMax }),
