@@ -11,7 +11,7 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { candidates, signText, submissionRefused } from '../single-sign/data';
-import { chooseColumn, type Signing } from './signing';
+import { availableColumns, chooseColumn, type Signing } from './signing';
 
 function CandidateInfo({
   roles,
@@ -89,7 +89,7 @@ export function SigningDialog({
   const blocking = notice === signText.noMatch ? undefined : notice;
   const chosenItem = flow.items[0];
   const choose = flow.step === 'choose';
-  const labels = [...new Set(flow.items.map((i) => i.label))];
+  const labels = choose ? availableColumns(flow) : [];
   const selected = flow.items.filter((it) => flow.keys.includes(it.key));
   return (
     <Modal

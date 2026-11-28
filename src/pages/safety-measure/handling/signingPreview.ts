@@ -8,7 +8,7 @@ import {
   writeTicket,
 } from '../ticket';
 import { discardDrafts } from './data';
-import { chooseColumn, openSigning } from './signing';
+import { chooseColumn, noSignableItems, openSigning } from './signing';
 
 export type SigningPreview =
   | { page: 'P10'; scene: SingleState }
@@ -81,5 +81,8 @@ export function signingPreview(preview: SigningPreview) {
     内容已变更: signText.changed,
   };
   writeTicket(current);
+  if (batch && scene === '无可签项') {
+    return { ticket: current, flow: undefined, notice: noSignableItems };
+  }
   return { ticket: current, flow, notice: notices[scene] };
 }

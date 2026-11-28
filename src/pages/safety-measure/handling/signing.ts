@@ -3,7 +3,7 @@ import {
   blockedItems,
   signableItems,
 } from '../batch-sign/data';
-import { sameContent, signText } from '../single-sign/data';
+import { itemName, sameContent, signText } from '../single-sign/data';
 import {
   readTicket,
   stampSignatures,
@@ -58,6 +58,21 @@ export function openSigning(
     stale,
   };
 }
+export const noSignableItems = '当前没有可签项。';
+
+export function availableColumns(flow: Signing): string[] {
+  const eligible = new Set(flow.items.map((item) => item.label));
+  const columns = new Set<string>();
+  for (const measure of flow.baseline.measures) {
+    if (measure.group !== flow.group) continue;
+    measure.signers.forEach((_, index) => {
+      const name = itemName(measure, index);
+      if (eligible.has(name)) columns.add(name);
+    });
+  }
+  return [...columns];
+}
+
 export function chooseColumn(flow: Signing, label: string): Signing {
   return {
     ...flow,

@@ -52,6 +52,7 @@ import { SigningDialog } from './SigningDialog';
 import {
   chooseColumn,
   finishSigning,
+  noSignableItems,
   openSigning,
   type Signing,
 } from './signing';
@@ -99,7 +100,8 @@ export default function Handling({
       preferredGroup(scene),
   );
   const [person, setPerson] = useState(
-    () => demo?.flow.person ?? loadDemo<string>('current-ticket-signer', maker),
+    () =>
+      demo?.flow?.person ?? loadDemo<string>('current-ticket-signer', maker),
   );
   const [conflict, setConflict] = useState(scene === '并发修改');
   const [saved, setSaved] = useState(false);
@@ -194,16 +196,19 @@ export default function Handling({
       setConflict(true);
       return;
     }
-    if (!active) return;
-    setNotice(undefined);
-    setFlow(
-      openSigning(
-        latest,
-        active,
-        person,
-        row ? { id: row.id, item } : undefined,
-      ),
+    const next = openSigning(
+      latest,
+      active || '',
+      person,
+      row ? { id: row.id, item } : undefined,
     );
+    if (!row && !next.items.length) {
+      setFlow(undefined);
+      setNotice(noSignableItems);
+      return;
+    }
+    setNotice(undefined);
+    setFlow(next);
   }
   function endSigning() {
     if (!flow || (notice && notice !== '无匹配结果')) return;
@@ -389,6 +394,9 @@ export default function Handling({
                 items={groups.map((g) => ({ key: g, label: g }))}
               />
             )}
+            {!flow && notice === noSignableItems && (
+              <Alert type="info" showIcon title={notice} />
+            )}
             {picking && (
               <Flex vertical gap="small">
                 {notice && (
@@ -459,7 +467,7 @@ export default function Handling({
                     title={
                       flow.items.some((it) => it.label === flow.label)
                         ? '已选择 0 项，无法提交签字。'
-                        : '当前没有可签项。'
+                        : noSignableItems
                     }
                   />
                 )}
@@ -695,7 +703,7 @@ export default function Handling({
                 </Button>
                 <Button
                   icon={<SignatureOutlined />}
-                  disabled={controlsDisabled || !active}
+                  disabled={controlsDisabled}
                   onClick={() => openSigner()}
                 >
                   批量签字
