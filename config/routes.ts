@@ -35,6 +35,46 @@ export default [
     ],
   },
   {
+    path: '/prd-preview/safety-measure',
+    layout: false,
+    component: './safety-measure',
+  },
+  {
+    path: '/prd-preview/safety-measure/config-list',
+    layout: false,
+    component: './safety-measure/config-list',
+  },
+  {
+    path: '/prd-preview/safety-measure/measure-edit',
+    layout: false,
+    component: './safety-measure/measure-edit',
+  },
+  {
+    path: '/prd-preview/safety-measure/batch-signers',
+    layout: false,
+    component: './safety-measure/batch-signers',
+  },
+  {
+    path: '/prd-preview/safety-measure/import',
+    layout: false,
+    component: './safety-measure/import',
+  },
+  {
+    path: '/prd-preview/safety-measure/delete-confirm',
+    layout: false,
+    component: './safety-measure/delete-confirm',
+  },
+  {
+    path: '/prd-preview/safety-measure/group-visibility',
+    layout: false,
+    component: './safety-measure/group-visibility',
+  },
+  {
+    path: '/prd-preview/safety-measure/new-measure-template',
+    layout: false,
+    component: './safety-measure/new-measure-template',
+  },
+  {
     path: '/prd-preview/risk-response-config',
     layout: false,
     component: './risk-response-config',

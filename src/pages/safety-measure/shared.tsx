@@ -1,0 +1,276 @@
+import { PageContainer } from '@ant-design/pro-components';
+import { history, useLocation } from '@umijs/max';
+import {
+  Button,
+  Card,
+  ConfigProvider,
+  Input,
+  Select,
+  Space,
+  Tag,
+  Typography,
+} from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import type { ReactNode } from 'react';
+import CommonTable from '@/components/CommonTable';
+import { basePath, type PageId, pages } from './navigation';
+import styles from './style.module.css';
+import './surfaces.css';
+
+export interface Measure {
+  id: string;
+  ticket: string;
+  levels: string[];
+  group: string;
+  text: string;
+  signers: string[][];
+  editable: boolean;
+  deletable?: boolean;
+  contentType?: string;
+  fields?: { name: string; type: string; value: string }[];
+}
+export const baseRows: Measure[] = [
+  {
+    id: 'A',
+    ticket: '动火作业',
+    levels: ['二级'],
+    group: '现场准备',
+    text: '清理作业区可燃物',
+    signers: [['制定人'], ['落实人']],
+    editable: true,
+    contentType: '文本',
+  },
+  {
+    id: 'B',
+    ticket: '动火作业',
+    levels: ['二级'],
+    group: '应急准备',
+    text: '准备灭火器（　）具',
+    signers: [['制定人'], ['落实人']],
+    editable: true,
+    contentType: '文本',
+  },
+];
+
+const prefix = 'safety-preview-v1:';
+export function loadDemo<T>(key: string, fallback: T): T {
+  try {
+    const item = sessionStorage.getItem(prefix + key);
+    return item ? JSON.parse(item) : structuredClone(fallback);
+  } catch {
+    return structuredClone(fallback);
+  }
+}
+export function saveDemo<T>(key: string, value: T) {
+  sessionStorage.setItem(prefix + key, JSON.stringify(value));
+}
+type Dataset = 'primary' | 'paging' | 'permission' | 'batch-copy';
+export function setDataset(mode: Dataset) {
+  saveDemo('dataset', mode);
+}
+export function readRows(): Measure[] {
+  const mode = loadDemo<Dataset>('dataset', 'primary');
+  const saved = loadDemo<Measure[] | null>(`rows:${mode}`, null);
+  if (saved) return saved;
+  if (mode === 'paging') {
+    return Array.from({ length: 12 }, (_, i) => ({
+      ...structuredClone(baseRows[Math.floor(i / 6)]),
+      id: `DEMO-${i + 1}`,
+    }));
+  }
+  return structuredClone(baseRows).map((row, i) =>
+    mode === 'permission' && i === 1 ? { ...row, editable: false } : row,
+  );
+}
+export function writeRows(rows: Measure[]) {
+  saveDemo(`rows:${loadDemo('dataset', 'primary')}`, rows);
+}
+export function readSelection(): string[] {
+  return loadDemo('selection', []);
+}
+export function writeSelection(keys: string[]) {
+  saveDemo('selection', keys);
+}
+export function go(path: string, params: Record<string, string> = {}) {
+  const query = new URLSearchParams(params);
+  if (path === 'config-list' && !query.has('state'))
+    query.set('state', loadDemo('listScene', '配置列表'));
+  if (
+    path === 'config-list' &&
+    !params.state &&
+    loadDemo<Dataset>('dataset', 'primary') === 'batch-copy'
+  )
+    query.set('from', 'batch-copy');
+  const qs = query.toString();
+  history.push(basePath + (path ? `/${path}` : '') + (qs ? `?${qs}` : ''));
+}
+export function useScene<T extends string>(
+  states: readonly T[],
+): [T, (value: T) => void] {
+  const { search, pathname } = useLocation();
+  const qs = new URLSearchParams(search);
+  const requested = qs.get('state') as T;
+  const current = states.includes(requested) ? requested : states[0];
+  return [
+    current,
+    (value: T) => {
+      const next = new URLSearchParams(history.location.search);
+      next.set('state', value);
+      history.replace({ pathname, search: next.toString() });
+    },
+  ];
+}
+
+type ShellProps = { page?: PageId; children: ReactNode; controls?: ReactNode };
+function Shell({ page, children, controls }: ShellProps) {
+  const info = pages.find((item) => item.id === page);
+  const title = info ? info.name : '安全措施组件原型索引';
+  return (
+    <ConfigProvider locale={zhCN}>
+      <main className={`safety-preview ${styles.shell}`}>
+        <PageContainer
+          title={title}
+          header={{
+            breadcrumb: {
+              items: info
+                ? [
+                    { title: <a href={basePath}>原型索引</a> },
+                    { title: info.short },
+                  ]
+                : [{ title: '组件管理' }, { title: '原型索引' }],
+            },
+            subTitle: info?.id,
+            extra: info ? (
+              <Space>
+                <Tag color={info.kind === '新增功能' ? 'blue' : 'default'}>
+                  {info.kind}
+                </Tag>
+                <Tag>样式优化（{info.ui}）</Tag>
+                <Typography.Text type="secondary">
+                  PRD §{info.chapter}
+                </Typography.Text>
+              </Space>
+            ) : (
+              <Typography.Text type="secondary">
+                Web 配置端 · PRD v3.1
+              </Typography.Text>
+            ),
+          }}
+        >
+          {controls}
+          <section
+            className={styles.stage}
+            data-prototype-stage={page || 'index'}
+          >
+            {children}
+          </section>
+        </PageContainer>
+      </main>
+    </ConfigProvider>
+  );
+}
+export function IndexShell({ children }: { children: ReactNode }) {
+  return <Shell>{children}</Shell>;
+}
+export function Frame<T extends string>({
+  page,
+  states,
+  scene,
+  onScene,
+  children,
+}: {
+  page: PageId;
+  states: readonly T[];
+  scene: T;
+  onScene: (s: T) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Shell
+      page={page}
+      controls={
+        <Card size="small" variant="borderless" className={styles.scenes}>
+          <Space wrap size={[6, 6]}>
+            <Typography.Text type="secondary">演示状态</Typography.Text>
+            {states.map((item) => (
+              <Button
+                size="small"
+                key={item}
+                type={scene === item ? 'primary' : 'default'}
+                data-demo-state={item}
+                aria-pressed={scene === item}
+                onClick={() => onScene(item)}
+              >
+                {item}
+              </Button>
+            ))}
+          </Space>
+        </Card>
+      }
+    >
+      {children}
+    </Shell>
+  );
+}
+export function ListBackdrop({
+  rows = readRows(),
+  hidden = true,
+}: {
+  rows?: Measure[];
+  hidden?: boolean;
+} = {}) {
+  return (
+    <div aria-hidden={hidden} inert={hidden}>
+      <Card variant="borderless" className={styles.backFilter}>
+        <Space size="large" wrap>
+          <Space>
+            票种
+            <Select
+              aria-label="背景票种"
+              style={{ width: 180 }}
+              placeholder="请选择"
+              open={false}
+            />
+          </Space>
+          <Space>
+            分组
+            <Input readOnly placeholder="请输入分组" />
+          </Space>
+          <Space>
+            <Button type="primary">查询</Button>
+            <Button>重置</Button>
+          </Space>
+        </Space>
+      </Card>
+      <CommonTable<Measure>
+        headerTitle="措施配置"
+        rowKey="id"
+        size="middle"
+        search={false}
+        options={false}
+        pagination={false}
+        toolBarRender={() => [
+          <Button type="primary" key="new">
+            新增
+          </Button>,
+          <Button key="batch" disabled>
+            批量配置签字人
+          </Button>,
+          <Button key="tpl">新增措施模板</Button>,
+          <Button key="import">导入</Button>,
+        ]}
+        dataSource={rows.slice(0, 10)}
+        columns={[
+          { title: '票种', dataIndex: 'ticket' },
+          { title: '适用等级', render: (_, r) => r.levels.join('、') },
+          { title: '分组', dataIndex: 'group' },
+          { title: '措施内容', dataIndex: 'text' },
+          {
+            title: '签字人',
+            render: (_, r) => r.signers.map((s) => s.join('/')).join('；'),
+          },
+        ]}
+      />
+    </div>
+  );
+}

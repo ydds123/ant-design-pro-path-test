@@ -1,0 +1,60 @@
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 20px 24px;
+  align-items: start;
+}
+.section {
+  min-width: 0;
+  border-top: 1px solid var(--measure-editor-divider);
+  padding-top: 12px;
+}
+.section h3 {
+  margin: 0 0 11px;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.signer {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) 32px;
+  gap: 7px;
+  align-items: center;
+  margin: 0 0 7px;
+}
+.field {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) minmax(74px, 0.82fr) minmax(
+      64px,
+      0.8fr
+    ) 25px;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.quiet {
+  padding: 6px 0 10px;
+  font-size: 13px;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.editor [class~="ant-form-item"] {
+  margin-bottom: 10px;
+}
+.editor [class~="ant-form-item-label"] {
+  padding-bottom: 3px;
+}
+.editor [class~="ant-btn-link"] {
+  padding-left: 0;
+}
+@media (max-width: 850px) {
+  .editor {
+    grid-template-columns: 1fr;
+  }
+}

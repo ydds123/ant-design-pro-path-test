@@ -18,6 +18,9 @@ import { errorConfig } from './requestErrorConfig';
 
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
+const isSafetyPrototype = (path: string) =>
+  path === '/prd-preview/safety-measure' || path.startsWith('/prd-preview/safety-measure/');
+
 
 /**
  * @see https://umijs.org/docs/api/runtime-config#getinitialstate
@@ -29,6 +32,9 @@ export async function getInitialState(): Promise<{
   fetchUserInfo?: () => Promise<API.CurrentUser | undefined>;
   settingDrawerOpen?: boolean;
 }> {
+  if (isSafetyPrototype(history.location.pathname)) {
+    return { settings: defaultSettings as Partial<LayoutSettings> };
+  }
   const fetchUserInfo = async () => {
     try {
       const msg = await queryCurrentUser({
@@ -174,7 +180,7 @@ export const layout: RunTimeLayoutConfig = ({
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
-      if (!initialState?.currentUser && location.pathname !== loginPath) {
+      if (!initialState?.currentUser && location.pathname !== loginPath && !isSafetyPrototype(location.pathname)) {
         history.replace(
           `${loginPath}?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`,
         );
