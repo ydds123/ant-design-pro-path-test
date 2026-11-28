@@ -1,4 +1,6 @@
-import './tailwind.css';
+// Tailwind 暂未启用：@utoo/pack 1.4.2-alpha.0 与 @tailwindcss/postcss v4 不兼容，
+// 原 `import './tailwind.css'` 已移除；Welcome 页所用工具类已改写为本地 CSS（见 pages/Welcome.css）。
+// 恢复 Tailwind 时需同时恢复该导入，并修复 postcss.config.js。
 import { useIntl } from '@umijs/max';
 import { Button, message, notification } from 'antd';
 import defaultSettings from '../config/defaultSettings';

@@ -5,6 +5,143 @@
 (() => {
   const _root = document.querySelector('#root');
   if (_root && _root.innerHTML === '') {
+    if (
+      window.location.pathname === '/personnel-positioning-dashboard' ||
+      window.location.pathname === '/special-work-dashboard'
+    ) {
+      _root.innerHTML = `
+        <style>
+          html, body, #root {
+            min-height: 100%;
+            margin: 0;
+          }
+
+          .dashboard-first-paint {
+            min-height: 100vh;
+            background: #f5f5f5;
+          }
+
+          .dashboard-first-paint * {
+            box-sizing: border-box;
+          }
+
+          .dashboard-first-paint-header {
+            height: 56px;
+            background: #fff;
+            border-bottom: 1px solid #f0f0f0;
+          }
+
+          .dashboard-first-paint-body {
+            display: grid;
+            grid-template-columns: 256px minmax(0, 1fr);
+            min-height: calc(100vh - 56px);
+          }
+
+          .dashboard-first-paint-sidebar {
+            background: #fff;
+            border-right: 1px solid #f0f0f0;
+          }
+
+          .dashboard-first-paint-main {
+            padding: 24px 40px;
+          }
+
+          .dashboard-first-paint-title {
+            width: 420px;
+            height: 40px;
+            margin-bottom: 16px;
+          }
+
+          .dashboard-first-paint-filter {
+            height: 80px;
+            margin-bottom: 16px;
+          }
+
+          .dashboard-first-paint-kpis,
+          .dashboard-first-paint-charts {
+            display: grid;
+            gap: 16px;
+          }
+
+          .dashboard-first-paint-kpis {
+            grid-template-columns: 14fr 10fr;
+            margin-bottom: 16px;
+          }
+
+          .dashboard-first-paint-charts {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+
+          .dashboard-first-paint-card {
+            height: 156px;
+          }
+
+          .dashboard-first-paint-chart {
+            height: 326px;
+          }
+
+          .dashboard-first-paint-block {
+            overflow: hidden;
+            border-radius: 8px;
+            background: #fff;
+            position: relative;
+          }
+
+          .dashboard-first-paint-block::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.035), transparent);
+            transform: translateX(-100%);
+            animation: dashboard-skeleton-move 1.5s ease-in-out infinite;
+          }
+
+          @keyframes dashboard-skeleton-move {
+            to { transform: translateX(100%); }
+          }
+
+          @media (max-width: 1200px) {
+            .dashboard-first-paint-body { grid-template-columns: 1fr; }
+            .dashboard-first-paint-sidebar { display: none; }
+            .dashboard-first-paint-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          }
+
+          @media (max-width: 768px) {
+            .dashboard-first-paint-main { padding: 16px; }
+            .dashboard-first-paint-title { width: 70%; }
+            .dashboard-first-paint-kpis,
+            .dashboard-first-paint-charts { grid-template-columns: 1fr; }
+          }
+        </style>
+
+        <div class="dashboard-first-paint" role="status" aria-label="人员定位数据看板加载中">
+          <div class="dashboard-first-paint-header"></div>
+          <div class="dashboard-first-paint-body">
+            <div class="dashboard-first-paint-sidebar"></div>
+            <main class="dashboard-first-paint-main">
+              <div class="dashboard-first-paint-title dashboard-first-paint-block"></div>
+              <div class="dashboard-first-paint-filter dashboard-first-paint-block"></div>
+              <div class="dashboard-first-paint-kpis">
+                <div class="dashboard-first-paint-card dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-card dashboard-first-paint-block"></div>
+              </div>
+              <div class="dashboard-first-paint-charts">
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+                <div class="dashboard-first-paint-chart dashboard-first-paint-block"></div>
+              </div>
+            </main>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     _root.innerHTML = `
       <style>
         html,

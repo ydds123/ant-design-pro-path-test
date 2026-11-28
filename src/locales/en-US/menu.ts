@@ -1,5 +1,8 @@
 export default {
   'menu.welcome': 'Welcome',
+  'menu.grid-dashboard': 'Grid Layout Demo',
+  'menu.personnel-positioning-dashboard': 'Personnel Positioning Dashboard',
+  'menu.special-work-dashboard': 'Special Work Dashboard',
   'menu.more-blocks': 'More Blocks',
   'menu.home': 'Home',
   'menu.admin': 'Admin',
@@ -52,6 +55,7 @@ export default {
   'menu.editor.koni': 'Koni Editor',
   'menu.chatbot': 'AI Assistant',
   'menu.emergency-plan': 'Emergency Plan',
+  'menu.gas-analysis-library': 'Gas Analysis Library',
   'menu.emergency-resource': 'Emergency Resource',
   'menu.emergency-resource.supply': 'Supply Management',
   'menu.emergency-resource.team': 'Rescue Team Management',

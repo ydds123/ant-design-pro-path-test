@@ -1,0 +1,36 @@
+.gas-analysis-library-page {
+  /* 筛选栏：与「风险响应配置」等页面保持同一结构 */
+  .gas-analysis-library-filter {
+    margin-bottom: 16px;
+    padding: 16px;
+    background: #fff;
+    border-radius: 6px;
+  }
+
+  .gas-analysis-library-filter-label {
+    margin-bottom: 4px;
+    font-size: 13px;
+    color: rgba(0, 0, 0, 0.65);
+  }
+
+  /* 判定依据单元格：配置域名称 + 判定内容 */
+  .gas-analysis-summary-line {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    line-height: 20px;
+
+    > span:first-child {
+      flex: 0 0 32px;
+    }
+  }
+
+  .gas-analysis-summary-text {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 编号 / 时间一类值：等宽数字，列宽变化时不跳动 */
+  .gas-analysis-number {
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -360,10 +360,21 @@ export function chartPresentation(
       ? 24
       : 4;
 
+  /**
+   * 类目标签斜着排时，真正占的横向宽度只有 `cos(角度)` 那么多。
+   * 不折算这一项会把「8 个作业类型」判成只装得下 4 个，于是自动开一个数据窗口——
+   * 看的人只看到一半类目，还以为另一半没有数据。
+   */
+  const labelTilt = Math.abs(categoryAxis?.axisLabel?.rotate ?? 0);
+  const labelWidthFactor = Math.cos((labelTilt * Math.PI) / 180);
   const longest =
     count > 0 && categoryAxis && 'data' in categoryAxis
       ? (categoryAxis.data ?? []).reduce<number>(
-          (max, value) => Math.max(max, textWidth(String(value), axisFontSize)),
+          (max, value) =>
+            Math.max(
+              max,
+              textWidth(String(value), axisFontSize) * labelWidthFactor,
+            ),
           0,
         )
       : 0;
@@ -739,9 +750,22 @@ function readVisibleSeries(chart: ChartInstance): string[] {
 }
 
 export const Chart: FC<{
-  option: EChartsCoreOption;
+  /**
+   * 图表配置。传**函数**时按容器的实际高度现算：卡片被同一行其它卡片撑高之后，
+   * 图表要跟着长高，而网格上下留白得按新高度重新配平（行距、条宽不变）。
+   */
+  option: EChartsCoreOption | ((containerHeight: number) => EChartsCoreOption);
+  /** 画布高度（px）。开 stretch 时它同时是「基准高度 / 最小高度」 */
   height?: number;
+  /** 跟随父容器长高（父级得是 flex 列容器，并且自己有确定高度） */
+  stretch?: boolean;
   categoryHover?: boolean;
+  /** 业务看板自定义的图元点击回调；不传时保持原有下钻行为。 */
+  onElementClick?: (params: {
+    name?: string;
+    seriesName?: string;
+    dataIndex?: number;
+  }) => void;
   /** 声明这张图是「哪张图」，点击后由下钻上下文统一翻译成明细条件 */
   scope?: DrilldownScope;
   /**
@@ -759,9 +783,23 @@ export const Chart: FC<{
    * containLabel 会按值轴刻度文字宽度把绘图区往里收，硬算实测差 15.3px。
    */
   columnUnit?: { text: string; color: string };
-}> = ({ option, height = 248, categoryHover = false, scope, columnUnit }) => {
+}> = ({
+  option: optionProp,
+  height = 248,
+  stretch = false,
+  categoryHover = false,
+  onElementClick,
+  scope,
+  columnUnit,
+}) => {
   const holder = useRef<HTMLDivElement>(null);
   const instance = useRef<ChartInstance | null>(null);
+  /** 容器实际高度：stretch 时用它现算配置，量到之前先按 height 兜底 */
+  const [boxHeight, setBoxHeight] = useState(0);
+  const option =
+    typeof optionProp === 'function'
+      ? optionProp(boxHeight || height)
+      : optionProp;
   /** 单位左边缘（像素，相对容器）；量出来之前不渲染，避免先闪一下再对齐 */
   const [unitLeft, setUnitLeft] = useState<number | null>(null);
   const openDrilldown = useDrilldown();
@@ -778,7 +816,12 @@ export const Chart: FC<{
     unifyDataZoomAnimation(chart);
     chart.on('rendered', () => roundSliderBars(chart));
     instance.current = chart;
-    const observer = new ResizeObserver(() => chart.resize());
+    const observer = new ResizeObserver((entries) => {
+      const box = entries[0]?.contentRect;
+      // 记下真实高度：option 传的是函数时要用它重算网格；resize 再把画布铺满
+      if (box) setBoxHeight(box.height);
+      chart.resize();
+    });
     observer.observe(el);
     return () => {
       observer.disconnect();
@@ -794,8 +837,16 @@ export const Chart: FC<{
    */
   useEffect(() => {
     const chart = instance.current;
-    if (!chart || !drillScope || !openDrilldown) return;
+    if (!chart || (!onElementClick && (!drillScope || !openDrilldown))) return;
     const onClick = (params: ECElementEvent) => {
+      onElementClick?.({
+        name: typeof params.name === 'string' ? params.name : undefined,
+        seriesName:
+          typeof params.seriesName === 'string' ? params.seriesName : undefined,
+        dataIndex:
+          typeof params.dataIndex === 'number' ? params.dataIndex : undefined,
+      });
+      if (!drillScope || !openDrilldown) return;
       /**
        * 趋势图的类目可能是「桶」（周 / 月）：类目名只是桶的起始日，
        * 真正要筛的区间由面板挂在 option.drillRanges 上（按下标对齐）。
@@ -821,7 +872,7 @@ export const Chart: FC<{
     return () => {
       chart.off('click', onClick);
     };
-  }, [drillScope, openDrilldown]);
+  }, [drillScope, onElementClick, openDrilldown, option]);
 
   useEffect(() => {
     // 整份 option 替换，不做合并，避免上一份配置的残留
@@ -1221,8 +1272,22 @@ export const Chart: FC<{
   }, [unitText]);
 
   return (
-    <div style={{ position: 'relative', width: '100%', height }}>
-      <div ref={holder} style={{ width: '100%', height }} />
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height,
+        /*
+          stretch：卡片被同一行撑高时，这块画布跟着长高（flex 子项），
+          minHeight 保证卡片没有被撑高时仍是「按行数算出来的」那个高度。
+        */
+        ...(stretch ? { flex: '1 1 auto', minHeight: height } : {}),
+      }}
+    >
+      <div
+        ref={holder}
+        style={{ width: '100%', height: stretch ? '100%' : height }}
+      />
       {unitText && unitLeft !== null ? (
         <span
           style={{

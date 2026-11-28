@@ -44,7 +44,13 @@ const spec: AuditSpec = {
       ],
     },
   ],
-  ignore: ['id', 'contractorId', 'contractorCode', 'basisItemId', 'evaluationId'],
+  ignore: [
+    'id',
+    'contractorId',
+    'contractorCode',
+    'basisItemId',
+    'evaluationId',
+  ],
   derivedFields: ['basisContent'],
   virtualFields: ['content'],
   aliases: {

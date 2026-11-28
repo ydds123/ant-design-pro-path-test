@@ -7,7 +7,8 @@ import type { AuditResult, AuditSpec } from './engine/types';
 
 const specRegistry: Record<string, () => AuditSpec> = {
   'corp-equipment': () => require('./specs/corp-equipment.spec').default,
-  'contractor-credit-evaluation': () => require('./specs/contractor-credit-evaluation.spec').default,
+  'contractor-credit-evaluation': () =>
+    require('./specs/contractor-credit-evaluation.spec').default,
   'emergency-plan': () => require('./specs/emergency-plan.spec').default,
 };
 

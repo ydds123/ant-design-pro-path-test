@@ -1,6 +1,16 @@
-import type { AuditIssue, AuditResult, AuditSectionSpec, AuditSpec, ExtractedField } from './types';
+import type {
+  AuditIssue,
+  AuditResult,
+  AuditSectionSpec,
+  AuditSpec,
+  ExtractedField,
+} from './types';
 
-const matchesName = (fieldName: string, candidate: string, aliases: Record<string, string[]>) => {
+const matchesName = (
+  fieldName: string,
+  candidate: string,
+  aliases: Record<string, string[]>,
+) => {
   if (fieldName === candidate) {
     return true;
   }
@@ -12,7 +22,9 @@ const findMatchingField = (
   extractedFields: ExtractedField[],
   aliases: Record<string, string[]>,
 ) => {
-  return extractedFields.find((field) => matchesName(expectedName, field.name, aliases));
+  return extractedFields.find((field) =>
+    matchesName(expectedName, field.name, aliases),
+  );
 };
 
 const compareSection = (
@@ -71,7 +83,10 @@ const isAllowedCrossViewDifference = (
   });
 };
 
-const compareCrossView = (spec: AuditSpec, fields: ExtractedField[]): AuditIssue[] => {
+const compareCrossView = (
+  spec: AuditSpec,
+  fields: ExtractedField[],
+): AuditIssue[] => {
   const issues: AuditIssue[] = [];
   const aliases = spec.aliases ?? {};
   const expectedEntries = spec.sections.flatMap((section) =>
@@ -118,21 +133,39 @@ const compareCrossView = (spec: AuditSpec, fields: ExtractedField[]): AuditIssue
   return issues;
 };
 
-const compareTypes = (spec: AuditSpec, fields: ExtractedField[], result: AuditResult['extracted']): AuditIssue[] => {
+const compareTypes = (
+  spec: AuditSpec,
+  fields: ExtractedField[],
+  result: AuditResult['extracted'],
+): AuditIssue[] => {
   const issues: AuditIssue[] = [];
-  const ignoredNames = new Set([...(spec.ignore ?? []), ...(spec.virtualFields ?? []), ...(spec.derivedFields ?? [])]);
+  const ignoredNames = new Set([
+    ...(spec.ignore ?? []),
+    ...(spec.virtualFields ?? []),
+    ...(spec.derivedFields ?? []),
+  ]);
   const renderedNames = new Set(fields.map((field) => field.name));
-  const expectedNames = new Set(spec.sections.flatMap((section) => section.fields.map((field) => field.name)));
+  const expectedNames = new Set(
+    spec.sections.flatMap((section) =>
+      section.fields.map((field) => field.name),
+    ),
+  );
   const scopedInterfaces = new Set(spec.typeInterfaces ?? []);
 
   for (const typeField of result.typeFields) {
-    if (scopedInterfaces.size > 0 && !scopedInterfaces.has(typeField.interfaceName)) {
+    if (
+      scopedInterfaces.size > 0 &&
+      !scopedInterfaces.has(typeField.interfaceName)
+    ) {
       continue;
     }
     if (ignoredNames.has(typeField.name)) {
       continue;
     }
-    if (renderedNames.has(typeField.name) || expectedNames.has(typeField.name)) {
+    if (
+      renderedNames.has(typeField.name) ||
+      expectedNames.has(typeField.name)
+    ) {
       continue;
     }
     issues.push({
@@ -146,7 +179,10 @@ const compareTypes = (spec: AuditSpec, fields: ExtractedField[], result: AuditRe
   return issues;
 };
 
-export const compareAudit = (spec: AuditSpec, extracted: AuditResult['extracted']): AuditIssue[] => {
+export const compareAudit = (
+  spec: AuditSpec,
+  extracted: AuditResult['extracted'],
+): AuditIssue[] => {
   const issues: AuditIssue[] = [];
 
   for (const section of spec.sections) {

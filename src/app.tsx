@@ -1,4 +1,8 @@
-import { LinkOutlined, AppstoreOutlined, ExperimentOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  ExperimentOutlined,
+  LinkOutlined,
+} from '@ant-design/icons';
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
@@ -45,10 +49,15 @@ export async function getInitialState(): Promise<{
   };
   // 如果不是登录页面，执行
   const { location } = history;
+  const isPrdPreviewPath = isPrdPreviewLocation(
+    location.pathname,
+    location.search,
+  );
   if (
     ![loginPath, '/user/register', '/user/register-result'].includes(
       location.pathname,
-    )
+    ) &&
+    !isPrdPreviewPath
   ) {
     const currentUser = await fetchUserInfo();
     return {
@@ -70,7 +79,10 @@ export const layout: RunTimeLayoutConfig = ({
   initialState,
   setInitialState,
 }) => {
-  const isPrdPreview = isPrdPreviewLocation(history.location.pathname, history.location.search);
+  const isPrdPreview = isPrdPreviewLocation(
+    history.location.pathname,
+    history.location.search,
+  );
 
   return {
     headerRender: isPrdPreview ? false : undefined,
@@ -127,13 +139,14 @@ export const layout: RunTimeLayoutConfig = ({
       ];
 
       const platformMenus = menuData.filter((item) =>
-        platformPaths.some((path) => item.path?.startsWith(path))
+        platformPaths.some((path) => item.path?.startsWith(path)),
       );
 
-      const demoMenus = menuData.filter((item) =>
-        !platformPaths.some((path) => item.path?.startsWith(path)) &&
-        item.path !== '/user' &&
-        item.name !== '404'
+      const demoMenus = menuData.filter(
+        (item) =>
+          !platformPaths.some((path) => item.path?.startsWith(path)) &&
+          item.path !== '/user' &&
+          item.name !== '404',
       );
 
       return [
@@ -174,7 +187,15 @@ export const layout: RunTimeLayoutConfig = ({
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
-      if (!initialState?.currentUser && location.pathname !== loginPath) {
+      const isPrdPreviewPath = isPrdPreviewLocation(
+        location.pathname,
+        location.search,
+      );
+      if (
+        !initialState?.currentUser &&
+        location.pathname !== loginPath &&
+        !isPrdPreviewPath
+      ) {
         history.replace(
           `${loginPath}?redirect=${encodeURIComponent(location.pathname + location.search + location.hash)}`,
         );

@@ -1,5 +1,12 @@
 import ts from 'typescript';
-import { createSourceFile, getJsxTagName, getStringAttribute, hasRequiredRule, isJsxFieldComponent, walk } from '../shared/ts-ast';
+import {
+  createSourceFile,
+  getJsxTagName,
+  getStringAttribute,
+  hasRequiredRule,
+  isJsxFieldComponent,
+  walk,
+} from '../shared/ts-ast';
 import type {
   AuditTargetKind,
   ExtractedField,
@@ -136,14 +143,19 @@ const extractJsxFields = (target: FileTarget) => {
       if (tagName === 'ProFormDependency') {
         const nameAttr = node.attributes.properties.find(
           (property): property is ts.JsxAttribute =>
-            ts.isJsxAttribute(property) && property.name.getText(sourceFile) === 'name',
+            ts.isJsxAttribute(property) &&
+            property.name.getText(sourceFile) === 'name',
         );
         const nameText = nameAttr?.initializer?.getText(sourceFile);
         if (node.parent && ts.isJsxElement(node.parent)) {
           const children = node.parent.children.filter(ts.isJsxExpression);
           for (const child of children) {
             const expression = child.expression;
-            if (expression && (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression))) {
+            if (
+              expression &&
+              (ts.isArrowFunction(expression) ||
+                ts.isFunctionExpression(expression))
+            ) {
               withCondition(`dependency:${nameText ?? 'unknown'}`, () => {
                 if (ts.isBlock(expression.body)) {
                   expression.body.forEachChild(visitNode);
@@ -175,18 +187,23 @@ const extractTableFields = (target: FileTarget) => {
 
     const titleProp = node.properties.find(
       (property): property is ts.PropertyAssignment =>
-        ts.isPropertyAssignment(property) && property.name.getText(sourceFile) === 'title',
+        ts.isPropertyAssignment(property) &&
+        property.name.getText(sourceFile) === 'title',
     );
     const dataIndexProp = node.properties.find(
       (property): property is ts.PropertyAssignment =>
-        ts.isPropertyAssignment(property) && property.name.getText(sourceFile) === 'dataIndex',
+        ts.isPropertyAssignment(property) &&
+        property.name.getText(sourceFile) === 'dataIndex',
     );
 
     if (!titleProp || !dataIndexProp) {
       return;
     }
 
-    if (!ts.isStringLiteralLike(titleProp.initializer) || !ts.isStringLiteralLike(dataIndexProp.initializer)) {
+    if (
+      !ts.isStringLiteralLike(titleProp.initializer) ||
+      !ts.isStringLiteralLike(dataIndexProp.initializer)
+    ) {
       return;
     }
 
@@ -196,7 +213,10 @@ const extractTableFields = (target: FileTarget) => {
         name: dataIndexProp.initializer.text,
         label: titleProp.initializer.text,
         component: 'columns',
-        group: inferGroup(dataIndexProp.initializer.text, titleProp.initializer.text),
+        group: inferGroup(
+          dataIndexProp.initializer.text,
+          titleProp.initializer.text,
+        ),
       },
       target.relativePath,
       target.kind,
@@ -217,7 +237,11 @@ const extractTypeFields = (target: FileTarget) => {
 
     const interfaceName = node.name.text;
     for (const member of node.members) {
-      if (ts.isPropertySignature(member) && member.name && ts.isIdentifier(member.name)) {
+      if (
+        ts.isPropertySignature(member) &&
+        member.name &&
+        ts.isIdentifier(member.name)
+      ) {
         typeFields.push({
           name: member.name.text,
           sourceFile: target.relativePath,
@@ -230,7 +254,9 @@ const extractTypeFields = (target: FileTarget) => {
   return typeFields;
 };
 
-export const extractTargetData = (targets: FileTarget[]): ExtractedTargetData => {
+export const extractTargetData = (
+  targets: FileTarget[],
+): ExtractedTargetData => {
   const fields: ExtractedField[] = [];
   const typeFields: ExtractedTypeField[] = [];
 
@@ -240,11 +266,19 @@ export const extractTargetData = (targets: FileTarget[]): ExtractedTargetData =>
       continue;
     }
 
-    if (target.kind === 'table' || target.kind === 'record' || target.kind === 'form') {
+    if (
+      target.kind === 'table' ||
+      target.kind === 'record' ||
+      target.kind === 'form'
+    ) {
       fields.push(...extractTableFields(target));
     }
 
-    if (target.kind === 'form' || target.kind === 'detail' || target.kind === 'record') {
+    if (
+      target.kind === 'form' ||
+      target.kind === 'detail' ||
+      target.kind === 'record'
+    ) {
       fields.push(...extractJsxFields(target));
     }
   }

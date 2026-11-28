@@ -1,4 +1,10 @@
-export type AuditTargetKind = 'table' | 'form' | 'detail' | 'record' | 'types' | 'constants';
+export type AuditTargetKind =
+  | 'table'
+  | 'form'
+  | 'detail'
+  | 'record'
+  | 'types'
+  | 'constants';
 
 export interface AuditFieldSpec {
   name: string;

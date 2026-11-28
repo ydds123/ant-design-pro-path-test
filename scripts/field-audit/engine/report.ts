@@ -1,6 +1,6 @@
 import path from 'node:path';
-import type { AuditResult } from './types';
 import { ensureDir, writeText } from '../shared/fs';
+import type { AuditResult } from './types';
 
 const toConsole = (result: AuditResult) => {
   const lines = [
@@ -39,7 +39,10 @@ export const writeReport = (result: AuditResult) => {
   ensureDir(reportsDir);
 
   const baseName = result.spec.module;
-  writeText(path.join(reportsDir, `${baseName}.json`), `${JSON.stringify(result, null, 2)}\n`);
+  writeText(
+    path.join(reportsDir, `${baseName}.json`),
+    `${JSON.stringify(result, null, 2)}\n`,
+  );
   writeText(path.join(reportsDir, `${baseName}.md`), toMarkdown(result));
 
   return {

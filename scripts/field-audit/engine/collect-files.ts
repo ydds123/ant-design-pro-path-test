@@ -9,9 +9,15 @@ export interface CollectedTargetFile {
 
 export const collectFiles = (spec: AuditSpec): CollectedTargetFile[] => {
   const entries: CollectedTargetFile[] = [];
-  for (const [kind, paths] of Object.entries(spec.targets) as Array<[AuditTargetKind, string[] | undefined]>) {
+  for (const [kind, paths] of Object.entries(spec.targets) as Array<
+    [AuditTargetKind, string[] | undefined]
+  >) {
     for (const relativePath of paths ?? []) {
-      entries.push({ kind, relativePath, absolutePath: resolveProjectPath(relativePath) });
+      entries.push({
+        kind,
+        relativePath,
+        absolutePath: resolveProjectPath(relativePath),
+      });
     }
   }
   return entries;

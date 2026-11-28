@@ -1,0 +1,3671 @@
+{
+  "generatedAt": "2026-10-15T06:40:37.267Z",
+  "count": 83,
+  "records": [
+    {
+      "id": "task-01",
+      "sourceKey": "work_task#task-01",
+      "code": "RW2026092201",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "聚合装置年度检修作业任务",
+      "areaName": "聚合装置区",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "张建国",
+      "applicationTime": "2026-09-22 09:08:00",
+      "planStartTime": "2026-09-22 08:00:00",
+      "planEndTime": "2026-10-04 18:00:00",
+      "actualStartTime": "2026-09-22 08:30:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["张建国"],
+      "guardian": "刘志远",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周海",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-01-w1",
+      "sourceKey": "动土作业#task-01-w1",
+      "code": "DT2026101002",
+      "ticketKind": "子票",
+      "parentId": "task-01",
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "聚合装置区动土围挡",
+      "areaName": "聚合装置区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "生产运行部",
+      "applicant": "高峰",
+      "applicationTime": "2026-10-09 14:33:00",
+      "planStartTime": "2026-10-10 08:00:00",
+      "planEndTime": "2026-10-10 17:00:00",
+      "actualStartTime": "2026-10-10 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["高峰"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-01-w2",
+      "sourceKey": "吊装作业#task-01-w2",
+      "code": "DZ2026100603",
+      "ticketKind": "子票",
+      "parentId": "task-01",
+      "jobTypeName": "吊装作业",
+      "workLevel": "一级",
+      "riskLevel": "一般",
+      "workName": "聚合装置区吊装吊装",
+      "areaName": "聚合装置区",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "李明",
+      "applicationTime": "2026-10-05 16:06:00",
+      "planStartTime": "2026-10-06 08:00:00",
+      "planEndTime": "2026-10-06 18:00:00",
+      "actualStartTime": "2026-10-06 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["李明"],
+      "guardian": "陈立",
+      "workers": [
+        {
+          "name": "李明",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-01-w3",
+      "sourceKey": "动火作业#task-01-w3",
+      "code": "DH2026100704",
+      "ticketKind": "子票",
+      "parentId": "task-01",
+      "jobTypeName": "动火作业",
+      "workLevel": "一级",
+      "riskLevel": "重大",
+      "workName": "聚合装置区动火吊装",
+      "areaName": "聚合装置区",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "张悦",
+      "applicationTime": "2026-10-06 08:48:00",
+      "planStartTime": "2026-10-07 08:00:00",
+      "planEndTime": "2026-10-07 15:00:00",
+      "actualStartTime": "2026-10-07 08:10:00",
+      "actualEndTime": "2026-10-07 16:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["张悦"],
+      "guardian": "周海",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张强",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "周海",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-01-w4",
+      "sourceKey": "高处作业#task-01-w4",
+      "code": "GC2026100405",
+      "ticketKind": "子票",
+      "parentId": "task-01",
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅳ级",
+      "riskLevel": "较大",
+      "workName": "聚合装置区高处更换",
+      "areaName": "聚合装置区",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "张强",
+      "applicationTime": "2026-10-03 14:19:00",
+      "planStartTime": "2026-10-04 08:00:00",
+      "planEndTime": "2026-10-04 17:00:00",
+      "actualStartTime": "2026-10-04 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["张强"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-01-w5",
+      "sourceKey": "断路作业#task-01-w5",
+      "code": "DL2026100406",
+      "ticketKind": "子票",
+      "parentId": "task-01",
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "聚合装置区断路吊装",
+      "areaName": "聚合装置区",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "周海",
+      "applicationTime": "2026-10-03 16:31:00",
+      "planStartTime": "2026-10-04 07:00:00",
+      "planEndTime": "2026-10-04 15:00:00",
+      "actualStartTime": "2026-10-04 08:10:00",
+      "actualEndTime": "",
+      "phase": "已关闭",
+      "workStatus": "已关闭",
+      "supervisors": ["周海"],
+      "guardian": "宋伟",
+      "workers": [
+        {
+          "name": "周海",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-02",
+      "sourceKey": "work_task#task-02",
+      "code": "RW2026091707",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "原料罐区储罐清罐作业任务",
+      "areaName": "原料罐区",
+      "workUnitName": "储运部",
+      "applicantDeptName": "储运部",
+      "applicant": "张悦",
+      "applicationTime": "2026-09-17 08:30:00",
+      "planStartTime": "2026-09-17 08:00:00",
+      "planEndTime": "2026-09-26 18:00:00",
+      "actualStartTime": "2026-09-17 08:30:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["张悦"],
+      "guardian": "张建国",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-02-w1",
+      "sourceKey": "吊装作业#task-02-w1",
+      "code": "DZ2026100808",
+      "ticketKind": "子票",
+      "parentId": "task-02",
+      "jobTypeName": "吊装作业",
+      "workLevel": "一级",
+      "riskLevel": "较大",
+      "workName": "原料罐区吊装接电",
+      "areaName": "原料罐区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "储运部",
+      "applicant": "刘志远",
+      "applicationTime": "2026-10-07 13:41:00",
+      "planStartTime": "2026-10-08 07:00:00",
+      "planEndTime": "2026-10-08 16:00:00",
+      "actualStartTime": "2026-10-08 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["刘志远"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "刘志远",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-02-w2",
+      "sourceKey": "动火作业#task-02-w2",
+      "code": "DH2026100709",
+      "ticketKind": "子票",
+      "parentId": "task-02",
+      "jobTypeName": "动火作业",
+      "workLevel": "一级",
+      "riskLevel": "一般",
+      "workName": "原料罐区动火清洗",
+      "areaName": "原料罐区",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "储运部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-10-06 09:32:00",
+      "planStartTime": "2026-10-07 07:00:00",
+      "planEndTime": "2026-10-07 18:00:00",
+      "actualStartTime": "2026-10-07 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["赵凯"],
+      "guardian": "梁勇",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-02-w3",
+      "sourceKey": "受限空间作业#task-02-w3",
+      "code": "SX2026100310",
+      "ticketKind": "子票",
+      "parentId": "task-02",
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "原料罐区受限空间焊接",
+      "areaName": "原料罐区",
+      "workUnitName": "储运部",
+      "applicantDeptName": "储运部",
+      "applicant": "张建国",
+      "applicationTime": "2026-10-02 10:13:00",
+      "planStartTime": "2026-10-03 08:00:00",
+      "planEndTime": "2026-10-03 15:00:00",
+      "actualStartTime": "2026-10-03 08:10:00",
+      "actualEndTime": "2026-10-03 16:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["张建国"],
+      "guardian": "刘志远",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-02-w4",
+      "sourceKey": "盲板抽堵作业#task-02-w4",
+      "code": "MB2026092611",
+      "ticketKind": "子票",
+      "parentId": "task-02",
+      "jobTypeName": "盲板抽堵作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "原料罐区盲板抽堵焊接",
+      "areaName": "原料罐区",
+      "workUnitName": "储运部",
+      "applicantDeptName": "储运部",
+      "applicant": "周海",
+      "applicationTime": "2026-09-25 16:32:00",
+      "planStartTime": "2026-09-26 09:00:00",
+      "planEndTime": "2026-09-26 15:00:00",
+      "actualStartTime": "2026-09-26 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["周海"],
+      "guardian": "王磊",
+      "workers": [
+        {
+          "name": "周海",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "王磊",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "盲板抽堵作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-03",
+      "sourceKey": "work_task#task-03",
+      "code": "RW2026092212",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "氢压缩机大修作业任务",
+      "areaName": "压缩机房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "设备管理部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-09-22 08:01:00",
+      "planStartTime": "2026-09-22 08:00:00",
+      "planEndTime": "2026-09-26 18:00:00",
+      "actualStartTime": "2026-09-22 08:30:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["赵凯"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "王磊",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-03-w1",
+      "sourceKey": "吊装作业#task-03-w1",
+      "code": "DZ2026100713",
+      "ticketKind": "子票",
+      "parentId": "task-03",
+      "jobTypeName": "吊装作业",
+      "workLevel": "一级",
+      "riskLevel": "重大",
+      "workName": "压缩机房吊装焊接",
+      "areaName": "压缩机房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "设备管理部",
+      "applicant": "李明",
+      "applicationTime": "2026-10-06 16:23:00",
+      "planStartTime": "2026-10-07 07:00:00",
+      "planEndTime": "2026-10-07 15:00:00",
+      "actualStartTime": "2026-10-07 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["李明"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "李明",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-03-w2",
+      "sourceKey": "临时用电作业#task-03-w2",
+      "code": "YD2026100614",
+      "ticketKind": "子票",
+      "parentId": "task-03",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "压缩机房临时用电焊接",
+      "areaName": "压缩机房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "设备管理部",
+      "applicant": "王磊",
+      "applicationTime": "2026-10-05 08:42:00",
+      "planStartTime": "2026-10-06 09:00:00",
+      "planEndTime": "2026-10-06 16:00:00",
+      "actualStartTime": "2026-10-06 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["王磊"],
+      "guardian": "陈立",
+      "workers": [
+        {
+          "name": "王磊",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-03-w3",
+      "sourceKey": "动土作业#task-03-w3",
+      "code": "DT2026100615",
+      "ticketKind": "子票",
+      "parentId": "task-03",
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "压缩机房动土更换",
+      "areaName": "压缩机房",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "蒋峰",
+      "applicationTime": "2026-10-05 12:09:00",
+      "planStartTime": "2026-10-06 07:00:00",
+      "planEndTime": "2026-10-06 18:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "作业申请",
+      "workStatus": "已申请",
+      "supervisors": ["蒋峰"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-03-w4",
+      "sourceKey": "临时用电作业#task-03-w4",
+      "code": "YD2026100916",
+      "ticketKind": "子票",
+      "parentId": "task-03",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "压缩机房临时用电吊装",
+      "areaName": "压缩机房",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "孙伟",
+      "applicationTime": "2026-10-08 08:37:00",
+      "planStartTime": "2026-10-09 09:00:00",
+      "planEndTime": "2026-10-09 17:00:00",
+      "actualStartTime": "2026-10-09 08:10:00",
+      "actualEndTime": "2026-10-09 17:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["孙伟"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "孙伟",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-04",
+      "sourceKey": "work_task#task-04",
+      "code": "RW2026092117",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "污水管线改造作业任务",
+      "areaName": "污水处理区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "张强",
+      "applicationTime": "2026-09-21 09:57:00",
+      "planStartTime": "2026-09-21 08:00:00",
+      "planEndTime": "2026-09-29 18:00:00",
+      "actualStartTime": "2026-09-21 08:30:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["张强"],
+      "guardian": "张建国",
+      "workers": [
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-04-w1",
+      "sourceKey": "受限空间作业#task-04-w1",
+      "code": "SX2026092218",
+      "ticketKind": "子票",
+      "parentId": "task-04",
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "污水处理区受限空间检修",
+      "areaName": "污水处理区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "李明",
+      "applicationTime": "2026-09-21 09:26:00",
+      "planStartTime": "2026-09-22 07:00:00",
+      "planEndTime": "2026-09-22 15:00:00",
+      "actualStartTime": "2026-09-22 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["李明"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "李明",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-04-w2",
+      "sourceKey": "受限空间作业#task-04-w2",
+      "code": "SX2026091919",
+      "ticketKind": "子票",
+      "parentId": "task-04",
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "污水处理区受限空间围挡",
+      "areaName": "污水处理区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "张建国",
+      "applicationTime": "2026-09-18 15:26:00",
+      "planStartTime": "2026-09-19 08:00:00",
+      "planEndTime": "2026-09-19 17:00:00",
+      "actualStartTime": "2026-09-19 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["张建国"],
+      "guardian": "孙伟",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "孙伟",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-04-w3",
+      "sourceKey": "断路作业#task-04-w3",
+      "code": "DL2026100520",
+      "ticketKind": "子票",
+      "parentId": "task-04",
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "污水处理区断路更换",
+      "areaName": "污水处理区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-10-04 13:19:00",
+      "planStartTime": "2026-10-05 09:00:00",
+      "planEndTime": "2026-10-05 18:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "安全措施确认",
+      "workStatus": "待审批",
+      "supervisors": ["赵凯"],
+      "guardian": "张悦",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "赵主任",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-04-w4",
+      "sourceKey": "动火作业#task-04-w4",
+      "code": "DH2026092021",
+      "ticketKind": "子票",
+      "parentId": "task-04",
+      "jobTypeName": "动火作业",
+      "workLevel": "二级",
+      "riskLevel": "较大",
+      "workName": "污水处理区动火吊装",
+      "areaName": "污水处理区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-09-19 10:11:00",
+      "planStartTime": "2026-09-20 08:00:00",
+      "planEndTime": "2026-09-20 17:00:00",
+      "actualStartTime": "2026-09-20 08:10:00",
+      "actualEndTime": "",
+      "phase": "已关闭",
+      "workStatus": "已关闭",
+      "supervisors": ["赵凯"],
+      "guardian": "李明",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-05",
+      "sourceKey": "work_task#task-05",
+      "code": "RW2026091922",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "装卸车鹤管更换作业任务",
+      "areaName": "装卸车区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "储运部",
+      "applicant": "张建国",
+      "applicationTime": "2026-09-19 10:40:00",
+      "planStartTime": "2026-09-19 08:00:00",
+      "planEndTime": "2026-09-28 18:00:00",
+      "actualStartTime": "2026-09-19 08:30:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["张建国"],
+      "guardian": "梁勇",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "王磊",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-05-w1",
+      "sourceKey": "动火作业#task-05-w1",
+      "code": "DH2026100123",
+      "ticketKind": "子票",
+      "parentId": "task-05",
+      "jobTypeName": "动火作业",
+      "workLevel": "二级",
+      "riskLevel": "重大",
+      "workName": "装卸车区动火接电",
+      "areaName": "装卸车区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "储运部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-09-30 16:05:00",
+      "planStartTime": "2026-10-01 09:00:00",
+      "planEndTime": "2026-10-01 15:00:00",
+      "actualStartTime": "2026-10-01 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["赵凯"],
+      "guardian": "陈立",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-05-w2",
+      "sourceKey": "动火作业#task-05-w2",
+      "code": "DH2026100124",
+      "ticketKind": "子票",
+      "parentId": "task-05",
+      "jobTypeName": "动火作业",
+      "workLevel": "一级",
+      "riskLevel": "一般",
+      "workName": "装卸车区动火检修",
+      "areaName": "装卸车区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "储运部",
+      "applicant": "张悦",
+      "applicationTime": "2026-09-30 09:18:00",
+      "planStartTime": "2026-10-01 09:00:00",
+      "planEndTime": "2026-10-01 16:00:00",
+      "actualStartTime": "2026-10-01 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["张悦"],
+      "guardian": "赵凯",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周海",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-05-w3",
+      "sourceKey": "动土作业#task-05-w3",
+      "code": "DT2026100625",
+      "ticketKind": "子票",
+      "parentId": "task-05",
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "装卸车区动土开挖",
+      "areaName": "装卸车区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "储运部",
+      "applicant": "张建国",
+      "applicationTime": "2026-10-05 17:43:00",
+      "planStartTime": "2026-10-06 09:00:00",
+      "planEndTime": "2026-10-06 15:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "预约登记",
+      "workStatus": "已预约",
+      "supervisors": ["张建国"],
+      "guardian": "张强",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-05-w4",
+      "sourceKey": "高处作业#task-05-w4",
+      "code": "GC2026092326",
+      "ticketKind": "子票",
+      "parentId": "task-05",
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅳ级",
+      "riskLevel": "重大",
+      "workName": "装卸车区高处检修",
+      "areaName": "装卸车区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "储运部",
+      "applicant": "张悦",
+      "applicationTime": "2026-09-22 09:25:00",
+      "planStartTime": "2026-09-23 07:00:00",
+      "planEndTime": "2026-09-23 17:00:00",
+      "actualStartTime": "2026-09-23 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["张悦"],
+      "guardian": "宋伟",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-06",
+      "sourceKey": "work_task#task-06",
+      "code": "RW2026091727",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "循环水管线碰头作业任务",
+      "areaName": "公用工程区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "李明",
+      "applicationTime": "2026-09-17 09:04:00",
+      "planStartTime": "2026-09-17 08:00:00",
+      "planEndTime": "2026-09-25 18:00:00",
+      "actualStartTime": "2026-09-17 08:30:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["李明"],
+      "guardian": "张建国",
+      "workers": [
+        {
+          "name": "李明",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周海",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-06-w1",
+      "sourceKey": "吊装作业#task-06-w1",
+      "code": "DZ2026100428",
+      "ticketKind": "子票",
+      "parentId": "task-06",
+      "jobTypeName": "吊装作业",
+      "workLevel": "一级",
+      "riskLevel": "一般",
+      "workName": "公用工程区吊装清洗",
+      "areaName": "公用工程区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "刘志远",
+      "applicationTime": "2026-10-03 09:22:00",
+      "planStartTime": "2026-10-04 07:00:00",
+      "planEndTime": "2026-10-04 18:00:00",
+      "actualStartTime": "2026-10-04 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["刘志远"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "刘志远",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-06-w2",
+      "sourceKey": "临时用电作业#task-06-w2",
+      "code": "YD2026091629",
+      "ticketKind": "子票",
+      "parentId": "task-06",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "公用工程区临时用电检修",
+      "areaName": "公用工程区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "工程管理部",
+      "applicant": "郑凯",
+      "applicationTime": "2026-09-15 13:34:00",
+      "planStartTime": "2026-09-16 08:00:00",
+      "planEndTime": "2026-09-16 18:00:00",
+      "actualStartTime": "2026-09-16 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["郑凯"],
+      "guardian": "梁勇",
+      "workers": [
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-06-w3",
+      "sourceKey": "高处作业#task-06-w3",
+      "code": "GC2026100830",
+      "ticketKind": "子票",
+      "parentId": "task-06",
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅱ级",
+      "riskLevel": "较大",
+      "workName": "公用工程区高处开挖",
+      "areaName": "公用工程区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "工程管理部",
+      "applicant": "赵峰",
+      "applicationTime": "2026-10-07 12:09:00",
+      "planStartTime": "2026-10-08 09:00:00",
+      "planEndTime": "2026-10-08 15:00:00",
+      "actualStartTime": "2026-10-08 08:10:00",
+      "actualEndTime": "2026-10-08 17:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["赵峰"],
+      "guardian": "孙伟",
+      "workers": [
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "孙伟",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-06-w4",
+      "sourceKey": "断路作业#task-06-w4",
+      "code": "DL2026100231",
+      "ticketKind": "子票",
+      "parentId": "task-06",
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "公用工程区断路开挖",
+      "areaName": "公用工程区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "刘志远",
+      "applicationTime": "2026-10-01 14:40:00",
+      "planStartTime": "2026-10-02 09:00:00",
+      "planEndTime": "2026-10-02 18:00:00",
+      "actualStartTime": "2026-10-02 08:10:00",
+      "actualEndTime": "2026-10-02 17:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["刘志远"],
+      "guardian": "张建国",
+      "workers": [
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-06-w5",
+      "sourceKey": "动土作业#task-06-w5",
+      "code": "DT2026100732",
+      "ticketKind": "子票",
+      "parentId": "task-06",
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "公用工程区动土检修",
+      "areaName": "公用工程区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "工程管理部",
+      "applicant": "吴超",
+      "applicationTime": "2026-10-06 16:26:00",
+      "planStartTime": "2026-10-07 08:00:00",
+      "planEndTime": "2026-10-07 16:00:00",
+      "actualStartTime": "2026-10-07 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["吴超"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-07",
+      "sourceKey": "work_task#task-07",
+      "code": "RW2026092133",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "危化品仓库改造作业任务",
+      "areaName": "仓储区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-21 09:17:00",
+      "planStartTime": "2026-09-21 08:00:00",
+      "planEndTime": "2026-09-27 18:00:00",
+      "actualStartTime": "2026-09-21 08:30:00",
+      "actualEndTime": "2026-09-24 17:30:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["宋伟"],
+      "guardian": "张建国",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-07-w1",
+      "sourceKey": "高处作业#task-07-w1",
+      "code": "GC2026092034",
+      "ticketKind": "子票",
+      "parentId": "task-07",
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅱ级",
+      "riskLevel": "较大",
+      "workName": "仓储区高处检修",
+      "areaName": "仓储区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "张建国",
+      "applicationTime": "2026-09-19 11:38:00",
+      "planStartTime": "2026-09-20 07:00:00",
+      "planEndTime": "2026-09-20 15:00:00",
+      "actualStartTime": "2026-09-20 08:10:00",
+      "actualEndTime": "2026-09-20 17:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["张建国"],
+      "guardian": "吴超",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-07-w2",
+      "sourceKey": "高处作业#task-07-w2",
+      "code": "GC2026092935",
+      "ticketKind": "子票",
+      "parentId": "task-07",
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅲ级",
+      "riskLevel": "重大",
+      "workName": "仓储区高处开挖",
+      "areaName": "仓储区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "周海",
+      "applicationTime": "2026-09-28 09:57:00",
+      "planStartTime": "2026-09-29 08:00:00",
+      "planEndTime": "2026-09-29 16:00:00",
+      "actualStartTime": "2026-09-29 08:10:00",
+      "actualEndTime": "2026-09-29 16:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["周海"],
+      "guardian": "陈立",
+      "workers": [
+        {
+          "name": "周海",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-07-w3",
+      "sourceKey": "吊装作业#task-07-w3",
+      "code": "DZ2026092336",
+      "ticketKind": "子票",
+      "parentId": "task-07",
+      "jobTypeName": "吊装作业",
+      "workLevel": "二级",
+      "riskLevel": "较大",
+      "workName": "仓储区吊装围挡",
+      "areaName": "仓储区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "刘志远",
+      "applicationTime": "2026-09-22 17:19:00",
+      "planStartTime": "2026-09-23 09:00:00",
+      "planEndTime": "2026-09-23 16:00:00",
+      "actualStartTime": "2026-09-23 08:10:00",
+      "actualEndTime": "",
+      "phase": "申请取消",
+      "workStatus": "已关闭",
+      "supervisors": ["刘志远"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周海",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-08",
+      "sourceKey": "work_task#task-08",
+      "code": "RW2026091637",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "消防泵房管网检修作业任务",
+      "areaName": "消防泵房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "陈立",
+      "applicationTime": "2026-09-16 09:05:00",
+      "planStartTime": "2026-09-16 08:00:00",
+      "planEndTime": "2026-09-24 18:00:00",
+      "actualStartTime": "2026-09-16 08:30:00",
+      "actualEndTime": "2026-09-19 17:30:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["陈立"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-08-w1",
+      "sourceKey": "临时用电作业#task-08-w1",
+      "code": "YD2026100538",
+      "ticketKind": "子票",
+      "parentId": "task-08",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "消防泵房临时用电检修",
+      "areaName": "消防泵房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "陈立",
+      "applicationTime": "2026-10-04 16:01:00",
+      "planStartTime": "2026-10-05 07:00:00",
+      "planEndTime": "2026-10-05 18:00:00",
+      "actualStartTime": "2026-10-05 08:10:00",
+      "actualEndTime": "2026-10-05 16:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["陈立"],
+      "guardian": "李明",
+      "workers": [
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-08-w2",
+      "sourceKey": "受限空间作业#task-08-w2",
+      "code": "SX2026091839",
+      "ticketKind": "子票",
+      "parentId": "task-08",
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "消防泵房受限空间更换",
+      "areaName": "消防泵房",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "安全环保部",
+      "applicant": "郑凯",
+      "applicationTime": "2026-09-17 09:06:00",
+      "planStartTime": "2026-09-18 08:00:00",
+      "planEndTime": "2026-09-18 15:00:00",
+      "actualStartTime": "2026-09-18 08:10:00",
+      "actualEndTime": "2026-09-18 15:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["郑凯"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-08-w3",
+      "sourceKey": "临时用电作业#task-08-w3",
+      "code": "YD2026100740",
+      "ticketKind": "子票",
+      "parentId": "task-08",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "消防泵房临时用电开挖",
+      "areaName": "消防泵房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "张建国",
+      "applicationTime": "2026-10-06 14:07:00",
+      "planStartTime": "2026-10-07 09:00:00",
+      "planEndTime": "2026-10-07 15:00:00",
+      "actualStartTime": "2026-10-07 08:10:00",
+      "actualEndTime": "2026-10-07 16:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["张建国"],
+      "guardian": "陈立",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-08-w4",
+      "sourceKey": "断路作业#task-08-w4",
+      "code": "DL2026092941",
+      "ticketKind": "子票",
+      "parentId": "task-08",
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "消防泵房断路吊装",
+      "areaName": "消防泵房",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "安全环保部",
+      "applicant": "陈立",
+      "applicationTime": "2026-09-28 12:00:00",
+      "planStartTime": "2026-09-29 09:00:00",
+      "planEndTime": "2026-09-29 18:00:00",
+      "actualStartTime": "2026-09-29 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["陈立"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-08-w5",
+      "sourceKey": "动火作业#task-08-w5",
+      "code": "DH2026091942",
+      "ticketKind": "子票",
+      "parentId": "task-08",
+      "jobTypeName": "动火作业",
+      "workLevel": "二级",
+      "riskLevel": "重大",
+      "workName": "消防泵房动火围挡",
+      "areaName": "消防泵房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-18 09:38:00",
+      "planStartTime": "2026-09-19 09:00:00",
+      "planEndTime": "2026-09-19 15:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "作业申请",
+      "workStatus": "已申请",
+      "supervisors": ["宋伟"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-09",
+      "sourceKey": "work_task#task-09",
+      "code": "RW2026092143",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "厂区道路拓宽作业任务",
+      "areaName": "物流通道",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "刘志远",
+      "applicationTime": "2026-09-21 09:33:00",
+      "planStartTime": "2026-09-21 08:00:00",
+      "planEndTime": "2026-10-02 18:00:00",
+      "actualStartTime": "2026-09-21 08:30:00",
+      "actualEndTime": "2026-09-24 17:30:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["刘志远"],
+      "guardian": "郑凯",
+      "workers": [
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周海",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-09-w1",
+      "sourceKey": "受限空间作业#task-09-w1",
+      "code": "SX2026100844",
+      "ticketKind": "子票",
+      "parentId": "task-09",
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "物流通道受限空间吊装",
+      "areaName": "物流通道",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-10-07 17:51:00",
+      "planStartTime": "2026-10-08 07:00:00",
+      "planEndTime": "2026-10-08 17:00:00",
+      "actualStartTime": "2026-10-08 08:10:00",
+      "actualEndTime": "2026-10-08 15:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["宋伟"],
+      "guardian": "赵凯",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "赵凯",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-09-w2",
+      "sourceKey": "盲板抽堵作业#task-09-w2",
+      "code": "MB2026092445",
+      "ticketKind": "子票",
+      "parentId": "task-09",
+      "jobTypeName": "盲板抽堵作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "物流通道盲板抽堵围挡",
+      "areaName": "物流通道",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "张建国",
+      "applicationTime": "2026-09-23 14:20:00",
+      "planStartTime": "2026-09-24 08:00:00",
+      "planEndTime": "2026-09-24 18:00:00",
+      "actualStartTime": "2026-09-24 08:10:00",
+      "actualEndTime": "2026-09-24 17:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["张建国"],
+      "guardian": "李明",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "盲板抽堵作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-09-w3",
+      "sourceKey": "动火作业#task-09-w3",
+      "code": "DH2026092946",
+      "ticketKind": "子票",
+      "parentId": "task-09",
+      "jobTypeName": "动火作业",
+      "workLevel": "一级",
+      "riskLevel": "较大",
+      "workName": "物流通道动火清洗",
+      "areaName": "物流通道",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-28 11:17:00",
+      "planStartTime": "2026-09-29 08:00:00",
+      "planEndTime": "2026-09-29 16:00:00",
+      "actualStartTime": "2026-09-29 08:10:00",
+      "actualEndTime": "2026-09-29 15:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["宋伟"],
+      "guardian": "刘志远",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-09-w4",
+      "sourceKey": "临时用电作业#task-09-w4",
+      "code": "YD2026101047",
+      "ticketKind": "子票",
+      "parentId": "task-09",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "物流通道临时用电接电",
+      "areaName": "物流通道",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "工程管理部",
+      "applicant": "高峰",
+      "applicationTime": "2026-10-09 11:17:00",
+      "planStartTime": "2026-10-10 07:00:00",
+      "planEndTime": "2026-10-10 17:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "安全措施确认",
+      "workStatus": "待审批",
+      "supervisors": ["高峰"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "李安全",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-09-w5",
+      "sourceKey": "临时用电作业#task-09-w5",
+      "code": "YD2026092848",
+      "ticketKind": "子票",
+      "parentId": "task-09",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "物流通道临时用电更换",
+      "areaName": "物流通道",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "张建国",
+      "applicationTime": "2026-09-27 14:54:00",
+      "planStartTime": "2026-09-28 07:00:00",
+      "planEndTime": "2026-09-28 15:00:00",
+      "actualStartTime": "2026-09-28 08:10:00",
+      "actualEndTime": "",
+      "phase": "已关闭",
+      "workStatus": "已关闭",
+      "supervisors": ["张建国"],
+      "guardian": "李明",
+      "workers": [
+        {
+          "name": "张建国",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-10",
+      "sourceKey": "work_task#task-10",
+      "code": "RW2026092149",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "厂前区管廊防腐作业任务",
+      "areaName": "厂前区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-09-21 10:52:00",
+      "planStartTime": "2026-09-21 08:00:00",
+      "planEndTime": "2026-10-03 18:00:00",
+      "actualStartTime": "2026-09-21 08:30:00",
+      "actualEndTime": "2026-09-24 17:30:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["赵凯"],
+      "guardian": "李明",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-10-w1",
+      "sourceKey": "动火作业#task-10-w1",
+      "code": "DH2026092750",
+      "ticketKind": "子票",
+      "parentId": "task-10",
+      "jobTypeName": "动火作业",
+      "workLevel": "特级",
+      "riskLevel": "一般",
+      "workName": "厂前区动火检修",
+      "areaName": "厂前区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-26 08:23:00",
+      "planStartTime": "2026-09-27 07:00:00",
+      "planEndTime": "2026-09-27 16:00:00",
+      "actualStartTime": "2026-09-27 08:10:00",
+      "actualEndTime": "2026-09-27 16:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["宋伟"],
+      "guardian": "吴超",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-10-w2",
+      "sourceKey": "断路作业#task-10-w2",
+      "code": "DL2026100151",
+      "ticketKind": "子票",
+      "parentId": "task-10",
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "厂前区断路更换",
+      "areaName": "厂前区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "陈立",
+      "applicationTime": "2026-09-30 09:35:00",
+      "planStartTime": "2026-10-01 09:00:00",
+      "planEndTime": "2026-10-01 18:00:00",
+      "actualStartTime": "2026-10-01 08:10:00",
+      "actualEndTime": "2026-10-01 16:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["陈立"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "王磊",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-10-w3",
+      "sourceKey": "吊装作业#task-10-w3",
+      "code": "DZ2026091852",
+      "ticketKind": "子票",
+      "parentId": "task-10",
+      "jobTypeName": "吊装作业",
+      "workLevel": "二级",
+      "riskLevel": "一般",
+      "workName": "厂前区吊装吊装",
+      "areaName": "厂前区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "生产运行部",
+      "applicant": "郑凯",
+      "applicationTime": "2026-09-17 10:45:00",
+      "planStartTime": "2026-09-18 08:00:00",
+      "planEndTime": "2026-09-18 15:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "预约登记",
+      "workStatus": "已预约",
+      "supervisors": ["郑凯"],
+      "guardian": "郑凯",
+      "workers": [
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-10-w4",
+      "sourceKey": "受限空间作业#task-10-w4",
+      "code": "SX2026092353",
+      "ticketKind": "子票",
+      "parentId": "task-10",
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "厂前区受限空间检修",
+      "areaName": "厂前区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "生产运行部",
+      "applicant": "王磊",
+      "applicationTime": "2026-09-22 08:26:00",
+      "planStartTime": "2026-09-23 07:00:00",
+      "planEndTime": "2026-09-23 15:00:00",
+      "actualStartTime": "2026-09-23 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["王磊"],
+      "guardian": "张强",
+      "workers": [
+        {
+          "name": "王磊",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张强",
+          "company": "物流保障部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-11",
+      "sourceKey": "work_task#task-11",
+      "code": "RW2026092154",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "聚合装置换热器检修作业任务",
+      "areaName": "聚合装置区",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "梁勇",
+      "applicationTime": "2026-09-21 08:53:00",
+      "planStartTime": "2026-09-21 08:00:00",
+      "planEndTime": "2026-10-01 18:00:00",
+      "actualStartTime": "2026-09-21 08:30:00",
+      "actualEndTime": "2026-09-24 17:30:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["梁勇"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-11-w1",
+      "sourceKey": "动火作业#task-11-w1",
+      "code": "DH2026100155",
+      "ticketKind": "子票",
+      "parentId": "task-11",
+      "jobTypeName": "动火作业",
+      "workLevel": "一级",
+      "riskLevel": "一般",
+      "workName": "聚合装置区动火围挡",
+      "areaName": "聚合装置区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "高峰",
+      "applicationTime": "2026-09-30 14:20:00",
+      "planStartTime": "2026-10-01 07:00:00",
+      "planEndTime": "2026-10-01 16:00:00",
+      "actualStartTime": "2026-10-01 08:10:00",
+      "actualEndTime": "2026-10-01 16:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["高峰"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-11-w2",
+      "sourceKey": "动火作业#task-11-w2",
+      "code": "DH2026092456",
+      "ticketKind": "子票",
+      "parentId": "task-11",
+      "jobTypeName": "动火作业",
+      "workLevel": "二级",
+      "riskLevel": "一般",
+      "workName": "聚合装置区动火更换",
+      "areaName": "聚合装置区",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "高峰",
+      "applicationTime": "2026-09-23 10:43:00",
+      "planStartTime": "2026-09-24 07:00:00",
+      "planEndTime": "2026-09-24 18:00:00",
+      "actualStartTime": "2026-09-24 08:10:00",
+      "actualEndTime": "2026-09-24 15:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["高峰"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-11-w3",
+      "sourceKey": "断路作业#task-11-w3",
+      "code": "DL2026100157",
+      "ticketKind": "子票",
+      "parentId": "task-11",
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "聚合装置区断路清洗",
+      "areaName": "聚合装置区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "蒋峰",
+      "applicationTime": "2026-09-30 16:54:00",
+      "planStartTime": "2026-10-01 07:00:00",
+      "planEndTime": "2026-10-01 17:00:00",
+      "actualStartTime": "2026-10-01 08:10:00",
+      "actualEndTime": "2026-10-01 17:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["蒋峰"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-11-w4",
+      "sourceKey": "临时用电作业#task-11-w4",
+      "code": "YD2026100458",
+      "ticketKind": "子票",
+      "parentId": "task-11",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "聚合装置区临时用电开挖",
+      "areaName": "聚合装置区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "李明",
+      "applicationTime": "2026-10-03 10:55:00",
+      "planStartTime": "2026-10-04 09:00:00",
+      "planEndTime": "2026-10-04 16:00:00",
+      "actualStartTime": "2026-10-04 08:10:00",
+      "actualEndTime": "2026-10-04 17:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["李明"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "李明",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-11-w5",
+      "sourceKey": "高处作业#task-11-w5",
+      "code": "GC2026091859",
+      "ticketKind": "子票",
+      "parentId": "task-11",
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅲ级",
+      "riskLevel": "重大",
+      "workName": "聚合装置区高处接电",
+      "areaName": "聚合装置区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "梁勇",
+      "applicationTime": "2026-09-17 16:48:00",
+      "planStartTime": "2026-09-18 07:00:00",
+      "planEndTime": "2026-09-18 16:00:00",
+      "actualStartTime": "2026-09-18 08:10:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["梁勇"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-12",
+      "sourceKey": "work_task#task-12",
+      "code": "RW2026091760",
+      "ticketKind": "任务票",
+      "parentId": null,
+      "jobTypeName": "作业任务",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "原料罐区管线防腐作业任务",
+      "areaName": "原料罐区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "储运部",
+      "applicant": "赵峰",
+      "applicationTime": "2026-09-17 08:41:00",
+      "planStartTime": "2026-09-17 08:00:00",
+      "planEndTime": "2026-09-27 18:00:00",
+      "actualStartTime": "2026-09-17 08:30:00",
+      "actualEndTime": "2026-09-20 17:30:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["赵峰"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "作业任务审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-12-w1",
+      "sourceKey": "动火作业#task-12-w1",
+      "code": "DH2026091861",
+      "ticketKind": "子票",
+      "parentId": "task-12",
+      "jobTypeName": "动火作业",
+      "workLevel": "二级",
+      "riskLevel": "一般",
+      "workName": "原料罐区动火吊装",
+      "areaName": "原料罐区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "储运部",
+      "applicant": "陈立",
+      "applicationTime": "2026-09-17 08:34:00",
+      "planStartTime": "2026-09-18 07:00:00",
+      "planEndTime": "2026-09-18 18:00:00",
+      "actualStartTime": "2026-09-18 08:10:00",
+      "actualEndTime": "2026-09-18 15:20:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["陈立"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "陈立",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-12-w2",
+      "sourceKey": "临时用电作业#task-12-w2",
+      "code": "YD2026092862",
+      "ticketKind": "子票",
+      "parentId": "task-12",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "原料罐区临时用电检修",
+      "areaName": "原料罐区",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "储运部",
+      "applicant": "王磊",
+      "applicationTime": "2026-09-27 17:55:00",
+      "planStartTime": "2026-09-28 07:00:00",
+      "planEndTime": "2026-09-28 18:00:00",
+      "actualStartTime": "2026-09-28 08:10:00",
+      "actualEndTime": "2026-09-28 15:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["王磊"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "王磊",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-12-w3",
+      "sourceKey": "临时用电作业#task-12-w3",
+      "code": "YD2026092163",
+      "ticketKind": "子票",
+      "parentId": "task-12",
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "原料罐区临时用电更换",
+      "areaName": "原料罐区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "储运部",
+      "applicant": "王磊",
+      "applicationTime": "2026-09-20 16:21:00",
+      "planStartTime": "2026-09-21 08:00:00",
+      "planEndTime": "2026-09-21 17:00:00",
+      "actualStartTime": "2026-09-21 08:10:00",
+      "actualEndTime": "",
+      "phase": "申请取消",
+      "workStatus": "已取消",
+      "supervisors": ["王磊"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "王磊",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-12-w4",
+      "sourceKey": "吊装作业#task-12-w4",
+      "code": "DZ2026092264",
+      "ticketKind": "子票",
+      "parentId": "task-12",
+      "jobTypeName": "吊装作业",
+      "workLevel": "三级",
+      "riskLevel": "较大",
+      "workName": "原料罐区吊装更换",
+      "areaName": "原料罐区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "储运部",
+      "applicant": "周宇",
+      "applicationTime": "2026-09-21 17:11:00",
+      "planStartTime": "2026-09-22 09:00:00",
+      "planEndTime": "2026-09-22 16:00:00",
+      "actualStartTime": "2026-09-22 08:10:00",
+      "actualEndTime": "2026-09-22 15:20:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["周宇"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "task-12-w5",
+      "sourceKey": "动土作业#task-12-w5",
+      "code": "DT2026100465",
+      "ticketKind": "子票",
+      "parentId": "task-12",
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "原料罐区动土吊装",
+      "areaName": "原料罐区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "储运部",
+      "applicant": "赵峰",
+      "applicationTime": "2026-10-03 13:43:00",
+      "planStartTime": "2026-10-04 09:00:00",
+      "planEndTime": "2026-10-04 15:00:00",
+      "actualStartTime": "2026-10-04 08:10:00",
+      "actualEndTime": "",
+      "phase": "现场作业",
+      "workStatus": "作业中",
+      "supervisors": ["赵峰"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-01",
+      "sourceKey": "盲板抽堵作业#single-01",
+      "code": "MB2026092466",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "盲板抽堵作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "原料罐区盲板抽堵电缆敷设",
+      "areaName": "原料罐区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "储运部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-23 14:35:00",
+      "planStartTime": "2026-09-24 07:00:00",
+      "planEndTime": "2026-09-24 16:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "作业申请",
+      "workStatus": "已申请",
+      "supervisors": ["宋伟"],
+      "guardian": "张强",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "盲板抽堵作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-02",
+      "sourceKey": "临时用电作业#single-02",
+      "code": "YD2026092067",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "消防泵房临时用电支架加固",
+      "areaName": "消防泵房",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "安全环保部",
+      "applicant": "张悦",
+      "applicationTime": "2026-09-19 15:07:00",
+      "planStartTime": "2026-09-20 10:00:00",
+      "planEndTime": "2026-09-20 17:00:00",
+      "actualStartTime": "2026-09-20 08:05:00",
+      "actualEndTime": "2026-09-20 16:40:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["张悦"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-03",
+      "sourceKey": "动土作业#single-03",
+      "code": "DT2026100968",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "聚合装置区动土临时检修",
+      "areaName": "聚合装置区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "工程管理部",
+      "applicant": "吴超",
+      "applicationTime": "2026-10-08 15:41:00",
+      "planStartTime": "2026-10-09 10:00:00",
+      "planEndTime": "2026-10-09 15:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "岗位负责人审批",
+      "workStatus": "待审批",
+      "supervisors": ["吴超"],
+      "guardian": "孙伟",
+      "workers": [
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "孙伟",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "李安全",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-04",
+      "sourceKey": "高处作业#single-04",
+      "code": "GC2026100469",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅲ级",
+      "riskLevel": "较大",
+      "workName": "物流通道高处管道消漏",
+      "areaName": "物流通道",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "储运部",
+      "applicant": "孙伟",
+      "applicationTime": "2026-10-03 15:55:00",
+      "planStartTime": "2026-10-04 08:00:00",
+      "planEndTime": "2026-10-04 15:00:00",
+      "actualStartTime": "2026-10-04 08:05:00",
+      "actualEndTime": "",
+      "phase": "申请取消",
+      "workStatus": "已关闭",
+      "supervisors": ["孙伟"],
+      "guardian": "郑凯",
+      "workers": [
+        {
+          "name": "孙伟",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-05",
+      "sourceKey": "断路作业#single-05",
+      "code": "DL2026101070",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "压缩机房断路管道消漏",
+      "areaName": "压缩机房",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "蒋峰",
+      "applicationTime": "2026-10-09 12:16:00",
+      "planStartTime": "2026-10-10 09:00:00",
+      "planEndTime": "2026-10-10 15:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "预约登记",
+      "workStatus": "已预约",
+      "supervisors": ["蒋峰"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-06",
+      "sourceKey": "高处作业#single-06",
+      "code": "GC2026100371",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅰ级",
+      "riskLevel": "一般",
+      "workName": "压缩机房高处电缆敷设",
+      "areaName": "压缩机房",
+      "workUnitName": "设备管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "张悦",
+      "applicationTime": "2026-10-02 11:28:00",
+      "planStartTime": "2026-10-03 08:00:00",
+      "planEndTime": "2026-10-03 14:00:00",
+      "actualStartTime": "2026-10-03 08:05:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["张悦"],
+      "guardian": "刘志远",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "王磊",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-07",
+      "sourceKey": "动土作业#single-07",
+      "code": "DT2026092572",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "动土作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "仓储区动土支架加固",
+      "areaName": "仓储区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "安全环保部",
+      "applicant": "张强",
+      "applicationTime": "2026-09-24 12:55:00",
+      "planStartTime": "2026-09-25 09:00:00",
+      "planEndTime": "2026-09-25 19:00:00",
+      "actualStartTime": "2026-09-25 08:05:00",
+      "actualEndTime": "2026-09-25 14:40:00",
+      "phase": "作业验收",
+      "workStatus": "已验收",
+      "supervisors": ["张强"],
+      "guardian": "张建国",
+      "workers": [
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "动土作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-08",
+      "sourceKey": "受限空间作业#single-08",
+      "code": "SX2026101473",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "受限空间作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "原料罐区受限空间电缆敷设",
+      "areaName": "原料罐区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "工程管理部",
+      "applicant": "张悦",
+      "applicationTime": "2026-10-13 09:57:00",
+      "planStartTime": "2026-10-14 08:00:00",
+      "planEndTime": "2026-10-14 15:00:00",
+      "actualStartTime": "2026-10-14 08:05:00",
+      "actualEndTime": "2026-10-14 16:40:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["张悦"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "受限空间作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-09",
+      "sourceKey": "高处作业#single-09",
+      "code": "GC2026100274",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅰ级",
+      "riskLevel": "一般",
+      "workName": "聚合装置区高处设备更换",
+      "areaName": "聚合装置区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "周宇",
+      "applicationTime": "2026-10-01 11:46:00",
+      "planStartTime": "2026-10-02 10:00:00",
+      "planEndTime": "2026-10-02 15:00:00",
+      "actualStartTime": "2026-10-02 08:05:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["周宇"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-10",
+      "sourceKey": "动火作业#single-10",
+      "code": "DH2026091675",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "动火作业",
+      "workLevel": "特级",
+      "riskLevel": "重大",
+      "workName": "物流通道动火临时检修",
+      "areaName": "物流通道",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "储运部",
+      "applicant": "赵峰",
+      "applicationTime": "2026-09-15 09:28:00",
+      "planStartTime": "2026-09-16 08:00:00",
+      "planEndTime": "2026-09-16 16:00:00",
+      "actualStartTime": "2026-09-16 08:05:00",
+      "actualEndTime": "",
+      "phase": "申请取消",
+      "workStatus": "已取消",
+      "supervisors": ["赵峰"],
+      "guardian": "周宇",
+      "workers": [
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "动火作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-11",
+      "sourceKey": "盲板抽堵作业#single-11",
+      "code": "MB2026092076",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "盲板抽堵作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "厂前区盲板抽堵支架加固",
+      "areaName": "厂前区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "设备管理部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-19 12:12:00",
+      "planStartTime": "2026-09-20 07:00:00",
+      "planEndTime": "2026-09-20 19:00:00",
+      "actualStartTime": "2026-09-20 08:05:00",
+      "actualEndTime": "2026-09-20 14:40:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["宋伟"],
+      "guardian": "李明",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "张建国",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "李明",
+          "company": "工程管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "盲板抽堵作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-12",
+      "sourceKey": "临时用电作业#single-12",
+      "code": "YD2026100777",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "较大",
+      "workName": "原料罐区临时用电管道消漏",
+      "areaName": "原料罐区",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "设备管理部",
+      "applicant": "高峰",
+      "applicationTime": "2026-10-06 13:42:00",
+      "planStartTime": "2026-10-07 07:00:00",
+      "planEndTime": "2026-10-07 19:00:00",
+      "actualStartTime": "2026-10-07 08:05:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["高峰"],
+      "guardian": "梁勇",
+      "workers": [
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-13",
+      "sourceKey": "临时用电作业#single-13",
+      "code": "YD2026092778",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "污水处理区临时用电警示围挡",
+      "areaName": "污水处理区",
+      "workUnitName": "华安检修公司",
+      "applicantDeptName": "生产运行部",
+      "applicant": "宋伟",
+      "applicationTime": "2026-09-26 16:08:00",
+      "planStartTime": "2026-09-27 07:00:00",
+      "planEndTime": "2026-09-27 16:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "作业申请",
+      "workStatus": "已申请",
+      "supervisors": ["宋伟"],
+      "guardian": "高峰",
+      "workers": [
+        {
+          "name": "宋伟",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "梁勇",
+          "company": "华安检修公司",
+          "isContractor": true
+        },
+        {
+          "name": "高峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-14",
+      "sourceKey": "断路作业#single-14",
+      "code": "DL2026092279",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "断路作业",
+      "workLevel": "",
+      "riskLevel": "一般",
+      "workName": "仓储区断路警示围挡",
+      "areaName": "仓储区",
+      "workUnitName": "禹全搬运公司",
+      "applicantDeptName": "生产运行部",
+      "applicant": "孙伟",
+      "applicationTime": "2026-09-21 14:28:00",
+      "planStartTime": "2026-09-22 07:00:00",
+      "planEndTime": "2026-09-22 16:00:00",
+      "actualStartTime": "2026-09-22 08:05:00",
+      "actualEndTime": "2026-09-22 15:40:00",
+      "phase": "已关闭",
+      "workStatus": "已验收",
+      "supervisors": ["孙伟"],
+      "guardian": "郑凯",
+      "workers": [
+        {
+          "name": "孙伟",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "郑凯",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "断路作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-15",
+      "sourceKey": "吊装作业#single-15",
+      "code": "DZ2026101180",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "吊装作业",
+      "workLevel": "三级",
+      "riskLevel": "较大",
+      "workName": "装卸车区吊装临时检修",
+      "areaName": "装卸车区",
+      "workUnitName": "新城工程公司",
+      "applicantDeptName": "安全环保部",
+      "applicant": "刘志远",
+      "applicationTime": "2026-10-10 08:15:00",
+      "planStartTime": "2026-10-11 08:00:00",
+      "planEndTime": "2026-10-11 17:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "安全措施确认",
+      "workStatus": "待审批",
+      "supervisors": ["刘志远"],
+      "guardian": "赵峰",
+      "workers": [
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "周宇",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "李安全",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-16",
+      "sourceKey": "吊装作业#single-16",
+      "code": "DZ2026092981",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "吊装作业",
+      "workLevel": "三级",
+      "riskLevel": "一般",
+      "workName": "物流通道吊装设备更换",
+      "areaName": "物流通道",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "设备管理部",
+      "applicant": "赵凯",
+      "applicationTime": "2026-09-28 10:53:00",
+      "planStartTime": "2026-09-29 09:00:00",
+      "planEndTime": "2026-09-29 17:00:00",
+      "actualStartTime": "2026-09-29 08:05:00",
+      "actualEndTime": "",
+      "phase": "已关闭",
+      "workStatus": "已取消",
+      "supervisors": ["赵凯"],
+      "guardian": "张强",
+      "workers": [
+        {
+          "name": "赵凯",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张强",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "吊装作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-17",
+      "sourceKey": "临时用电作业#single-17",
+      "code": "YD2026101182",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "临时用电作业",
+      "workLevel": "",
+      "riskLevel": "重大",
+      "workName": "厂前区临时用电管道消漏",
+      "areaName": "厂前区",
+      "workUnitName": "物流保障部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "张悦",
+      "applicationTime": "2026-10-10 15:00:00",
+      "planStartTime": "2026-10-11 08:00:00",
+      "planEndTime": "2026-10-11 17:00:00",
+      "actualStartTime": "",
+      "actualEndTime": "",
+      "phase": "预约登记",
+      "workStatus": "已预约",
+      "supervisors": ["张悦"],
+      "guardian": "刘志远",
+      "workers": [
+        {
+          "name": "张悦",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "刘志远",
+          "company": "设备管理部",
+          "isContractor": false
+        }
+      ],
+      "isContractor": false,
+      "workflowName": "临时用电作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    },
+    {
+      "id": "single-18",
+      "sourceKey": "高处作业#single-18",
+      "code": "GC2026092983",
+      "ticketKind": "单票",
+      "parentId": null,
+      "jobTypeName": "高处作业",
+      "workLevel": "Ⅰ级",
+      "riskLevel": "一般",
+      "workName": "公用工程区高处警示围挡",
+      "areaName": "公用工程区",
+      "workUnitName": "工程管理部",
+      "applicantDeptName": "工程管理部",
+      "applicant": "周海",
+      "applicationTime": "2026-09-28 12:29:00",
+      "planStartTime": "2026-09-29 09:00:00",
+      "planEndTime": "2026-09-29 18:00:00",
+      "actualStartTime": "2026-09-29 08:05:00",
+      "actualEndTime": "",
+      "phase": "作业许可",
+      "workStatus": "作业中",
+      "supervisors": ["周海"],
+      "guardian": "蒋峰",
+      "workers": [
+        {
+          "name": "周海",
+          "company": "设备管理部",
+          "isContractor": false
+        },
+        {
+          "name": "宋伟",
+          "company": "工程管理部",
+          "isContractor": false
+        },
+        {
+          "name": "张悦",
+          "company": "物流保障部",
+          "isContractor": false
+        },
+        {
+          "name": "吴超",
+          "company": "禹全搬运公司",
+          "isContractor": true
+        },
+        {
+          "name": "赵峰",
+          "company": "新城工程公司",
+          "isContractor": true
+        },
+        {
+          "name": "蒋峰",
+          "company": "华安检修公司",
+          "isContractor": true
+        }
+      ],
+      "isContractor": true,
+      "workflowName": "高处作业审批流程",
+      "currentApprover": "-",
+      "fieldSource": 1
+    }
+  ]
+}

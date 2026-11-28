@@ -3,7 +3,8 @@ import path from 'node:path';
 
 export const projectRoot = path.resolve(__dirname, '..', '..', '..');
 
-export const resolveProjectPath = (relativePath: string) => path.resolve(projectRoot, relativePath);
+export const resolveProjectPath = (relativePath: string) =>
+  path.resolve(projectRoot, relativePath);
 
 export const ensureDir = (dirPath: string) => {
   fs.mkdirSync(dirPath, { recursive: true });

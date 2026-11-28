@@ -22,13 +22,11 @@ interface InfoCardProps {
 const InfoCard: React.FC<InfoCardProps> = ({ title, index, desc, href }) => (
   <a href={href} target="_blank" rel="noopener noreferrer" aria-label={title}>
     <Card hoverable size="small">
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#1677ff] text-base font-bold text-white">
-          {index}
-        </div>
-        <div className="min-w-0 flex-1">
-          <h4 className="mb-1 mt-0 text-sm font-semibold">{title}</h4>
-          <p className="mb-0 line-clamp-2 text-xs text-gray-500">{desc}</p>
+      <div className="welcome-info-card">
+        <div className="welcome-info-card-index">{index}</div>
+        <div className="welcome-info-card-body">
+          <h4 className="welcome-info-card-title">{title}</h4>
+          <p className="welcome-info-card-desc">{desc}</p>
         </div>
       </div>
     </Card>
@@ -172,18 +170,15 @@ const Welcome: React.FC = () => {
         </>
       }
     >
-      <div
-        data-theme={isDark ? 'dark' : 'light'}
-        className="flex flex-col gap-6 md:flex-row"
-      >
-        <div className="min-w-0 md:flex-[2] welcome-markdown">
+      <div data-theme={isDark ? 'dark' : 'light'} className="welcome-main">
+        <div className="welcome-main-left welcome-markdown">
           <Card>
             <XMarkdown components={mdComponents} config={mdConfig}>
               {content}
             </XMarkdown>
           </Card>
         </div>
-        <div className="flex flex-1 flex-col gap-4">
+        <div className="welcome-main-right">
           {infoCards.map((card) => (
             <InfoCard
               key={card.href}

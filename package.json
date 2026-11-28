@@ -7,7 +7,7 @@
   "scripts": {
     "analyze": "cross-env ANALYZE=1 max build",
     "build": "max build",
-    "sync-prd": "cp \"e:/claude-code/项目开发/浙能/AI视频报警/AI视频报警规则_PRD框架.md\" src/prd/ai-video-alarm-rule/PRD.md",
+    "sync-prd": "node scripts/sync-prd.mjs",
     "predev": "npm run sync-prd",
     "deploy": "cross-env CI=true max build && gh-pages -d dist",
     "dev": "cross-env UMI_ENV=dev MOCK=none max dev",
@@ -54,15 +54,18 @@
     "d3": "^7.9.0",
     "dayjs": "^1.11.20",
     "echarts": "^6.1.0",
+    "echarts-for-react": "^3.0.6",
     "exceljs": "^4.4.0",
     "highlight.js": "^11.11.1",
     "markdown-it": "^14.1.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
+    "react-grid-layout": "^2.2.4",
     "topojson-client": "^3.1.0"
   },
   "devDependencies": {
     "@ant-design/cli": "^6.4.3",
+    "@babel/plugin-transform-modules-commonjs": "^8.0.1",
     "@biomejs/biome": "^2.4.13",
     "@commitlint/cli": "^20.5.2",
     "@commitlint/config-conventional": "^20.5.0",

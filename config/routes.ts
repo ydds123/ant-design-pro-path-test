@@ -63,6 +63,12 @@ export default [
     component: './emergency-plan',
   },
   {
+    path: '/gas-analysis-library',
+    name: 'gas-analysis-library',
+    icon: 'experiment',
+    component: './gas-analysis-library',
+  },
+  {
     path: '/contractor',
     name: 'contractor',
     icon: 'team',
@@ -166,8 +172,16 @@ export default [
     icon: 'bell',
     routes: [
       { path: '/alarm-center', redirect: '/alarm-center/stats' },
-      { path: '/alarm-center/stats', name: 'alarm-stats', component: './alarm-center/stats' },
-      { path: '/alarm-center/list', name: 'alarm-list', component: './alarm-center/index' },
+      {
+        path: '/alarm-center/stats',
+        name: 'alarm-stats',
+        component: './alarm-center/stats',
+      },
+      {
+        path: '/alarm-center/list',
+        name: 'alarm-list',
+        component: './alarm-center/index',
+      },
     ],
   },
   // ==================== 示例 Demo ====================
@@ -221,6 +235,24 @@ export default [
         component: './dashboard/workplace',
       },
     ],
+  },
+  {
+    path: '/grid-dashboard',
+    name: 'grid-dashboard',
+    icon: 'appstore',
+    component: './grid-dashboard',
+  },
+  {
+    path: '/personnel-positioning-dashboard',
+    name: 'personnel-positioning-dashboard',
+    icon: 'team',
+    component: './personnel-positioning-dashboard',
+  },
+  {
+    path: '/special-work-dashboard',
+    name: 'special-work-dashboard',
+    icon: 'safety',
+    component: './special-work-dashboard',
   },
   {
     path: '/form',

@@ -46,6 +46,14 @@ const useStyles = createStyles(({ token }) => ({
     },
     '& .ant-card-body': {
       padding: 16,
+      /*
+        卡片被同一行其它卡片撑高时，body 跟着长高（flex 子项），
+        里面开 stretch 的图表画布就能一起长高——否则固定高度的画布会顶在上边，
+        卡片底部空出一条没有意义的白带。
+      */
+      flex: '1 1 auto',
+      display: 'flex',
+      flexDirection: 'column',
     },
   },
   titleWrap: {

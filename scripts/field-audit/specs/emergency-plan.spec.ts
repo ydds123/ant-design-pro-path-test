@@ -51,10 +51,17 @@ const spec: AuditSpec = {
         { name: 'accidentTypeSafety', label: '事故分类（安全）' },
         { name: 'isInvolveHazardSource', label: '是否涉及重大危险源' },
         { name: 'hazardSourceId', label: '涉及重大危险源ID' },
-        { name: 'accidentTypeEnvironmentalProtection', label: '事故分类（环保）' },
+        {
+          name: 'accidentTypeEnvironmentalProtection',
+          label: '事故分类（环保）',
+        },
         // 评审信息
         { name: 'planReviewDate', label: '预案评审日期', required: true },
-        { name: 'reviewedRecentlyCycle', label: '定期评估周期（年）', required: true },
+        {
+          name: 'reviewedRecentlyCycle',
+          label: '定期评估周期（年）',
+          required: true,
+        },
         { name: 'planReviewComments', label: '预案评审意见', required: true },
         { name: 'planReviewedState', label: '评估状态', required: true },
         { name: 'planReviewedComments', label: '评估意见', required: true },
@@ -62,7 +69,11 @@ const spec: AuditSpec = {
         { name: 'reviewedRecentlyDate', label: '最近评估日期' },
         // 发布与附件
         { name: 'publishedFirstTimeDate', label: '初次发布日期' },
-        { name: 'publishedRecentlyDate', label: '最近发布日期', required: true },
+        {
+          name: 'publishedRecentlyDate',
+          label: '最近发布日期',
+          required: true,
+        },
         // 风险告知
         { name: 'riskHasToldYesOrNo', label: '风险是否告知周边单位' },
         // 备案信息
@@ -79,9 +90,7 @@ const spec: AuditSpec = {
     {
       key: 'structureTable',
       view: 'record',
-      fields: [
-        { name: 'directoryName', label: '目录名称' },
-      ],
+      fields: [{ name: 'directoryName', label: '目录名称' }],
     },
     {
       key: 'structureForm',
@@ -154,9 +163,7 @@ const spec: AuditSpec = {
     {
       key: 'processTable',
       view: 'record',
-      fields: [
-        { name: 'processName', label: '流程名称' },
-      ],
+      fields: [{ name: 'processName', label: '流程名称' }],
     },
     {
       key: 'processForm',
@@ -172,25 +179,19 @@ const spec: AuditSpec = {
     {
       key: 'measureTable',
       view: 'record',
-      fields: [
-        { name: 'disposalMeasures', label: '处置措施' },
-      ],
+      fields: [{ name: 'disposalMeasures', label: '处置措施' }],
     },
     {
       key: 'measureForm',
       view: 'form',
-      fields: [
-        { name: 'disposalMeasures', label: '处置措施', required: true },
-      ],
+      fields: [{ name: 'disposalMeasures', label: '处置措施', required: true }],
     },
 
     // ── Spec 11: 疏散路线 Tab ──
     {
       key: 'evacuationTable',
       view: 'record',
-      fields: [
-        { name: 'routeScope', label: '路线范围' },
-      ],
+      fields: [{ name: 'routeScope', label: '路线范围' }],
     },
     {
       key: 'evacuationForm',
