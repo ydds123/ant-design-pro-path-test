@@ -1,13 +1,10 @@
 import { blankValues } from '../measureContent';
+import { people } from '../people';
 import {
-  alternate,
-  implementer,
-  maker,
   matchesPerson,
   requiredFieldsFilled,
   type Ticket,
   type TicketMeasure,
-  unit,
   validSignature,
 } from '../ticket';
 
@@ -29,7 +26,6 @@ export const states = [
   '已保存回读失败',
 ] as const;
 export type SingleState = (typeof states)[number];
-export const methods = ['人脸', '定位卡', '账号密码'];
 export const signText = {
   none: '暂无可签人员',
   noMatch: '无匹配结果',
@@ -45,12 +41,6 @@ export const signText = {
 export function submissionRefused(items: string[]) {
   return `以下签字项无法提交，请核对：${items.join('；')}。`;
 }
-
-const people = [
-  { id: 'maker', name: maker, unit },
-  { id: 'worker', name: implementer, unit },
-  { id: 'alternate', name: alternate, unit },
-];
 
 // The example permit binds its guardian to the selected applicant-side account.
 export function candidates(roles: string[]) {

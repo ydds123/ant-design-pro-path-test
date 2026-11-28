@@ -74,7 +74,7 @@ function applyDrafts(ticket: Ticket, selected?: readonly string[]) {
     if (!edit || (selected && !selected.includes(row.id))) return result;
     return changeMeasure(result, {
       ...row,
-      text: edit.after.text,
+      text: row.text,
       blank: edit.after.blank,
       extraBlanks: edit.after.extraBlanks,
       applicability: edit.after.applicability,

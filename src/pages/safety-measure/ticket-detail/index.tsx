@@ -15,6 +15,7 @@ import { Frame, go, useScene } from '../shared';
 import { itemName } from '../single-sign/data';
 import {
   demoTicket,
+  displayFields,
   readTicket,
   type Ticket,
   type TicketMeasure,
@@ -44,11 +45,13 @@ function Value({ row }: { row: TicketMeasure }) {
           {part}
         </Fragment>
       ))}
-      {row.fields?.map((f) => (
-        <div key={f.name}>
-          {f.name}　{f.value}
+      {row.ticketType && (
+        <div>
+          <Typography.Text type="secondary">
+            {row.ticketType} · {row.level}
+          </Typography.Text>
         </div>
-      ))}
+      )}
     </>
   );
 }
@@ -155,32 +158,33 @@ export default function Detail() {
                   { title: '措施内容', render: (_, m) => <Value row={m} /> },
                   { title: '是否涉及', dataIndex: 'applicability', width: 100 },
                   {
-                    title: '签字记录',
+                    title: '签字与字段',
                     render: (_, m) => (
                       <Space orientation="vertical">
-                        {m.signers
-                          .map((roles, item) => ({
-                            roles,
-                            item,
-                            key: `${m.id}-signer-${item}`,
-                          }))
-                          .map(({ item: i, key }) => {
-                            const hit = validSignature(ticket, m.id, i);
+                        {displayFields(m).map(({ kind, index: i }) => {
+                          const key = m.id + kind + String(i);
+                          if (kind === 'value')
                             return (
-                              <div key={key}>
-                                <Typography.Text strong>
-                                  {itemName(m, i)}
-                                </Typography.Text>
-                                　
-                                {hit && (
-                                  <>
-                                    {hit.name}　{hit.roles.join('/')}　
-                                    {hit.unit}　{timeLabel(hit.time)}
-                                  </>
-                                )}
-                              </div>
+                              <Typography.Text key={key}>
+                                {m.fields?.[i]?.value}
+                              </Typography.Text>
                             );
-                          })}
+                          const hit = validSignature(ticket, m.id, i);
+                          return (
+                            <div key={key}>
+                              <Typography.Text strong>
+                                {itemName(m, i)}
+                              </Typography.Text>
+                              　
+                              {hit && (
+                                <>
+                                  {hit.name}　{hit.roles.join('/')}　{hit.unit}
+                                  　{timeLabel(hit.time)}
+                                </>
+                              )}
+                            </div>
+                          );
+                        })}
                       </Space>
                     ),
                   },

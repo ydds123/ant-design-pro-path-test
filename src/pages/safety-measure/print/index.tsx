@@ -6,6 +6,7 @@ import { itemName } from '../single-sign/data';
 import {
   type AuditEntry,
   demoTicket,
+  displayFields,
   implementer,
   measureText,
   readTicket,
@@ -69,6 +70,7 @@ function Sheet({
 }) {
   const labelsFor = (m: TicketMeasure) =>
     legacy ? ['确认人', '人员签字'] : m.signers.map((_, i) => itemName(m, i));
+  const mixed = !legacy && rows.some((m) => m.fields?.length);
   const labels = legacy
     ? ['确认人', '人员签字']
     : [...new Set(rows.flatMap(labelsFor))];
@@ -86,9 +88,11 @@ function Sheet({
             <th>序号 / 分组</th>
             <th>措施内容</th>
             <th>是否涉及</th>
-            {labels.map((label) => (
-              <th key={label}>{label}</th>
-            ))}
+            {mixed ? (
+              <th>字段与签字记录</th>
+            ) : (
+              labels.map((label) => <th key={label}>{label}</th>)
+            )}
           </tr>
         </thead>
         <tbody>
@@ -133,26 +137,47 @@ function Sheet({
                     {part && m.id === 'A'
                       ? longContent[part - 1]
                       : measureText(m)}
-                    {m.fields?.map((f) => (
-                      <div key={f.name}>
-                        {f.name}　{f.value}
+                    {m.ticketType && (
+                      <div>
+                        {m.ticketType} · {m.level}
                       </div>
-                    ))}
+                    )}
                   </td>
                   <td>{m.applicability}</td>
-                  {labels.map((label) => (
-                    <td key={label}>
-                      {(part !== 1 || m.id !== 'A') && (
-                        <Signature
-                          record={validSignature(
-                            ticket,
-                            m.id,
-                            labelsFor(m).indexOf(label),
+                  {mixed ? (
+                    <td>
+                      {displayFields(m).map(({ kind, index }) => (
+                        <div key={kind + String(index)}>
+                          {kind === 'value' ? (
+                            m.fields?.[index]?.value
+                          ) : (
+                            <>
+                              {itemName(m, index)}
+                              {(part !== 1 || m.id !== 'A') && (
+                                <Signature
+                                  record={validSignature(ticket, m.id, index)}
+                                />
+                              )}
+                            </>
                           )}
-                        />
-                      )}
+                        </div>
+                      ))}
                     </td>
-                  ))}
+                  ) : (
+                    labels.map((label) => (
+                      <td key={label}>
+                        {(part !== 1 || m.id !== 'A') && (
+                          <Signature
+                            record={validSignature(
+                              ticket,
+                              m.id,
+                              labelsFor(m).indexOf(label),
+                            )}
+                          />
+                        )}
+                      </td>
+                    ))
+                  )}
                 </tr>
               ))}
         </tbody>

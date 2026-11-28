@@ -20,7 +20,7 @@ import {
   writeRows,
   writeSelection,
 } from '../shared';
-import { describeField, planAppend, states } from './data';
+import { describeField, planAppend, retentionMessage, states } from './data';
 
 type Failure = { id: string; name: string; reason: string };
 
@@ -30,17 +30,17 @@ function openSelection(scene: string) {
   const fromList =
     new URLSearchParams(window.location.search).get('from') === 'list';
   const editable = rows.filter((row) => row.editable);
-  const roles = [scene === '全部跳过' ? '落实人' : '监护人'];
+  const roles = [scene === '全部已有相同资格' ? '落实人' : '监护人'];
   const includesRole = (row: Measure) =>
     row.signers.some((item) => sameRoles(item, roles));
   let chosen: string[];
   if (scene === '选择资格' && (fromList || selection.length)) {
     chosen = selection;
-  } else if (scene === '部分跳过') {
+  } else if (scene === '部分已有相同资格') {
     const append = editable.find((row) => !includesRole(row));
     const skip = editable.find(includesRole);
     chosen = [append, skip].flatMap((row) => (row ? [row.id] : []));
-  } else if (scene === '全部跳过') {
+  } else if (scene === '全部已有相同资格') {
     chosen = editable
       .filter(includesRole)
       .slice(0, 2)
@@ -50,11 +50,11 @@ function openSelection(scene: string) {
   }
   const signature = newField('人员签字');
   if (scene !== '选择资格') {
-    signature.name = scene === '全部跳过' ? '执行人' : '确认人';
+    signature.name = scene === '全部已有相同资格' ? '执行人' : '确认人';
     signature.roles = roles;
   }
   const fields = [signature];
-  if (scene === '部分跳过') {
+  if (scene === '部分已有相同资格') {
     fields.push({
       ...newField('单行文本'),
       name: '措施说明',
@@ -107,7 +107,16 @@ function Batch({ scene }: { scene: string }) {
     (n, item) => n + item.additions.length,
     0,
   );
-  const skipCount = preview.reduce((n, item) => n + item.skipped.length, 0);
+  const retained = preview.flatMap((item) => item.retained);
+  const existingCount = retained.filter(
+    (item) => item.reason === 'existingRoles',
+  ).length;
+  const appliedCount = retained.filter(
+    (item) => item.reason === 'sameRequest',
+  ).length;
+  const repeatedCount = retained.filter(
+    (item) => item.reason === 'repeatedRoles',
+  ).length;
 
   function refresh() {
     if (phase === '已保存回读失败') {
@@ -207,9 +216,20 @@ function Batch({ scene }: { scene: string }) {
               <Typography.Text strong>
                 将为 {changed.length} 条措施追加 {additionCount} 个字段。
               </Typography.Text>
-              {skipCount > 0 && (
+              {existingCount > 0 && (
                 <Typography.Text type="secondary">
-                  将跳过 {skipCount} 项。
+                  已有相同签字资格，本次不追加 {existingCount} 项。
+                </Typography.Text>
+              )}
+              {appliedCount > 0 && (
+                <Typography.Text type="secondary">
+                  本次已追加 {appliedCount} 项，无需再次追加。
+                </Typography.Text>
+              )}
+              {repeatedCount > 0 && (
+                <Typography.Text type="secondary">
+                  待追加字段中有 {repeatedCount}{' '}
+                  项签字资格重复，相同资格只追加一次。
                 </Typography.Text>
               )}
             </div>
@@ -275,8 +295,15 @@ function Batch({ scene }: { scene: string }) {
                       render: (_, item) => displayFields(item.additions),
                     },
                     {
-                      title: '跳过',
-                      render: (_, item) => displayFields(item.skipped),
+                      title: '本次不追加',
+                      render: (_, item) =>
+                        item.retained.length
+                          ? item.retained.map((record) => (
+                              <div key={record.requested.id}>
+                                {retentionMessage(record)}
+                              </div>
+                            ))
+                          : '—',
                     },
                   ]}
                 />

@@ -1,11 +1,11 @@
-import { textType } from './measure-edit/fieldRows';
+import { signatureType, textType } from './measure-edit/fieldRows';
 import { blankValues, filledContent, storeBlanks } from './measureContent';
+import { implementer, maker, people, unit } from './people';
+
+export { alternate, implementer, maker, unit } from './people';
+
 import { baseRows, loadDemo, type Measure, saveDemo } from './shared';
 
-export const maker = '演示制定员甲';
-export const implementer = '演示落实员乙';
-export const alternate = '演示制定员丙';
-export const unit = '示例工坊甲（虚构）';
 export const ticketNumber = 'DEMO-HOT-02';
 const permitType = '动火作业';
 const permitLevel = '二级';
@@ -14,6 +14,9 @@ export interface TicketMeasure
     Measure,
     'id' | 'group' | 'text' | 'signers' | 'signerNames' | 'fields'
   > {
+  ticketType?: string;
+  level?: string;
+  fieldOrder?: string[];
   blank: string;
   extraBlanks?: string[];
   applicability: '' | '涉及' | '不涉及';
@@ -59,6 +62,19 @@ export function snapshotFields(fields: Measure['fields']) {
       : { ...field },
   );
 }
+export function displayFields(m: TicketMeasure) {
+  const order = m.fieldOrder ?? [
+    ...m.signers.map(() => signatureType),
+    ...(m.fields ?? []).map((f) => f.type),
+  ];
+  let item = 0,
+    value = 0;
+  return order.map((type) =>
+    type === signatureType
+      ? { kind: 'sign' as const, index: item++ }
+      : { kind: 'value' as const, index: value++ },
+  );
+}
 export function requiredFieldsFilled(m: TicketMeasure) {
   return (m.fields ?? []).every(
     (field) => !field.required || field.value.trim().length > 0,
@@ -90,12 +106,11 @@ export function statusOf(t: Ticket) {
 }
 // Advance the fictional ticket clock for each operation. All items in a batch share its timestamp.
 export function matchesPerson(role: string, name: string) {
-  if (name !== maker && name !== alternate && name !== implementer)
-    return false;
+  const person = people.find((p) => p.name === name);
   return (
-    role === '不限角色' ||
-    (role === '监护人' && name === maker) ||
-    role === (name === implementer ? '落实人' : '制定人')
+    !!person &&
+    (role === '不限角色' ||
+      (role === '监护人' ? name === maker : person.roles.includes(role)))
   );
 }
 function auditEntry(
@@ -319,6 +334,7 @@ export function readTicket(): Ticket {
         text: row.text,
         signers: structuredClone(row.signers),
         signerNames: structuredClone(row.signerNames),
+        fieldOrder: row.configFields?.map((f) => f.type),
         fields: snapshotFields(row.fields),
         blank: '',
         applicability: '',

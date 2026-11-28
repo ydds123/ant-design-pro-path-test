@@ -7,6 +7,7 @@ import {
 } from '../ticket';
 
 export const states = [
+  '选择签字栏',
   '默认全选',
   '逐项取消',
   '全部取消',
@@ -58,6 +59,8 @@ export function blockedItems(
     if (ticket.locked) why = signText.locked;
     else if (!row || ticket.hiddenGroups?.includes(row.group))
       return [signText.read];
+    else if (row.group !== before.group || itemName(row, item) !== label)
+      why = '签字栏已变更';
     else if (!sameContent(before, row)) why = signText.changed;
     else if (validSignature(ticket, id, item)) why = '已签';
     else if (!inScope(ticket, row, item, person)) why = '资格失效';

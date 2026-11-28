@@ -1,4 +1,4 @@
-import { stopped, unlimited } from '../measure-edit/data';
+import { stopped, ticketLevels, unlimited } from '../measure-edit/data';
 import {
   type ConfigField,
   invalidFieldRows,
@@ -18,6 +18,10 @@ export const states = [
   '已保存回读失败',
 ] as const;
 export type AddState = (typeof states)[number];
+export const addTicketLevels: Record<string, string[]> = {
+  ...ticketLevels,
+  高处作业: ['一级', '二级'],
+};
 export const onsiteGroup = '现场新增措施';
 
 export function signerDrafts(scene: AddState): ConfigField[] {
@@ -42,10 +46,20 @@ export function manualMeasure(
   text: string,
   group: string,
   signers: ConfigField[],
+  ticketType: string,
+  level: string,
 ): TicketMeasure | undefined {
-  if (!text.trim() || !group || invalidFieldRows(signers)) return undefined;
+  if (
+    !text.trim() ||
+    !group ||
+    !addTicketLevels[ticketType]?.includes(level) ||
+    invalidFieldRows(signers)
+  )
+    return undefined;
   return {
     id: crypto.randomUUID(),
+    ticketType,
+    level,
     text,
     group,
     blank: '',

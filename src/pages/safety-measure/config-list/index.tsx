@@ -132,11 +132,10 @@ export default function ConfigList() {
   }
   const shown = scene === '无匹配' ? [] : matches;
   const columns: ProColumns<Measure>[] = [
-    { title: '票种', dataIndex: 'ticket', width: 96 },
+    { title: '票种', dataIndex: 'ticket' },
     {
       title: '适用等级',
       dataIndex: 'levels',
-      width: 92,
       render: (_, r) => (
         <Space wrap>
           {r.levels.map((t) => (
@@ -148,13 +147,11 @@ export default function ConfigList() {
     {
       title: '分组',
       dataIndex: 'group',
-      width: 105,
       render: (_, r) => r.group || '未分组',
     },
     {
       title: '措施内容',
       dataIndex: 'text',
-      width: '29%',
       render: (_, r) => (
         <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
           <Typography.Paragraph
@@ -181,7 +178,6 @@ export default function ConfigList() {
     },
     {
       title: '操作',
-      width: 117,
       render: (_, r) => (
         <Space>
           <Button
@@ -280,6 +276,7 @@ export default function ConfigList() {
           headerTitle="措施配置"
           search={false}
           options={false}
+          tableLayout="fixed"
           scroll={{ x: 900 }}
           toolBarRender={() => [
             <Space key="actions" wrap>

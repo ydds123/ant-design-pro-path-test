@@ -1,6 +1,5 @@
 import {
   DeleteOutlined,
-  FileTextOutlined,
   PlusOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
@@ -8,11 +7,9 @@ import {
   Alert,
   Button,
   Card,
-  Descriptions,
   Flex,
   Form,
   Input,
-  Modal,
   Select,
   Space,
   Table,
@@ -34,11 +31,11 @@ import {
   readTicket,
   type Ticket,
   ticketNumber,
-  unit,
   writeTicket,
 } from '../ticket';
 import {
   type AddState,
+  addTicketLevels,
   manualMeasure,
   onsiteGroup,
   signerDrafts,
@@ -55,6 +52,8 @@ function fixture(scene: AddState): Ticket {
       '清理作业区可燃物',
       '现场准备',
       signerDrafts(scene),
+      ticket.ticketType,
+      ticket.level,
     );
     if (added) ticket = addMeasure(ticket, added);
   }
@@ -71,6 +70,8 @@ function initial(scene: AddState) {
 export default function MeasureAdd() {
   const [scene, setScene] = useScene(states);
   const [ticket, setTicket] = useState(() => initial(scene));
+  const [type, setType] = useState(ticket.ticketType);
+  const [level, setLevel] = useState(ticket.level);
   const [text, setText] = useState(() =>
     scene === '选择分组' ? '' : '清理作业区可燃物',
   );
@@ -96,7 +97,13 @@ export default function MeasureAdd() {
   const invalid = invalidFieldRows(signers);
   const invalidRole = signers.some((signer) => signer.roles.includes(stopped));
   const tooLong = textLength(text) > 256;
-  const canSave = !blocked && !invalid && !tooLong && !!text.trim() && !!chosen;
+  const canSave =
+    !!addTicketLevels[type]?.includes(level) &&
+    !blocked &&
+    !invalid &&
+    !tooLong &&
+    !!text.trim() &&
+    !!chosen;
 
   function updateSigner(id: string, patch: Partial<ConfigField>) {
     setSigners((current) =>
@@ -106,7 +113,10 @@ export default function MeasureAdd() {
     );
   }
   function back(target = context) {
-    go('handling', { from: 'ticket', group: target });
+    go('handling', {
+      from: 'ticket',
+      group: visibleGroups(readTicket()).includes(context) ? context : target,
+    });
   }
   function switchState(next: AddState) {
     clearTimeout(timer.current);
@@ -115,6 +125,8 @@ export default function MeasureAdd() {
     const nextTicket = fixture(next);
     setTicket(nextTicket);
     setSigners(signerDrafts(next));
+    setType(nextTicket.ticketType);
+    setLevel(nextTicket.level);
     setGroup(visibleGroups(nextTicket)[0] ?? '');
     setText(next === '选择分组' ? '' : '清理作业区可燃物');
     setScene(next);
@@ -150,7 +162,7 @@ export default function MeasureAdd() {
         setGroup('');
         return;
       }
-      const added = manualMeasure(text, chosen, signers);
+      const added = manualMeasure(text, chosen, signers, type, level);
       if (!added) return;
       writeTicket(addMeasure(latest, added));
       back(chosen);
@@ -169,65 +181,13 @@ export default function MeasureAdd() {
             : '';
   return (
     <Frame page="P09" states={states} scene={scene} onScene={switchState}>
-      <div aria-hidden inert>
-        <Card
-          title={
-            <Space>
-              <FileTextOutlined />
-              作业票办理
-            </Space>
-          }
-        >
-          <Descriptions
-            items={[
-              { key: 'ticket', label: '票号', children: ticketNumber },
-              { key: 'type', label: '票种', children: ticket.ticketType },
-              { key: 'level', label: '作业级别', children: ticket.level },
-              { key: 'unit', label: '作业单位', children: unit },
-            ]}
-          />
-          <Typography.Title level={5}>安全措施</Typography.Title>
-          <Space wrap>
-            {groups.map((name) => (
-              <Tag key={name}>{name}</Tag>
-            ))}
-          </Space>
-        </Card>
-      </div>
-      <Modal
+      <Card
         title="新增安全措施"
-        open
-        getContainer={false}
-        rootClassName="measure-modal"
-        width={720}
-        mask={{ closable: false }}
-        closable={!loading}
-        onCancel={() => back()}
-        footer={[
-          <Button key="cancel" disabled={loading} onClick={() => back()}>
-            取消
-          </Button>,
-          <Button
-            key="save"
-            type="primary"
-            loading={loading}
-            disabled={!canSave}
-            onClick={confirm}
-          >
-            {loading ? '处理中' : '确认'}
-          </Button>,
-        ]}
+        extra={
+          <Typography.Text type="secondary">{ticketNumber}</Typography.Text>
+        }
       >
         <Flex vertical gap="middle">
-          <Descriptions
-            size="small"
-            column={3}
-            items={[
-              { key: 'type', label: '票种', children: ticket.ticketType },
-              { key: 'level', label: '作业级别', children: ticket.level },
-              { key: 'no', label: '票号', children: ticketNumber },
-            ]}
-          />
           {notice && (
             <Alert
               showIcon
@@ -247,6 +207,32 @@ export default function MeasureAdd() {
             />
           )}
           <Form layout="vertical" disabled={blocked}>
+            <Flex gap="middle" wrap="wrap">
+              <Form.Item label="票种" required style={{ minWidth: 200 }}>
+                <Select
+                  aria-label="票种"
+                  value={type}
+                  options={Object.keys(addTicketLevels).map((value) => ({
+                    value,
+                  }))}
+                  onChange={(v) => {
+                    setType(v);
+                    setLevel('');
+                  }}
+                />
+              </Form.Item>
+              <Form.Item label="作业级别" required style={{ minWidth: 180 }}>
+                <Select
+                  aria-label="作业级别"
+                  placeholder="请选择"
+                  value={level || undefined}
+                  options={(addTicketLevels[type] ?? []).map((value) => ({
+                    value,
+                  }))}
+                  onChange={setLevel}
+                />
+              </Form.Item>
+            </Flex>
             <Form.Item label="分组" required>
               {readingFailed ? (
                 <Select disabled placeholder="请选择" />
@@ -339,8 +325,21 @@ export default function MeasureAdd() {
               </Button>
             </Form.Item>
           </Form>
+          <Flex justify="flex-end" gap="small">
+            <Button disabled={loading} onClick={() => back()}>
+              取消
+            </Button>
+            <Button
+              type="primary"
+              loading={loading}
+              disabled={!canSave}
+              onClick={confirm}
+            >
+              保存
+            </Button>
+          </Flex>
         </Flex>
-      </Modal>
+      </Card>
     </Frame>
   );
 }

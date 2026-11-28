@@ -11,10 +11,10 @@ import {
   Typography,
 } from 'antd';
 import zhCN from 'antd/locale/zh_CN';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import CommonTable from '@/components/CommonTable';
 import { type ConfigField, signerSummary } from './measure-edit/fieldRows';
-import { basePath, type PageId, pages } from './navigation';
+import { basePath, type PageId, pages, primaryScenes } from './navigation';
 import styles from './style.module.css';
 import './surfaces.css';
 
@@ -224,14 +224,19 @@ export function Frame<T extends string>({
   onScene: (s: T) => void;
   children: ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const main = primaryScenes(page, states);
+  const visible = expanded
+    ? states
+    : states.filter((state) => main.includes(state) || state === scene);
   return (
     <Shell
       page={page}
       controls={
         <Card size="small" variant="borderless" className={styles.scenes}>
           <Space wrap size={[6, 6]}>
-            <Typography.Text type="secondary">演示状态</Typography.Text>
-            {states.map((item) => (
+            <Typography.Text type="secondary">场景</Typography.Text>
+            {visible.map((item) => (
               <Button
                 size="small"
                 key={item}
@@ -243,6 +248,16 @@ export function Frame<T extends string>({
                 {item}
               </Button>
             ))}
+            {states.length > main.length && (
+              <Button
+                type="link"
+                size="small"
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? '收起更多状态' : '更多状态'}
+              </Button>
+            )}
           </Space>
         </Card>
       }
@@ -288,6 +303,8 @@ export function ListBackdrop({
         search={false}
         options={false}
         pagination={false}
+        tableLayout="fixed"
+        rowSelection={{ columnWidth: 44, selectedRowKeys: [] }}
         toolBarRender={() => [
           <Button type="primary" key="new">
             新增
@@ -296,7 +313,9 @@ export function ListBackdrop({
             批量配置签字人
           </Button>,
           <Button key="order">调整顺序</Button>,
+          <Button key="download">下载模板</Button>,
           <Button key="import">导入</Button>,
+          <Button key="export">导出</Button>,
         ]}
         dataSource={rows.slice(0, 10)}
         columns={[
@@ -307,6 +326,19 @@ export function ListBackdrop({
           {
             title: '签字人',
             render: (_, r) => signerSummary(r),
+          },
+          {
+            title: '操作',
+            render: () => (
+              <Space>
+                <Button type="link" size="small">
+                  修改
+                </Button>
+                <Button type="link" size="small" danger>
+                  删除
+                </Button>
+              </Space>
+            ),
           },
         ]}
       />

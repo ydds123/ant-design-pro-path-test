@@ -1,5 +1,6 @@
 import { Button, Radio, Select, Space } from 'antd';
 import { useState } from 'react';
+import { roleMemberCount } from '../people';
 import { availableRoles, stopped, unlimited } from './data';
 
 export default function RoleSelect({
@@ -8,12 +9,14 @@ export default function RoleSelect({
   disabled,
   label,
   inactive = false,
+  showMemberCounts = false,
 }: {
   value: string[];
   onChange: (value: string[]) => void;
   disabled?: boolean;
   label: string;
   inactive?: boolean;
+  showMemberCounts?: boolean;
 }) {
   const [explicitRoles, setExplicitRoles] = useState(false);
   const [search, setSearch] = useState('');
@@ -58,6 +61,15 @@ export default function RoleSelect({
           placeholder="请选择"
           style={{ width: '100%' }}
           options={choices}
+          labelRender={({ label: roleLabel, value: role }) => {
+            if (!showMemberCounts) return roleLabel;
+            const count = roleMemberCount(String(role));
+            return (
+              <span title={`角色成员 ${count} 人`}>
+                {roleLabel} · {count} 人
+              </span>
+            );
+          }}
           showSearch={{ optionFilterProp: 'label', onSearch: setSearch }}
           notFoundContent={search ? '没有符合搜索条件的选项。' : '暂无可选项。'}
         />

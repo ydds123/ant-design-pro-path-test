@@ -2,7 +2,7 @@ import { ArrowRightOutlined } from '@ant-design/icons';
 import { Select, Tag } from 'antd';
 import CommonTable from '@/components/CommonTable';
 import { pageStates } from './data';
-import { basePath, pages } from './navigation';
+import { basePath, pages, primaryScenes } from './navigation';
 import { go, IndexShell } from './shared';
 
 export default function PrototypeIndex() {
@@ -43,16 +43,18 @@ export default function PrototypeIndex() {
             },
             { title: 'PRD 章节', render: (_, p) => `§${p.chapter}` },
             {
-              title: '演示状态',
+              title: '常用场景',
               render: (_, p) => (
                 <Select<string>
                   aria-label={`${p.short}演示状态`}
                   style={{ width: 175 }}
-                  placeholder={`选择状态（${pageStates[p.id].length}）`}
-                  options={pageStates[p.id].map((value) => ({
-                    value,
-                    label: value,
-                  }))}
+                  placeholder="选择场景"
+                  options={primaryScenes(p.id, pageStates[p.id]).map(
+                    (value) => ({
+                      value,
+                      label: value,
+                    }),
+                  )}
                   onChange={(state) => go(p.path, { state })}
                 />
               ),

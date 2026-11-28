@@ -66,8 +66,8 @@ export const pages = [
   {
     id: 'P09',
     path: 'measure-add',
-    name: '新增措施弹窗',
-    short: '新增措施弹窗',
+    name: '新增措施页',
+    short: '新增措施',
     kind: '改造功能',
     chapter: '4.2',
     ui: 'UI-09',
@@ -119,3 +119,27 @@ export const pages = [
   },
 ] as const;
 export type PageId = (typeof pages)[number]['id'];
+
+const mainStates: Partial<Record<PageId, readonly string[]>> = {
+  P01: ['配置列表', '调整顺序'],
+  P02: ['新建', '编辑回显'],
+  P03: ['选择资格', '部分已有相同资格'],
+  P04: ['选择文件', '导入成功'],
+  P06: ['节点字段显隐', '默认可见'],
+  P08: ['待确认', '确认中', '已完成可编辑'],
+  P09: ['选择分组', '手工配置签字人'],
+  P10: ['签字确认'],
+  P11: ['选择签字栏', '默认全选', '逐项取消'],
+  P12: ['本票详情', '有效签字'],
+  P13: ['本票记录'],
+  P14: ['动火票面', '高处票面'],
+};
+export function primaryScenes<T extends string>(
+  page: PageId,
+  states: readonly T[],
+): T[] {
+  const names = mainStates[page];
+  return names
+    ? states.filter((state) => names.includes(state))
+    : states.slice(0, 1);
+}

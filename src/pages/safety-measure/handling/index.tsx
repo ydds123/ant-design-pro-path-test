@@ -1,5 +1,4 @@
 import {
-  EditOutlined,
   FileTextOutlined,
   PlusOutlined,
   SaveOutlined,
@@ -9,9 +8,9 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Descriptions,
   Flex,
-  Form,
   Input,
   Radio,
   Select,
@@ -22,10 +21,11 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import { textType } from '../measure-edit/fieldRows';
-import { blankValues, contentParts, storeBlanks } from '../measureContent';
+import { blankValues, storeBlanks } from '../measureContent';
 import { Frame, go, loadDemo, saveDemo, useScene } from '../shared';
-import { inScope, itemName } from '../single-sign/data';
+import { inScope, itemName, submissionRefused } from '../single-sign/data';
 import {
+  displayFields,
   implementer,
   maker,
   measureText,
@@ -48,6 +48,14 @@ import {
   states,
   workingTicket,
 } from './data';
+import { SigningDialog } from './SigningDialog';
+import {
+  chooseColumn,
+  finishSigning,
+  openSigning,
+  type Signing,
+} from './signing';
+import { type SigningPreview, signingPreview } from './signingPreview';
 
 function initialTicket(scene: HandlingState) {
   const params = new URLSearchParams(window.location.search);
@@ -70,19 +78,29 @@ function sizeOf(text: string) {
   return Array.from(text.trim()).length;
 }
 
-export default function Handling() {
+export default function Handling({
+  preview,
+}: {
+  preview?: SigningPreview;
+} = {}) {
+  const [demo] = useState(() =>
+    preview ? signingPreview(preview) : undefined,
+  );
+  const [flow, setFlow] = useState<Signing | undefined>(demo?.flow);
+  const [notice, setNotice] = useState(demo?.notice);
   const [scene, setScene] = useScene(states);
-  const [ticket, setTicket] = useState(() => initialTicket(scene));
+  const [ticket, setTicket] = useState(
+    () => demo?.ticket ?? initialTicket(scene),
+  );
   const [working, setWorking] = useState(() => workingTicket(ticket));
   const [group, setGroup] = useState(
     () =>
       new URLSearchParams(window.location.search).get('group') ||
       preferredGroup(scene),
   );
-  const [person, setPerson] = useState(() =>
-    loadDemo<string>('current-ticket-signer', maker),
+  const [person, setPerson] = useState(
+    () => demo?.flow.person ?? loadDemo<string>('current-ticket-signer', maker),
   );
-  const [editId, setEditId] = useState('');
   const [conflict, setConflict] = useState(scene === '并发修改');
   const [saved, setSaved] = useState(false);
   const visible = working.measures.filter(
@@ -116,7 +134,8 @@ export default function Handling() {
     const t = handlingFixture(next);
     writeTicket(t);
     refresh(t);
-    setEditId('');
+    setFlow(undefined);
+    setNotice(undefined);
     setSaved(false);
     setConflict(next === '并发修改');
     setGroup(preferredGroup(next));
@@ -148,7 +167,8 @@ export default function Handling() {
     if (submitNode) next.locked = true;
     writeTicket(next);
     refresh(next);
-    setEditId('');
+    setFlow(undefined);
+    setNotice(undefined);
     setSaved(true);
   }
   function reload() {
@@ -163,7 +183,7 @@ export default function Handling() {
     setScene('确认中');
     refresh(latest);
   }
-  function openSigner(path: string, row?: TicketMeasure, item = 0) {
+  function openSigner(row?: TicketMeasure, item = 0) {
     if (controlsDisabled) return;
     const latest = readTicket();
     if (latest.locked) {
@@ -174,16 +194,68 @@ export default function Handling() {
       setConflict(true);
       return;
     }
-    go(path, {
-      from: 'handling',
-      person,
-      ...(row ? { id: row.id, item: String(item) } : {}),
-    });
+    if (!active) return;
+    setNotice(undefined);
+    setFlow(
+      openSigning(
+        latest,
+        active,
+        person,
+        row ? { id: row.id, item } : undefined,
+      ),
+    );
   }
+  function endSigning() {
+    if (!flow || (notice && notice !== '无匹配结果')) return;
+    const { ticket: latest, retry } = finishSigning(flow);
+    refresh(latest);
+    setFlow(retry);
+    if (retry?.stale.length) {
+      setWorking(
+        workingTicket(
+          latest,
+          latest.measures
+            .filter((m) => !retry.stale.includes(m.id))
+            .map((m) => m.id),
+        ),
+      );
+    }
+  }
+  function rereadSigning() {
+    if (!flow) return;
+    const latest = readTicket();
+    refresh(latest);
+    setNotice(undefined);
+    if (latest.locked || notice === '已保存，但页面刷新失败，请重新读取。') {
+      setFlow(undefined);
+      return;
+    }
+    const cur = flow.items[0];
+    const fresh = openSigning(
+      latest,
+      flow.group,
+      person,
+      flow.mode === 'single' && cur
+        ? { id: cur.id, item: cur.item }
+        : undefined,
+      true,
+    );
+    if (flow.mode === 'single' && !fresh.keys.length) {
+      setFlow(undefined);
+      return;
+    }
+    setFlow(
+      flow.mode === 'batch' && flow.label
+        ? chooseColumn(fresh, flow.label)
+        : fresh,
+    );
+  }
+  const picking = flow?.mode === 'batch' && flow.step === 'select';
+
   const originText = (row: TicketMeasure) =>
     ticket.measures.find((m) => m.id === row.id)?.text || row.text;
-  return (
-    <Frame page="P08" states={states} scene={scene} onScene={changeScene}>
+  const body = (
+    <>
       <Flex vertical gap="middle">
         <Card
           size="small"
@@ -241,6 +313,8 @@ export default function Handling() {
                   value,
                 }))}
                 onChange={(v) => {
+                  setFlow(undefined);
+                  setNotice(undefined);
                   setPerson(v);
                   saveDemo('current-ticket-signer', v);
                 }}
@@ -307,14 +381,101 @@ export default function Handling() {
             {groups.length > 0 && (
               <Tabs
                 activeKey={active}
-                onChange={setGroup}
+                onChange={(g) => {
+                  setFlow(undefined);
+                  setNotice(undefined);
+                  setGroup(g);
+                }}
                 items={groups.map((g) => ({ key: g, label: g }))}
               />
+            )}
+            {picking && (
+              <Flex vertical gap="small">
+                {notice && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title={notice}
+                    action={<Button onClick={rereadSigning}>重新读取</Button>}
+                  />
+                )}
+                {!!flow.problems.length && (
+                  <Alert
+                    type="error"
+                    title="整批未签"
+                    showIcon
+                    description={submissionRefused(flow.problems)}
+                  />
+                )}
+                <Flex align="center" gap="small" wrap="wrap">
+                  <Typography.Text strong>
+                    {flow.group} · {flow.label}
+                  </Typography.Text>
+                  <Checkbox
+                    aria-label="全选当前签字栏"
+                    disabled={
+                      !flow.items.some((it) => it.label === flow.label) ||
+                      !!notice
+                    }
+                    checked={
+                      !!flow.keys.length &&
+                      flow.keys.length ===
+                        flow.items.filter((it) => it.label === flow.label)
+                          .length
+                    }
+                    indeterminate={
+                      !!flow.keys.length &&
+                      flow.keys.length <
+                        flow.items.filter((it) => it.label === flow.label)
+                          .length
+                    }
+                    onChange={(e) =>
+                      setFlow({
+                        ...flow,
+                        keys: e.target.checked
+                          ? flow.items
+                              .filter((it) => it.label === flow.label)
+                              .map((it) => it.key)
+                          : [],
+                      })
+                    }
+                  >
+                    全选
+                  </Checkbox>
+                  <Typography.Text>将签 {flow.keys.length} 项</Typography.Text>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setFlow(undefined);
+                      setNotice(undefined);
+                    }}
+                  >
+                    取消批量签字
+                  </Button>
+                </Flex>
+                {!flow.keys.length && (
+                  <Alert
+                    type="info"
+                    title={
+                      flow.items.some((it) => it.label === flow.label)
+                        ? '已选择 0 项，无法提交签字。'
+                        : '当前没有可签项。'
+                    }
+                  />
+                )}
+              </Flex>
             )}
             {visible
               .filter((m) => m.group === active)
               .map((row, n) => {
-                const editing = editId === row.id && !frozen;
+                const reviewed = picking
+                  ? flow.items.find(
+                      (it) =>
+                        it.id === row.id &&
+                        it.label === flow.label &&
+                        flow.keys.includes(it.key),
+                    )
+                  : undefined;
                 const revoked =
                   row.applicability === '涉及' &&
                   row.signers.some(
@@ -331,59 +492,31 @@ export default function Handling() {
                   <Card
                     key={row.id}
                     type="inner"
-                    title={`${n + 1}. ${measureText(row)}`}
-                    size="small"
-                    extra={
-                      !ticket.locked && (
-                        <Button
-                          size="small"
-                          type="link"
-                          icon={<EditOutlined />}
-                          disabled={frozen}
-                          onClick={() => setEditId(editing ? '' : row.id)}
-                        >
-                          {editing ? '收起编辑' : '修改措施'}
-                        </Button>
-                      )
+                    title={
+                      <span
+                        style={
+                          reviewed
+                            ? { whiteSpace: 'normal', overflowWrap: 'anywhere' }
+                            : undefined
+                        }
+                      >
+                        {n + 1}. {reviewed?.text ?? measureText(row)}
+                      </span>
                     }
+                    size="small"
                   >
                     <Flex vertical gap="small">
-                      {editing && (
-                        <Form.Item
-                          label="措施内容"
-                          validateStatus={
-                            sizeOf(row.text) > 256 ? 'error' : undefined
-                          }
-                          help={
-                            sizeOf(row.text) > 256
-                              ? '措施内容超过 256 字，请修改。'
-                              : undefined
-                          }
-                          style={{ margin: 0 }}
-                        >
-                          <Input.TextArea
-                            value={row.text}
-                            onChange={(e) =>
-                              change(row, {
-                                text: e.target.value,
-                                ...storeBlanks(
-                                  blankValues(row).slice(
-                                    0,
-                                    contentParts(e.target.value).length - 1,
-                                  ),
-                                ),
-                              })
-                            }
-                            autoSize
-                          />
-                        </Form.Item>
+                      {row.ticketType && (
+                        <Typography.Text type="secondary">
+                          {row.ticketType} · {row.level}
+                        </Typography.Text>
                       )}
                       <Space>
                         <Typography.Text>是否涉及</Typography.Text>
                         <Radio.Group
                           aria-label={`${row.text}是否涉及`}
                           value={row.applicability}
-                          disabled={frozen}
+                          disabled={frozen || !!flow}
                           options={['涉及', '不涉及']}
                           onChange={(e) =>
                             change(row, { applicability: e.target.value })
@@ -401,9 +534,11 @@ export default function Handling() {
                             <Input
                               aria-label={label}
                               style={{ width: 130 }}
-                              value={value}
+                              value={reviewed && !value.trim() ? '/' : value}
                               readOnly={
-                                frozen || row.applicability === '不涉及'
+                                frozen ||
+                                !!flow ||
+                                row.applicability === '不涉及'
                               }
                               onChange={(e) =>
                                 change(
@@ -419,39 +554,6 @@ export default function Handling() {
                           </Space>
                         );
                       })}
-                      {row.fields?.map((f, i) =>
-                        f.type === textType && f.editable === false ? (
-                          // biome-ignore lint/suspicious/noArrayIndexKey: field order is fixed by the ticket snapshot; names can repeat.
-                          <Typography.Text key={`${f.name}-${i}`}>
-                            {f.value}
-                          </Typography.Text>
-                        ) : (
-                          <Space key={`${f.name}-${String(i)}`}>
-                            <Typography.Text>
-                              {f.name}
-                              {f.required ? ' *' : ''}
-                            </Typography.Text>
-                            <Input
-                              aria-label={f.name}
-                              value={f.value}
-                              readOnly={
-                                f.editable === false ||
-                                frozen ||
-                                row.applicability === '不涉及'
-                              }
-                              onChange={(e) =>
-                                change(row, {
-                                  fields: row.fields?.map((x, j) =>
-                                    j === i
-                                      ? { ...x, value: e.target.value }
-                                      : x,
-                                  ),
-                                })
-                              }
-                            />
-                          </Space>
-                        ),
-                      )}
                       {revoked && (
                         <Alert
                           type="warning"
@@ -459,43 +561,102 @@ export default function Handling() {
                           title={`措施「${originText(row)}」已修改，原签字已作废，请核对后重签。`}
                         />
                       )}
-                      <Flex gap="large" wrap="wrap">
-                        {row.signers.map((roles, item) => {
-                          const signature = validSignature(
-                            ticket,
-                            row.id,
-                            item,
-                          );
-                          const wasVoided = ticket.audit.some(
-                            (e) =>
-                              e.measureId === row.id &&
-                              e.item === item &&
-                              e.action === '作废',
-                          );
-                          const stillSigned = validSignature(
-                            working,
-                            row.id,
-                            item,
-                          );
-                          const eligible = inScope(working, row, item, person);
-                          return (
-                            <Space key={roles.join('/') + String(item)}>
-                              <Typography.Text strong>
-                                {itemName(row, item)}
+                      {displayFields(row).map(({ kind, index }) => {
+                        if (kind === 'value') {
+                          const i = index,
+                            f = row.fields?.[index];
+                          if (!f) return null;
+                          return f.type === textType && f.editable === false ? (
+                            <Typography.Text key={`${f.name}-${i}`}>
+                              {f.value}
+                            </Typography.Text>
+                          ) : (
+                            <Space key={`${f.name}-${String(i)}`}>
+                              <Typography.Text>
+                                {f.name}
+                                {f.required ? ' *' : ''}
                               </Typography.Text>
-                              {signature ? (
-                                <>
-                                  <Tag color="success">已签</Tag>
-                                  {signature.name}
-                                </>
-                              ) : row.applicability === '不涉及' ? (
-                                <Tag>不涉及</Tag>
-                              ) : (
-                                <Tag color={wasVoided ? 'warning' : undefined}>
-                                  {wasVoided ? '已作废 · 待签' : '未签'}
-                                </Tag>
+                              <Input
+                                aria-label={f.name}
+                                value={f.value}
+                                readOnly={
+                                  f.editable === false ||
+                                  frozen ||
+                                  !!flow ||
+                                  row.applicability === '不涉及'
+                                }
+                                onChange={(e) =>
+                                  change(row, {
+                                    fields: row.fields?.map((x, j) =>
+                                      j === i
+                                        ? { ...x, value: e.target.value }
+                                        : x,
+                                    ),
+                                  })
+                                }
+                              />
+                            </Space>
+                          );
+                        }
+                        const item = index;
+                        const signature = validSignature(working, row.id, item);
+                        const wasVoided = ticket.audit.some(
+                          (e) =>
+                            e.measureId === row.id &&
+                            e.item === item &&
+                            e.action === '作废',
+                        );
+                        const stillSigned = validSignature(
+                          working,
+                          row.id,
+                          item,
+                        );
+                        const eligible = inScope(working, row, item, person);
+                        return (
+                          <Flex key={`sign-${item}`} gap="small" align="center">
+                            {picking &&
+                              flow.items.some(
+                                (it) =>
+                                  it.id === row.id &&
+                                  it.item === item &&
+                                  it.label === flow.label,
+                              ) && (
+                                <Checkbox
+                                  aria-label={`${row.text} ${flow.label}`}
+                                  disabled={!!notice}
+                                  checked={flow.keys.includes(
+                                    `${row.id}/${item}`,
+                                  )}
+                                  onChange={(e) => {
+                                    const key = `${row.id}/${item}`;
+                                    setFlow({
+                                      ...flow,
+                                      keys: e.target.checked
+                                        ? [...flow.keys, key]
+                                        : flow.keys.filter((k) => k !== key),
+                                    });
+                                  }}
+                                />
                               )}
-                              {!ticket.locked && !stillSigned && (
+                            <Typography.Text strong>
+                              {itemName(row, item)}
+                            </Typography.Text>
+                            {signature ? (
+                              <>
+                                <Tag color="success">已签</Tag>
+                                {signature.name}
+                              </>
+                            ) : row.applicability === '不涉及' ? (
+                              <Tag>不涉及</Tag>
+                            ) : (
+                              <Tag color={wasVoided ? 'warning' : undefined}>
+                                {wasVoided ? '已作废 · 待签' : '未签'}
+                              </Tag>
+                            )}
+                            {!flow &&
+                              eligible &&
+                              !ticket.locked &&
+                              !stillSigned && (
                                 <Button
                                   size="small"
                                   type="link"
@@ -504,17 +665,14 @@ export default function Handling() {
                                     !eligible ||
                                     row.applicability !== '涉及'
                                   }
-                                  onClick={() =>
-                                    openSigner('single-sign', row, item)
-                                  }
+                                  onClick={() => openSigner(row, item)}
                                 >
-                                  单签
+                                  签字
                                 </Button>
                               )}
-                            </Space>
-                          );
-                        })}
-                      </Flex>
+                          </Flex>
+                        );
+                      })}
                     </Flex>
                   </Card>
                 );
@@ -528,7 +686,7 @@ export default function Handling() {
               <Space>
                 <Button
                   icon={<PlusOutlined />}
-                  disabled={frozen}
+                  disabled={frozen || !!flow}
                   onClick={() =>
                     go('measure-add', { from: 'handling', group: active || '' })
                   }
@@ -537,24 +695,33 @@ export default function Handling() {
                 </Button>
                 <Button
                   icon={<SignatureOutlined />}
-                  disabled={controlsDisabled || !visible.length}
-                  onClick={() => openSigner('batch-sign')}
+                  disabled={controlsDisabled || !active}
+                  onClick={() => openSigner()}
                 >
                   批量签字
                 </Button>
+                {picking && (
+                  <Button
+                    type="primary"
+                    disabled={controlsDisabled || !!notice || !flow.keys.length}
+                    onClick={endSigning}
+                  >
+                    签字确认
+                  </Button>
+                )}
               </Space>
               <Space>
                 {saved && !ticket.locked && <Tag color="success">已暂存</Tag>}
                 <Button
                   icon={<SaveOutlined />}
-                  disabled={controlsDisabled}
+                  disabled={controlsDisabled || !!flow}
                   onClick={() => save()}
                 >
                   暂存
                 </Button>
                 <Button
                   type="primary"
-                  disabled={controlsDisabled || status !== '已完成'}
+                  disabled={controlsDisabled || !!flow || status !== '已完成'}
                   onClick={() => save(true)}
                 >
                   提交节点
@@ -564,6 +731,27 @@ export default function Handling() {
           </Flex>
         </Card>
       </Flex>
+      {flow && flow.step !== 'select' && (
+        <SigningDialog
+          key={flow.step}
+          flow={flow}
+          setFlow={setFlow}
+          close={() => {
+            setFlow(undefined);
+            setNotice(undefined);
+          }}
+          confirm={endSigning}
+          notice={notice}
+          retry={rereadSigning}
+        />
+      )}
+    </>
+  );
+  return preview ? (
+    body
+  ) : (
+    <Frame page="P08" states={states} scene={scene} onScene={changeScene}>
+      {body}
     </Frame>
   );
 }
