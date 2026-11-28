@@ -15,3 +15,17 @@
   max-height: calc(100dvh - 360px);
   overflow: auto;
 }
+
+@media print {
+  .safety-preview:has([data-prototype-stage="P14"]) .ant-page-header,
+  .safety-preview:has([data-prototype-stage="P14"])
+    .ant-pro-page-container-warp-page-header,
+  .safety-preview:has([data-prototype-stage="P14"])
+    .ant-pro-page-container-children-container
+    > .ant-card {
+    display: none;
+  }
+  .safety-preview:has([data-prototype-stage="P14"]) {
+    background: white;
+  }
+}

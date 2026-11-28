@@ -1,0 +1,79 @@
+.toolbar {
+  max-width: 980px;
+  margin: 0 auto 12px;
+}
+.paper {
+  position: relative;
+  margin: 0 auto 20px;
+  background: white;
+  color: #202020;
+  width: min(100%, 980px);
+  padding: 36px 40px;
+  border: 1px solid #dedede;
+  font-family: serif;
+}
+.paper h2 {
+  text-align: center;
+  font-size: 24px;
+  margin: 0 0 22px;
+}
+.meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.paper h3 {
+  margin: 20px 0 8px;
+}
+.paper table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.paper th,
+.paper td {
+  border: 1px solid #666;
+  padding: 9px 8px;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.paper th:nth-child(1) {
+  width: 12%;
+}
+.paper th:nth-child(2) {
+  width: 34%;
+}
+.paper th:nth-child(3) {
+  width: 10%;
+}
+.signature {
+  line-height: 1.4;
+}
+.signature svg {
+  display: block;
+}
+.paper footer {
+  text-align: right;
+  margin-top: 15px;
+}
+@media print {
+  .toolbar {
+    display: none;
+  }
+  .paper {
+    margin: 0;
+    padding: 10mm 0;
+    border: 0;
+    width: 100%;
+    break-after: page;
+  }
+  .paper:last-child {
+    break-after: auto;
+  }
+  .signature {
+    break-inside: avoid;
+  }
+  .paper thead {
+    display: table-header-group;
+  }
+}

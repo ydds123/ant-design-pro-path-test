@@ -171,7 +171,7 @@ function Shell({ page, children, controls }: ShellProps) {
               </Space>
             ) : (
               <Typography.Text type="secondary">
-                Web 配置端 · PRD v3.2
+                Web 原型 · PRD v3.2
               </Typography.Text>
             ),
           }}

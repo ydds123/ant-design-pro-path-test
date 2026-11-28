@@ -75,6 +75,41 @@ export default [
     component: './safety-measure/new-measure-template',
   },
   {
+    path: '/prd-preview/safety-measure/handling',
+    layout: false,
+    component: './safety-measure/handling',
+  },
+  {
+    path: '/prd-preview/safety-measure/measure-add',
+    layout: false,
+    component: './safety-measure/measure-add',
+  },
+  {
+    path: '/prd-preview/safety-measure/single-sign',
+    layout: false,
+    component: './safety-measure/single-sign',
+  },
+  {
+    path: '/prd-preview/safety-measure/batch-sign',
+    layout: false,
+    component: './safety-measure/batch-sign',
+  },
+  {
+    path: '/prd-preview/safety-measure/ticket-detail',
+    layout: false,
+    component: './safety-measure/ticket-detail',
+  },
+  {
+    path: '/prd-preview/safety-measure/audit',
+    layout: false,
+    component: './safety-measure/audit',
+  },
+  {
+    path: '/prd-preview/safety-measure/print',
+    layout: false,
+    component: './safety-measure/print',
+  },
+  {
     path: '/prd-preview/risk-response-config',
     layout: false,
     component: './risk-response-config',

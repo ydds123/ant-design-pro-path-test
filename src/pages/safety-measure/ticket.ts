@@ -1,0 +1,303 @@
+import {
+  fixture,
+  readTemplate,
+  type Template,
+} from './new-measure-template/data';
+import { baseRows, loadDemo, type Measure, saveDemo } from './shared';
+
+export const maker = '演示制定员甲';
+export const implementer = '演示落实员乙';
+export const alternate = '演示制定员丙';
+export const unit = '示例工坊甲（虚构）';
+export const ticketNumber = 'DEMO-HOT-02';
+export interface TicketMeasure
+  extends Pick<Measure, 'id' | 'group' | 'text' | 'signers' | 'fields'> {
+  blank: string;
+  applicability: '' | '涉及' | '不涉及';
+}
+export interface AuditEntry {
+  id: string;
+  measureId: string;
+  text: string;
+  item: number;
+  name: string;
+  roles: string[];
+  unit: string;
+  time: string;
+  action: string;
+  operation: string;
+  valid: boolean;
+  reason: string;
+}
+export interface Ticket {
+  measures: TicketMeasure[];
+  locked: boolean;
+  audit: AuditEntry[];
+  hiddenGroups?: string[];
+  template?: Template | null;
+}
+type Preset = 'empty' | 'ready' | 'partial' | 'complete' | 'locked' | 'voided';
+export const validSignature = (t: Ticket, id: string, item: number) =>
+  t.audit.find(
+    (e) =>
+      e.measureId === id && e.item === item && e.action === '签署' && e.valid,
+  );
+export function measureText(m: TicketMeasure, value = m.blank) {
+  return m.text.replace(/（[\s/]*）/g, `（${value}）`);
+}
+export function preparedText(m: TicketMeasure) {
+  return measureText(m, m.blank.trim() || '/');
+}
+export function statusOf(t: Ticket) {
+  if (t.locked) return '已锁定';
+  const visible = t.measures.filter((m) => !t.hiddenGroups?.includes(m.group));
+  if (
+    t.measures.length &&
+    visible.every(
+      (m) =>
+        m.applicability === '不涉及' ||
+        (m.applicability === '涉及' &&
+          m.signers.length > 0 &&
+          m.signers.every((_, i) => validSignature(t, m.id, i))),
+    )
+  )
+    return '已完成';
+  return visible.some(
+    (m) =>
+      m.applicability || m.blank || t.audit.some((e) => e.measureId === m.id),
+  )
+    ? '确认中'
+    : '待确认';
+}
+// Advance the fictional ticket clock for each operation. All items in a batch share its timestamp.
+export function matchesPerson(role: string, name: string) {
+  if (name !== maker && name !== alternate && name !== implementer)
+    return false;
+  return (
+    role === '不限角色' ||
+    (role === '监护人' && name === maker) ||
+    role === (name === implementer ? '落实人' : '制定人')
+  );
+}
+function auditEntry(
+  t: Ticket,
+  m: TicketMeasure,
+  item: number,
+  name: string,
+  action: string,
+  reason: string,
+  operation: string,
+  time: string,
+): AuditEntry {
+  return {
+    id: `E-${t.audit.length + 1}`,
+    measureId: m.id,
+    text: measureText(m),
+    item,
+    name,
+    unit,
+    roles:
+      item < 0
+        ? []
+        : (m.signers[item] || []).filter(
+            (role) => role !== '不限角色' && matchesPerson(role, name),
+          ),
+    time,
+    operation,
+    action,
+    valid: true,
+    reason,
+  };
+}
+function nextTime(t: Ticket) {
+  const last = t.audit.at(-1)?.time;
+  return new Date(
+    (last ? Date.parse(last) : new Date(2026, 10, 28, 10, 15).getTime()) +
+      180000,
+  ).toISOString();
+}
+export function stampSignatures(
+  t: Ticket,
+  items: { id: string; item: number }[],
+  name: string,
+): Ticket {
+  if (t.locked || !items.length) return t;
+  const seen = new Set<string>();
+  for (const { id, item } of items) {
+    const m = t.measures.find((r) => r.id === id);
+    if (
+      !m ||
+      m.applicability !== '涉及' ||
+      t.hiddenGroups?.includes(m.group) ||
+      !m.signers[item]?.some((role) => matchesPerson(role, name)) ||
+      validSignature(t, id, item) ||
+      seen.has(`${id}:${item}`)
+    )
+      return t;
+    seen.add(`${id}:${item}`);
+  }
+  const result = structuredClone(t);
+  const operation = `SIGN-${result.audit.length + 1}`;
+  const time = nextTime(result);
+  for (const { id, item } of items) {
+    const m = result.measures.find((row) => row.id === id);
+    if (!m) continue;
+    if (/（\s*）/.test(m.text) && !m.blank.trim()) m.blank = '/';
+    result.audit.push(
+      auditEntry(result, m, item, name, '签署', '', operation, time),
+    );
+  }
+  return result;
+}
+export function changeMeasure(t: Ticket, updated: TicketMeasure): Ticket {
+  const original = t.measures.find((row) => row.id === updated.id);
+  if (
+    t.locked ||
+    !original ||
+    JSON.stringify(original) === JSON.stringify(updated)
+  )
+    return t;
+  const invalidates =
+    original.text !== updated.text ||
+    original.blank !== updated.blank ||
+    original.applicability !== updated.applicability ||
+    JSON.stringify(original.fields) !== JSON.stringify(updated.fields);
+  const result = structuredClone(t);
+  const time = nextTime(result);
+  const operation = `EDIT-${result.audit.length + 1}`;
+  result.measures = result.measures.map((row) =>
+    row.id === updated.id ? structuredClone(updated) : row,
+  );
+  result.audit.push(
+    auditEntry(
+      result,
+      updated,
+      -1,
+      maker,
+      '修改',
+      `${measureText(original)}（${original.applicability || '未选'}） → ${measureText(updated)}（${updated.applicability || '未选'}）`,
+      operation,
+      time,
+    ),
+  );
+  if (invalidates)
+    for (const e of [...result.audit]) {
+      if (e.measureId !== updated.id || !e.valid || e.action !== '签署')
+        continue;
+      e.valid = false;
+      e.reason = '措施内容或适用性已修改';
+      const invalid = auditEntry(
+        result,
+        updated,
+        e.item,
+        maker,
+        '作废',
+        e.reason,
+        operation,
+        time,
+      );
+      result.audit.push({ ...invalid, valid: false });
+    }
+  return result;
+}
+export function addMeasure(t: Ticket, m: TicketMeasure): Ticket {
+  if (t.locked || t.measures.some((r) => r.id === m.id)) return t;
+  const result = structuredClone(t);
+  const lastInGroup = result.measures.findLastIndex((r) => r.group === m.group);
+  result.measures.splice(
+    lastInGroup < 0 ? result.measures.length : lastInGroup + 1,
+    0,
+    structuredClone(m),
+  );
+  result.audit.push(
+    auditEntry(
+      result,
+      m,
+      -1,
+      maker,
+      '新增',
+      '',
+      `ADD-${result.audit.length + 1}`,
+      nextTime(result),
+    ),
+  );
+  return result;
+}
+export function demoTicket(preset: Preset): Ticket {
+  // This ticket was created from the two second-level measures and their template.
+  let t: Ticket = {
+    locked: false,
+    template: fixture(),
+    audit: [],
+    measures: baseRows.map((m) => ({
+      id: m.id,
+      group: m.group,
+      text: m.text,
+      signers: structuredClone(m.signers),
+      blank: '',
+      applicability: preset === 'empty' ? '' : '涉及',
+    })),
+  };
+  if (
+    preset === 'partial' ||
+    preset === 'complete' ||
+    preset === 'locked' ||
+    preset === 'voided'
+  ) {
+    t.measures[1].blank = '2';
+    t = stampSignatures(
+      t,
+      t.measures.map((m) => ({ id: m.id, item: 0 })),
+      maker,
+    );
+    if (preset !== 'partial')
+      t = stampSignatures(
+        t,
+        t.measures.map((m) => ({ id: m.id, item: 1 })),
+        implementer,
+      );
+    if (preset === 'voided')
+      t = changeMeasure(t, { ...t.measures[1], blank: '3' });
+    t.locked = preset === 'locked';
+  }
+  return t;
+}
+export function writeTicket(t: Ticket) {
+  saveDemo('runtime-ticket', t);
+}
+export function readTicket(): Ticket {
+  const saved = loadDemo<Ticket | null>('runtime-ticket', null);
+  if (saved) return saved;
+  const configurations = loadDemo<Measure[]>('rows:primary', baseRows);
+  const t: Ticket = {
+    locked: false,
+    audit: [],
+    template: readTemplate('动火作业'),
+    hiddenGroups: loadDemo<string[]>('node-groups:hot:handling', []),
+    measures: configurations
+      .filter((row) => row.ticket === '动火作业' && row.levels.includes('二级'))
+      .map((row) => ({
+        id: row.id,
+        group: row.group || '未分组',
+        text: row.text,
+        signers: structuredClone(row.signers),
+        fields: structuredClone(row.fields),
+        blank: '',
+        applicability: '',
+      })),
+  };
+  writeTicket(t);
+  return t;
+}
+export function timeLabel(iso: string, print = false) {
+  const d = new Date(iso);
+  const pad = (v: number) => String(v).padStart(2, '0');
+  const y = d.getFullYear(),
+    m = pad(d.getMonth() + 1),
+    day = pad(d.getDate()),
+    h = pad(d.getHours()),
+    min = pad(d.getMinutes());
+  return print
+    ? `${y}年${m}月${day}日${h}时${min}分`
+    : `${y}-${m}-${day} ${h}:${min}`;
+}
