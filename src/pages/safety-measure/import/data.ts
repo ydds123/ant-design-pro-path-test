@@ -11,6 +11,7 @@ export const states = [
 ] as const;
 
 export const demoFilename = '二级动火措施.xlsx';
+export const sampleCount = 2;
 
 export const headers = {
   text: '*安全措施内容',

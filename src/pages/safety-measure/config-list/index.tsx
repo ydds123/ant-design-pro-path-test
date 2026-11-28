@@ -36,6 +36,7 @@ import {
 } from '../shared';
 import styles from '../style.module.css';
 import { blankFilter, type ListState, queryTickets, states } from './data';
+import OrderDrawer from './OrderDrawer';
 
 type Filter = typeof blankFilter;
 const filterKey = 'listFilter';
@@ -52,6 +53,9 @@ export default function ConfigList() {
   const [imported, setImported] = useState(() =>
     Number(new URLSearchParams(window.location.search).get('imported') || 0),
   );
+  const ordering = scene === '选择排序票种' || scene === '调整顺序';
+  const [orderOpen, setOrderOpen] = useState(ordering);
+  useEffect(() => setOrderOpen(ordering), [ordering]);
   const unavailable = scene === '读取失败' || scene === '加载中';
 
   function select(ids: string[]) {
@@ -64,11 +68,7 @@ export default function ConfigList() {
         ? 'paging'
         : scene === '无编辑权限'
           ? 'permission'
-          : scene === '配置列表' &&
-              new URLSearchParams(window.location.search).get('from') ===
-                'batch-copy'
-            ? 'batch-copy'
-            : 'primary',
+          : 'primary',
     );
     const data = readRows();
     const previous = loadDemo<ListState | ''>('listScene', '');
@@ -308,6 +308,9 @@ export default function ConfigList() {
               >
                 新增措施模板
               </Button>
+              <Button disabled={unavailable} onClick={() => setOrderOpen(true)}>
+                调整顺序
+              </Button>
               <Divider orientation="vertical" />
               <Button
                 icon={<DownloadOutlined />}
@@ -401,6 +404,18 @@ export default function ConfigList() {
           }}
         />
       </div>
+      {orderOpen && (
+        <OrderDrawer
+          rows={rows}
+          initialTicket={scene === '调整顺序' ? '动火作业' : ''}
+          onClose={() => setOrderOpen(false)}
+          onSaved={() => {
+            setRows(readRows());
+            setOrderOpen(false);
+          }}
+          key={scene}
+        />
+      )}
     </Frame>
   );
 }

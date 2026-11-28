@@ -52,7 +52,26 @@ export const baseRows: Measure[] = [
   },
 ];
 
-const prefix = 'safety-preview-v1:';
+const additionalRows: Measure[] = [
+  '核对作业区隔离标识',
+  '确认现场联络方式',
+  '检查作业区照明',
+  '核对疏散指示标识',
+  '检查消防通道',
+  '确认应急器材存放点',
+  '检查警戒线标志',
+  '复核应急联络卡',
+  '核对作业区边界',
+  '确认集合点标识',
+].map((text, index) => ({
+  ...baseRows[index % 2],
+  id: String.fromCharCode(67 + index),
+  levels: ['一级'],
+  text,
+  signers: index === 0 ? [['制定人'], ['监护人']] : [['制定人'], ['落实人']],
+}));
+
+const prefix = 'safety-preview-v32:';
 export function loadDemo<T>(key: string, fallback: T): T {
   try {
     const item = sessionStorage.getItem(prefix + key);
@@ -64,26 +83,32 @@ export function loadDemo<T>(key: string, fallback: T): T {
 export function saveDemo<T>(key: string, value: T) {
   sessionStorage.setItem(prefix + key, JSON.stringify(value));
 }
-type Dataset = 'primary' | 'paging' | 'permission' | 'batch-copy';
+type Dataset = 'primary' | 'paging' | 'permission';
 export function setDataset(mode: Dataset) {
   saveDemo('dataset', mode);
 }
 export function readRows(): Measure[] {
   const mode = loadDemo<Dataset>('dataset', 'primary');
-  const saved = loadDemo<Measure[] | null>(`rows:${mode}`, null);
+  const saved = loadDemo<Measure[] | null>(
+    mode === 'permission' ? 'rows:permission' : 'rows:primary',
+    null,
+  );
   if (saved) return saved;
-  if (mode === 'paging') {
-    return Array.from({ length: 12 }, (_, i) => ({
-      ...structuredClone(baseRows[Math.floor(i / 6)]),
-      id: `DEMO-${i + 1}`,
-    }));
-  }
-  return structuredClone(baseRows).map((row, i) =>
+  const rows = [...baseRows, ...additionalRows];
+  const names = [...new Set(rows.map((row) => row.group))];
+  return structuredClone(
+    names.flatMap((name) => rows.filter((row) => row.group === name)),
+  ).map((row, i) =>
     mode === 'permission' && i === 1 ? { ...row, editable: false } : row,
   );
 }
 export function writeRows(rows: Measure[]) {
-  saveDemo(`rows:${loadDemo('dataset', 'primary')}`, rows);
+  saveDemo(
+    loadDemo<Dataset>('dataset', 'primary') === 'permission'
+      ? 'rows:permission'
+      : 'rows:primary',
+    rows,
+  );
 }
 export function readSelection(): string[] {
   return loadDemo('selection', []);
@@ -95,12 +120,6 @@ export function go(path: string, params: Record<string, string> = {}) {
   const query = new URLSearchParams(params);
   if (path === 'config-list' && !query.has('state'))
     query.set('state', loadDemo('listScene', '配置列表'));
-  if (
-    path === 'config-list' &&
-    !params.state &&
-    loadDemo<Dataset>('dataset', 'primary') === 'batch-copy'
-  )
-    query.set('from', 'batch-copy');
   const qs = query.toString();
   history.push(basePath + (path ? `/${path}` : '') + (qs ? `?${qs}` : ''));
 }
@@ -152,7 +171,7 @@ function Shell({ page, children, controls }: ShellProps) {
               </Space>
             ) : (
               <Typography.Text type="secondary">
-                Web 配置端 · PRD v3.1
+                Web 配置端 · PRD v3.2
               </Typography.Text>
             ),
           }}
@@ -256,6 +275,7 @@ export function ListBackdrop({
           <Button key="batch" disabled>
             批量配置签字人
           </Button>,
+          <Button key="order">调整顺序</Button>,
           <Button key="tpl">新增措施模板</Button>,
           <Button key="import">导入</Button>,
         ]}

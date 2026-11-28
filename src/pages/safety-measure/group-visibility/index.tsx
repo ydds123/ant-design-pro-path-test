@@ -1,9 +1,4 @@
-import {
-  ApartmentOutlined,
-  ArrowDownOutlined,
-  ArrowUpOutlined,
-  SettingOutlined,
-} from '@ant-design/icons';
+import { ApartmentOutlined, SettingOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -26,7 +21,6 @@ import {
   initialGroups,
   nodeName,
   saveGroups,
-  shift,
   states,
   ticketName,
 } from './data';
@@ -36,39 +30,6 @@ const messages = {
   结果未知: '暂时无法确认是否已保存，请重新读取核对。',
   保存后回读失败: '已保存，但页面刷新失败，请重新读取。',
 };
-
-function OrderButtons({
-  index,
-  size,
-  disabled,
-  move,
-}: {
-  index: number;
-  size: number;
-  disabled: boolean;
-  move: (step: number) => void;
-}) {
-  return (
-    <Space size={2}>
-      <Button
-        aria-label="上移"
-        type="text"
-        size="small"
-        icon={<ArrowUpOutlined />}
-        disabled={disabled || index === 0}
-        onClick={() => move(-1)}
-      />
-      <Button
-        aria-label="下移"
-        type="text"
-        size="small"
-        icon={<ArrowDownOutlined />}
-        disabled={disabled || index === size - 1}
-        onClick={() => move(1)}
-      />
-    </Space>
-  );
-}
 
 function Visibility({ scene }: { scene: GroupScene }) {
   const [open, setOpen] = useState(scene !== '节点字段显隐');
@@ -215,7 +176,7 @@ function Visibility({ scene }: { scene: GroupScene }) {
               {groups.length === 0 && !feedback && (
                 <Empty description="暂无数据" />
               )}
-              {groups.map((group, index) => (
+              {groups.map((group) => (
                 <Card
                   key={group.name}
                   size="small"
@@ -224,14 +185,6 @@ function Visibility({ scene }: { scene: GroupScene }) {
                       {group.name}
                       {restored.includes(group.name) && <Tag>恢复可见</Tag>}
                     </Space>
-                  }
-                  extra={
-                    <OrderButtons
-                      index={index}
-                      size={groups.length}
-                      disabled={blocked}
-                      move={(step) => setGroups(shift(groups, index, step))}
-                    />
                   }
                 >
                   <Flex
@@ -277,7 +230,7 @@ function Visibility({ scene }: { scene: GroupScene }) {
                       }}
                     />
                   </Flex>
-                  {group.measures.map((item, pos) => (
+                  {group.measures.map((item) => (
                     <Flex
                       key={item.id}
                       gap={8}
@@ -285,29 +238,6 @@ function Visibility({ scene }: { scene: GroupScene }) {
                       justify="space-between"
                     >
                       <Typography.Text>{item.text}</Typography.Text>
-                      {group.measures.length > 1 && (
-                        <OrderButtons
-                          index={pos}
-                          size={group.measures.length}
-                          disabled={blocked}
-                          move={(step) =>
-                            setGroups(
-                              groups.map((other) =>
-                                other.name === group.name
-                                  ? {
-                                      ...other,
-                                      measures: shift(
-                                        group.measures,
-                                        pos,
-                                        step,
-                                      ),
-                                    }
-                                  : other,
-                              ),
-                            )
-                          }
-                        />
-                      )}
                     </Flex>
                   ))}
                 </Card>

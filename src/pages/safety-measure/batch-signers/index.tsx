@@ -3,14 +3,12 @@ import { useRef, useState } from 'react';
 import { feedback } from '../measure-edit/data';
 import RoleSelect from '../measure-edit/RoleSelect';
 import {
-  baseRows,
   Frame,
   go,
   ListBackdrop,
   type Measure,
   readRows,
   readSelection,
-  setDataset,
   useScene,
   writeRows,
   writeSelection,
@@ -24,22 +22,26 @@ function openSelection(scene: string) {
   const selection = readSelection();
   const fromList =
     new URLSearchParams(window.location.search).get('from') === 'list';
-  const live = scene === '选择资格';
-  const chosen =
-    live && (fromList || selection.length)
-      ? selection
-      : baseRows.map((row) => row.id);
-  let snapshot = structuredClone(
-    live ? rows.filter((row) => chosen.includes(row.id)) : baseRows,
-  );
-  if (scene === '部分跳过') {
-    snapshot = snapshot.map((row, index) =>
-      index === 0 ? { ...row, signers: [...row.signers, ['监护人']] } : row,
-    );
-  }
+  const editable = rows.filter((row) => row.editable);
   const roles =
-    scene === '选择资格' ? [] : [scene === '全部跳过' ? '制定人' : '监护人'];
-  return { snapshot, chosen, live, roles };
+    scene === '选择资格' ? [] : [scene === '全部跳过' ? '落实人' : '监护人'];
+  let chosen: string[];
+  if (scene === '选择资格' && (fromList || selection.length)) {
+    chosen = selection;
+  } else if (scene === '部分跳过') {
+    const append = editable.find((row) => !hasQualification(row, roles));
+    const skip = editable.find((row) => hasQualification(row, roles));
+    chosen = [append, skip].flatMap((row) => (row ? [row.id] : []));
+  } else if (scene === '全部跳过') {
+    chosen = editable
+      .filter((row) => hasQualification(row, roles))
+      .slice(0, 2)
+      .map((row) => row.id);
+  } else {
+    chosen = editable.slice(0, 2).map((row) => row.id);
+  }
+  const snapshot = rows.filter((row) => chosen.includes(row.id));
+  return { snapshot, chosen, roles };
 }
 
 function previewFailures(rows: Measure[]): Failure[] {
@@ -82,9 +84,7 @@ function Batch({ scene }: { scene: string }) {
     }
     setBaseline((prev) => ({
       ...prev,
-      snapshot: prev.live
-        ? readRows().filter((row) => prev.chosen.includes(row.id))
-        : prev.snapshot,
+      snapshot: readRows().filter((row) => prev.chosen.includes(row.id)),
     }));
     setFailures([]);
     setPhase('选择资格');
@@ -99,7 +99,7 @@ function Batch({ scene }: { scene: string }) {
       !baseline.chosen.length
     )
       return;
-    const latest = baseline.live ? readRows() : baseline.snapshot;
+    const latest = readRows();
     const errors: Failure[] = [];
     for (const id of baseline.chosen) {
       const original = baseline.snapshot.find((row) => row.id === id);
@@ -114,10 +114,7 @@ function Batch({ scene }: { scene: string }) {
               ? '读取失败，请重新读取。'
               : '无编辑权限',
         });
-      } else if (
-        baseline.live &&
-        JSON.stringify(row) !== JSON.stringify(original)
-      ) {
+      } else if (JSON.stringify(row) !== JSON.stringify(original)) {
         errors.push({
           id,
           name: row.text,
@@ -131,14 +128,9 @@ function Batch({ scene }: { scene: string }) {
     }
     committing.current = true;
     setPhase('处理中');
-    if (!baseline.live) setDataset('batch-copy');
-    const next = qualify(latest, baseline.chosen, roles);
-    if (!baseline.live || applyCount > 0) writeRows(next);
+    if (applyCount > 0) writeRows(qualify(latest, baseline.chosen, roles));
     writeSelection([]);
-    go(
-      'config-list',
-      baseline.live ? {} : { from: 'batch-copy', state: '配置列表' },
-    );
+    go('config-list');
   }
 
   return (
@@ -146,7 +138,7 @@ function Batch({ scene }: { scene: string }) {
       open
       getContainer={false}
       rootClassName="measure-modal"
-      width={730}
+      width={800}
       title="批量配置签字人"
       mask={{ closable: false }}
       closable={!busy}
@@ -216,6 +208,12 @@ function Batch({ scene }: { scene: string }) {
             render: (group: string) => group || '未分组',
           },
           { title: '措施内容', dataIndex: 'text' },
+          {
+            title: '现有签字人',
+            width: 165,
+            render: (_, row) =>
+              row.signers.map((item) => item.join('/')).join('；'),
+          },
           {
             title: '本次操作',
             width: 100,

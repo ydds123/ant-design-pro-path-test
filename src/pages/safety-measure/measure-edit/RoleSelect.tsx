@@ -1,4 +1,4 @@
-import { Button, Select } from 'antd';
+import { Button, Radio, Select, Space } from 'antd';
 import { useState } from 'react';
 import { availableRoles, stopped, unlimited } from './data';
 
@@ -15,43 +15,66 @@ export default function RoleSelect({
   label: string;
   inactive?: boolean;
 }) {
+  const [explicitRoles, setExplicitRoles] = useState(false);
   const [search, setSearch] = useState('');
-  const choices = [unlimited, ...availableRoles].map((role) => ({
+  const mode = value.includes(unlimited)
+    ? unlimited
+    : value.length || explicitRoles
+      ? '指定角色'
+      : undefined;
+  const choices = availableRoles.map((role) => ({
     label: role,
     value: role,
-    disabled:
-      (role === unlimited
-        ? value.some((r) => r !== unlimited)
-        : value.includes(unlimited)) ||
-      (role === '制定人' && inactive),
+    disabled: inactive && role === '制定人',
   }));
-  if (value.includes(stopped))
+  if (value.includes(stopped)) {
     choices.push({ label: stopped, value: stopped, disabled: true });
+  }
   return (
-    <div>
-      <Select
+    <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+      <Radio.Group
         aria-label={label}
-        mode="multiple"
-        allowClear
-        value={value}
+        options={['指定角色', unlimited]}
+        value={mode}
         disabled={disabled}
-        onChange={onChange}
-        placeholder="请选择"
-        style={{ width: '100%' }}
-        options={choices}
-        showSearch={{ optionFilterProp: 'label', onSearch: setSearch }}
-        notFoundContent={search ? '没有符合搜索条件的选项。' : '暂无可选项。'}
+        onChange={({ target }) => {
+          const specified = target.value === '指定角色';
+          setExplicitRoles(specified);
+          setSearch('');
+          onChange(specified ? [] : [unlimited]);
+        }}
       />
+      {mode === '指定角色' && (
+        <Select
+          aria-label={`${label}角色`}
+          mode="multiple"
+          allowClear
+          value={value}
+          disabled={disabled}
+          onChange={(roles) => {
+            setExplicitRoles(true);
+            onChange(roles);
+          }}
+          placeholder="请选择"
+          style={{ width: '100%' }}
+          options={choices}
+          showSearch={{ optionFilterProp: 'label', onSearch: setSearch }}
+          notFoundContent={search ? '没有符合搜索条件的选项。' : '暂无可选项。'}
+        />
+      )}
       {value.includes(stopped) && (
         <Button
           type="link"
           size="small"
           disabled={disabled}
-          onClick={() => onChange(value.filter((role) => role !== stopped))}
+          onClick={() => {
+            setExplicitRoles(true);
+            onChange(value.filter((role) => role !== stopped));
+          }}
         >
           移除失效角色
         </Button>
       )}
-    </div>
+    </Space>
   );
 }

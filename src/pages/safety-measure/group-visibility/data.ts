@@ -1,4 +1,4 @@
-import { loadDemo, readRows, saveDemo, writeRows } from '../shared';
+import { loadDemo, readRows, saveDemo } from '../shared';
 
 export const states = [
   '节点字段显隐',
@@ -48,26 +48,6 @@ export function saveGroups(groups: NodeGroup[]) {
     storageKey,
     groups.filter((group) => group.hidden).map((group) => group.name),
   );
-  const ids = groups.flatMap((group) =>
-    group.measures.map((measure) => measure.id),
-  );
-  const rank = new Map(ids.map((id, index) => [id, index]));
-  const rows = readRows();
-  const positions = rows
-    .map((row, index) => (rank.has(row.id) ? index : -1))
-    .filter((index) => index >= 0);
-  const sorted = positions
-    .map((index) => rows[index])
-    .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0));
-  if (
-    positions.some((index, position) => rows[index].id !== sorted[position].id)
-  ) {
-    const updated = [...rows];
-    positions.forEach((index, position) => {
-      updated[index] = sorted[position];
-    });
-    writeRows(updated);
-  }
 }
 
 export function initialGroups(scene: GroupScene) {
@@ -77,10 +57,4 @@ export function initialGroups(scene: GroupScene) {
       return { ...group, hidden: false };
     return group;
   });
-}
-
-export function shift<T>(list: T[], index: number, step: number): T[] {
-  const copy = [...list];
-  [copy[index], copy[index + step]] = [copy[index + step], copy[index]];
-  return copy;
 }

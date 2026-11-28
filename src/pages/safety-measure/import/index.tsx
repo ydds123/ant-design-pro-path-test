@@ -16,77 +16,37 @@ import {
   Upload,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import {
-  baseRows,
-  Frame,
-  go,
-  ListBackdrop,
-  readRows,
-  useScene,
-  writeRows,
-} from '../shared';
+import { Frame, go, ListBackdrop, useScene } from '../shared';
 import {
   demoFilename,
   demoHeaderIssue,
   demoRowIssues,
   messages,
-  type SheetIssue,
+  sampleCount,
   states,
 } from './data';
-import { checkFile, downloadTemplate, exampleSheet, readFile } from './files';
+import { downloadTemplate } from './files';
 
 export default function ImportPage() {
   const [scene, setScene] = useScene(states);
-  const [file, setFile] = useState<File>();
-  const [issues, setIssues] = useState<SheetIssue[]>();
-  const generation = useRef(0);
-  const submitting = useRef(false);
-  useEffect(
-    () => () => {
-      generation.current++;
-    },
-    [],
-  );
+  const [filename, setFilename] = useState(demoFilename);
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(pending.current), []);
 
   const switching = (next: (typeof states)[number]) => {
-    generation.current++;
-    submitting.current = false;
-    setFile(undefined);
-    setIssues(undefined);
+    clearTimeout(pending.current);
+    pending.current = undefined;
+    setFilename(demoFilename);
     setScene(next);
   };
-  const leave = () => {
-    generation.current++;
-    go('config-list');
-  };
-  const submit = async () => {
-    if (submitting.current || scene !== '已选文件') return;
-    const revision = ++generation.current;
-    submitting.current = true;
+  const leave = () => go('config-list');
+  const submit = () => {
+    if (pending.current !== undefined || scene !== '已选文件') return;
     setScene('处理中');
-    try {
-      const sheets = file
-        ? await readFile(file)
-        : exampleSheet(baseRows.map((row) => ({ ...row, group: '' })));
-      if (revision !== generation.current) return;
-      const current = readRows();
-      const result = checkFile(sheets, current);
-      if (result.issues.length) {
-        setIssues(result.issues);
-        setScene(
-          result.issues.some((issue) => issue.line === undefined)
-            ? '表头错误'
-            : '逐行错误',
-        );
-        return;
-      }
-      writeRows([...current, ...result.rows]);
-      go('config-list', { imported: String(result.rows.length) });
-    } catch {
-      if (revision === generation.current) setScene('读取失败');
-    } finally {
-      if (revision === generation.current) submitting.current = false;
-    }
+    pending.current = setTimeout(() => {
+      pending.current = undefined;
+      setScene('导入成功');
+    }, 450);
   };
 
   const uploading = scene === '处理中';
@@ -94,32 +54,15 @@ export default function ImportPage() {
   const unknown = scene === '结果未知' || scene === '已保存回读失败';
   const blocked = scene === '读取失败';
   const errors =
-    scene === '表头错误' || scene === '逐行错误'
-      ? (issues ?? (scene === '表头错误' ? [demoHeaderIssue] : demoRowIssues))
-      : [];
+    scene === '表头错误'
+      ? [demoHeaderIssue]
+      : scene === '逐行错误'
+        ? demoRowIssues
+        : [];
   const replacementAllowed = !uploading && !unknown && !complete;
-  const filename = file?.name || demoFilename;
-  const reread = async () => {
-    if (unknown) {
-      leave();
-      return;
-    }
-    const revision = ++generation.current;
-    try {
-      if (file) await readFile(file);
-      if (revision !== generation.current) return;
-      setIssues(undefined);
-      setScene('已选文件');
-    } catch {
-      if (revision === generation.current) setScene('读取失败');
-    }
-  };
-  const download = async () => {
-    try {
-      await downloadTemplate();
-    } catch {
-      setScene('读取失败');
-    }
+  const reread = () => {
+    if (unknown) leave();
+    else setScene('已选文件');
   };
 
   return (
@@ -168,7 +111,7 @@ export default function ImportPage() {
             <Button
               type="link"
               icon={<DownloadOutlined />}
-              onClick={download}
+              onClick={downloadTemplate}
               disabled={uploading}
             >
               下载模板
@@ -185,10 +128,7 @@ export default function ImportPage() {
                 openFileDialogOnClick={replacementAllowed}
                 showUploadList={false}
                 beforeUpload={(next) => {
-                  generation.current++;
-                  submitting.current = false;
-                  setFile(next);
-                  setIssues(undefined);
+                  setFilename(next.name);
                   setScene('已选文件');
                   return false;
                 }}
@@ -211,7 +151,7 @@ export default function ImportPage() {
           )}
           {complete && (
             <Descriptions
-              title="导入结果"
+              title="导入结果（演示）"
               bordered
               column={1}
               size="small"
@@ -220,7 +160,7 @@ export default function ImportPage() {
                 {
                   key: 'count',
                   label: '已导入',
-                  children: <Tag color="success">{baseRows.length} 条措施</Tag>,
+                  children: <Tag color="success">{sampleCount} 条措施</Tag>,
                 },
               ]}
             />
