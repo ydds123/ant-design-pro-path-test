@@ -21,6 +21,8 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { textType } from '../measure-edit/fieldRows';
+import { blankValues, contentParts, storeBlanks } from '../measureContent';
 import { Frame, go, loadDemo, saveDemo, useScene } from '../shared';
 import { inScope, itemName } from '../single-sign/data';
 import {
@@ -362,7 +364,15 @@ export default function Handling() {
                           <Input.TextArea
                             value={row.text}
                             onChange={(e) =>
-                              change(row, { text: e.target.value })
+                              change(row, {
+                                text: e.target.value,
+                                ...storeBlanks(
+                                  blankValues(row).slice(
+                                    0,
+                                    contentParts(e.target.value).length - 1,
+                                  ),
+                                ),
+                              })
                             }
                             autoSize
                           />
@@ -380,44 +390,68 @@ export default function Handling() {
                           }
                         />
                       </Space>
-                      {/（[\s/]*）/.test(row.text) && (
-                        <Space>
-                          <Typography.Text>措施填空</Typography.Text>
-                          <Input
-                            aria-label="措施填空"
-                            style={{ width: 130 }}
-                            value={row.blank}
-                            readOnly={frozen || row.applicability === '不涉及'}
-                            onChange={(e) =>
-                              change(row, { blank: e.target.value })
-                            }
-                          />
-                        </Space>
-                      )}
-                      {row.fields?.map((f, i) => (
-                        <Space key={`${f.name}-${String(i)}`}>
-                          <Typography.Text>
-                            {f.name}
-                            {f.required ? ' *' : ''}
+                      {blankValues(row).map((value, index, values) => {
+                        const label =
+                          values.length === 1
+                            ? '措施填空'
+                            : `措施填空 ${index + 1}`;
+                        return (
+                          <Space key={label}>
+                            <Typography.Text>{label}</Typography.Text>
+                            <Input
+                              aria-label={label}
+                              style={{ width: 130 }}
+                              value={value}
+                              readOnly={
+                                frozen || row.applicability === '不涉及'
+                              }
+                              onChange={(e) =>
+                                change(
+                                  row,
+                                  storeBlanks(
+                                    values.map((other, i) =>
+                                      i === index ? e.target.value : other,
+                                    ),
+                                  ),
+                                )
+                              }
+                            />
+                          </Space>
+                        );
+                      })}
+                      {row.fields?.map((f, i) =>
+                        f.type === textType && f.editable === false ? (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: field order is fixed by the ticket snapshot; names can repeat.
+                          <Typography.Text key={`${f.name}-${i}`}>
+                            {f.value}
                           </Typography.Text>
-                          <Input
-                            aria-label={f.name}
-                            value={f.value}
-                            readOnly={
-                              f.editable === false ||
-                              frozen ||
-                              row.applicability === '不涉及'
-                            }
-                            onChange={(e) =>
-                              change(row, {
-                                fields: row.fields?.map((x, j) =>
-                                  j === i ? { ...x, value: e.target.value } : x,
-                                ),
-                              })
-                            }
-                          />
-                        </Space>
-                      ))}
+                        ) : (
+                          <Space key={`${f.name}-${String(i)}`}>
+                            <Typography.Text>
+                              {f.name}
+                              {f.required ? ' *' : ''}
+                            </Typography.Text>
+                            <Input
+                              aria-label={f.name}
+                              value={f.value}
+                              readOnly={
+                                f.editable === false ||
+                                frozen ||
+                                row.applicability === '不涉及'
+                              }
+                              onChange={(e) =>
+                                change(row, {
+                                  fields: row.fields?.map((x, j) =>
+                                    j === i
+                                      ? { ...x, value: e.target.value }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            />
+                          </Space>
+                        ),
+                      )}
                       {revoked && (
                         <Alert
                           type="warning"

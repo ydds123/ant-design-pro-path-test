@@ -1,3 +1,4 @@
+import { contentKind } from '../measureContent';
 import type { Measure } from '../shared';
 import { headers } from './data';
 
@@ -31,7 +32,7 @@ export function exportMeasures(rows: Measure[]) {
   const cells = [
     [
       headers.text,
-      headers.content,
+      '措施内容类型',
       headers.ticket,
       ...signerHeaders,
       headers.levels,
@@ -39,7 +40,7 @@ export function exportMeasures(rows: Measure[]) {
     ],
     ...rows.map((row) => [
       row.text,
-      row.contentType || '文本',
+      contentKind(row.text),
       row.ticket,
       ...signerHeaders.map((_, i) => (row.signers[i] || []).join('\n')),
       row.levels.join('\n'),

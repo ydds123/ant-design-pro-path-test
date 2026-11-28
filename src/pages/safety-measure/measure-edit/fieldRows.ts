@@ -20,7 +20,7 @@ export function newField(type = signatureType): ConfigField {
     name: '',
     type,
     value: '',
-    editable: true,
+    editable: type !== textType,
     required: type === signatureType,
     roles: [],
   };
@@ -31,8 +31,15 @@ export function fallbackName(roles: string[]) {
   return roles.join('/') || '签字人';
 }
 
+function normalizeField(field: ConfigField): ConfigField {
+  return field.type === textType
+    ? { ...field, editable: false, required: false, roles: [] }
+    : field;
+}
+
 export function toConfigRows(row: Measure): ConfigField[] {
-  if (row.configFields) return structuredClone(row.configFields);
+  if (row.configFields)
+    return structuredClone(row.configFields).map(normalizeField);
   return [
     ...row.signers.map((roles, i) => ({
       id: `${row.id}:sign:${i}`,
@@ -43,17 +50,20 @@ export function toConfigRows(row: Measure): ConfigField[] {
       required: true,
       roles: [...roles],
     })),
-    ...(row.fields ?? []).map((field, i) => ({
-      ...field,
-      id: `${row.id}:field:${i}`,
-      editable: field.editable ?? true,
-      required: field.required ?? false,
-      roles: [],
-    })),
+    ...(row.fields ?? []).map((field, i) =>
+      normalizeField({
+        ...field,
+        id: `${row.id}:field:${i}`,
+        editable: field.editable ?? true,
+        required: field.required ?? false,
+        roles: [],
+      }),
+    ),
   ];
 }
 
-export function withConfigRows(row: Measure, fields: ConfigField[]): Measure {
+export function withConfigRows(row: Measure, rows: ConfigField[]): Measure {
+  const fields = rows.map(normalizeField);
   const signers = fields.filter((f) => f.type === signatureType);
   return {
     ...row,

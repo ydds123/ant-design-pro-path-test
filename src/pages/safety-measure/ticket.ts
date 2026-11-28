@@ -1,3 +1,5 @@
+import { textType } from './measure-edit/fieldRows';
+import { blankValues, filledContent, storeBlanks } from './measureContent';
 import {
   fixture,
   readTemplate,
@@ -16,6 +18,7 @@ export interface TicketMeasure
     'id' | 'group' | 'text' | 'signers' | 'signerNames' | 'fields'
   > {
   blank: string;
+  extraBlanks?: string[];
   applicability: '' | '涉及' | '不涉及';
 }
 export interface AuditEntry {
@@ -45,11 +48,18 @@ export const validSignature = (t: Ticket, id: string, item: number) =>
     (e) =>
       e.measureId === id && e.item === item && e.action === '签署' && e.valid,
   );
-export function measureText(m: TicketMeasure, value = m.blank) {
-  return m.text.replace(/（[\s/]*）/g, `（${value}）`);
+export function measureText(m: TicketMeasure) {
+  return filledContent(m, false);
 }
 export function preparedText(m: TicketMeasure) {
-  return measureText(m, m.blank.trim() || '/');
+  return filledContent(m, true);
+}
+export function snapshotFields(fields: Measure['fields']) {
+  return fields?.map((field) =>
+    field.type === textType
+      ? { ...field, editable: false, required: false }
+      : { ...field },
+  );
 }
 export function requiredFieldsFilled(m: TicketMeasure) {
   return (m.fields ?? []).every(
@@ -73,7 +83,9 @@ export function statusOf(t: Ticket) {
     return '已完成';
   return visible.some(
     (m) =>
-      m.applicability || m.blank || t.audit.some((e) => e.measureId === m.id),
+      m.applicability ||
+      blankValues(m).some(Boolean) ||
+      t.audit.some((e) => e.measureId === m.id),
   )
     ? '确认中'
     : '待确认';
@@ -152,7 +164,13 @@ export function stampSignatures(
   for (const { id, item } of items) {
     const m = result.measures.find((row) => row.id === id);
     if (!m) continue;
-    if (/（\s*）/.test(m.text) && !m.blank.trim()) m.blank = '/';
+    const values = blankValues(m);
+    if (values.some((value) => !value.trim())) {
+      Object.assign(
+        m,
+        storeBlanks(values.map((value) => (value.trim() ? value : '/'))),
+      );
+    }
     result.audit.push(
       auditEntry(result, m, item, name, '签署', '', operation, time),
     );
@@ -169,7 +187,8 @@ export function changeMeasure(t: Ticket, updated: TicketMeasure): Ticket {
     return t;
   const invalidates =
     original.text !== updated.text ||
-    original.blank !== updated.blank ||
+    JSON.stringify(blankValues(original)) !==
+      JSON.stringify(blankValues(updated)) ||
     original.applicability !== updated.applicability ||
     JSON.stringify(original.fields) !== JSON.stringify(updated.fields);
   const result = structuredClone(t);
@@ -292,7 +311,7 @@ export function readTicket(): Ticket {
         text: row.text,
         signers: structuredClone(row.signers),
         signerNames: structuredClone(row.signerNames),
-        fields: structuredClone(row.fields),
+        fields: snapshotFields(row.fields),
         blank: '',
         applicability: '',
       })),

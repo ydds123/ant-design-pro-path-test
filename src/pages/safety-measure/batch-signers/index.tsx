@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Table, Typography } from 'antd';
+import { Alert, Button, Modal, Table, Tabs, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { feedback, sameRoles } from '../measure-edit/data';
 import FieldTable from '../measure-edit/FieldTable';
@@ -59,6 +59,8 @@ function openSelection(scene: string) {
       ...newField('单行文本'),
       name: '措施说明',
       value: '清理作业区可燃物',
+      editable: false,
+      required: false,
     });
   }
   return {
@@ -92,10 +94,13 @@ function Batch({ scene }: { scene: string }) {
   const busy = phase === '处理中';
   const needsRead =
     ['结果未知', '已保存回读失败'].includes(phase) || failures.length > 0;
-  const ready = !invalidFieldRows(fields, { batch: true });
+  const completeFields = fields.filter(
+    (field) => !invalidFieldRows([field], { batch: true }),
+  );
+  const ready = fields.length > 0 && completeFields.length === fields.length;
   const preview = baseline.snapshot.map((row) => ({
     row,
-    ...planAppend(row, ready ? fields : []),
+    ...planAppend(row, completeFields),
   }));
   const changed = preview.filter((item) => item.additions.length > 0);
   const additionCount = changed.reduce(
@@ -224,36 +229,60 @@ function Batch({ scene }: { scene: string }) {
         </div>
       }
     >
-      <Typography.Paragraph strong>待追加字段</Typography.Paragraph>
-      <FieldTable
-        value={fields}
-        onChange={setFields}
-        batch
-        disabled={busy || needsRead}
-      />
-      <Typography.Paragraph strong style={{ margin: '16px 0 8px' }}>
-        所选措施（{baseline.chosen.length} 条）
-      </Typography.Paragraph>
-      <Table
-        size="small"
-        dataSource={preview}
-        rowKey={(item) => item.row.id}
-        pagination={false}
-        locale={{ emptyText: '暂无数据' }}
-        scroll={{ x: 840, y: 148 }}
-        columns={[
+      <Tabs
+        defaultActiveKey="fields"
+        items={[
           {
-            title: '分组',
-            width: 96,
-            render: (_, item) => item.row.group || '未分组',
+            key: 'fields',
+            label: '待追加字段',
+            children: (
+              <FieldTable
+                value={fields}
+                onChange={setFields}
+                batch
+                disabled={busy || needsRead}
+              />
+            ),
           },
-          { title: '措施内容', render: (_, item) => item.row.text },
-          { title: '现有签字人', render: (_, item) => signerSummary(item.row) },
           {
-            title: '拟追加',
-            render: (_, item) => displayFields(item.additions),
+            key: 'measures',
+            label: '所选措施',
+            children: (
+              <>
+                <Typography.Paragraph type="secondary">
+                  已选 {baseline.chosen.length} 条措施
+                </Typography.Paragraph>
+                <Table
+                  size="small"
+                  dataSource={preview}
+                  rowKey={(item) => item.row.id}
+                  pagination={false}
+                  locale={{ emptyText: '暂无数据' }}
+                  scroll={{ x: 840, y: 148 }}
+                  columns={[
+                    {
+                      title: '分组',
+                      width: 96,
+                      render: (_, item) => item.row.group || '未分组',
+                    },
+                    { title: '措施内容', render: (_, item) => item.row.text },
+                    {
+                      title: '现有签字人',
+                      render: (_, item) => signerSummary(item.row),
+                    },
+                    {
+                      title: '拟追加',
+                      render: (_, item) => displayFields(item.additions),
+                    },
+                    {
+                      title: '跳过',
+                      render: (_, item) => displayFields(item.skipped),
+                    },
+                  ]}
+                />
+              </>
+            ),
           },
-          { title: '跳过', render: (_, item) => displayFields(item.skipped) },
         ]}
       />
       {failures.length > 0 && (

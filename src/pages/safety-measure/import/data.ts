@@ -15,7 +15,6 @@ export const sampleCount = 2;
 
 export const headers = {
   text: '*安全措施内容',
-  content: '*安全措施内容-类型',
   ticket: '*作业票类型',
   firstSigner: '*角色名称',
   levels: '适用作业等级',

@@ -47,7 +47,6 @@ export const baseRows: Measure[] = [
     text: '清理作业区可燃物',
     signers: [['制定人'], ['落实人']],
     editable: true,
-    contentType: '文本',
   },
   {
     id: 'B',
@@ -57,7 +56,6 @@ export const baseRows: Measure[] = [
     text: '准备灭火器（　）具',
     signers: [['制定人'], ['落实人']],
     editable: true,
-    contentType: '文本',
   },
 ];
 

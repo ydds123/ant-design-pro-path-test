@@ -9,7 +9,8 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { blankValues, contentParts } from '../measureContent';
 import { Frame, go, useScene } from '../shared';
 import { itemName } from '../single-sign/data';
 import {
@@ -25,19 +26,24 @@ import {
 import { legacyRows, states } from './data';
 
 function Value({ row }: { row: TicketMeasure }) {
-  const [before, after] = row.text.split(/（\s*）/);
+  const values = blankValues(row);
   return (
     <>
-      {before}
-      {after !== undefined && (
-        <>
-          （
-          <strong>
-            <u>{row.blank}</u>
-          </strong>
-          ）{after}
-        </>
-      )}
+      {contentParts(row.text).map((part, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: position identifies the blank in this read-only ticket snapshot.
+        <Fragment key={i}>
+          {i > 0 && (
+            <>
+              （
+              <strong>
+                <u>{values[i - 1]}</u>
+              </strong>
+              ）
+            </>
+          )}
+          {part}
+        </Fragment>
+      ))}
       {row.fields?.map((f) => (
         <div key={f.name}>
           {f.name}　{f.value}

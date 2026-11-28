@@ -1,3 +1,4 @@
+import { blankValues } from '../measureContent';
 import {
   alternate,
   implementer,
@@ -78,7 +79,7 @@ export function itemName(row: TicketMeasure, index: number) {
 export function sameContent(a: TicketMeasure, b: TicketMeasure) {
   return (
     a.text === b.text &&
-    a.blank === b.blank &&
+    JSON.stringify(blankValues(a)) === JSON.stringify(blankValues(b)) &&
     a.applicability === b.applicability &&
     JSON.stringify(a.fields ?? []) === JSON.stringify(b.fields ?? [])
   );

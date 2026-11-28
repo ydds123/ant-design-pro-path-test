@@ -119,6 +119,9 @@ export default function ImportPage() {
           </Flex>
           {!complete && (
             <>
+              <Typography.Text type="secondary">
+                措施正文含空白括号（　）时自动识别为填空，其余识别为文本。
+              </Typography.Text>
               <Typography.Text strong>导入文件</Typography.Text>
               <Upload.Dragger
                 accept=".xls,.xlsx"

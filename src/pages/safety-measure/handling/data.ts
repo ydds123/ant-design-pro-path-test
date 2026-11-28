@@ -1,3 +1,4 @@
+import { blankValues } from '../measureContent';
 import { loadDemo, saveDemo } from '../shared';
 import {
   changeMeasure,
@@ -31,7 +32,7 @@ const drafts = () => loadDemo<Record<string, Draft>>(editsKey, {});
 function contentOf(row: TicketMeasure) {
   return JSON.stringify([
     row.text,
-    row.blank,
+    blankValues(row),
     row.applicability,
     row.fields ?? [],
   ]);
@@ -75,6 +76,7 @@ function applyDrafts(ticket: Ticket, selected?: readonly string[]) {
       ...row,
       text: edit.after.text,
       blank: edit.after.blank,
+      extraBlanks: edit.after.extraBlanks,
       applicability: edit.after.applicability,
       fields: edit.after.fields,
     });

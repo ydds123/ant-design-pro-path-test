@@ -11,6 +11,7 @@ import {
   theme,
 } from 'antd';
 import { type CSSProperties, useRef, useState } from 'react';
+import { blankMarker, contentKind } from '../measureContent';
 import {
   baseRows,
   Frame,
@@ -22,7 +23,6 @@ import {
   writeRows,
 } from '../shared';
 import {
-  contentTypes,
   duplicateMessage,
   duplicateOf,
   feedback,
@@ -177,8 +177,8 @@ function Editor({ scene }: { scene: string }) {
       return;
     }
     const record = {
-      ...draft,
-      contentType: draft.contentType || contentTypes[0],
+      ...withConfigRows(draft, fields),
+      contentType: contentKind(draft.text),
     };
     committing.current = true;
     setPhase('处理中');
@@ -289,16 +289,12 @@ function Editor({ scene }: { scene: string }) {
           <section className={styles.section}>
             <h3>措施内容</h3>
             <Space size="small" style={{ marginBottom: 6 }}>
-              <Select
-                aria-label="内容类型"
-                value={draft.contentType || contentTypes[0]}
-                options={options(contentTypes)}
-                disabled={locked}
-                onChange={(contentType) => change({ contentType })}
-              />
+              <Typography.Text type="secondary">
+                内容类型：{contentKind(draft.text)}
+              </Typography.Text>
               <Button
                 disabled={locked}
-                onClick={() => change({ text: `${draft.text}（　）` })}
+                onClick={() => change({ text: `${draft.text}${blankMarker}` })}
               >
                 插入填空
               </Button>

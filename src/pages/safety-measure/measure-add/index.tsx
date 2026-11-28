@@ -14,12 +14,14 @@ import {
   Typography,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { textType } from '../measure-edit/fieldRows';
 import { invalidSigner } from '../new-measure-template/data';
 import { Frame, go, useScene } from '../shared';
 import {
   addMeasure,
   demoTicket,
   readTicket,
+  snapshotFields,
   type Ticket,
   type TicketMeasure,
   ticketNumber,
@@ -46,7 +48,7 @@ function newRecord(
     id: crypto.randomUUID(),
     text,
     group,
-    fields,
+    fields: snapshotFields(fields),
     blank: '',
     applicability: '',
     signers: ticket.template?.signers.map((s) => [...s.roles]) ?? [
@@ -280,21 +282,29 @@ export default function MeasureAdd() {
             </Form.Item>
             {!readingFailed && !configInvalid && (
               <>
-                {fields.map((field, i) => (
-                  <Form.Item label={field.name} key={field.name}>
-                    <Input
-                      aria-label={field.name}
-                      value={field.value}
-                      onChange={(e) =>
-                        setFields(
-                          fields.map((f, j) =>
-                            j === i ? { ...f, value: e.target.value } : f,
-                          ),
-                        )
-                      }
-                    />
-                  </Form.Item>
-                ))}
+                {fields.map((field, i) =>
+                  field.type === textType ? (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: field order is fixed by the ticket snapshot; names can repeat.
+                    <Typography.Paragraph key={`${field.name}-${i}`}>
+                      {field.value}
+                    </Typography.Paragraph>
+                  ) : (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: field order is fixed by the ticket snapshot; names can repeat.
+                    <Form.Item label={field.name} key={`${field.name}-${i}`}>
+                      <Input
+                        aria-label={field.name}
+                        value={field.value}
+                        onChange={(e) =>
+                          setFields(
+                            fields.map((f, j) =>
+                              j === i ? { ...f, value: e.target.value } : f,
+                            ),
+                          )
+                        }
+                      />
+                    </Form.Item>
+                  ),
+                )}
                 <Form.Item label="签字项">
                   <Space wrap>
                     {(

@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Checkbox, Input, Select, Table } from 'antd';
+import { Button, Input, Select, Table } from 'antd';
 import { options } from './data';
 import {
   type ConfigField,
@@ -41,25 +41,13 @@ export default function FieldTable({
             title: '字段名称',
             width: 170,
             render: (_, f, i) => (
-              <div>
-                <Input
-                  aria-label={`第${i + 1}行字段名称`}
-                  placeholder="字段名称"
-                  value={f.name}
-                  disabled={disabled}
-                  onChange={(e) => change(f.id, { name: e.target.value })}
-                />
-                {f.type !== signatureType && (
-                  <Input
-                    aria-label={`第${i + 1}行默认值`}
-                    placeholder={f.type === textType ? '文本内容' : '默认值'}
-                    value={f.value}
-                    disabled={disabled}
-                    style={{ marginTop: 4 }}
-                    onChange={(e) => change(f.id, { value: e.target.value })}
-                  />
-                )}
-              </div>
+              <Input
+                aria-label={`第${i + 1}行字段名称`}
+                placeholder="字段名称"
+                value={f.name}
+                disabled={disabled}
+                onChange={(e) => change(f.id, { name: e.target.value })}
+              />
             ),
           },
           {
@@ -83,36 +71,11 @@ export default function FieldTable({
                   change(f.id, {
                     type,
                     roles: [],
-                    value: '',
+                    editable:
+                      type !== textType && (f.type === textType || f.editable),
                     required: type === signatureType,
                   })
                 }
-              />
-            ),
-          },
-          {
-            title: '是否编辑',
-            align: 'center',
-            width: 82,
-            render: (_, f, i) => (
-              <Checkbox
-                aria-label={`第${i + 1}行是否编辑`}
-                disabled={disabled}
-                checked={f.editable}
-                onChange={(e) => change(f.id, { editable: e.target.checked })}
-              />
-            ),
-          },
-          {
-            title: '是否必填',
-            align: 'center',
-            width: 82,
-            render: (_, f, i) => (
-              <Checkbox
-                aria-label={`第${i + 1}行是否必填`}
-                checked={f.type === signatureType || f.required}
-                disabled={disabled || f.type === signatureType}
-                onChange={(e) => change(f.id, { required: e.target.checked })}
               />
             ),
           },
@@ -130,6 +93,22 @@ export default function FieldTable({
                 />
               ) : (
                 '—'
+              ),
+          },
+          {
+            title: '默认值',
+            width: 170,
+            render: (_, f, i) =>
+              f.type === signatureType ? (
+                '—'
+              ) : (
+                <Input
+                  aria-label={`第${i + 1}行默认值`}
+                  placeholder="请输入默认值"
+                  disabled={disabled}
+                  value={f.value}
+                  onChange={(e) => change(f.id, { value: e.target.value })}
+                />
               ),
           },
           {
