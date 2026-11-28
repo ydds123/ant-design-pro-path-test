@@ -3,6 +3,8 @@ import { loadDemo, saveDemo } from '../shared';
 import {
   changeMeasure,
   demoTicket,
+  maker,
+  stampSignatures,
   type Ticket,
   type TicketMeasure,
 } from '../ticket';
@@ -97,10 +99,14 @@ export function commitDrafts(ticket: Ticket, ids: string[]) {
 
 export function handlingFixture(scene: HandlingState): Ticket {
   if (scene === '已完成可编辑') return demoTicket('complete');
-  if (scene === '修改后作废') return demoTicket('voided');
   if (scene === '节点已锁定') return demoTicket('locked');
   if (scene === '确认中') return demoTicket('partial');
   const ticket = demoTicket(scene === '待确认' ? 'empty' : 'ready');
+  if (scene === '修改后作废') {
+    const row = ticket.measures[1];
+    const signed = stampSignatures(ticket, [{ id: row.id, item: 0 }], maker);
+    return changeMeasure(signed, { ...row, blank: '3' });
+  }
   if (scene === '零匹配') return { ...ticket, measures: [], audit: [] };
   if (scene === '分组全隐藏')
     return {

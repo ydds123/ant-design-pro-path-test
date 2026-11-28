@@ -80,10 +80,14 @@ export function requiredFieldsFilled(m: TicketMeasure) {
     (field) => !field.required || field.value.trim().length > 0,
   );
 }
-export function statusOf(t: Ticket) {
+export function statusOf(
+  t: Ticket,
+  { saved = t, readable = true }: { saved?: Ticket; readable?: boolean } = {},
+) {
   if (t.locked) return '已锁定';
   const visible = t.measures.filter((m) => !t.hiddenGroups?.includes(m.group));
   if (
+    readable &&
     t.measures.length &&
     visible.every(
       (m) =>
@@ -95,11 +99,9 @@ export function statusOf(t: Ticket) {
     )
   )
     return '已完成';
-  return visible.some(
-    (m) =>
-      m.applicability ||
-      blankValues(m).some(Boolean) ||
-      t.audit.some((e) => e.measureId === m.id),
+  // Unsaved edits can preview a revocation; only saved signatures determine progress.
+  return visible.some((m) =>
+    m.signers.some((_, i) => validSignature(saved, m.id, i)),
   )
     ? '确认中'
     : '待确认';

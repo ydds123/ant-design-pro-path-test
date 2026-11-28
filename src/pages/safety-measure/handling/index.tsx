@@ -118,7 +118,7 @@ export default function Handling({
   const invalidText = visible.some(
     (m) => !m.text.trim() || sizeOf(m.text) > 256,
   );
-  const status = fault || badConfig ? '确认中' : statusOf(working);
+  const status = statusOf(working, { saved: ticket, readable: !fault });
   const title =
     status === '已完成'
       ? '已完成（可编辑）'
@@ -182,7 +182,14 @@ export default function Handling({
           .map((m) => m.id),
       );
     setConflict(false);
-    setScene('确认中');
+    const nextStatus = statusOf(latest);
+    const resumedScene =
+      nextStatus === '已完成'
+        ? '已完成可编辑'
+        : nextStatus === '已锁定'
+          ? '节点已锁定'
+          : nextStatus;
+    setScene(resumedScene);
     refresh(latest);
   }
   function openSigner(row?: TicketMeasure, item = 0) {
