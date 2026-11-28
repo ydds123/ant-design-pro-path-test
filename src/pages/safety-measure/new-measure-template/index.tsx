@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { queryTickets } from '../config-list/data';
 import { feedback, options } from '../measure-edit/data';
 import FieldsEditor from '../measure-edit/FieldsEditor';
+import { textType } from '../measure-edit/fieldRows';
 import RoleSelect from '../measure-edit/RoleSelect';
 import { Frame, go, ListBackdrop, useScene } from '../shared';
 import {
@@ -80,6 +81,9 @@ function Editor({
           ? '已配置'
           : '未配置';
   const badIndex = draft && showValidation ? invalidSigner(draft) : -1;
+  const unsupportedField = draft?.fields.some(
+    (field) => field.type !== textType,
+  );
   const close = () =>
     go('config-list', incomingTicket ? { ticket: incomingTicket } : {});
   const read = (next: string) => {
@@ -92,7 +96,11 @@ function Editor({
   };
   const save = () => {
     if (blocked || !draft || !ticket) return;
-    if (invalidSigner(draft) >= 0 || draft.signers.length === 0) {
+    if (
+      unsupportedField ||
+      invalidSigner(draft) >= 0 ||
+      draft.signers.length === 0
+    ) {
       setShowValidation(true);
       return;
     }
@@ -205,6 +213,9 @@ function Editor({
             ) : (
               <>
                 <Card title="自定义字段" size="small">
+                  {showValidation && unsupportedField && (
+                    <Alert type="error" showIcon title={feedback.invalid} />
+                  )}
                   <FieldsEditor
                     value={draft.fields}
                     disabled={blocked}

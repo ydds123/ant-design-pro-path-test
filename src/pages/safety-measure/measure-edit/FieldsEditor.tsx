@@ -1,8 +1,9 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Input, Select, Typography } from 'antd';
 import { useRef } from 'react';
-import { fieldTypes, options } from './data';
+import { options } from './data';
 import styles from './editor.module.css';
+import { textType } from './fieldRows';
 
 type Field = { name: string; type: string; value: string };
 
@@ -38,8 +39,9 @@ export default function FieldsEditor({
             />
             <Select
               aria-label={`字段 ${index + 1} 类型`}
-              value={field.type}
-              options={options(fieldTypes)}
+              value={field.type === textType ? textType : undefined}
+              placeholder="请选择字段类型"
+              options={options([textType])}
               disabled={disabled}
               onChange={(type) => update(index, { type })}
             />
@@ -73,7 +75,7 @@ export default function FieldsEditor({
         disabled={disabled}
         icon={<PlusOutlined />}
         onClick={() =>
-          onChange([...value, { name: '', type: fieldTypes[0], value: '' }])
+          onChange([...value, { name: '', type: textType, value: '' }])
         }
       >
         添加字段

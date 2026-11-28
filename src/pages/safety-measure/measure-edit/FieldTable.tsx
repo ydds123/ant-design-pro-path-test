@@ -3,6 +3,7 @@ import { Button, Input, Select, Table } from 'antd';
 import { options } from './data';
 import {
   type ConfigField,
+  fieldTypes,
   newField,
   signatureType,
   textType,
@@ -56,14 +57,11 @@ export default function FieldTable({
             render: (_, f, i) => (
               <Select
                 aria-label={`第${i + 1}行字段类型`}
-                value={f.type}
+                value={fieldTypes.includes(f.type) ? f.type : undefined}
+                placeholder="请选择字段类型"
                 disabled={disabled}
                 style={{ width: '100%' }}
-                options={options(
-                  batch
-                    ? [signatureType, textType]
-                    : [signatureType, textType, '单选器'],
-                ).map((o) => ({
+                options={options(fieldTypes).map((o) => ({
                   ...o,
                   disabled: lastSigner(f) && o.value !== signatureType,
                 }))}

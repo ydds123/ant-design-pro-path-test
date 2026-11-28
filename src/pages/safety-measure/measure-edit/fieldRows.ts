@@ -3,6 +3,7 @@ import { availableRoles, unlimited } from './data';
 
 export const signatureType = '人员签字';
 export const textType = '单行文本';
+export const fieldTypes = [signatureType, textType];
 
 export interface ConfigField {
   id: string;
@@ -101,7 +102,7 @@ export function invalidFieldRows(
   )
     return true;
   return fields.some((f) => {
-    if (!f.name.trim()) return true;
+    if (!f.name.trim() || !fieldTypes.includes(f.type)) return true;
     if (f.type !== signatureType) return false;
     if (!f.required || !f.roles.length) return true;
     return f.roles.includes(unlimited)

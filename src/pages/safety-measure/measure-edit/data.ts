@@ -19,7 +19,6 @@ export const ticketLevels: Record<string, string[]> = {
   动火作业: ['特级', '一级', '二级'],
 };
 export const availableRoles = ['制定人', '落实人', '监护人', '车间班长'];
-export const fieldTypes = ['单行文本', '单选器'];
 export const unlimited = '不限角色';
 export const stopped = '制定人（已停用）';
 
