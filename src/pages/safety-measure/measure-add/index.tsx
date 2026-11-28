@@ -1,4 +1,9 @@
-import { FileTextOutlined, ReloadOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -10,63 +15,57 @@ import {
   Modal,
   Select,
   Space,
+  Table,
   Tag,
   Typography,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { textType } from '../measure-edit/fieldRows';
-import { invalidSigner } from '../new-measure-template/data';
+import { feedback, stopped, textLength } from '../measure-edit/data';
+import {
+  type ConfigField,
+  invalidFieldRows,
+  newField,
+} from '../measure-edit/fieldRows';
+import RoleSelect from '../measure-edit/RoleSelect';
 import { Frame, go, useScene } from '../shared';
 import {
   addMeasure,
   demoTicket,
   readTicket,
-  snapshotFields,
   type Ticket,
-  type TicketMeasure,
   ticketNumber,
   unit,
   writeTicket,
 } from '../ticket';
-import { type AddState, onsiteGroup, states } from './data';
+import {
+  type AddState,
+  manualMeasure,
+  onsiteGroup,
+  signerDrafts,
+  states,
+  visibleGroups,
+} from './data';
 
 function fixture(scene: AddState): Ticket {
-  const t = demoTicket('ready');
-  if (scene === '未配置模板') t.template = null;
-  if (scene === '模板无效' && t.template) t.template.signers = [];
-  if (scene === '无可见分组') return { ...t, measures: [] };
-  if (scene === '打开后锁定') t.locked = true;
-  return t;
-}
-function newRecord(
-  ticket: Ticket,
-  text: string,
-  group: string,
-  fields: TicketMeasure['fields'],
-): TicketMeasure {
-  return {
-    id: crypto.randomUUID(),
-    text,
-    group,
-    fields: snapshotFields(fields),
-    blank: '',
-    applicability: '',
-    signers: ticket.template?.signers.map((s) => [...s.roles]) ?? [
-      ['不限角色'],
-    ],
-  };
-}
-function initial(scene: AddState) {
-  if (new URLSearchParams(window.location.search).get('from') === 'handling')
-    return readTicket();
-  let t = fixture(scene);
-  if (scene === '已保存回读失败')
-    t = addMeasure(
-      t,
-      newRecord(t, '清理作业区可燃物', '现场准备', t.template?.fields),
+  let ticket = demoTicket('ready');
+  if (scene === '无可见分组') ticket.measures = [];
+  if (scene === '打开后锁定') ticket.locked = true;
+  if (scene === '已保存回读失败') {
+    const added = manualMeasure(
+      '清理作业区可燃物',
+      '现场准备',
+      signerDrafts(scene),
     );
-  writeTicket(t);
-  return t;
+    if (added) ticket = addMeasure(ticket, added);
+  }
+  writeTicket(ticket);
+  return ticket;
+}
+
+function initial(scene: AddState) {
+  return new URLSearchParams(window.location.search).get('from') === 'handling'
+    ? readTicket()
+    : fixture(scene);
 }
 
 export default function MeasureAdd() {
@@ -75,34 +74,37 @@ export default function MeasureAdd() {
   const [text, setText] = useState(() =>
     scene === '选择分组' ? '' : '清理作业区可燃物',
   );
-  const [group, setGroup] = useState('');
-  const [fields, setFields] = useState(() =>
-    structuredClone(ticket.template?.fields ?? []),
-  );
+  const context =
+    new URLSearchParams(window.location.search).get('group') || '';
+  const [group, setGroup] = useState(() => {
+    const current = visibleGroups(ticket);
+    return current.includes(context) ? context : (current[0] ?? '');
+  });
+  const [signers, setSigners] = useState(() => signerDrafts(scene));
   const [processing, setProcessing] = useState(false);
   const busy = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const context =
-    new URLSearchParams(window.location.search).get('group') || '';
-  const groups = [...new Set(ticket.measures.map((m) => m.group))].filter(
-    (g) => !ticket.hiddenGroups?.includes(g),
-  );
+  const groups = visibleGroups(ticket);
   const chosen = groups.length ? group : onsiteGroup;
-  const readingFailed =
-    scene === '模板读取失败' ||
-    scene === '分组读取失败' ||
-    ticket.template === undefined;
-  const configInvalid =
-    ticket.template &&
-    (!ticket.template.signers.length || invalidSigner(ticket.template) !== -1);
+  const readingFailed = scene === '分组读取失败';
   const locked = ticket.locked || scene === '打开后锁定';
   const unknown = scene === '结果未知';
   const saved = scene === '已保存回读失败';
   const loading = processing || scene === '处理中';
-  const blocked =
-    readingFailed || !!configInvalid || locked || unknown || saved || loading;
-  const tooLong = Array.from(text.trim()).length > 256;
+  const blocked = readingFailed || locked || unknown || saved || loading;
+  const invalid = invalidFieldRows(signers);
+  const invalidRole = signers.some((signer) => signer.roles.includes(stopped));
+  const tooLong = textLength(text) > 256;
+  const canSave = !blocked && !invalid && !tooLong && !!text.trim() && !!chosen;
+
+  function updateSigner(id: string, patch: Partial<ConfigField>) {
+    setSigners((current) =>
+      current.map((signer) =>
+        signer.id === id ? { ...signer, ...patch } : signer,
+      ),
+    );
+  }
   function back(target = context) {
     go('handling', { from: 'ticket', group: target });
   }
@@ -110,30 +112,23 @@ export default function MeasureAdd() {
     clearTimeout(timer.current);
     busy.current = false;
     setProcessing(false);
-    let t = fixture(next);
-    if (next === '已保存回读失败')
-      t = addMeasure(
-        t,
-        newRecord(t, '清理作业区可燃物', '现场准备', t.template?.fields),
-      );
-    writeTicket(t);
-    setTicket(t);
-    setFields(structuredClone(t.template?.fields ?? []));
-    setGroup('');
+    const nextTicket = fixture(next);
+    setTicket(nextTicket);
+    setSigners(signerDrafts(next));
+    setGroup(visibleGroups(nextTicket)[0] ?? '');
     setText(next === '选择分组' ? '' : '清理作业区可燃物');
     setScene(next);
   }
   function reread() {
-    const latest = readTicket();
     if (saved || unknown) {
       back(chosen);
       return;
     }
-    setTicket(latest);
+    setTicket(readTicket());
     setScene('选择分组');
   }
   function confirm() {
-    if (blocked || busy.current || tooLong || !text.trim() || !chosen) return;
+    if (!canSave || busy.current) return;
     busy.current = true;
     setProcessing(true);
     timer.current = setTimeout(() => {
@@ -145,29 +140,32 @@ export default function MeasureAdd() {
         setScene('打开后锁定');
         return;
       }
-      const liveGroups = [
-        ...new Set(latest.measures.map((m) => m.group)),
-      ].filter((g) => !latest.hiddenGroups?.includes(g));
-      if (liveGroups.length && !liveGroups.includes(chosen)) {
+      const liveGroups = visibleGroups(latest);
+      if (
+        liveGroups.length
+          ? !liveGroups.includes(chosen)
+          : chosen !== onsiteGroup
+      ) {
         setTicket(latest);
         setGroup('');
         return;
       }
-      const next = addMeasure(latest, newRecord(latest, text, chosen, fields));
-      writeTicket(next);
+      const added = manualMeasure(text, chosen, signers);
+      if (!added) return;
+      writeTicket(addMeasure(latest, added));
       back(chosen);
     }, 300);
   }
-  const feedback = locked
+  const notice = locked
     ? '当前节点已提交或通过，安全措施只读。'
     : readingFailed
-      ? '读取失败，请重新读取。'
-      : configInvalid
-        ? '措施配置异常，请联系配置人员核对。'
-        : unknown
-          ? '暂时无法确认是否已保存，请重新读取核对。'
-          : saved
-            ? '已保存，但页面刷新失败，请重新读取。'
+      ? feedback.read
+      : unknown
+        ? feedback.unknown
+        : saved
+          ? feedback.saved
+          : invalidRole
+            ? '该角色已不可用，请重新选择或移除后保存。'
             : '';
   return (
     <Frame page="P09" states={states} scene={scene} onScene={switchState}>
@@ -183,7 +181,8 @@ export default function MeasureAdd() {
           <Descriptions
             items={[
               { key: 'ticket', label: '票号', children: ticketNumber },
-              { key: 'type', label: '票种', children: '二级动火票' },
+              { key: 'type', label: '票种', children: ticket.ticketType },
+              { key: 'level', label: '作业级别', children: ticket.level },
               { key: 'unit', label: '作业单位', children: unit },
             ]}
           />
@@ -200,7 +199,7 @@ export default function MeasureAdd() {
         open
         getContainer={false}
         rootClassName="measure-modal"
-        width={610}
+        width={720}
         mask={{ closable: false }}
         closable={!loading}
         onCancel={() => back()}
@@ -212,7 +211,7 @@ export default function MeasureAdd() {
             key="save"
             type="primary"
             loading={loading}
-            disabled={blocked || tooLong || !text.trim() || !chosen}
+            disabled={!canSave}
             onClick={confirm}
           >
             {loading ? '处理中' : '确认'}
@@ -220,15 +219,20 @@ export default function MeasureAdd() {
         ]}
       >
         <Flex vertical gap="middle">
-          <Space>
-            <Typography.Text type="secondary">二级动火票</Typography.Text>
-            <Typography.Text code>{ticketNumber}</Typography.Text>
-          </Space>
-          {feedback && (
+          <Descriptions
+            size="small"
+            column={3}
+            items={[
+              { key: 'type', label: '票种', children: ticket.ticketType },
+              { key: 'level', label: '作业级别', children: ticket.level },
+              { key: 'no', label: '票号', children: ticketNumber },
+            ]}
+          />
+          {notice && (
             <Alert
               showIcon
-              type={configInvalid || readingFailed ? 'error' : 'warning'}
-              title={feedback}
+              type={invalidRole || readingFailed ? 'error' : 'warning'}
+              title={notice}
               action={
                 (readingFailed || unknown || saved) && (
                   <Button
@@ -243,11 +247,29 @@ export default function MeasureAdd() {
             />
           )}
           <Form layout="vertical" disabled={blocked}>
+            <Form.Item label="分组" required>
+              {readingFailed ? (
+                <Select disabled placeholder="请选择" />
+              ) : groups.length ? (
+                <Select
+                  aria-label="分组"
+                  placeholder="请选择"
+                  value={group || undefined}
+                  options={groups.map((g) => ({ value: g, label: g }))}
+                  onChange={setGroup}
+                />
+              ) : (
+                <Space>
+                  <Typography.Text type="secondary">保存时建立</Typography.Text>
+                  <Tag color="blue">{onsiteGroup}</Tag>
+                </Space>
+              )}
+            </Form.Item>
             <Form.Item
               label="措施内容"
               required
               validateStatus={tooLong ? 'error' : undefined}
-              help={tooLong ? '措施内容超过 256 字，请修改。' : undefined}
+              help={tooLong ? feedback.length : undefined}
             >
               <Input.TextArea
                 aria-label="措施内容"
@@ -256,68 +278,66 @@ export default function MeasureAdd() {
                 rows={2}
               />
             </Form.Item>
-            <Form.Item label="归入分组" required>
-              {scene === '分组读取失败' ? (
-                <Select disabled placeholder="请选择" />
-              ) : groups.length ? (
-                <Select
-                  aria-label="归入分组"
-                  placeholder="请选择"
-                  value={group || undefined}
-                  options={groups.map((g) => ({ value: g, label: g }))}
-                  onChange={setGroup}
-                />
-              ) : (
-                <Descriptions
-                  size="small"
-                  items={[
-                    {
-                      key: 'new',
-                      label: '保存时建立',
-                      children: <Tag color="blue">{onsiteGroup}</Tag>,
-                    },
-                  ]}
-                />
-              )}
-            </Form.Item>
-            {!readingFailed && !configInvalid && (
-              <>
-                {fields.map((field, i) =>
-                  field.type === textType ? (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: field order is fixed by the ticket snapshot; names can repeat.
-                    <Typography.Paragraph key={`${field.name}-${i}`}>
-                      {field.value}
-                    </Typography.Paragraph>
-                  ) : (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: field order is fixed by the ticket snapshot; names can repeat.
-                    <Form.Item label={field.name} key={`${field.name}-${i}`}>
+            <Form.Item label="签字人" required>
+              <Table<ConfigField>
+                rowKey="id"
+                size="small"
+                pagination={false}
+                dataSource={signers}
+                columns={[
+                  {
+                    title: '签字人名称',
+                    width: '29%',
+                    render: (_, signer, i) => (
                       <Input
-                        aria-label={field.name}
-                        value={field.value}
+                        aria-label={`第 ${i + 1} 项签字人名称`}
+                        value={signer.name}
                         onChange={(e) =>
-                          setFields(
-                            fields.map((f, j) =>
-                              j === i ? { ...f, value: e.target.value } : f,
-                            ),
+                          updateSigner(signer.id, { name: e.target.value })
+                        }
+                      />
+                    ),
+                  },
+                  {
+                    title: '关联角色',
+                    render: (_, signer, i) => (
+                      <RoleSelect
+                        label={`第 ${i + 1} 项关联`}
+                        value={signer.roles}
+                        disabled={blocked}
+                        onChange={(roles) => updateSigner(signer.id, { roles })}
+                      />
+                    ),
+                  },
+                  {
+                    title: '操作',
+                    width: 60,
+                    render: (_, signer, i) => (
+                      <Button
+                        type="text"
+                        danger
+                        aria-label={`删除第 ${i + 1} 项`}
+                        icon={<DeleteOutlined />}
+                        disabled={blocked || signers.length === 1}
+                        onClick={() =>
+                          setSigners((rows) =>
+                            rows.filter((row) => row.id !== signer.id),
                           )
                         }
                       />
-                    </Form.Item>
-                  ),
-                )}
-                <Form.Item label="签字项">
-                  <Space wrap>
-                    {(
-                      ticket.template?.signers ?? [
-                        { key: 'explicit-unlimited', roles: ['不限角色'] },
-                      ]
-                    ).map((item) => (
-                      <Tag key={item.key}>{item.roles.join(' / ')}</Tag>
-                    ))}
-                  </Space>
-                </Form.Item>
-              </>
-            )}
+                    ),
+                  },
+                ]}
+              />
+              <Button
+                type="link"
+                icon={<PlusOutlined />}
+                disabled={blocked}
+                onClick={() => setSigners((rows) => [...rows, newField()])}
+              >
+                新增签字人
+              </Button>
+            </Form.Item>
           </Form>
         </Flex>
       </Modal>

@@ -1,10 +1,17 @@
+import { stopped, unlimited } from '../measure-edit/data';
+import {
+  type ConfigField,
+  invalidFieldRows,
+  newField,
+} from '../measure-edit/fieldRows';
+import type { Ticket, TicketMeasure } from '../ticket';
+
 export const states = [
   '选择分组',
-  '未配置模板',
+  '手工配置签字人',
   '无可见分组',
-  '模板读取失败',
   '分组读取失败',
-  '模板无效',
+  '签字角色失效',
   '打开后锁定',
   '处理中',
   '结果未知',
@@ -12,3 +19,38 @@ export const states = [
 ] as const;
 export type AddState = (typeof states)[number];
 export const onsiteGroup = '现场新增措施';
+
+export function signerDrafts(scene: AddState): ConfigField[] {
+  const signer = (name: string, roles: string[]) => ({
+    ...newField(),
+    name,
+    roles,
+  });
+  if (scene === '手工配置签字人')
+    return [signer('制定人', [unlimited]), signer('落实人', ['监护人'])];
+  if (scene === '签字角色失效') return [signer('确认人', [stopped])];
+  return [signer('签字人', [unlimited])];
+}
+
+export function visibleGroups(ticket: Ticket) {
+  return [...new Set(ticket.measures.map((m) => m.group))].filter(
+    (group) => !ticket.hiddenGroups?.includes(group),
+  );
+}
+
+export function manualMeasure(
+  text: string,
+  group: string,
+  signers: ConfigField[],
+): TicketMeasure | undefined {
+  if (!text.trim() || !group || invalidFieldRows(signers)) return undefined;
+  return {
+    id: crypto.randomUUID(),
+    text,
+    group,
+    blank: '',
+    applicability: '',
+    signers: signers.map((signer) => [...signer.roles]),
+    signerNames: signers.map((signer) => signer.name.trim()),
+  };
+}

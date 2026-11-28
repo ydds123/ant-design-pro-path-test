@@ -1,10 +1,5 @@
 import { textType } from './measure-edit/fieldRows';
 import { blankValues, filledContent, storeBlanks } from './measureContent';
-import {
-  fixture,
-  readTemplate,
-  type Template,
-} from './new-measure-template/data';
 import { baseRows, loadDemo, type Measure, saveDemo } from './shared';
 
 export const maker = '演示制定员甲';
@@ -12,6 +7,8 @@ export const implementer = '演示落实员乙';
 export const alternate = '演示制定员丙';
 export const unit = '示例工坊甲（虚构）';
 export const ticketNumber = 'DEMO-HOT-02';
+const permitType = '动火作业';
+const permitLevel = '二级';
 export interface TicketMeasure
   extends Pick<
     Measure,
@@ -40,7 +37,8 @@ export interface Ticket {
   locked: boolean;
   audit: AuditEntry[];
   hiddenGroups?: string[];
-  template?: Template | null;
+  ticketType: string;
+  level: string;
 }
 type Preset = 'empty' | 'ready' | 'partial' | 'complete' | 'locked' | 'voided';
 export const validSignature = (t: Ticket, id: string, item: number) =>
@@ -253,16 +251,18 @@ export function addMeasure(t: Ticket, m: TicketMeasure): Ticket {
   return result;
 }
 export function demoTicket(preset: Preset): Ticket {
-  // This ticket was created from the two second-level measures and their template.
+  // This two-measure fixture is the permit as created at the start of the example.
   let t: Ticket = {
     locked: false,
-    template: fixture(),
+    ticketType: permitType,
+    level: permitLevel,
     audit: [],
     measures: baseRows.map((m) => ({
       id: m.id,
       group: m.group,
       text: m.text,
       signers: structuredClone(m.signers),
+      signerNames: structuredClone(m.signerNames),
       blank: '',
       applicability: preset === 'empty' ? '' : '涉及',
     })),
@@ -296,15 +296,23 @@ export function writeTicket(t: Ticket) {
 }
 export function readTicket(): Ticket {
   const saved = loadDemo<Ticket | null>('runtime-ticket', null);
-  if (saved) return saved;
+  if (saved)
+    return {
+      ...saved,
+      ticketType: saved.ticketType ?? permitType,
+      level: saved.level ?? permitLevel,
+    };
   const configurations = loadDemo<Measure[]>('rows:primary', baseRows);
   const t: Ticket = {
     locked: false,
     audit: [],
-    template: readTemplate('动火作业'),
+    ticketType: permitType,
+    level: permitLevel,
     hiddenGroups: loadDemo<string[]>('node-groups:hot:handling', []),
     measures: configurations
-      .filter((row) => row.ticket === '动火作业' && row.levels.includes('二级'))
+      .filter(
+        (row) => row.ticket === permitType && row.levels.includes(permitLevel),
+      )
       .map((row) => ({
         id: row.id,
         group: row.group || '未分组',

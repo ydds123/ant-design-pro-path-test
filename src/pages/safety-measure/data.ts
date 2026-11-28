@@ -9,7 +9,6 @@ import { states as file } from './import/data';
 import { states as sP09 } from './measure-add/data';
 import { states as edit } from './measure-edit/data';
 import type { PageId } from './navigation';
-import { states as template } from './new-measure-template/data';
 import { states as sP14 } from './print/data';
 import { states as sP10 } from './single-sign/data';
 import { states as sP12 } from './ticket-detail/data';
@@ -21,7 +20,6 @@ export const pageStates: Record<PageId, readonly string[]> = {
   P04: file,
   P05: del,
   P06: groups,
-  P07: template,
   P08: sP08,
   P09: sP09,
   P10: sP10,

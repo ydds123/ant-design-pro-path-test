@@ -55,15 +55,6 @@ export const pages = [
     ui: 'UI-17',
   },
   {
-    id: 'P07',
-    path: 'new-measure-template',
-    name: '新增措施模板配置',
-    short: '新增措施模板',
-    kind: '新增功能',
-    chapter: '3.7',
-    ui: 'UI-18',
-  },
-  {
     id: 'P08',
     path: 'handling',
     name: '安全措施办理区',

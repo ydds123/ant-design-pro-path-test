@@ -296,7 +296,6 @@ export function ListBackdrop({
             批量配置签字人
           </Button>,
           <Button key="order">调整顺序</Button>,
-          <Button key="tpl">新增措施模板</Button>,
           <Button key="import">导入</Button>,
         ]}
         dataSource={rows.slice(0, 10)}

@@ -1,6 +1,5 @@
 import {
   DownloadOutlined,
-  FileAddOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -297,17 +296,6 @@ export default function ConfigList() {
                 onClick={() => go('batch-signers', { from: 'list' })}
               >
                 批量配置签字人
-              </Button>
-              <Button
-                icon={<FileAddOutlined />}
-                onClick={() =>
-                  go(
-                    'new-measure-template',
-                    filter.ticket ? { ticket: filter.ticket } : {},
-                  )
-                }
-              >
-                新增措施模板
               </Button>
               <Button disabled={unavailable} onClick={() => setOrderOpen(true)}>
                 调整顺序

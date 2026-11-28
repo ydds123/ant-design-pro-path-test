@@ -22,19 +22,6 @@
 .tableSection {
   grid-column: 1 / -1;
 }
-.field {
-  display: grid;
-  grid-template-columns: minmax(70px, 1fr) minmax(74px, 0.82fr) minmax(
-      64px,
-      0.8fr
-    ) 25px;
-  gap: 4px;
-  margin-bottom: 8px;
-}
-.quiet {
-  padding: 6px 0 10px;
-  font-size: 13px;
-}
 .actions {
   display: flex;
   justify-content: flex-end;

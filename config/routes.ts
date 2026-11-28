@@ -70,11 +70,6 @@ export default [
     component: './safety-measure/group-visibility',
   },
   {
-    path: '/prd-preview/safety-measure/new-measure-template',
-    layout: false,
-    component: './safety-measure/new-measure-template',
-  },
-  {
     path: '/prd-preview/safety-measure/handling',
     layout: false,
     component: './safety-measure/handling',

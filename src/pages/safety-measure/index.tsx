@@ -9,8 +9,14 @@ export default function PrototypeIndex() {
   return (
     <IndexShell>
       {[
-        { label: '配置端页面', rows: pages.slice(0, 7) },
-        { label: '运行端页面', rows: pages.slice(7) },
+        {
+          label: '配置端页面',
+          rows: pages.filter((page) => page.chapter.startsWith('3.')),
+        },
+        {
+          label: '运行端页面',
+          rows: pages.filter((page) => page.chapter.startsWith('4.')),
+        },
       ].map(({ label, rows }) => (
         <CommonTable<(typeof pages)[number]>
           key={label}
