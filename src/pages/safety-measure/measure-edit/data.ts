@@ -16,9 +16,9 @@ export const states = [
 ] as const;
 
 export const ticketLevels: Record<string, string[]> = {
-  动火作业: ['一级', '二级'],
+  动火作业: ['特级', '一级', '二级'],
 };
-export const availableRoles = ['制定人', '落实人', '监护人'];
+export const availableRoles = ['制定人', '落实人', '监护人', '车间班长'];
 export const contentTypes = ['文本'];
 export const fieldTypes = ['单行文本', '单选器'];
 export const unlimited = '不限角色';

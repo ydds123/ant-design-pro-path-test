@@ -19,12 +19,8 @@
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
-.signer {
-  display: grid;
-  grid-template-columns: 74px minmax(0, 1fr) 32px;
-  gap: 7px;
-  align-items: center;
-  margin: 0 0 7px;
+.tableSection {
+  grid-column: 1 / -1;
 }
 .field {
   display: grid;

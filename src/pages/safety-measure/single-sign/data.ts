@@ -3,6 +3,7 @@ import {
   implementer,
   maker,
   matchesPerson,
+  requiredFieldsFilled,
   type Ticket,
   type TicketMeasure,
   unit,
@@ -63,8 +64,10 @@ export function candidates(roles: string[]) {
 }
 
 export function itemName(row: TicketMeasure, index: number) {
-  const labels = row.signers.map((roles) =>
-    roles.includes('不限角色') ? '签字人' : roles.join('/'),
+  const labels = row.signers.map(
+    (roles, i) =>
+      row.signerNames?.[i] ||
+      (roles.includes('不限角色') ? '签字人' : roles.join('/')),
   );
   const label = labels[index];
   return labels.filter((other) => other === label).length > 1
@@ -91,6 +94,7 @@ export function inScope(
     !ticket.locked &&
     !ticket.hiddenGroups?.includes(row.group) &&
     row.applicability === '涉及' &&
+    requiredFieldsFilled(row) &&
     !!row.signers[item] &&
     !validSignature(ticket, row.id, item) &&
     candidates(row.signers[item]).some((p) => p.name === person)

@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Empty, Select, Space, Table, Tag } from 'antd';
 import { useState } from 'react';
 import { Frame, go, useScene } from '../shared';
+import { itemName } from '../single-sign/data';
 import {
   addMeasure,
   changeMeasure,
@@ -108,9 +109,9 @@ export default function Audit() {
               style={{ width: 145 }}
               disabled={!current}
               value={item}
-              options={current?.signers.map((r, i) => ({
+              options={current?.signers.map((_, i) => ({
                 value: i,
-                label: r.join('/'),
+                label: itemName(current, i),
               }))}
               onChange={setItem}
             />
@@ -137,10 +138,12 @@ export default function Audit() {
               { title: '措施内容', dataIndex: 'text' },
               {
                 title: '签字项',
-                render: (_, e) =>
-                  t.measures
-                    .find((m) => m.id === e.measureId)
-                    ?.signers[e.item]?.join('/'),
+                render: (_, e) => {
+                  const measure = t.measures.find((m) => m.id === e.measureId);
+                  return measure?.signers[e.item]
+                    ? itemName(measure, e.item)
+                    : null;
+                },
               },
               {
                 title: '操作',

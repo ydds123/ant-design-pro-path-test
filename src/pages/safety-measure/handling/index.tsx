@@ -396,11 +396,18 @@ export default function Handling() {
                       )}
                       {row.fields?.map((f, i) => (
                         <Space key={`${f.name}-${String(i)}`}>
-                          <Typography.Text>{f.name}</Typography.Text>
+                          <Typography.Text>
+                            {f.name}
+                            {f.required ? ' *' : ''}
+                          </Typography.Text>
                           <Input
                             aria-label={f.name}
                             value={f.value}
-                            readOnly={frozen || row.applicability === '不涉及'}
+                            readOnly={
+                              f.editable === false ||
+                              frozen ||
+                              row.applicability === '不涉及'
+                            }
                             onChange={(e) =>
                               change(row, {
                                 fields: row.fields?.map((x, j) =>

@@ -1,4 +1,5 @@
 import { Card, Descriptions, Table } from 'antd';
+import { signerSummary } from '../measure-edit/fieldRows';
 import type { Ticket } from '../ticket';
 
 export default function TicketBackdrop({ ticket }: { ticket: Ticket }) {
@@ -25,8 +26,7 @@ export default function TicketBackdrop({ ticket }: { ticket: Ticket }) {
             { title: '适用性', dataIndex: 'applicability' },
             {
               title: '签字项',
-              render: (_, row) =>
-                row.signers.map((roles) => roles.join('/')).join('；'),
+              render: (_, row) => signerSummary(row),
             },
           ]}
         />

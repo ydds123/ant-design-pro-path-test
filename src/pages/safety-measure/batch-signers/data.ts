@@ -1,4 +1,9 @@
 import { sameRoles } from '../measure-edit/data';
+import {
+  type ConfigField,
+  signatureType,
+  toConfigRows,
+} from '../measure-edit/fieldRows';
 import type { Measure } from '../shared';
 
 export const states = [
@@ -11,16 +16,27 @@ export const states = [
   '已保存回读失败',
 ] as const;
 
-export function hasQualification(row: Measure, roles: string[]) {
-  return (
-    roles.length > 0 && row.signers.some((signer) => sameRoles(signer, roles))
-  );
+export function planAppend(measure: Measure, requested: ConfigField[]) {
+  const existing = toConfigRows(measure);
+  const additions: ConfigField[] = [];
+  const skipped: ConfigField[] = [];
+  for (const field of requested) {
+    const seen = [...existing, ...additions];
+    const duplicate = seen.some(
+      (item) =>
+        item.id === field.id ||
+        (field.type === signatureType &&
+          item.type === signatureType &&
+          sameRoles(item.roles, field.roles)),
+    );
+    if (duplicate) skipped.push(field);
+    else additions.push(field);
+  }
+  return { existing, additions, skipped };
 }
 
-export function qualify(rows: Measure[], ids: string[], roles: string[]) {
-  return rows.map((row) =>
-    ids.includes(row.id) && !hasQualification(row, roles)
-      ? { ...row, signers: [...row.signers, [...roles]] }
-      : row,
-  );
+export function describeField(field: ConfigField) {
+  return field.type === signatureType
+    ? `${field.name}（${field.roles.join('/')}）`
+    : `${field.name}（${field.type}）`;
 }

@@ -1,7 +1,14 @@
-import { Alert, Button, Modal, Table, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Modal, Table, Typography } from 'antd';
 import { useRef, useState } from 'react';
-import { feedback } from '../measure-edit/data';
-import RoleSelect from '../measure-edit/RoleSelect';
+import { feedback, sameRoles } from '../measure-edit/data';
+import FieldTable from '../measure-edit/FieldTable';
+import {
+  type ConfigField,
+  invalidFieldRows,
+  newField,
+  signerSummary,
+  withConfigRows,
+} from '../measure-edit/fieldRows';
 import {
   Frame,
   go,
@@ -13,7 +20,7 @@ import {
   writeRows,
   writeSelection,
 } from '../shared';
-import { hasQualification, qualify, states } from './data';
+import { describeField, planAppend, states } from './data';
 
 type Failure = { id: string; name: string; reason: string };
 
@@ -23,25 +30,42 @@ function openSelection(scene: string) {
   const fromList =
     new URLSearchParams(window.location.search).get('from') === 'list';
   const editable = rows.filter((row) => row.editable);
-  const roles =
-    scene === '选择资格' ? [] : [scene === '全部跳过' ? '落实人' : '监护人'];
+  const roles = [scene === '全部跳过' ? '落实人' : '监护人'];
+  const includesRole = (row: Measure) =>
+    row.signers.some((item) => sameRoles(item, roles));
   let chosen: string[];
   if (scene === '选择资格' && (fromList || selection.length)) {
     chosen = selection;
   } else if (scene === '部分跳过') {
-    const append = editable.find((row) => !hasQualification(row, roles));
-    const skip = editable.find((row) => hasQualification(row, roles));
+    const append = editable.find((row) => !includesRole(row));
+    const skip = editable.find(includesRole);
     chosen = [append, skip].flatMap((row) => (row ? [row.id] : []));
   } else if (scene === '全部跳过') {
     chosen = editable
-      .filter((row) => hasQualification(row, roles))
+      .filter(includesRole)
       .slice(0, 2)
       .map((row) => row.id);
   } else {
     chosen = editable.slice(0, 2).map((row) => row.id);
   }
-  const snapshot = rows.filter((row) => chosen.includes(row.id));
-  return { snapshot, chosen, roles };
+  const signature = newField('人员签字');
+  if (scene !== '选择资格') {
+    signature.name = scene === '全部跳过' ? '执行人' : '确认人';
+    signature.roles = roles;
+  }
+  const fields = [signature];
+  if (scene === '部分跳过') {
+    fields.push({
+      ...newField('单行文本'),
+      name: '措施说明',
+      value: '清理作业区可燃物',
+    });
+  }
+  return {
+    snapshot: rows.filter((row) => chosen.includes(row.id) && row.editable),
+    chosen,
+    fields,
+  };
 }
 
 function previewFailures(rows: Measure[]): Failure[] {
@@ -49,16 +73,17 @@ function previewFailures(rows: Measure[]): Failure[] {
     id: row.id,
     name: row.text,
     reason:
-      index === 0
-        ? '该措施已被他人修改，请重新读取后再改'
-        : '读取失败，请重新读取。',
+      index === 0 ? '该措施已被他人修改，请重新读取后再改' : feedback.read,
   }));
 }
 
+function displayFields(fields: ConfigField[]) {
+  return fields.length ? fields.map(describeField).join('；') : '—';
+}
+
 function Batch({ scene }: { scene: string }) {
-  const { token } = theme.useToken();
   const [baseline, setBaseline] = useState(() => openSelection(scene));
-  const [roles, setRoles] = useState<string[]>(baseline.roles);
+  const [fields, setFields] = useState(baseline.fields);
   const [phase, setPhase] = useState(scene);
   const [failures, setFailures] = useState(() =>
     scene === '整批失败' ? previewFailures(baseline.snapshot) : [],
@@ -67,14 +92,17 @@ function Batch({ scene }: { scene: string }) {
   const busy = phase === '处理中';
   const needsRead =
     ['结果未知', '已保存回读失败'].includes(phase) || failures.length > 0;
-  const skip = baseline.snapshot.filter((row) =>
-    hasQualification(row, roles),
-  ).length;
-  const applyCount = baseline.chosen.length - skip;
-  const qualified = roles.join(' / ');
-  const reason = failures
-    .map((item) => `${item.name}（${item.reason}）`)
-    .join('；');
+  const ready = !invalidFieldRows(fields, { batch: true });
+  const preview = baseline.snapshot.map((row) => ({
+    row,
+    ...planAppend(row, ready ? fields : []),
+  }));
+  const changed = preview.filter((item) => item.additions.length > 0);
+  const additionCount = changed.reduce(
+    (n, item) => n + item.additions.length,
+    0,
+  );
+  const skipCount = preview.reduce((n, item) => n + item.skipped.length, 0);
 
   function refresh() {
     if (phase === '已保存回读失败') {
@@ -84,7 +112,9 @@ function Batch({ scene }: { scene: string }) {
     }
     setBaseline((prev) => ({
       ...prev,
-      snapshot: readRows().filter((row) => prev.chosen.includes(row.id)),
+      snapshot: readRows().filter(
+        (row) => prev.chosen.includes(row.id) && row.editable,
+      ),
     }));
     setFailures([]);
     setPhase('选择资格');
@@ -95,7 +125,7 @@ function Batch({ scene }: { scene: string }) {
       committing.current ||
       busy ||
       needsRead ||
-      !roles.length ||
+      !ready ||
       !baseline.chosen.length
     )
       return;
@@ -107,12 +137,12 @@ function Batch({ scene }: { scene: string }) {
       if (!row || !original || !row.editable) {
         errors.push({
           id,
-          name: '所选措施',
+          name: row?.editable ? row.text : '所选措施',
           reason: !row
             ? '已删除'
-            : !original
-              ? '读取失败，请重新读取。'
-              : '无编辑权限',
+            : !row.editable
+              ? '无编辑权限'
+              : feedback.read,
         });
       } else if (JSON.stringify(row) !== JSON.stringify(original)) {
         errors.push({
@@ -128,7 +158,17 @@ function Batch({ scene }: { scene: string }) {
     }
     committing.current = true;
     setPhase('处理中');
-    if (applyCount > 0) writeRows(qualify(latest, baseline.chosen, roles));
+    if (additionCount > 0) {
+      writeRows(
+        latest.map((row) => {
+          if (!baseline.chosen.includes(row.id)) return row;
+          const { existing, additions } = planAppend(row, fields);
+          return additions.length
+            ? withConfigRows(row, [...existing, ...additions])
+            : row;
+        }),
+      );
+    }
     writeSelection([]);
     go('config-list');
   }
@@ -138,23 +178,44 @@ function Batch({ scene }: { scene: string }) {
       open
       getContainer={false}
       rootClassName="measure-modal"
-      width={800}
+      width={1120}
       title="批量配置签字人"
       mask={{ closable: false }}
       closable={!busy}
       onCancel={() => go('config-list')}
-      styles={{ body: { maxHeight: 'min(50vh, 470px)', overflowY: 'auto' } }}
+      styles={{ body: { maxHeight: 'min(60vh, 570px)', overflowY: 'auto' } }}
       footer={
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            gap: 8,
+          }}
+        >
+          {ready && (
+            <div
+              aria-live="polite"
+              style={{ marginInlineEnd: 'auto', textAlign: 'start' }}
+            >
+              <Typography.Text strong>
+                将为 {changed.length} 条措施追加 {additionCount} 个字段。
+              </Typography.Text>
+              {skipCount > 0 && (
+                <Typography.Text type="secondary">
+                  将跳过 {skipCount} 项。
+                </Typography.Text>
+              )}
+            </div>
+          )}
           <Button disabled={busy} onClick={() => go('config-list')}>
             取消
           </Button>
           {needsRead && <Button onClick={refresh}>重新读取</Button>}
           <Button
             type="primary"
-            disabled={
-              !roles.length || !baseline.chosen.length || needsRead || busy
-            }
+            disabled={!ready || !baseline.chosen.length || needsRead || busy}
             loading={busy}
             onClick={apply}
           >
@@ -163,96 +224,44 @@ function Batch({ scene }: { scene: string }) {
         </div>
       }
     >
-      <div
-        style={{
-          paddingBottom: 18,
-          marginBottom: 16,
-          borderBottom: `1px solid ${token.colorSplit}`,
-        }}
-      >
-        <div style={{ marginBottom: 8 }}>
-          <Typography.Text strong>签字资格</Typography.Text>
-        </div>
-        <RoleSelect
-          label="追加签字资格"
-          value={roles}
-          disabled={busy || needsRead}
-          onChange={setRoles}
-        />
-      </div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 10,
-        }}
-      >
-        <Typography.Text strong>所选措施</Typography.Text>
-        <Typography.Text type="secondary">
-          已选 {baseline.chosen.length} 条
-        </Typography.Text>
-      </div>
+      <Typography.Paragraph strong>待追加字段</Typography.Paragraph>
+      <FieldTable
+        value={fields}
+        onChange={setFields}
+        batch
+        disabled={busy || needsRead}
+      />
+      <Typography.Paragraph strong style={{ margin: '16px 0 8px' }}>
+        所选措施（{baseline.chosen.length} 条）
+      </Typography.Paragraph>
       <Table
         size="small"
-        dataSource={baseline.snapshot}
-        rowKey="id"
+        dataSource={preview}
+        rowKey={(item) => item.row.id}
         pagination={false}
         locale={{ emptyText: '暂无数据' }}
-        scroll={{ y: 130 }}
+        scroll={{ x: 840, y: 148 }}
         columns={[
           {
             title: '分组',
-            dataIndex: 'group',
-            width: 115,
-            render: (group: string) => group || '未分组',
+            width: 96,
+            render: (_, item) => item.row.group || '未分组',
           },
-          { title: '措施内容', dataIndex: 'text' },
+          { title: '措施内容', render: (_, item) => item.row.text },
+          { title: '现有签字人', render: (_, item) => signerSummary(item.row) },
           {
-            title: '现有签字人',
-            width: 165,
-            render: (_, row) =>
-              row.signers.map((item) => item.join('/')).join('；'),
+            title: '拟追加',
+            render: (_, item) => displayFields(item.additions),
           },
-          {
-            title: '本次操作',
-            width: 100,
-            render: (_, row) =>
-              !roles.length ? (
-                '—'
-              ) : hasQualification(row, roles) ? (
-                <Tag>跳过</Tag>
-              ) : (
-                <Tag color="processing">追加</Tag>
-              ),
-          },
+          { title: '跳过', render: (_, item) => displayFields(item.skipped) },
         ]}
       />
-      {roles.length > 0 && (
-        <div
-          style={{
-            marginTop: 16,
-            background: token.colorFillQuaternary,
-            borderRadius: token.borderRadius,
-            padding: '11px 14px',
-          }}
-        >
-          <Typography.Text strong>
-            将为 {applyCount} 条措施追加签字人：{qualified}
-          </Typography.Text>
-          <div style={{ marginTop: 4 }}>
-            <Typography.Text type="secondary">
-              另有 {skip} 条已有相同资格，将跳过。
-            </Typography.Text>
-          </div>
-        </div>
-      )}
       {failures.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <Alert
             type="error"
             showIcon
-            title={`批量配置未生效。请核对失败措施及原因：${reason}。`}
+            title="批量配置未生效。请核对失败措施及原因："
           />
           <Table
             size="small"

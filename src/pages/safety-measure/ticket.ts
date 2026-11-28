@@ -11,7 +11,10 @@ export const alternate = '演示制定员丙';
 export const unit = '示例工坊甲（虚构）';
 export const ticketNumber = 'DEMO-HOT-02';
 export interface TicketMeasure
-  extends Pick<Measure, 'id' | 'group' | 'text' | 'signers' | 'fields'> {
+  extends Pick<
+    Measure,
+    'id' | 'group' | 'text' | 'signers' | 'signerNames' | 'fields'
+  > {
   blank: string;
   applicability: '' | '涉及' | '不涉及';
 }
@@ -48,6 +51,11 @@ export function measureText(m: TicketMeasure, value = m.blank) {
 export function preparedText(m: TicketMeasure) {
   return measureText(m, m.blank.trim() || '/');
 }
+export function requiredFieldsFilled(m: TicketMeasure) {
+  return (m.fields ?? []).every(
+    (field) => !field.required || field.value.trim().length > 0,
+  );
+}
 export function statusOf(t: Ticket) {
   if (t.locked) return '已锁定';
   const visible = t.measures.filter((m) => !t.hiddenGroups?.includes(m.group));
@@ -57,6 +65,7 @@ export function statusOf(t: Ticket) {
       (m) =>
         m.applicability === '不涉及' ||
         (m.applicability === '涉及' &&
+          requiredFieldsFilled(m) &&
           m.signers.length > 0 &&
           m.signers.every((_, i) => validSignature(t, m.id, i))),
     )
@@ -128,6 +137,7 @@ export function stampSignatures(
     if (
       !m ||
       m.applicability !== '涉及' ||
+      !requiredFieldsFilled(m) ||
       t.hiddenGroups?.includes(m.group) ||
       !m.signers[item]?.some((role) => matchesPerson(role, name)) ||
       validSignature(t, id, item) ||
@@ -281,6 +291,7 @@ export function readTicket(): Ticket {
         group: row.group || '未分组',
         text: row.text,
         signers: structuredClone(row.signers),
+        signerNames: structuredClone(row.signerNames),
         fields: structuredClone(row.fields),
         blank: '',
         applicability: '',

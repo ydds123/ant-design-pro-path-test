@@ -13,6 +13,7 @@ import {
 import zhCN from 'antd/locale/zh_CN';
 import type { ReactNode } from 'react';
 import CommonTable from '@/components/CommonTable';
+import { type ConfigField, signerSummary } from './measure-edit/fieldRows';
 import { basePath, type PageId, pages } from './navigation';
 import styles from './style.module.css';
 import './surfaces.css';
@@ -24,16 +25,24 @@ export interface Measure {
   group: string;
   text: string;
   signers: string[][];
+  signerNames?: string[];
+  configFields?: ConfigField[];
   editable: boolean;
   deletable?: boolean;
   contentType?: string;
-  fields?: { name: string; type: string; value: string }[];
+  fields?: {
+    name: string;
+    type: string;
+    value: string;
+    editable?: boolean;
+    required?: boolean;
+  }[];
 }
 export const baseRows: Measure[] = [
   {
     id: 'A',
     ticket: '动火作业',
-    levels: ['二级'],
+    levels: ['特级', '一级', '二级'],
     group: '现场准备',
     text: '清理作业区可燃物',
     signers: [['制定人'], ['落实人']],
@@ -68,7 +77,20 @@ const additionalRows: Measure[] = [
   id: String.fromCharCode(67 + index),
   levels: ['一级'],
   text,
-  signers: index === 0 ? [['制定人'], ['监护人']] : [['制定人'], ['落实人']],
+  signerNames: ['制定人', '落实人'],
+  fields:
+    index === 0
+      ? [
+          {
+            name: '现场提示',
+            type: '单行文本',
+            value: '核对作业区隔离标识',
+            editable: false,
+            required: false,
+          },
+        ]
+      : [],
+  signers: index === 0 ? [['不限角色'], ['监护人']] : [['制定人'], ['落实人']],
 }));
 
 const prefix = 'safety-preview-v32:';
@@ -287,7 +309,7 @@ export function ListBackdrop({
           { title: '措施内容', dataIndex: 'text' },
           {
             title: '签字人',
-            render: (_, r) => r.signers.map((s) => s.join('/')).join('；'),
+            render: (_, r) => signerSummary(r),
           },
         ]}
       />

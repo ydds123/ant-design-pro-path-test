@@ -1,4 +1,3 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { ProForm } from '@ant-design/pro-components';
 import {
   Alert,
@@ -36,15 +35,17 @@ import {
   ticketLevels,
 } from './data';
 import styles from './editor.module.css';
-import FieldsEditor from './FieldsEditor';
-import RoleSelect from './RoleSelect';
+import FieldTable from './FieldTable';
+import { invalidFieldRows, toConfigRows, withConfigRows } from './fieldRows';
 
 function loadForm(scene: string) {
   const rows = readRows();
   const requested = new URLSearchParams(window.location.search).get('id');
   const found = requested
     ? rows.find((row) => row.id === requested)
-    : rows.find((row) => row.editable);
+    : (scene === '编辑回显' &&
+        rows.find((row) => row.id === 'C' && row.editable)) ||
+      rows.find((row) => row.editable);
   const record = structuredClone(found ?? baseRows[0]);
   const isNew = ['新建', '重复配置'].includes(scene);
   if (isNew) record.id = crypto.randomUUID();
@@ -64,6 +65,10 @@ function loadForm(scene: string) {
       legacyCopy: undefined,
       unavailable: true,
     };
+  }
+  if (['新建', '最后一项', '失效角色', '资格未选'].includes(scene)) {
+    delete record.configFields;
+    delete record.signerNames;
   }
   if (scene === '新建') {
     record.text = '';
@@ -105,7 +110,9 @@ function Editor({ scene }: { scene: string }) {
   const duplicate = duplicateOf(draft, referenceRows);
   const legacy = !initial.isNew && sameDuplicateKey(draft, initial.record);
   const length = textLength(draft.text);
+  const fields = toConfigRows(draft);
   const invalidRoles = roleError(draft);
+  const invalidFields = invalidFieldRows(fields);
   const entryFailure = [
     '失效角色',
     '资格未选',
@@ -115,7 +122,9 @@ function Editor({ scene }: { scene: string }) {
   const conflictText = duplicate && !legacy ? duplicateMessage(duplicate) : '';
   const error =
     (attempted || entryFailure) &&
-    (length > 256 ? feedback.length : invalidRoles || conflictText);
+    (length > 256
+      ? feedback.length
+      : invalidRoles || (invalidFields ? feedback.invalid : conflictText));
   const warning =
     legacy && duplicate
       ? `该配置与第 ${referenceRows.findIndex((row) => row.id === duplicate.id) + 1} 条重复，建议清理`
@@ -128,9 +137,6 @@ function Editor({ scene }: { scene: string }) {
         : phase === '已保存回读失败'
           ? feedback.saved
           : notice || error || warning;
-  const keys = useRef<string[]>([]);
-  while (keys.current.length < draft.signers.length)
-    keys.current.push(crypto.randomUUID());
   const change = (patch: Partial<Measure>) => {
     setDraft({ ...draft, ...patch });
     setNotice('');
@@ -152,7 +158,7 @@ function Editor({ scene }: { scene: string }) {
   function save() {
     if (locked || committing.current) return;
     setAttempted(true);
-    if (length > 256 || invalidRoles || conflictText) return;
+    if (length > 256 || invalidFields || invalidRoles || conflictText) return;
     if (!draft.text.trim() || !draft.ticket || !draft.levels.length) {
       setNotice(feedback.invalid);
       return;
@@ -188,14 +194,14 @@ function Editor({ scene }: { scene: string }) {
       open
       getContainer={false}
       rootClassName="measure-modal"
-      width={950}
+      width={1050}
       title={initial.isNew ? '新增措施' : '修改措施'}
       mask={{ closable: false }}
       closable={!busy}
       onCancel={() => go('config-list')}
       styles={{
         body: {
-          maxHeight: 'min(52vh, 480px)',
+          maxHeight: 'min(63vh, 565px)',
           overflowY: 'auto',
           paddingRight: 4,
         },
@@ -311,54 +317,13 @@ function Editor({ scene }: { scene: string }) {
               </Typography.Text>
             </div>
           </section>
-          <section className={styles.section}>
-            <h3>签字人</h3>
-            {draft.signers.map((roles, index) => (
-              <div key={keys.current[index]} className={styles.signer}>
-                <span>签字项 {index + 1}</span>
-                <RoleSelect
-                  value={roles}
-                  disabled={locked}
-                  inactive={scene === '失效角色'}
-                  label={`签字项 ${index + 1} 资格`}
-                  onChange={(value) =>
-                    change({
-                      signers: draft.signers.map((r, i) =>
-                        i === index ? value : r,
-                      ),
-                    })
-                  }
-                />
-                <Button
-                  type="text"
-                  aria-label={`删除签字项 ${index + 1}`}
-                  icon={<DeleteOutlined />}
-                  disabled={locked || draft.signers.length === 1}
-                  onClick={() => {
-                    keys.current.splice(index, 1);
-                    change({
-                      signers: draft.signers.filter((_, i) => i !== index),
-                    });
-                  }}
-                />
-              </div>
-            ))}
-            <Button
-              type="link"
-              size="small"
+          <section className={`${styles.section} ${styles.tableSection}`}>
+            <h3>字段配置</h3>
+            <FieldTable
+              value={fields}
               disabled={locked}
-              icon={<PlusOutlined />}
-              onClick={() => change({ signers: [...draft.signers, []] })}
-            >
-              添加签字人
-            </Button>
-          </section>
-          <section className={styles.section}>
-            <h3>自定义字段</h3>
-            <FieldsEditor
-              value={draft.fields || []}
-              disabled={locked}
-              onChange={(fields) => change({ fields })}
+              inactive={scene === '失效角色'}
+              onChange={(next) => change(withConfigRows(draft, next))}
             />
           </section>
         </div>

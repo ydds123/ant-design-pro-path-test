@@ -22,6 +22,7 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import CommonTable from '@/components/CommonTable';
+import { signerSummary } from '../measure-edit/fieldRows';
 import {
   Frame,
   go,
@@ -36,7 +37,7 @@ import {
 } from '../shared';
 import styles from '../style.module.css';
 import { blankFilter, type ListState, queryTickets, states } from './data';
-import OrderDrawer from './OrderDrawer';
+import OrderDialog from './OrderDialog';
 
 type Filter = typeof blankFilter;
 const filterKey = 'listFilter';
@@ -177,7 +178,7 @@ export default function ConfigList() {
     },
     {
       title: '签字人',
-      render: (_, r) => r.signers.map((s) => s.join('/')).join('；'),
+      render: (_, r) => signerSummary(r),
     },
     {
       title: '操作',
@@ -405,7 +406,7 @@ export default function ConfigList() {
         />
       </div>
       {orderOpen && (
-        <OrderDrawer
+        <OrderDialog
           rows={rows}
           initialTicket={scene === '调整顺序' ? '动火作业' : ''}
           onClose={() => setOrderOpen(false)}
