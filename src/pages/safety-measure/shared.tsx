@@ -28,6 +28,7 @@ export interface Measure {
   signerNames?: string[];
   configFields?: ConfigField[];
   editable: boolean;
+  viewable?: boolean;
   deletable?: boolean;
   contentType?: string;
   fields?: {

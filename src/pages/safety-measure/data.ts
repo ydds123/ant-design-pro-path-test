@@ -1,4 +1,3 @@
-import { states as sP13 } from './audit/data';
 import { states as sP11 } from './batch-sign/data';
 import { states as batch } from './batch-signers/data';
 import { states as list } from './config-list/data';
@@ -25,6 +24,5 @@ export const pageStates: Record<PageId, readonly string[]> = {
   P10: sP10,
   P11: sP11,
   P12: sP12,
-  P13: sP13,
   P14: sP14,
 };

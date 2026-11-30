@@ -84,6 +84,12 @@ function preferredGroup(scene: HandlingState) {
     : '现场准备';
 }
 
+function demoRevokedRows(scene: HandlingState, ticket: Ticket) {
+  return scene === '修改后作废'
+    ? ticket.measures.slice(1, 2).map((row) => row.id)
+    : [];
+}
+
 function sizeOf(text: string) {
   return Array.from(text.trim()).length;
 }
@@ -164,6 +170,9 @@ export default function Handling({
   );
   const [conflict, setConflict] = useState(scene === '并发修改');
   const [saved, setSaved] = useState(false);
+  const [revokedRows, setRevokedRows] = useState(() =>
+    demoRevokedRows(scene, ticket),
+  );
   const visible = working.measures.filter(
     (m) => !working.hiddenGroups?.includes(m.group),
   );
@@ -197,6 +206,7 @@ export default function Handling({
     setFlow(undefined);
     setNotice(undefined);
     setSaved(false);
+    setRevokedRows(demoRevokedRows(next, t));
     setConflict(next === '并发修改');
     setGroup(preferredGroup(next));
     setScene(next);
@@ -208,6 +218,7 @@ export default function Handling({
     stageDraft(base, { ...row, ...patch });
     setWorking(workingTicket(ticket));
     setSaved(false);
+    setRevokedRows([]);
   }
   function save() {
     const latest = readTicket();
@@ -222,6 +233,17 @@ export default function Handling({
     }
     if (controlsDisabled) return;
     const next = commitDrafts(latest, ids);
+    const justRevoked = ids.filter((id) => {
+      const previous = latest.measures.find((row) => row.id === id);
+      const current = next.measures.find((row) => row.id === id);
+      return (
+        previous &&
+        current &&
+        previous.applicability !== current.applicability &&
+        previous.signers.some((_, item) => validSignature(latest, id, item))
+      );
+    });
+    setRevokedRows(justRevoked);
     writeTicket(next);
     refresh(next);
     setFlow(undefined);
@@ -229,6 +251,7 @@ export default function Handling({
     setSaved(true);
   }
   function reload() {
+    setRevokedRows([]);
     const latest = readTicket();
     if (conflict)
       discardDrafts(
@@ -306,8 +329,6 @@ export default function Handling({
   }
   const picking = flow?.mode === 'batch' && flow.step === 'select';
 
-  const originText = (row: TicketMeasure) =>
-    ticket.measures.find((m) => m.id === row.id)?.text || row.text;
   const body = (
     <>
       <Flex vertical gap="middle">
@@ -528,16 +549,6 @@ export default function Handling({
                         flow.keys.includes(it.key),
                     )
                   : undefined;
-                const revoked = row.signers.some(
-                  (_, i) =>
-                    !validSignature(ticket, row.id, i) &&
-                    ticket.audit.some(
-                      (a) =>
-                        a.measureId === row.id &&
-                        a.item === i &&
-                        a.action === '作废',
-                    ),
-                );
                 return (
                   <Card
                     key={row.id}
@@ -606,11 +617,11 @@ export default function Handling({
                           </Space>
                         );
                       })}
-                      {revoked && (
+                      {revokedRows.includes(row.id) && (
                         <Alert
                           type="warning"
                           showIcon
-                          title={`措施「${originText(row)}」的适用性已修改，原签字已作废。`}
+                          title={`措施「${row.text}」的适用性已修改，原签字已作废。`}
                         />
                       )}
                       {displayFields(row).map(({ kind, index }) => {
@@ -652,12 +663,6 @@ export default function Handling({
                         }
                         const item = index;
                         const signature = validSignature(working, row.id, item);
-                        const wasVoided = ticket.audit.some(
-                          (e) =>
-                            e.measureId === row.id &&
-                            e.item === item &&
-                            e.action === '作废',
-                        );
                         const stillSigned = signature;
                         const roster = row.signers[item]?.includes('不限角色')
                           ? undefined
@@ -703,9 +708,7 @@ export default function Handling({
                             ) : row.applicability === '不涉及' ? (
                               <Tag>不涉及</Tag>
                             ) : (
-                              <Tag color={wasVoided ? 'warning' : undefined}>
-                                {wasVoided ? '已作废 · 待签' : '未签'}
-                              </Tag>
+                              <Tag>待签</Tag>
                             )}
                             {!flow && eligible && !locked && !stillSigned && (
                               <Button

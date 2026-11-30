@@ -66,9 +66,6 @@ export default function Detail() {
   const failed = scene === '读取失败' || scene === '模型无法识别',
     allowed = scene !== '无查看权限';
   const [scope, setScope] = useState('');
-  const openAudit = (id = '') => {
-    go('audit', { from: 'detail', id, source: scene });
-  };
   return (
     <Frame
       page="P12"
@@ -128,16 +125,11 @@ export default function Detail() {
             type="inner"
             title="安全措施"
             extra={
-              <Space>
-                {!legacy && (
-                  <Button onClick={() => openAudit()}>变更记录</Button>
-                )}
-                <Button
-                  onClick={() => go('print', { from: 'detail', source: scene })}
-                >
-                  打印预览
-                </Button>
-              </Space>
+              <Button
+                onClick={() => go('print', { from: 'detail', source: scene })}
+              >
+                打印预览
+              </Button>
             }
           >
             {legacy ? (
@@ -192,15 +184,6 @@ export default function Detail() {
                           );
                         })}
                       </Space>
-                    ),
-                  },
-                  {
-                    title: '操作',
-                    width: 105,
-                    render: (_, m) => (
-                      <Button type="link" onClick={() => openAudit(m.id)}>
-                        变更记录
-                      </Button>
                     ),
                   },
                 ]}

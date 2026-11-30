@@ -11,9 +11,11 @@ import {
   Alert,
   Button,
   Checkbox,
+  Descriptions,
   Divider,
   Empty,
   Input,
+  Modal,
   Select,
   Space,
   Tag,
@@ -21,6 +23,11 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import CommonTable from '@/components/CommonTable';
+import {
+  downloadTemplate,
+  exportFilename,
+  exportMeasures,
+} from '../import/files';
 import { signerSummary } from '../measure-edit/fieldRows';
 import {
   Frame,
@@ -67,6 +74,7 @@ export default function ConfigList() {
   );
   const ordering = scene === '选择排序票种' || scene === '调整顺序';
   const [orderOpen, setOrderOpen] = useState(ordering);
+  const [exportOpen, setExportOpen] = useState(scene === '导出说明');
   useEffect(() => setOrderOpen(ordering), [ordering]);
   const unavailable = scene === '读取失败' || scene === '加载中';
 
@@ -113,6 +121,7 @@ export default function ConfigList() {
     saveDemo(filterKey, nextFilter);
     select([]);
     setImported(0);
+    setExportOpen(value === '导出说明');
     setScene(value);
   }
   const matches =
@@ -120,8 +129,9 @@ export default function ConfigList() {
       ? []
       : rows.filter(
           (r) =>
+            r.viewable !== false &&
             (!filter.ticket || r.ticket === filter.ticket) &&
-            (!filter.group || r.group.includes(filter.group)),
+            (!filter.group || (r.group || '未分组').includes(filter.group)),
         );
   const lastPage = Math.max(1, Math.ceil(matches.length / pageSize));
   const current = Math.min(page, lastPage);
@@ -312,12 +322,7 @@ export default function ConfigList() {
                 调整顺序
               </Button>
               <Divider orientation="vertical" />
-              <Button
-                icon={<DownloadOutlined />}
-                onClick={() =>
-                  import('../import/files').then((m) => m.downloadTemplate())
-                }
-              >
+              <Button icon={<DownloadOutlined />} onClick={downloadTemplate}>
                 下载模板
               </Button>
               <Button icon={<UploadOutlined />} onClick={() => go('import')}>
@@ -325,10 +330,8 @@ export default function ConfigList() {
               </Button>
               <Button
                 icon={<DownloadOutlined />}
-                disabled={!shown.length || unavailable}
-                onClick={() =>
-                  import('../import/files').then((m) => m.exportMeasures(shown))
-                }
+                disabled={unavailable}
+                onClick={() => setExportOpen(true)}
               >
                 导出
               </Button>
@@ -402,6 +405,49 @@ export default function ConfigList() {
           }}
         />
       </div>
+      <Modal
+        open={exportOpen}
+        getContainer={false}
+        rootClassName="measure-modal"
+        title="导出安全措施配置"
+        okText="导出"
+        cancelText="取消"
+        onCancel={() => setExportOpen(false)}
+        okButtonProps={{ disabled: !shown.length || unavailable }}
+        onOk={() => {
+          if (!shown.length || unavailable) return;
+          exportMeasures(shown);
+          setExportOpen(false);
+        }}
+      >
+        <Descriptions
+          column={1}
+          size="small"
+          colon={false}
+          items={[
+            {
+              key: 'scope',
+              label: '导出范围',
+              children: '当前查询中有查看权限的所有结果，与勾选和分页无关。',
+            },
+            { key: 'name', label: '文件名称', children: exportFilename },
+            {
+              key: 'columns',
+              label: '导出列',
+              children: '票种、作业级别、分组、措施内容、签字人',
+            },
+          ]}
+        />
+        <Alert
+          type="info"
+          showIcon
+          title={
+            shown.length
+              ? '仅供查看，请使用导入模板导入。'
+              : '当前查询没有可导出的配置。'
+          }
+        />
+      </Modal>
       {orderOpen && (
         <OrderDialog
           rows={rows}

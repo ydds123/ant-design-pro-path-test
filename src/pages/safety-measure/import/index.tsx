@@ -158,7 +158,7 @@ export default function ImportPage() {
                 ))}
               </Space>
               <Typography.Text type="secondary">
-                无作业级别的票种，作业级别留空。
+                多个作业级别用英文逗号分隔。无作业级别的票种留空。
               </Typography.Text>
               <Typography.Text strong>导入文件</Typography.Text>
               <Upload.Dragger
@@ -222,19 +222,18 @@ export default function ImportPage() {
             <Flex vertical gap="small" role="status">
               <Space>
                 <Typography.Text strong>校验结果</Typography.Text>
-                <Tag color="error">{errors.length} 项错误</Tag>
+                <Tag color="error">整份未导入</Tag>
+                <Typography.Text type="secondary">
+                  {errors.length} 项错误
+                </Typography.Text>
               </Space>
-              {errors.map(({ sheet, line, field, reason }) => (
+              {errors.map((issue) => (
                 <Alert
-                  key={`${sheet}-${line}-${field}-${reason}`}
+                  key={[issue.sheet, issue.line, issue.field].join('-')}
                   showIcon
                   type="error"
-                  title={
-                    line === undefined
-                      ? messages.header(field)
-                      : messages.row(line, field, reason)
-                  }
-                  description={sheet}
+                  title={messages.issue(issue)}
+                  description={`工作表「${issue.sheet}」`}
                 />
               ))}
             </Flex>

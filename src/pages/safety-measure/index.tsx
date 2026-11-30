@@ -1,5 +1,5 @@
 import { ArrowRightOutlined } from '@ant-design/icons';
-import { Select, Tag } from 'antd';
+import { Button, Select, Tag } from 'antd';
 import CommonTable from '@/components/CommonTable';
 import { pageStates } from './data';
 import { basePath, pages, primaryScenes } from './navigation';
@@ -8,6 +8,7 @@ import { go, IndexShell } from './shared';
 export default function PrototypeIndex() {
   return (
     <IndexShell>
+      <Button href={`${basePath}/mobile`}>打开 APP 原型</Button>
       {[
         {
           label: '配置端页面',

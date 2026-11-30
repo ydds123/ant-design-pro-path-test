@@ -100,15 +100,6 @@ export const pages = [
     ui: 'UI-11、12、23',
   },
   {
-    id: 'P13',
-    path: 'audit',
-    name: '变更记录',
-    short: '变更记录',
-    kind: '新增功能',
-    chapter: '5.2',
-    ui: 'UI-22',
-  },
-  {
     id: 'P14',
     path: 'print',
     name: '打印票面',
@@ -121,17 +112,16 @@ export const pages = [
 export type PageId = (typeof pages)[number]['id'];
 
 const mainStates: Partial<Record<PageId, readonly string[]>> = {
-  P01: ['配置列表', '调整顺序'],
+  P01: ['配置列表', '调整顺序', '导出说明'],
   P02: ['新建', '编辑回显', '无作业级别'],
   P03: ['选择资格', '部分已有相同资格'],
-  P04: ['选择文件', '导入成功'],
+  P04: ['选择文件', '导入成功', '逐行错误'],
   P06: ['节点字段显隐', '默认可见'],
   P08: ['待确认', '确认中', '已完成只读'],
   P09: ['选择分组', '手工配置签字人'],
   P10: ['人员识别', '签字成功'],
   P11: ['选择签字栏', '默认全选', '逐项取消'],
   P12: ['本票详情', '有效签字'],
-  P13: ['本票记录'],
   P14: ['动火票面', '高处票面'],
 };
 export function primaryScenes<T extends string>(

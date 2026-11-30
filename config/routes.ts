@@ -95,9 +95,9 @@ export default [
     component: './safety-measure/ticket-detail',
   },
   {
-    path: '/prd-preview/safety-measure/audit',
+    path: '/prd-preview/safety-measure/mobile',
     layout: false,
-    component: './safety-measure/audit',
+    component: './safety-measure/mobile',
   },
   {
     path: '/prd-preview/safety-measure/print',
