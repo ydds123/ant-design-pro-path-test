@@ -4,6 +4,7 @@ import {
   isLocked,
   matchesPerson,
   requiredFieldsFilled,
+  signerApplies,
   type Ticket,
   type TicketMeasure,
   validSignature,
@@ -65,6 +66,7 @@ export function inScope(
   return (
     !isLocked(ticket) &&
     !ticket.hiddenGroups?.includes(row.group) &&
+    signerApplies(row, item) &&
     (row.applicability !== '涉及' || requiredFieldsFilled(row)) &&
     !!itemName(row, item).trim() &&
     !validSignature(ticket, row.id, item) &&

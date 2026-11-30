@@ -1,4 +1,4 @@
-import type { ApplicabilityOption } from './applicability';
+import { type ApplicabilityOption, appliesTo } from './applicability';
 import { signatureType, textType } from './measure-edit/fieldRows';
 import { blankValues, filledContent, storeBlanks } from './measureContent';
 import { implementer, maker, matchesRole, people, unit } from './people';
@@ -68,8 +68,18 @@ export function snapshotFields(fields: Measure['fields']) {
       : { ...field },
   );
 }
+export function signerApplies(m: TicketMeasure, index: number) {
+  return appliesTo(
+    m.signerApplicabilities?.[index],
+    m.signerNames?.[index],
+    m.applicability,
+  );
+}
+
 export function activeSignerIndices(m: TicketMeasure) {
-  return m.signers.map((_, index) => index);
+  return m.signers.flatMap((_, index) =>
+    signerApplies(m, index) ? [index] : [],
+  );
 }
 
 export function displayFields(
@@ -90,7 +100,9 @@ export function displayFields(
     )
     .filter(
       (field) =>
-        field.kind !== 'sign' || includeUnselected || !!m.applicability,
+        field.kind !== 'sign' ||
+        (includeUnselected && !m.applicability) ||
+        signerApplies(m, field.index),
     );
 }
 export function requiredFieldsFilled(m: TicketMeasure) {
@@ -122,7 +134,7 @@ function isComplete(t: Ticket) {
     visible.every(
       (m) =>
         !!m.applicability &&
-        m.signers.length > 0 &&
+        (m.applicability === '不涉及' || m.signers.length > 0) &&
         activeSignerIndices(m).every((i) => validSignature(t, m.id, i)),
     )
   );
@@ -185,6 +197,7 @@ export function stampSignatures(
     const m = t.measures.find((r) => r.id === id);
     if (
       !m ||
+      !signerApplies(m, item) ||
       (m.applicability === '涉及' && !requiredFieldsFilled(m)) ||
       !m.signerNames?.[item]?.trim() ||
       t.hiddenGroups?.includes(m.group) ||

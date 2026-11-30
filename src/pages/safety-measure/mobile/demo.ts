@@ -1,6 +1,7 @@
 import {
   type ApplicabilityOption,
   applicabilityOptions,
+  appliesTo,
 } from '../applicability';
 
 export const scenes = [
@@ -107,39 +108,58 @@ export function setupMeasures(scene: Scene): Measure[] {
     const applicability =
       completed && !item.applicability ? '不涉及' : item.applicability;
     const first = item.id === 'M1';
-    const makerSigned = completed || (scene === 'partial' && item.id === 'M2');
+    const makerSigned =
+      (completed && applicability === '涉及') ||
+      (scene === 'partial' && item.id === 'M2');
     return {
       ...item,
       applicability,
       blank: item.blank === undefined ? undefined : completed ? '2' : '',
-      signers: [
-        {
-          key: 'maker',
-          name: '制定人',
-          roles: ['现场负责人'],
-          signed: makerSigned,
-        },
-        first
-          ? {
+      signers: first
+        ? [
+            {
+              key: 'maker',
+              name: '制定人',
+              roles: ['现场负责人'],
+              signed: makerSigned,
+            },
+            {
+              key: 'exclusion',
+              name: '不涉及说明人',
+              roles: ['作业人员'],
+              applicabilityOptions: ['不涉及'],
+              signed: completed && applicability === '不涉及',
+            },
+            {
               key: 'confirmation',
               name: '确认人',
               roles: [],
               applicabilityOptions: [...applicabilityOptions],
               signed: completed,
-            }
-          : {
+            },
+          ]
+        : [
+            {
+              key: 'maker',
+              name: '制定人',
+              roles: ['现场负责人'],
+              signed: makerSigned,
+            },
+            {
               key: 'worker',
               name: '落实人',
               roles: ['作业人员'],
-              signed: completed,
+              signed: completed && applicability === '涉及',
             },
-      ],
+          ],
     };
   });
 }
 
 export function activeSigners(row: Measure) {
-  return row.signers;
+  return row.signers.filter((signer) =>
+    appliesTo(signer.applicabilityOptions, signer.name, row.applicability),
+  );
 }
 
 export type Key = { id: string; signer: string };
@@ -172,8 +192,8 @@ export function nodeStatus(rows: Measure[]) {
     rows.every(
       (row) =>
         !!row.applicability &&
-        row.signers.length > 0 &&
-        row.signers.every((signer) => signer.signed),
+        (row.applicability !== '涉及' || row.signers.length > 0) &&
+        activeSigners(row).every((signer) => signer.signed),
     )
   ) {
     return '已完成';
@@ -189,7 +209,8 @@ export function writeSignatures(rows: Measure[], keys: Key[]): Measure[] {
     const signers = row.signers.map((signer) => {
       if (
         signer.signed ||
-        !selected.has(keyOf({ id: row.id, signer: signer.key }))
+        !selected.has(keyOf({ id: row.id, signer: signer.key })) ||
+        !appliesTo(signer.applicabilityOptions, signer.name, row.applicability)
       )
         return signer;
       return { ...signer, signed: true };

@@ -180,7 +180,7 @@ export default function Handling({
   const fault = ['读取失败', '结果未知', '已保存回读失败'].includes(scene);
   const badConfig = visible.some(
     (m) =>
-      !m.signers.length ||
+      (m.applicability === '涉及' && !m.signers.length) ||
       activeSignerIndices(m).some((index) => !itemName(m, index).trim()),
   );
   const locked = isLocked(ticket);
