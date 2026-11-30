@@ -46,6 +46,7 @@ export const baseRows: Measure[] = [
     group: '现场准备',
     text: '清理作业区可燃物',
     signers: [['制定人'], ['落实人']],
+    signerNames: ['制定人', '落实人'],
     editable: true,
   },
   {
@@ -55,6 +56,7 @@ export const baseRows: Measure[] = [
     group: '应急准备',
     text: '准备灭火器（　）具',
     signers: [['制定人'], ['落实人']],
+    signerNames: ['制定人', '落实人'],
     editable: true,
   },
 ];
@@ -88,10 +90,10 @@ const additionalRows: Measure[] = [
           },
         ]
       : [],
-  signers: index === 0 ? [['不限角色'], ['监护人']] : [['制定人'], ['落实人']],
+  signers: index === 0 ? [['不限角色'], ['巡检员']] : [['制定人'], ['落实人']],
 }));
 
-const prefix = 'safety-preview-v32:';
+const prefix = 'safety-preview-v60:';
 export function loadDemo<T>(key: string, fallback: T): T {
   try {
     const item = sessionStorage.getItem(prefix + key);
@@ -109,12 +111,31 @@ export function setDataset(mode: Dataset) {
 }
 export function readRows(): Measure[] {
   const mode = loadDemo<Dataset>('dataset', 'primary');
-  const saved = loadDemo<Measure[] | null>(
-    mode === 'permission' ? 'rows:permission' : 'rows:primary',
-    null,
-  );
+  const saved = loadDemo<Measure[] | null>(`rows:${mode}`, null);
   if (saved) return saved;
-  const rows = [...baseRows, ...additionalRows];
+  const rows: Measure[] = [
+    ...baseRows,
+    {
+      id: 'CUSTOM-01',
+      ticket: '设备点检票',
+      levels: [],
+      group: '设备准备',
+      text: '核对设备点检标识',
+      signers: [['不限角色']],
+      signerNames: ['确认人'],
+      editable: true,
+    },
+    ...additionalRows,
+  ];
+  if (mode === 'paging') {
+    rows.push(
+      ...Array.from({ length: 45 }, (_, index) => ({
+        ...baseRows[index % 2],
+        id: `PAGING-${index + 1}`,
+        text: `检查临时标识 ${index + 1}`,
+      })),
+    );
+  }
   const names = [...new Set(rows.map((row) => row.group))];
   return structuredClone(
     names.flatMap((name) => rows.filter((row) => row.group === name)),
@@ -123,12 +144,7 @@ export function readRows(): Measure[] {
   );
 }
 export function writeRows(rows: Measure[]) {
-  saveDemo(
-    loadDemo<Dataset>('dataset', 'primary') === 'permission'
-      ? 'rows:permission'
-      : 'rows:primary',
-    rows,
-  );
+  saveDemo(`rows:${loadDemo<Dataset>('dataset', 'primary')}`, rows);
 }
 export function readSelection(): string[] {
   return loadDemo('selection', []);
@@ -191,7 +207,7 @@ function Shell({ page, children, controls }: ShellProps) {
               </Space>
             ) : (
               <Typography.Text type="secondary">
-                Web 原型 · PRD v3.2
+                Web 原型 · PRD v6.0
               </Typography.Text>
             ),
           }}
@@ -225,6 +241,8 @@ export function Frame<T extends string>({
   children: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const exporting =
+    new URLSearchParams(useLocation().search).get('export') === '1';
   const main = primaryScenes(page, states);
   const visible = expanded
     ? states
@@ -233,33 +251,35 @@ export function Frame<T extends string>({
     <Shell
       page={page}
       controls={
-        <Card size="small" variant="borderless" className={styles.scenes}>
-          <Space wrap size={[6, 6]}>
-            <Typography.Text type="secondary">场景</Typography.Text>
-            {visible.map((item) => (
-              <Button
-                size="small"
-                key={item}
-                type={scene === item ? 'primary' : 'default'}
-                data-demo-state={item}
-                aria-pressed={scene === item}
-                onClick={() => onScene(item)}
-              >
-                {item}
-              </Button>
-            ))}
-            {states.length > main.length && (
-              <Button
-                type="link"
-                size="small"
-                aria-expanded={expanded}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? '收起更多状态' : '更多状态'}
-              </Button>
-            )}
-          </Space>
-        </Card>
+        exporting ? undefined : (
+          <Card size="small" variant="borderless" className={styles.scenes}>
+            <Space wrap size={[6, 6]}>
+              <Typography.Text type="secondary">场景</Typography.Text>
+              {visible.map((item) => (
+                <Button
+                  size="small"
+                  key={item}
+                  type={scene === item ? 'primary' : 'default'}
+                  data-demo-state={item}
+                  aria-pressed={scene === item}
+                  onClick={() => onScene(item)}
+                >
+                  {item}
+                </Button>
+              ))}
+              {states.length > main.length && (
+                <Button
+                  type="link"
+                  size="small"
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? '收起更多状态' : '更多状态'}
+                </Button>
+              )}
+            </Space>
+          </Card>
+        )
       }
     >
       {children}
@@ -317,10 +337,10 @@ export function ListBackdrop({
           <Button key="import">导入</Button>,
           <Button key="export">导出</Button>,
         ]}
-        dataSource={rows.slice(0, 10)}
+        dataSource={rows.slice(0, 50)}
         columns={[
           { title: '票种', dataIndex: 'ticket' },
-          { title: '适用等级', render: (_, r) => r.levels.join('、') },
+          { title: '适用等级', render: (_, r) => r.levels.join('、') || '-' },
           { title: '分组', dataIndex: 'group' },
           { title: '措施内容', dataIndex: 'text' },
           {

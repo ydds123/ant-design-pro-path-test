@@ -28,6 +28,7 @@ import { Frame, go, useScene } from '../shared';
 import {
   addMeasure,
   demoTicket,
+  isLocked,
   readTicket,
   type Ticket,
   ticketNumber,
@@ -40,13 +41,14 @@ import {
   onsiteGroup,
   signerDrafts,
   states,
+  validTicketLevel,
   visibleGroups,
 } from './data';
 
 function fixture(scene: AddState): Ticket {
   let ticket = demoTicket('ready');
   if (scene === '无可见分组') ticket.measures = [];
-  if (scene === '打开后锁定') ticket.locked = true;
+  if (scene === '打开后锁定') ticket = demoTicket('complete');
   if (scene === '已保存回读失败') {
     const added = manualMeasure(
       '清理作业区可燃物',
@@ -89,7 +91,7 @@ export default function MeasureAdd() {
   const groups = visibleGroups(ticket);
   const chosen = groups.length ? group : onsiteGroup;
   const readingFailed = scene === '分组读取失败';
-  const locked = ticket.locked || scene === '打开后锁定';
+  const locked = isLocked(ticket) || scene === '打开后锁定';
   const unknown = scene === '结果未知';
   const saved = scene === '已保存回读失败';
   const loading = processing || scene === '处理中';
@@ -98,7 +100,7 @@ export default function MeasureAdd() {
   const invalidRole = signers.some((signer) => signer.roles.includes(stopped));
   const tooLong = textLength(text) > 256;
   const canSave =
-    !!addTicketLevels[type]?.includes(level) &&
+    validTicketLevel(type, level) &&
     !blocked &&
     !invalid &&
     !tooLong &&
@@ -147,7 +149,7 @@ export default function MeasureAdd() {
       const latest = readTicket();
       busy.current = false;
       setProcessing(false);
-      if (latest.locked) {
+      if (isLocked(latest)) {
         setTicket(latest);
         setScene('打开后锁定');
         return;
@@ -169,7 +171,7 @@ export default function MeasureAdd() {
     }, 300);
   }
   const notice = locked
-    ? '当前节点已提交或通过，安全措施只读。'
+    ? '安全措施已确认完成，当前节点只读。'
     : readingFailed
       ? feedback.read
       : unknown
@@ -221,10 +223,15 @@ export default function MeasureAdd() {
                   }}
                 />
               </Form.Item>
-              <Form.Item label="作业级别" required style={{ minWidth: 180 }}>
+              <Form.Item
+                label="作业级别"
+                required={!!addTicketLevels[type]?.length}
+                style={{ minWidth: 180 }}
+              >
                 <Select
                   aria-label="作业级别"
-                  placeholder="请选择"
+                  disabled={!addTicketLevels[type]?.length}
+                  placeholder={addTicketLevels[type]?.length ? '请选择' : '-'}
                   value={level || undefined}
                   options={(addTicketLevels[type] ?? []).map((value) => ({
                     value,

@@ -1,6 +1,6 @@
 import { signatureType, textType } from './measure-edit/fieldRows';
 import { blankValues, filledContent, storeBlanks } from './measureContent';
-import { implementer, maker, people, unit } from './people';
+import { implementer, maker, matchesRole, people, unit } from './people';
 
 export { alternate, implementer, maker, unit } from './people';
 
@@ -37,13 +37,12 @@ export interface AuditEntry {
 }
 export interface Ticket {
   measures: TicketMeasure[];
-  locked: boolean;
   audit: AuditEntry[];
   hiddenGroups?: string[];
   ticketType: string;
   level: string;
 }
-type Preset = 'empty' | 'ready' | 'partial' | 'complete' | 'locked' | 'voided';
+type Preset = 'empty' | 'ready' | 'partial' | 'complete' | 'voided';
 export const validSignature = (t: Ticket, id: string, item: number) =>
   t.audit.find(
     (e) =>
@@ -84,37 +83,42 @@ export function statusOf(
   t: Ticket,
   { saved = t, readable = true }: { saved?: Ticket; readable?: boolean } = {},
 ) {
-  if (t.locked) return '已锁定';
-  const visible = t.measures.filter((m) => !t.hiddenGroups?.includes(m.group));
-  if (
-    readable &&
-    t.measures.length &&
-    visible.every(
-      (m) =>
-        m.applicability === '不涉及' ||
-        (m.applicability === '涉及' &&
-          requiredFieldsFilled(m) &&
-          m.signers.length > 0 &&
-          m.signers.every((_, i) => validSignature(t, m.id, i))),
-    )
-  )
-    return '已完成';
-  // Unsaved edits can preview a revocation; only saved signatures determine progress.
+  if (readable && isComplete(t)) return '已完成';
+  const visible = visibleMeasures(t);
   return visible.some((m) =>
     m.signers.some((_, i) => validSignature(saved, m.id, i)),
   )
     ? '确认中'
     : '待确认';
 }
-// Advance the fictional ticket clock for each operation. All items in a batch share its timestamp.
-export function matchesPerson(role: string, name: string) {
-  const person = people.find((p) => p.name === name);
+
+function visibleMeasures(t: Ticket) {
+  return t.measures.filter((m) => !t.hiddenGroups?.includes(m.group));
+}
+
+function isComplete(t: Ticket) {
+  const visible = visibleMeasures(t);
   return (
-    !!person &&
-    (role === '不限角色' ||
-      (role === '监护人' ? name === maker : person.roles.includes(role)))
+    visible.length > 0 &&
+    visible.every(
+      (m) =>
+        m.applicability === '不涉及' ||
+        (m.applicability === '涉及' &&
+          m.signers.length > 0 &&
+          m.signers.every((_, i) => validSignature(t, m.id, i))),
+    )
   );
 }
+
+export function isLocked(t: Ticket) {
+  return isComplete(t);
+}
+
+export function matchesPerson(role: string, name: string) {
+  const person = people.find((p) => p.name === name);
+  return !!person && matchesRole(person, role);
+}
+
 function auditEntry(
   t: Ticket,
   m: TicketMeasure,
@@ -131,7 +135,7 @@ function auditEntry(
     text: measureText(m),
     item,
     name,
-    unit,
+    unit: people.find((person) => person.name === name)?.unit ?? unit,
     roles:
       item < 0
         ? []
@@ -157,7 +161,7 @@ export function stampSignatures(
   items: { id: string; item: number }[],
   name: string,
 ): Ticket {
-  if (t.locked || !items.length) return t;
+  if (isLocked(t) || !items.length) return t;
   const seen = new Set<string>();
   for (const { id, item } of items) {
     const m = t.measures.find((r) => r.id === id);
@@ -165,6 +169,7 @@ export function stampSignatures(
       !m ||
       m.applicability !== '涉及' ||
       !requiredFieldsFilled(m) ||
+      !m.signerNames?.[item]?.trim() ||
       t.hiddenGroups?.includes(m.group) ||
       !m.signers[item]?.some((role) => matchesPerson(role, name)) ||
       validSignature(t, id, item) ||
@@ -192,20 +197,19 @@ export function stampSignatures(
   }
   return result;
 }
-export function changeMeasure(t: Ticket, updated: TicketMeasure): Ticket {
+export function changeMeasure(
+  t: Ticket,
+  updated: TicketMeasure,
+  { applyingDrafts = false }: { applyingDrafts?: boolean } = {},
+): Ticket {
   const original = t.measures.find((row) => row.id === updated.id);
   if (
-    t.locked ||
+    (!applyingDrafts && isLocked(t)) ||
     !original ||
     JSON.stringify(original) === JSON.stringify(updated)
   )
     return t;
-  const invalidates =
-    original.text !== updated.text ||
-    JSON.stringify(blankValues(original)) !==
-      JSON.stringify(blankValues(updated)) ||
-    original.applicability !== updated.applicability ||
-    JSON.stringify(original.fields) !== JSON.stringify(updated.fields);
+  const invalidates = original.applicability !== updated.applicability;
   const result = structuredClone(t);
   const time = nextTime(result);
   const operation = `EDIT-${result.audit.length + 1}`;
@@ -229,7 +233,7 @@ export function changeMeasure(t: Ticket, updated: TicketMeasure): Ticket {
       if (e.measureId !== updated.id || !e.valid || e.action !== '签署')
         continue;
       e.valid = false;
-      e.reason = '措施内容或适用性已修改';
+      e.reason = '适用性已修改';
       const invalid = auditEntry(
         result,
         updated,
@@ -245,7 +249,7 @@ export function changeMeasure(t: Ticket, updated: TicketMeasure): Ticket {
   return result;
 }
 export function addMeasure(t: Ticket, m: TicketMeasure): Ticket {
-  if (t.locked || t.measures.some((r) => r.id === m.id)) return t;
+  if (isLocked(t) || t.measures.some((r) => r.id === m.id)) return t;
   const result = structuredClone(t);
   const lastInGroup = result.measures.findLastIndex((r) => r.group === m.group);
   result.measures.splice(
@@ -270,7 +274,6 @@ export function addMeasure(t: Ticket, m: TicketMeasure): Ticket {
 export function demoTicket(preset: Preset): Ticket {
   // This two-measure fixture is the permit as created at the start of the example.
   let t: Ticket = {
-    locked: false,
     ticketType: permitType,
     level: permitLevel,
     audit: [],
@@ -284,27 +287,21 @@ export function demoTicket(preset: Preset): Ticket {
       applicability: preset === 'empty' ? '' : '涉及',
     })),
   };
-  if (
-    preset === 'partial' ||
-    preset === 'complete' ||
-    preset === 'locked' ||
-    preset === 'voided'
-  ) {
+  if (preset === 'partial' || preset === 'complete' || preset === 'voided') {
     t.measures[1].blank = '2';
     t = stampSignatures(
       t,
       t.measures.map((m) => ({ id: m.id, item: 0 })),
       maker,
     );
-    if (preset !== 'partial')
+    if (preset === 'complete')
       t = stampSignatures(
         t,
         t.measures.map((m) => ({ id: m.id, item: 1 })),
         implementer,
       );
     if (preset === 'voided')
-      t = changeMeasure(t, { ...t.measures[1], blank: '3' });
-    t.locked = preset === 'locked';
+      t = changeMeasure(t, { ...t.measures[1], applicability: '不涉及' });
   }
   return t;
 }
@@ -320,15 +317,20 @@ export function readTicket(): Ticket {
       level: saved.level ?? permitLevel,
     };
   const configurations = loadDemo<Measure[]>('rows:primary', baseRows);
-  const t: Ticket = {
-    locked: false,
-    audit: [],
+  const permit = loadDemo('runtime-permit-type', {
     ticketType: permitType,
     level: permitLevel,
+  });
+  const t: Ticket = {
+    audit: [],
+    ticketType: permit.ticketType,
+    level: permit.level,
     hiddenGroups: loadDemo<string[]>('node-groups:hot:handling', []),
     measures: configurations
       .filter(
-        (row) => row.ticket === permitType && row.levels.includes(permitLevel),
+        (row) =>
+          row.ticket === permit.ticketType &&
+          (!permit.level || row.levels.includes(permit.level)),
       )
       .map((row) => ({
         id: row.id,

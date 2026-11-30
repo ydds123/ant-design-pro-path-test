@@ -11,6 +11,11 @@ import {
   theme,
 } from 'antd';
 import { type CSSProperties, useRef, useState } from 'react';
+import {
+  customTicket,
+  hasTicketLevels,
+  queryTickets,
+} from '../config-list/data';
 import { blankMarker, contentKind } from '../measureContent';
 import {
   baseRows,
@@ -36,7 +41,12 @@ import {
 } from './data';
 import styles from './editor.module.css';
 import FieldTable from './FieldTable';
-import { invalidFieldRows, toConfigRows, withConfigRows } from './fieldRows';
+import {
+  defaultSignature,
+  invalidFieldRows,
+  toConfigRows,
+  withConfigRows,
+} from './fieldRows';
 
 function loadForm(scene: string) {
   const rows = readRows();
@@ -46,8 +56,8 @@ function loadForm(scene: string) {
     : (scene === '编辑回显' &&
         rows.find((row) => row.id === 'C' && row.editable)) ||
       rows.find((row) => row.editable);
-  const record = structuredClone(found ?? baseRows[0]);
-  const isNew = ['新建', '重复配置'].includes(scene);
+  let record = structuredClone(found ?? baseRows[0]);
+  const isNew = ['新建', '无作业级别', '重复配置'].includes(scene);
   if (isNew) record.id = crypto.randomUUID();
   if (!isNew && !found) {
     return {
@@ -66,21 +76,29 @@ function loadForm(scene: string) {
       unavailable: true,
     };
   }
-  if (['新建', '最后一项', '失效角色', '资格未选'].includes(scene)) {
+  if (['最后一项', '失效角色', '资格未选'].includes(scene)) {
     delete record.configFields;
-    delete record.signerNames;
   }
-  if (scene === '新建') {
-    record.text = '';
-    record.group = '';
-    record.fields = [];
-    record.signers = [[]];
+  if (scene === '新建' || scene === '无作业级别') {
+    record = withConfigRows(
+      {
+        ...record,
+        ticket: scene === '无作业级别' ? customTicket : '',
+        levels: [],
+        group: '',
+        text: '',
+      },
+      [defaultSignature()],
+    );
   } else if (scene === '最后一项') {
     record.signers = [['制定人']];
+    record.signerNames = ['确认人'];
   } else if (scene === '失效角色') {
     record.signers = [[stopped], ['落实人']];
+    record.signerNames = ['制定人', '落实人'];
   } else if (scene === '资格未选') {
     record.signers = [[]];
+    record.signerNames = ['确认人'];
   } else if (scene === '超长正文') {
     record.text = baseRows[0].text.repeat(
       Math.ceil(257 / baseRows[0].text.length),
@@ -111,6 +129,7 @@ function Editor({ scene }: { scene: string }) {
   const legacy = !initial.isNew && sameDuplicateKey(draft, initial.record);
   const length = textLength(draft.text);
   const fields = toConfigRows(draft);
+  const withLevels = hasTicketLevels(draft.ticket);
   const invalidRoles = roleError(draft);
   const invalidFields = invalidFieldRows(fields);
   const entryFailure = [
@@ -159,7 +178,15 @@ function Editor({ scene }: { scene: string }) {
     if (locked || committing.current) return;
     setAttempted(true);
     if (length > 256 || invalidFields || invalidRoles || conflictText) return;
-    if (!draft.text.trim() || !draft.ticket || !draft.levels.length) {
+    if (
+      !draft.text.trim() ||
+      !queryTickets.includes(draft.ticket) ||
+      (withLevels &&
+        (!draft.levels.length ||
+          draft.levels.some(
+            (level) => !ticketLevels[draft.ticket].includes(level),
+          )))
+    ) {
       setNotice(feedback.invalid);
       return;
     }
@@ -258,20 +285,23 @@ function Editor({ scene }: { scene: string }) {
                   aria-label="票种"
                   style={{ width: '100%' }}
                   disabled={locked}
-                  value={draft.ticket}
-                  options={options(Object.keys(ticketLevels))}
+                  value={draft.ticket || undefined}
+                  placeholder="请选择票种"
+                  options={options(queryTickets)}
                   onChange={(ticket) => change({ ticket, levels: [] })}
                 />
               </Form.Item>
-              <Form.Item label="适用等级" required>
+              <Form.Item label="适用等级" required={withLevels}>
                 <Select
                   aria-label="适用等级"
                   style={{ width: '100%' }}
                   mode="multiple"
-                  disabled={locked}
+                  disabled={locked || !withLevels}
                   value={draft.levels}
                   options={options(ticketLevels[draft.ticket] || [])}
-                  placeholder="请选择"
+                  placeholder={
+                    draft.ticket && !withLevels ? '该票种无作业级别' : '请选择'
+                  }
                   onChange={(levels) => change({ levels })}
                 />
               </Form.Item>
@@ -314,7 +344,12 @@ function Editor({ scene }: { scene: string }) {
             </div>
           </section>
           <section className={`${styles.section} ${styles.tableSection}`}>
-            <h3>字段配置</h3>
+            <Space style={{ marginBottom: 6 }}>
+              <h3 style={{ margin: 0 }}>字段配置</h3>
+              <Typography.Text type="secondary">
+                角色来源：角色管理
+              </Typography.Text>
+            </Space>
             <FieldTable
               value={fields}
               disabled={locked}

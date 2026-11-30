@@ -18,10 +18,12 @@ export const states = [
   '已保存回读失败',
 ] as const;
 export type AddState = (typeof states)[number];
-export const addTicketLevels: Record<string, string[]> = {
-  ...ticketLevels,
-  高处作业: ['一级', '二级'],
-};
+export const addTicketLevels = ticketLevels;
+
+export function validTicketLevel(ticket: string, level: string) {
+  const levels = addTicketLevels[ticket];
+  return !!levels && (levels.length ? levels.includes(level) : level === '');
+}
 export const onsiteGroup = '现场新增措施';
 
 export function signerDrafts(scene: AddState): ConfigField[] {
@@ -31,7 +33,7 @@ export function signerDrafts(scene: AddState): ConfigField[] {
     roles,
   });
   if (scene === '手工配置签字人')
-    return [signer('制定人', [unlimited]), signer('落实人', ['监护人'])];
+    return [signer('制定人', [unlimited]), signer('落实人', ['落实人'])];
   if (scene === '签字角色失效') return [signer('确认人', [stopped])];
   return [signer('签字人', [unlimited])];
 }
@@ -52,14 +54,14 @@ export function manualMeasure(
   if (
     !text.trim() ||
     !group ||
-    !addTicketLevels[ticketType]?.includes(level) ||
+    !validTicketLevel(ticketType, level) ||
     invalidFieldRows(signers)
   )
     return undefined;
   return {
     id: crypto.randomUUID(),
     ticketType,
-    level,
+    level: level || undefined,
     text,
     group,
     blank: '',

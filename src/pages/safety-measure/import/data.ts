@@ -1,6 +1,17 @@
+import {
+  hasTicketLevels,
+  queryTickets,
+  ticketLevels,
+} from '../config-list/data';
+import { duplicateOf, textLength } from '../measure-edit/data';
+import { defaultSignature, withConfigRows } from '../measure-edit/fieldRows';
+import { contentKind } from '../measureContent';
+import type { Measure } from '../shared';
+
 export const states = [
   '选择文件',
   '已选文件',
+  '文件格式错误',
   '表头错误',
   '逐行错误',
   '处理中',
@@ -10,15 +21,13 @@ export const states = [
   '已保存回读失败',
 ] as const;
 
-export const demoFilename = '二级动火措施.xlsx';
-export const sampleCount = 2;
+export const demoFilename = '示例措施.xlsx';
 
 export const headers = {
-  text: '*安全措施内容',
-  ticket: '*作业票类型',
-  firstSigner: '*角色名称',
-  levels: '适用作业等级',
+  ticket: '票种',
+  levels: '作业级别',
   group: '分组',
+  text: '措施内容',
 } as const;
 
 export const messages = {
@@ -43,17 +52,74 @@ export const demoHeaderIssue: SheetIssue = {
   reason: '缺少列',
 };
 
-export const demoRowIssues: SheetIssue[] = [
+type TemplateRow = Pick<Measure, 'ticket' | 'levels' | 'group' | 'text'>;
+export const demoRows: TemplateRow[] = [
   {
-    sheet: '措施配置',
-    line: 2,
-    field: headers.levels,
-    reason: '未填写适用作业等级',
+    ticket: '动火作业',
+    levels: ['二级'],
+    group: '现场准备',
+    text: '确认演示区隔离设施完整',
   },
   {
-    sheet: '措施配置',
-    line: 3,
-    field: headers.firstSigner,
-    reason: '无法匹配有效角色',
+    ticket: '设备点检票',
+    levels: [],
+    group: '设备准备',
+    text: '核对演示设备点检状态',
   },
 ];
+const invalidRows: TemplateRow[] = [
+  { ...demoRows[0], levels: [] },
+  { ...demoRows[1], levels: ['一级'] },
+];
+
+export function checkImport(rows: TemplateRow[], existing: Measure[]) {
+  const accepted: Measure[] = [];
+  const issues: SheetIssue[] = [];
+  for (const [index, draft] of rows.entries()) {
+    const line = index + 2;
+    const issue = (field: string, reason: string) =>
+      issues.push({ sheet: '措施配置', line, field, reason });
+    if (!queryTickets.includes(draft.ticket)) {
+      issue(headers.ticket, '请选择有效票种');
+      continue;
+    }
+    const withLevels = hasTicketLevels(draft.ticket);
+    if (
+      withLevels
+        ? !draft.levels.length ||
+          draft.levels.some(
+            (level) => !ticketLevels[draft.ticket].includes(level),
+          )
+        : draft.levels.length > 0
+    ) {
+      issue(
+        headers.levels,
+        withLevels ? '请选择有效作业级别' : '该票种的作业级别须留空',
+      );
+      continue;
+    }
+    if (!draft.text.trim() || textLength(draft.text) > 256) {
+      issue(headers.text, '请输入 1–256 个字符的措施内容');
+      continue;
+    }
+    const record = withConfigRows(
+      {
+        ...draft,
+        id: crypto.randomUUID(),
+        group: draft.group.trim() || '未分组',
+        signers: [],
+        editable: true,
+        contentType: contentKind(draft.text),
+      },
+      [defaultSignature()],
+    );
+    if (duplicateOf(record, [...existing, ...accepted])) {
+      issue(headers.text, '与其他措施重复');
+      continue;
+    }
+    accepted.push(record);
+  }
+  return { issues, accepted: issues.length ? [] : accepted };
+}
+
+export const demoRowIssues = checkImport(invalidRows, []).issues;

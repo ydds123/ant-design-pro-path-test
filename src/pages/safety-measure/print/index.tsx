@@ -70,13 +70,23 @@ function Sheet({
 }) {
   const labelsFor = (m: TicketMeasure) =>
     legacy ? ['确认人', '人员签字'] : m.signers.map((_, i) => itemName(m, i));
-  const mixed = !legacy && rows.some((m) => m.fields?.length);
+  const mixed =
+    !legacy &&
+    rows.some(
+      (m) => m.fields?.length || new Set(labelsFor(m)).size < m.signers.length,
+    );
   const labels = legacy
     ? ['确认人', '人员签字']
     : [...new Set(rows.flatMap(labelsFor))];
   return (
     <article className={styles.paper}>
-      <h2>{type === '动火' ? '二级动火' : `${type}作业`}票</h2>
+      <h2>
+        {type.endsWith('票')
+          ? type
+          : type === '动火'
+            ? '二级动火票'
+            : `${type}作业票`}
+      </h2>
       <div className={styles.meta}>
         <span>票号　{type === '动火' ? ticketNumber : `DEMO-${type}-02`}</span>
         <span>作业单位　{unit}</span>
@@ -139,7 +149,7 @@ function Sheet({
                       : measureText(m)}
                     {m.ticketType && (
                       <div>
-                        {m.ticketType} · {m.level}
+                        {[m.ticketType, m.level].filter(Boolean).join(' · ')}
                       </div>
                     )}
                   </td>
@@ -196,7 +206,6 @@ export default function Print() {
   const legacy =
     scene === '历史票面' ||
     (scene === '动火票面' && live && source === '历史票');
-  const type = other || (scene === '高处票面' ? '高处' : '动火');
   const ticket =
     scene === '动火票面' && live && (!source || source === '本票详情')
       ? readTicket()
@@ -206,9 +215,16 @@ export default function Print() {
             ? 'empty'
             : 'complete',
         );
+  const type =
+    other ||
+    (live && ticket.ticketType !== '动火作业'
+      ? ticket.ticketType.replace(/作业$/, '')
+      : scene === '高处票面'
+        ? '高处'
+        : '动火');
   if (scene === '未填写与不涉及' && ticket.measures[1])
     ticket.measures[1].applicability = '不涉及';
-  if (type !== '动火' && !legacy) {
+  if (type !== '动火' && !legacy && !live) {
     // Other ticket faces reuse the fictitious units and people with their own measure wording.
     for (const m of ticket.measures) {
       m.text = m.id === 'A' ? '核对作业区隔离标识' : '确认现场联络方式';
@@ -249,7 +265,7 @@ export default function Print() {
                 style={{ width: 160 }}
                 options={printTypes.map((v) => ({
                   value: v,
-                  label: `${v}作业票`,
+                  label: v.endsWith('票') ? v : `${v}作业票`,
                 }))}
                 value={type}
                 onChange={(v) => {

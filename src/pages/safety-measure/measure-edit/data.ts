@@ -1,7 +1,11 @@
+import { hasTicketLevels } from '../config-list/data';
 import type { Measure } from '../shared';
+
+export { ticketLevels } from '../config-list/data';
 
 export const states = [
   '新建',
+  '无作业级别',
   '编辑回显',
   '失效角色',
   '最后一项',
@@ -15,10 +19,7 @@ export const states = [
   '已保存回读失败',
 ] as const;
 
-export const ticketLevels: Record<string, string[]> = {
-  动火作业: ['特级', '一级', '二级'],
-};
-export const availableRoles = ['制定人', '落实人', '监护人', '车间班长'];
+export const availableRoles = ['制定人', '落实人', '巡检员', '车间班长'];
 export const unlimited = '不限角色';
 export const stopped = '制定人（已停用）';
 
@@ -39,7 +40,8 @@ export function duplicateOf(candidate: Measure, rows: Measure[]) {
       row.ticket === candidate.ticket &&
       groupValue(row) === groupValue(candidate) &&
       row.text === candidate.text &&
-      row.levels.some((level) => candidate.levels.includes(level)),
+      (!hasTicketLevels(candidate.ticket) ||
+        row.levels.some((level) => candidate.levels.includes(level))),
   );
 }
 
@@ -48,7 +50,7 @@ export function sameDuplicateKey(a: Measure, b: Measure) {
     a.ticket === b.ticket &&
     groupValue(a) === groupValue(b) &&
     a.text === b.text &&
-    sameRoles(a.levels, b.levels)
+    (!hasTicketLevels(a.ticket) || sameRoles(a.levels, b.levels))
   );
 }
 
@@ -76,7 +78,10 @@ export function roleError(row: Measure) {
 }
 
 export function duplicateMessage(row: Measure) {
-  return `与已有措施重复：${row.ticket}、${row.levels.join('、')}、${groupValue(row)}、${row.text}。请核对后保存。`;
+  const scope = hasTicketLevels(row.ticket)
+    ? [row.ticket, row.levels.join('、')]
+    : [row.ticket];
+  return `与已有措施重复：${[...scope, groupValue(row), row.text].join('、')}。请核对后保存。`;
 }
 
 export const feedback = {

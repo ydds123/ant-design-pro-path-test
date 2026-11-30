@@ -16,6 +16,7 @@ export const printTypes = [
   '吊装',
   '动土',
   '断路',
+  '设备点检票',
 ];
 // Two paragraphs in a single measure, continued on the next example sheet.
 export const longContent = [

@@ -58,7 +58,7 @@ export default function RoleSelect({
             setExplicitRoles(true);
             onChange(roles);
           }}
-          placeholder="请选择"
+          placeholder="从角色管理选择"
           style={{ width: '100%' }}
           options={choices}
           labelRender={({ label: roleLabel, value: role }) => {

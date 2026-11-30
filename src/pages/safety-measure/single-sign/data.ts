@@ -1,6 +1,7 @@
 import { blankValues } from '../measureContent';
-import { people } from '../people';
+import { matchesRole, people } from '../people';
 import {
+  isLocked,
   matchesPerson,
   requiredFieldsFilled,
   type Ticket,
@@ -8,62 +9,42 @@ import {
   validSignature,
 } from '../ticket';
 
-export const states = [
-  '签字确认',
-  '仅监护人',
-  '监护人混配',
-  '暂无可签人员',
-  '无匹配结果',
-  '角色全部失效',
-  '监护人不可用',
-  '内容已变更',
-  '资格失效',
-  '他人已签',
-  '已锁定',
-  '读取失败',
-  '处理中',
-  '结果未知',
-  '已保存回读失败',
-] as const;
+export const states = ['人员识别', '签字成功', '识别失败', '签署被拒'] as const;
 export type SingleState = (typeof states)[number];
+export const recognitionKey = 'pending-recognition';
+export const retryBatchKey = 'retry-batch-signing';
 export const signText = {
   none: '暂无可签人员',
   noMatch: '无匹配结果',
-  noRoles: '当前无可签人员',
-  noGuardian: '监护人不可用，请由申请人更换监护人',
   changed: '内容已变更，请重新核对后再签',
   read: '读取失败，请重新读取。',
   saved: '已保存，但页面刷新失败，请重新读取。',
   unknown: '暂时无法确认是否已保存，请重新读取核对。',
-  locked: '当前节点已提交或通过，安全措施只读。',
+  locked: '安全措施已确认完成，当前节点只读。',
 };
 
 export function submissionRefused(items: string[]) {
   return `以下签字项无法提交，请核对：${items.join('；')}。`;
 }
 
-// The example permit binds its guardian to the selected applicant-side account.
 export function candidates(roles: string[]) {
-  return people
-    .filter((person) => roles.some((role) => matchesPerson(role, person.name)))
-    .sort(
-      (a, b) =>
-        a.name.localeCompare(b.name, 'zh-CN') ||
-        a.unit.localeCompare(b.unit, 'zh-CN') ||
-        a.id.localeCompare(b.id),
-    );
+  if (roles.includes('不限角色')) return [];
+  return [
+    ...new Map(
+      people
+        .filter((person) => roles.some((role) => matchesRole(person, role)))
+        .map((person) => [person.id, person]),
+    ).values(),
+  ].sort(
+    (a, b) =>
+      a.name.localeCompare(b.name, 'zh-CN') ||
+      a.unit.localeCompare(b.unit, 'zh-CN') ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 export function itemName(row: TicketMeasure, index: number) {
-  const labels = row.signers.map(
-    (roles, i) =>
-      row.signerNames?.[i] ||
-      (roles.includes('不限角色') ? '签字人' : roles.join('/')),
-  );
-  const label = labels[index];
-  return labels.filter((other) => other === label).length > 1
-    ? `${label}${labels.slice(0, index + 1).filter((other) => other === label).length}`
-    : label;
+  return row.signerNames?.[index] ?? '';
 }
 
 export function sameContent(a: TicketMeasure, b: TicketMeasure) {
@@ -82,12 +63,12 @@ export function inScope(
   person: string,
 ) {
   return (
-    !ticket.locked &&
+    !isLocked(ticket) &&
     !ticket.hiddenGroups?.includes(row.group) &&
     row.applicability === '涉及' &&
     requiredFieldsFilled(row) &&
-    !!row.signers[item] &&
+    !!itemName(row, item).trim() &&
     !validSignature(ticket, row.id, item) &&
-    candidates(row.signers[item]).some((p) => p.name === person)
+    !!row.signers[item]?.some((role) => matchesPerson(role, person))
   );
 }

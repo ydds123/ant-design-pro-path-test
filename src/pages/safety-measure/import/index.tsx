@@ -16,13 +16,23 @@ import {
   Upload,
 } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { Frame, go, ListBackdrop, useScene } from '../shared';
 import {
+  Frame,
+  go,
+  ListBackdrop,
+  readRows,
+  useScene,
+  writeRows,
+} from '../shared';
+import {
+  checkImport,
   demoFilename,
   demoHeaderIssue,
   demoRowIssues,
+  demoRows,
+  headers,
   messages,
-  sampleCount,
+  type SheetIssue,
   states,
 } from './data';
 import { downloadTemplate } from './files';
@@ -30,6 +40,9 @@ import { downloadTemplate } from './files';
 export default function ImportPage() {
   const [scene, setScene] = useScene(states);
   const [filename, setFilename] = useState(demoFilename);
+  const [resultIssues, setResultIssues] = useState<SheetIssue[]>([]);
+  const [count, setCount] = useState(demoRows.length);
+  const [saved, setSaved] = useState(false);
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(pending.current), []);
 
@@ -37,6 +50,9 @@ export default function ImportPage() {
     clearTimeout(pending.current);
     pending.current = undefined;
     setFilename(demoFilename);
+    setResultIssues([]);
+    setCount(demoRows.length);
+    setSaved(false);
     setScene(next);
   };
   const leave = () => go('config-list');
@@ -45,6 +61,16 @@ export default function ImportPage() {
     setScene('处理中');
     pending.current = setTimeout(() => {
       pending.current = undefined;
+      const existing = readRows();
+      const { accepted, issues } = checkImport(demoRows, existing);
+      if (issues.length) {
+        setResultIssues(issues);
+        setScene('逐行错误');
+        return;
+      }
+      writeRows([...existing, ...accepted]);
+      setCount(accepted.length);
+      setSaved(true);
       setScene('导入成功');
     }, 450);
   };
@@ -57,7 +83,9 @@ export default function ImportPage() {
     scene === '表头错误'
       ? [demoHeaderIssue]
       : scene === '逐行错误'
-        ? demoRowIssues
+        ? resultIssues.length
+          ? resultIssues
+          : demoRowIssues
         : [];
   const replacementAllowed = !uploading && !unknown && !complete;
   const reread = () => {
@@ -79,7 +107,12 @@ export default function ImportPage() {
         onCancel={leave}
         footer={
           complete ? (
-            <Button type="primary" onClick={leave}>
+            <Button
+              type="primary"
+              onClick={() =>
+                go('config-list', saved ? { imported: String(count) } : {})
+              }
+            >
               返回列表
             </Button>
           ) : (
@@ -119,8 +152,13 @@ export default function ImportPage() {
           </Flex>
           {!complete && (
             <>
+              <Space wrap size={[4, 2]} aria-label="模板列">
+                {Object.values(headers).map((heading) => (
+                  <Tag key={heading}>{heading}</Tag>
+                ))}
+              </Space>
               <Typography.Text type="secondary">
-                措施正文含空白括号（　）时自动识别为填空，其余识别为文本。
+                无作业级别的票种，作业级别留空。
               </Typography.Text>
               <Typography.Text strong>导入文件</Typography.Text>
               <Upload.Dragger
@@ -131,7 +169,12 @@ export default function ImportPage() {
                 openFileDialogOnClick={replacementAllowed}
                 showUploadList={false}
                 beforeUpload={(next) => {
+                  if (!/\.xlsx?$/i.test(next.name)) {
+                    setScene('文件格式错误');
+                    return false;
+                  }
                   setFilename(next.name);
+                  setResultIssues([]);
                   setScene('已选文件');
                   return false;
                 }}
@@ -147,7 +190,9 @@ export default function ImportPage() {
                   {scene === '选择文件' ? '选择或拖入文件' : filename}
                 </p>
                 <p className="ant-upload-hint">
-                  {scene === '选择文件' ? '.xls / .xlsx' : 'Excel 工作簿'}
+                  {scene === '选择文件'
+                    ? '.xls / .xlsx'
+                    : '使用示例数据演示导入'}
                 </p>
               </Upload.Dragger>
             </>
@@ -163,7 +208,12 @@ export default function ImportPage() {
                 {
                   key: 'count',
                   label: '已导入',
-                  children: <Tag color="success">{sampleCount} 条措施</Tag>,
+                  children: <Tag color="success">{count} 条措施</Tag>,
+                },
+                {
+                  key: 'default',
+                  label: '每条措施自动带入的字段',
+                  children: '确认人／人员签字／不限角色',
                 },
               ]}
             />
@@ -188,6 +238,9 @@ export default function ImportPage() {
                 />
               ))}
             </Flex>
+          )}
+          {scene === '文件格式错误' && (
+            <Alert type="error" showIcon title="请选择 .xls 或 .xlsx 文件。" />
           )}
           {(unknown || blocked) && (
             <Alert

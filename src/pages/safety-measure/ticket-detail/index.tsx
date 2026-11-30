@@ -48,7 +48,7 @@ function Value({ row }: { row: TicketMeasure }) {
       {row.ticketType && (
         <div>
           <Typography.Text type="secondary">
-            {row.ticketType} · {row.level}
+            {[row.ticketType, row.level].filter(Boolean).join(' · ')}
           </Typography.Text>
         </div>
       )}
@@ -114,7 +114,13 @@ export default function Detail() {
                 label: task ? '子票' : '票号',
                 children: ticketNumber,
               },
-              { key: 'type', label: '票种', children: '二级动火票' },
+              {
+                key: 'type',
+                label: '票种',
+                children: [ticket.ticketType, ticket.level]
+                  .filter(Boolean)
+                  .join(' · '),
+              },
               { key: 'unit', label: '作业单位', children: unit },
             ]}
           />

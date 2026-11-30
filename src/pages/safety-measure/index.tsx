@@ -11,11 +11,11 @@ export default function PrototypeIndex() {
       {[
         {
           label: '配置端页面',
-          rows: pages.filter((page) => page.chapter.startsWith('3.')),
+          rows: pages.filter((page) => page.chapter.startsWith('2.')),
         },
         {
           label: '运行端页面',
-          rows: pages.filter((page) => page.chapter.startsWith('4.')),
+          rows: pages.filter((page) => page.chapter.match(/^[345]\./)),
         },
       ].map(({ label, rows }) => (
         <CommonTable<(typeof pages)[number]>

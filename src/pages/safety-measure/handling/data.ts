@@ -3,6 +3,7 @@ import { loadDemo, saveDemo } from '../shared';
 import {
   changeMeasure,
   demoTicket,
+  isLocked,
   maker,
   stampSignatures,
   type Ticket,
@@ -11,12 +12,13 @@ import {
 
 export const states = [
   '待确认',
+  '待签示例',
   '跨日续填',
   '涉及与不涉及',
   '确认中',
-  '已完成可编辑',
+  '已完成只读',
   '修改后作废',
-  '节点已锁定',
+  '自定义无等级票',
   '零匹配',
   '分组全隐藏',
   '配置异常',
@@ -69,19 +71,23 @@ export function draftConflict(ticket: Ticket, ids: string[]) {
 }
 
 function applyDrafts(ticket: Ticket, selected?: readonly string[]) {
-  if (ticket.locked) return ticket;
+  if (isLocked(ticket)) return ticket;
   const pending = drafts();
   return ticket.measures.reduce((result, row) => {
     const edit = pending[row.id];
     if (!edit || (selected && !selected.includes(row.id))) return result;
-    return changeMeasure(result, {
-      ...row,
-      text: row.text,
-      blank: edit.after.blank,
-      extraBlanks: edit.after.extraBlanks,
-      applicability: edit.after.applicability,
-      fields: edit.after.fields,
-    });
+    return changeMeasure(
+      result,
+      {
+        ...row,
+        text: row.text,
+        blank: edit.after.blank,
+        extraBlanks: edit.after.extraBlanks,
+        applicability: edit.after.applicability,
+        fields: edit.after.fields,
+      },
+      { applyingDrafts: true },
+    );
   }, ticket);
 }
 
@@ -98,14 +104,30 @@ export function commitDrafts(ticket: Ticket, ids: string[]) {
 }
 
 export function handlingFixture(scene: HandlingState): Ticket {
-  if (scene === '已完成可编辑') return demoTicket('complete');
-  if (scene === '节点已锁定') return demoTicket('locked');
+  if (scene === '已完成只读') return demoTicket('complete');
+  if (scene === '自定义无等级票')
+    return {
+      ...demoTicket('empty'),
+      ticketType: '设备点检票',
+      level: '',
+      measures: [
+        {
+          id: 'custom-A',
+          group: '现场准备',
+          text: '核对设备点检标识',
+          signers: [['不限角色']],
+          signerNames: ['确认人'],
+          blank: '',
+          applicability: '',
+        },
+      ],
+    };
   if (scene === '确认中') return demoTicket('partial');
   const ticket = demoTicket(scene === '待确认' ? 'empty' : 'ready');
   if (scene === '修改后作废') {
     const row = ticket.measures[1];
     const signed = stampSignatures(ticket, [{ id: row.id, item: 0 }], maker);
-    return changeMeasure(signed, { ...row, blank: '3' });
+    return changeMeasure(signed, { ...row, applicability: '不涉及' });
   }
   if (scene === '零匹配') return { ...ticket, measures: [], audit: [] };
   if (scene === '分组全隐藏')

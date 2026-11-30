@@ -27,10 +27,11 @@ export function newField(type = signatureType): ConfigField {
   };
 }
 
-export function fallbackName(roles: string[]) {
-  if (roles.includes(unlimited)) return '签字人';
-  return roles.join('/') || '签字人';
-}
+export const defaultSignature = () => ({
+  ...newField(),
+  name: '确认人',
+  roles: [unlimited],
+});
 
 function normalizeField(field: ConfigField): ConfigField {
   return field.type === textType
@@ -44,7 +45,7 @@ export function toConfigRows(row: Measure): ConfigField[] {
   return [
     ...row.signers.map((roles, i) => ({
       id: `${row.id}:sign:${i}`,
-      name: row.signerNames?.[i] || fallbackName(roles),
+      name: row.signerNames?.[i] ?? '',
       type: signatureType,
       value: '',
       editable: true,
@@ -87,7 +88,7 @@ export function signerSummary(row: Pick<Measure, 'signers' | 'signerNames'>) {
   return row.signers
     .map(
       (roles, i) =>
-        `${row.signerNames?.[i] || fallbackName(roles)}（${roles.join('/') || '未选择'}）`,
+        `${row.signerNames?.[i] || '—'}（${roles.join('/') || '未选择'}）`,
     )
     .join('；');
 }

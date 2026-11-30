@@ -30,7 +30,7 @@ function openSelection(scene: string) {
   const fromList =
     new URLSearchParams(window.location.search).get('from') === 'list';
   const editable = rows.filter((row) => row.editable);
-  const roles = [scene === '全部已有相同资格' ? '落实人' : '监护人'];
+  const roles = [scene === '全部已有相同资格' ? '落实人' : '巡检员'];
   const includesRole = (row: Measure) =>
     row.signers.some((item) => sameRoles(item, roles));
   let chosen: string[];
@@ -84,6 +84,10 @@ function displayFields(fields: ConfigField[]) {
 }
 
 function Batch({ scene }: { scene: string }) {
+  const initialTab =
+    new URLSearchParams(window.location.search).get('tab') === 'measures'
+      ? 'measures'
+      : 'fields';
   const [baseline, setBaseline] = useState(() => openSelection(scene));
   const [fields, setFields] = useState(baseline.fields);
   const [phase, setPhase] = useState(scene);
@@ -250,7 +254,7 @@ function Batch({ scene }: { scene: string }) {
       }
     >
       <Tabs
-        defaultActiveKey="fields"
+        defaultActiveKey={initialTab}
         items={[
           {
             key: 'fields',

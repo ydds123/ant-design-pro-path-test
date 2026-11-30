@@ -7,6 +7,7 @@ import {
   changeMeasure,
   demoTicket,
   implementer,
+  maker,
   readTicket,
   stampSignatures,
   type Ticket,
@@ -17,21 +18,25 @@ import { states } from './data';
 
 function scenario(scene: string, src: string | null): Ticket {
   if (scene === '本票记录')
-    return !src || src === '本票详情'
-      ? readTicket()
-      : demoTicket(src === '未签留白' ? 'empty' : 'complete');
+    return !src
+      ? demoTicket('complete')
+      : src === '本票详情'
+        ? readTicket()
+        : demoTicket(src === '未签留白' ? 'empty' : 'complete');
   if (scene === '无记录') return demoTicket('empty');
   if (scene === '新增与修改') {
     const t = demoTicket('empty');
     const m = { ...t.measures[0], id: 'N', text: '核对作业区隔离标识' };
     return changeMeasure(addMeasure(t, m), { ...m, applicability: '涉及' });
   }
-  if (scene === '作废与重签')
-    return stampSignatures(
-      demoTicket('voided'),
-      [{ id: 'B', item: 1 }],
-      implementer,
-    );
+  if (scene === '作废与重签') {
+    let t = demoTicket('voided');
+    const measure = t.measures.find((row) => row.id === 'B');
+    if (!measure) return t;
+    t = changeMeasure(t, { ...measure, applicability: '涉及' });
+    t = stampSignatures(t, [{ id: 'B', item: 0 }], maker);
+    return stampSignatures(t, [{ id: 'B', item: 1 }], implementer);
+  }
   return demoTicket('partial');
 }
 export default function Audit() {

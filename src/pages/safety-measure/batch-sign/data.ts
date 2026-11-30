@@ -1,5 +1,6 @@
 import { inScope, itemName, sameContent, signText } from '../single-sign/data';
 import {
+  isLocked,
   preparedText,
   type Ticket,
   type TicketMeasure,
@@ -14,7 +15,7 @@ export const states = [
   '无可签项',
   '整批阻断后重建',
   '内容已变更',
-  '已锁定',
+  '已完成只读',
   '读取失败',
   '处理中',
   '结果未知',
@@ -56,7 +57,7 @@ export function blockedItems(
   return selected.flatMap(({ row: before, id, item, label }) => {
     const row = ticket.measures.find((entry) => entry.id === id);
     let why = '';
-    if (ticket.locked) why = signText.locked;
+    if (isLocked(ticket)) why = signText.locked;
     else if (!row || ticket.hiddenGroups?.includes(row.group))
       return [signText.read];
     else if (row.group !== before.group || itemName(row, item) !== label)

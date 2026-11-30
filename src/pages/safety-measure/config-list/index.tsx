@@ -35,11 +35,23 @@ import {
   writeSelection,
 } from '../shared';
 import styles from '../style.module.css';
-import { blankFilter, type ListState, queryTickets, states } from './data';
+import {
+  blankFilter,
+  customTicket,
+  type ListState,
+  pageSize,
+  queryTickets,
+  states,
+} from './data';
 import OrderDialog from './OrderDialog';
 
 type Filter = typeof blankFilter;
 const filterKey = 'listFilter';
+function demoFilter(scene: ListState): Filter {
+  if (scene === '自定义票') return { ...blankFilter, ticket: customTicket };
+  if (scene === '无匹配') return { ...blankFilter, group: '示例未匹配分组' };
+  return blankFilter;
+}
 export default function ConfigList() {
   const [scene, setScene] = useScene(states);
   const [rows, setRows] = useState<Measure[]>(readRows);
@@ -77,14 +89,14 @@ export default function ConfigList() {
     );
     const selected =
       scene === '跨页勾选' && previous !== scene
-        ? data.filter((_, i) => i === 0 || i === 10).map((r) => r.id)
+        ? data.filter((_, i) => i === 0 || i === pageSize).map((r) => r.id)
         : existing;
     saveDemo('listScene', scene);
     setRows(data);
     select(selected);
     const remembered =
-      scene === '无匹配'
-        ? { ...blankFilter, ticket: '高处作业' }
+      scene === '无匹配' || scene === '自定义票'
+        ? demoFilter(scene)
         : loadDemo<Filter>(filterKey, blankFilter);
     setFilter(remembered);
     setForm(remembered);
@@ -95,8 +107,7 @@ export default function ConfigList() {
   }, [scene]);
   function switchScene(value: ListState) {
     if (value === scene) return;
-    const nextFilter =
-      value === '无匹配' ? { ...blankFilter, ticket: '高处作业' } : blankFilter;
+    const nextFilter = demoFilter(value);
     if (value === '跨页勾选') saveDemo('listPage', 2);
     else saveDemo('listPage', 1);
     saveDemo(filterKey, nextFilter);
@@ -112,10 +123,10 @@ export default function ConfigList() {
             (!filter.ticket || r.ticket === filter.ticket) &&
             (!filter.group || r.group.includes(filter.group)),
         );
-  const lastPage = Math.max(1, Math.ceil(matches.length / 10));
+  const lastPage = Math.max(1, Math.ceil(matches.length / pageSize));
   const current = Math.min(page, lastPage);
   const visible = matches
-    .slice((current - 1) * 10, current * 10)
+    .slice((current - 1) * pageSize, current * pageSize)
     .filter((r) => r.editable);
   const all = visible.length > 0 && visible.every((r) => keys.includes(r.id));
   function apply(next: Filter) {
@@ -125,7 +136,7 @@ export default function ConfigList() {
     select([]);
     setPage(1);
     saveDemo('listPage', 1);
-    if (scene === '无匹配') setScene('配置列表');
+    if (scene === '无匹配' || scene === '自定义票') setScene('配置列表');
   }
   function resetFilters() {
     apply(blankFilter);
@@ -136,13 +147,16 @@ export default function ConfigList() {
     {
       title: '适用等级',
       dataIndex: 'levels',
-      render: (_, r) => (
-        <Space wrap>
-          {r.levels.map((t) => (
-            <Tag key={t}>{t}</Tag>
-          ))}
-        </Space>
-      ),
+      render: (_, r) =>
+        r.levels.length ? (
+          <Space wrap>
+            {r.levels.map((t) => (
+              <Tag key={t}>{t}</Tag>
+            ))}
+          </Space>
+        ) : (
+          '-'
+        ),
     },
     {
       title: '分组',
@@ -360,9 +374,7 @@ export default function ConfigList() {
                     ? '没有符合条件的措施。'
                     : '尚无措施配置。'
                 }
-              >
-                <span>暂无数据</span>
-              </Empty>
+              />
             ),
           }}
           rowSelection={{
@@ -378,7 +390,7 @@ export default function ConfigList() {
           }}
           pagination={{
             current,
-            pageSize: 10,
+            pageSize,
             total: shown.length,
             showQuickJumper: true,
             showSizeChanger: false,

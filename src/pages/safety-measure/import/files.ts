@@ -1,6 +1,5 @@
 import { contentKind } from '../measureContent';
 import type { Measure } from '../shared';
-import { headers } from './data';
 
 function saveFile(url: string, name: string) {
   const link = document.createElement('a');
@@ -27,16 +26,16 @@ export function exportMeasures(rows: Measure[]) {
     2,
   );
   const signerHeaders = Array.from({ length: signerCount }, (_, index) =>
-    index === 0 ? headers.firstSigner : `签字人${index + 1}角色`,
+    index === 0 ? '*角色名称' : `签字人${index + 1}角色`,
   );
   const cells = [
     [
-      headers.text,
+      '*安全措施内容',
       '措施内容类型',
-      headers.ticket,
+      '*作业票类型',
       ...signerHeaders,
-      headers.levels,
-      headers.group,
+      '适用作业等级',
+      '分组',
     ],
     ...rows.map((row) => [
       row.text,

@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   Checkbox,
+  Collapse,
   Descriptions,
   Flex,
   Input,
@@ -23,10 +24,19 @@ import { useState } from 'react';
 import { textType } from '../measure-edit/fieldRows';
 import { blankValues, storeBlanks } from '../measureContent';
 import { Frame, go, loadDemo, saveDemo, useScene } from '../shared';
-import { inScope, itemName, submissionRefused } from '../single-sign/data';
+import {
+  candidates,
+  inScope,
+  itemName,
+  recognitionKey,
+  retryBatchKey,
+  signText,
+  submissionRefused,
+} from '../single-sign/data';
 import {
   displayFields,
   implementer,
+  isLocked,
   maker,
   measureText,
   readTicket,
@@ -51,7 +61,6 @@ import {
 import { SigningDialog } from './SigningDialog';
 import {
   chooseColumn,
-  finishSigning,
   noSignableItems,
   openSigning,
   type Signing,
@@ -79,6 +88,49 @@ function sizeOf(text: string) {
   return Array.from(text.trim()).length;
 }
 
+function CandidateRoster({
+  roster,
+}: {
+  roster: ReturnType<typeof candidates>;
+}) {
+  const [query, setQuery] = useState('');
+  const filtered = roster.filter((candidate) =>
+    `${candidate.name} ${candidate.unit}`.includes(query.trim()),
+  );
+  return (
+    <Collapse
+      size="small"
+      items={[
+        {
+          key: 'people',
+          label: '查看可签人员',
+          children: (
+            <Flex vertical gap="small">
+              <Input
+                aria-label="搜索可签人员"
+                placeholder="搜索可签人员"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {filtered.length ? (
+                filtered.map((candidate) => (
+                  <Typography.Text key={candidate.id}>
+                    {candidate.name} · {candidate.unit}
+                  </Typography.Text>
+                ))
+              ) : (
+                <Typography.Text type="secondary">
+                  {roster.length ? signText.noMatch : signText.none}
+                </Typography.Text>
+              )}
+            </Flex>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
 export default function Handling({
   preview,
 }: {
@@ -87,7 +139,14 @@ export default function Handling({
   const [demo] = useState(() =>
     preview ? signingPreview(preview) : undefined,
   );
-  const [flow, setFlow] = useState<Signing | undefined>(demo?.flow);
+  const params = new URLSearchParams(window.location.search);
+  const [flow, setFlow] = useState<Signing | undefined>(() => {
+    if (demo?.flow) return demo.flow;
+    if (params.get('from') !== 'recognition') return undefined;
+    const resumed = loadDemo<Signing | null>(retryBatchKey, null);
+    saveDemo(retryBatchKey, null);
+    return resumed ?? undefined;
+  });
   const [notice, setNotice] = useState(demo?.notice);
   const [scene, setScene] = useScene(states);
   const [ticket, setTicket] = useState(
@@ -112,19 +171,18 @@ export default function Handling({
   const active = groups.includes(group) ? group : groups[0];
   const fault = ['读取失败', '结果未知', '已保存回读失败'].includes(scene);
   const badConfig = visible.some(
-    (m) => m.applicability === '涉及' && !m.signers.length,
+    (m) =>
+      m.applicability === '涉及' &&
+      (!m.signers.length ||
+        m.signers.some((_, index) => !itemName(m, index).trim())),
   );
-  const frozen = ticket.locked || fault;
+  const locked = isLocked(ticket);
+  const frozen = locked || fault;
   const invalidText = visible.some(
     (m) => !m.text.trim() || sizeOf(m.text) > 256,
   );
-  const status = statusOf(working, { saved: ticket, readable: !fault });
-  const title =
-    status === '已完成'
-      ? '已完成（可编辑）'
-      : status === '已锁定'
-        ? '已锁定（只读）'
-        : status;
+  const status = statusOf(ticket, { readable: !fault });
+  const title = status === '已完成' ? '已完成（只读）' : status;
   const controlsDisabled = frozen || conflict || invalidText;
 
   const refresh = (next: Ticket) => {
@@ -151,9 +209,9 @@ export default function Handling({
     setWorking(workingTicket(ticket));
     setSaved(false);
   }
-  function save(submitNode = false) {
+  function save() {
     const latest = readTicket();
-    if (latest.locked) {
+    if (isLocked(latest)) {
       refresh(latest);
       return;
     }
@@ -163,10 +221,7 @@ export default function Handling({
       return;
     }
     if (controlsDisabled) return;
-    const draft = workingTicket(latest);
-    if (submitNode && statusOf(draft) !== '已完成') return;
     const next = commitDrafts(latest, ids);
-    if (submitNode) next.locked = true;
     writeTicket(next);
     refresh(next);
     setFlow(undefined);
@@ -182,20 +237,14 @@ export default function Handling({
           .map((m) => m.id),
       );
     setConflict(false);
-    const nextStatus = statusOf(latest);
-    const resumedScene =
-      nextStatus === '已完成'
-        ? '已完成可编辑'
-        : nextStatus === '已锁定'
-          ? '节点已锁定'
-          : nextStatus;
-    setScene(resumedScene);
+    const current = statusOf(latest);
+    setScene(current === '已完成' ? '已完成只读' : current);
     refresh(latest);
   }
   function openSigner(row?: TicketMeasure, item = 0) {
     if (controlsDisabled) return;
     const latest = readTicket();
-    if (latest.locked) {
+    if (isLocked(latest)) {
       refresh(latest);
       return;
     }
@@ -209,36 +258,29 @@ export default function Handling({
       person,
       row ? { id: row.id, item } : undefined,
     );
-    if (!row && !next.items.length) {
+    if (!next.items.length) {
       setFlow(undefined);
       setNotice(noSignableItems);
       return;
     }
     setNotice(undefined);
+    if (row) {
+      startRecognition(next);
+      return;
+    }
     setFlow(next);
   }
-  function endSigning() {
-    if (!flow || (notice && notice !== '无匹配结果')) return;
-    const { ticket: latest, retry } = finishSigning(flow);
-    refresh(latest);
-    setFlow(retry);
-    if (retry?.stale.length) {
-      setWorking(
-        workingTicket(
-          latest,
-          latest.measures
-            .filter((m) => !retry.stale.includes(m.id))
-            .map((m) => m.id),
-        ),
-      );
-    }
+  function startRecognition(signing: Signing) {
+    if (!signing.keys.length || notice) return;
+    saveDemo(recognitionKey, { ...signing, step: 'identify' });
+    go('single-sign', { from: signing.mode });
   }
   function rereadSigning() {
     if (!flow) return;
     const latest = readTicket();
     refresh(latest);
     setNotice(undefined);
-    if (latest.locked || notice === '已保存，但页面刷新失败，请重新读取。') {
+    if (isLocked(latest) || notice === '已保存，但页面刷新失败，请重新读取。') {
       setFlow(undefined);
       return;
     }
@@ -291,7 +333,13 @@ export default function Handling({
             column={4}
             items={[
               { key: 'code', label: '票号', children: ticketNumber },
-              { key: 'type', label: '票种', children: '二级动火票' },
+              {
+                key: 'type',
+                label: '票种',
+                children: [ticket.ticketType, ticket.level]
+                  .filter(Boolean)
+                  .join(' · '),
+              },
               { key: 'unit', label: '作业单位', children: unit },
               { key: 'node', label: '当前节点', children: '安全措施办理' },
             ]}
@@ -301,47 +349,36 @@ export default function Handling({
           title={
             <Space>
               安全措施
-              <Tag
-                color={
-                  ticket.locked
-                    ? 'default'
-                    : status === '已完成'
-                      ? 'success'
-                      : 'processing'
-                }
-              >
+              <Tag color={status === '已完成' ? 'success' : 'processing'}>
                 {title}
               </Tag>
             </Space>
           }
           extra={
-            <Space wrap>
-              <Typography.Text type="secondary">当前签署人</Typography.Text>
-              <Select
-                value={person}
-                aria-label="当前签署人"
-                options={[maker, implementer].map((value) => ({
-                  label: value,
-                  value,
-                }))}
-                onChange={(v) => {
-                  setFlow(undefined);
-                  setNotice(undefined);
-                  setPerson(v);
-                  saveDemo('current-ticket-signer', v);
-                }}
-              />
-            </Space>
+            !preview &&
+            !params.has('export') && (
+              <Space wrap>
+                <Typography.Text type="secondary">演示身份</Typography.Text>
+                <Select
+                  value={person}
+                  aria-label="演示身份"
+                  options={[maker, implementer].map((value) => ({
+                    label: value,
+                    value,
+                  }))}
+                  onChange={(v) => {
+                    setFlow(undefined);
+                    setNotice(undefined);
+                    setPerson(v);
+                    saveDemo('current-ticket-signer', v);
+                  }}
+                />
+              </Space>
+            )
           }
         >
           <Flex vertical gap="middle">
-            {ticket.locked && (
-              <Alert
-                type="info"
-                showIcon
-                title="当前节点已提交或通过，安全措施只读。"
-              />
-            )}
+            {locked && <Alert type="info" showIcon title={signText.locked} />}
             {fault && (
               <Alert
                 type="warning"
@@ -386,7 +423,7 @@ export default function Handling({
                 title={
                   ticket.measures.length
                     ? '此节点无需办理'
-                    : '此票种和等级没有匹配措施，请联系配置人员补配或在本票新增。'
+                    : '当前票据尚未匹配到措施，请联系配置人员补录，或在办理区新增。'
                 }
               />
             )}
@@ -491,18 +528,16 @@ export default function Handling({
                         flow.keys.includes(it.key),
                     )
                   : undefined;
-                const revoked =
-                  row.applicability === '涉及' &&
-                  row.signers.some(
-                    (_, i) =>
-                      !validSignature(ticket, row.id, i) &&
-                      ticket.audit.some(
-                        (a) =>
-                          a.measureId === row.id &&
-                          a.item === i &&
-                          a.action === '作废',
-                      ),
-                  );
+                const revoked = row.signers.some(
+                  (_, i) =>
+                    !validSignature(ticket, row.id, i) &&
+                    ticket.audit.some(
+                      (a) =>
+                        a.measureId === row.id &&
+                        a.item === i &&
+                        a.action === '作废',
+                    ),
+                );
                 return (
                   <Card
                     key={row.id}
@@ -523,7 +558,9 @@ export default function Handling({
                     <Flex vertical gap="small">
                       {row.ticketType && (
                         <Typography.Text type="secondary">
-                          {row.ticketType} · {row.level}
+                          {[row.ticketType, row.level]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Typography.Text>
                       )}
                       <Space>
@@ -573,7 +610,7 @@ export default function Handling({
                         <Alert
                           type="warning"
                           showIcon
-                          title={`措施「${originText(row)}」已修改，原签字已作废，请核对后重签。`}
+                          title={`措施「${originText(row)}」的适用性已修改，原签字已作废。`}
                         />
                       )}
                       {displayFields(row).map(({ kind, index }) => {
@@ -621,11 +658,10 @@ export default function Handling({
                             e.item === item &&
                             e.action === '作废',
                         );
-                        const stillSigned = validSignature(
-                          working,
-                          row.id,
-                          item,
-                        );
+                        const stillSigned = signature;
+                        const roster = row.signers[item]?.includes('不限角色')
+                          ? undefined
+                          : candidates(row.signers[item] ?? []);
                         const eligible = inScope(working, row, item, person);
                         return (
                           <Flex key={`sign-${item}`} gap="small" align="center">
@@ -656,6 +692,9 @@ export default function Handling({
                             <Typography.Text strong>
                               {itemName(row, item)}
                             </Typography.Text>
+                            {roster && !signature && !locked && (
+                              <CandidateRoster roster={roster} />
+                            )}
                             {signature ? (
                               <>
                                 <Tag color="success">已签</Tag>
@@ -668,23 +707,20 @@ export default function Handling({
                                 {wasVoided ? '已作废 · 待签' : '未签'}
                               </Tag>
                             )}
-                            {!flow &&
-                              eligible &&
-                              !ticket.locked &&
-                              !stillSigned && (
-                                <Button
-                                  size="small"
-                                  type="link"
-                                  disabled={
-                                    controlsDisabled ||
-                                    !eligible ||
-                                    row.applicability !== '涉及'
-                                  }
-                                  onClick={() => openSigner(row, item)}
-                                >
-                                  签字
-                                </Button>
-                              )}
+                            {!flow && eligible && !locked && !stillSigned && (
+                              <Button
+                                size="small"
+                                type="link"
+                                disabled={
+                                  controlsDisabled ||
+                                  !eligible ||
+                                  row.applicability !== '涉及'
+                                }
+                                onClick={() => openSigner(row, item)}
+                              >
+                                签字
+                              </Button>
+                            )}
                           </Flex>
                         );
                       })}
@@ -719,34 +755,27 @@ export default function Handling({
                   <Button
                     type="primary"
                     disabled={controlsDisabled || !!notice || !flow.keys.length}
-                    onClick={endSigning}
+                    onClick={() => startRecognition(flow)}
                   >
                     签字确认
                   </Button>
                 )}
               </Space>
               <Space>
-                {saved && !ticket.locked && <Tag color="success">已暂存</Tag>}
+                {saved && !locked && <Tag color="success">已暂存</Tag>}
                 <Button
                   icon={<SaveOutlined />}
                   disabled={controlsDisabled || !!flow}
-                  onClick={() => save()}
+                  onClick={save}
                 >
                   暂存
-                </Button>
-                <Button
-                  type="primary"
-                  disabled={controlsDisabled || !!flow || status !== '已完成'}
-                  onClick={() => save(true)}
-                >
-                  提交节点
                 </Button>
               </Space>
             </Flex>
           </Flex>
         </Card>
       </Flex>
-      {flow && flow.step !== 'select' && (
+      {flow?.step === 'choose' && (
         <SigningDialog
           key={flow.step}
           flow={flow}
@@ -755,9 +784,7 @@ export default function Handling({
             setFlow(undefined);
             setNotice(undefined);
           }}
-          confirm={endSigning}
           notice={notice}
-          retry={rereadSigning}
         />
       )}
     </>

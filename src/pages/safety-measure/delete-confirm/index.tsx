@@ -137,9 +137,11 @@ export default function DeleteConfirmPage() {
                       children: (
                         <Space>
                           {row.ticket}
-                          {row.levels.map((level) => (
-                            <Tag key={level}>{level}</Tag>
-                          ))}
+                          {row.levels.length
+                            ? row.levels.map((level) => (
+                                <Tag key={level}>{level}</Tag>
+                              ))
+                            : '-'}
                         </Space>
                       ),
                     },
