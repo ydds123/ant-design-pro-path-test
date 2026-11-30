@@ -43,7 +43,9 @@ import styles from './editor.module.css';
 import FieldTable from './FieldTable';
 import {
   defaultSignature,
+  fieldApplicability,
   invalidFieldRows,
+  signatureType,
   toConfigRows,
   withConfigRows,
 } from './fieldRows';
@@ -78,6 +80,7 @@ function loadForm(scene: string) {
   }
   if (['最后一项', '失效角色', '资格未选'].includes(scene)) {
     delete record.configFields;
+    delete record.signerApplicabilities;
   }
   if (scene === '新建' || scene === '无作业级别') {
     record = withConfigRows(
@@ -132,6 +135,10 @@ function Editor({ scene }: { scene: string }) {
   const withLevels = hasTicketLevels(draft.ticket);
   const invalidRoles = roleError(draft);
   const invalidFields = invalidFieldRows(fields);
+  const missingApplicability = fields.findIndex(
+    (field) =>
+      field.type === signatureType && !fieldApplicability(field).length,
+  );
   const entryFailure = [
     '失效角色',
     '资格未选',
@@ -143,7 +150,9 @@ function Editor({ scene }: { scene: string }) {
     (attempted || entryFailure) &&
     (length > 256
       ? feedback.length
-      : invalidRoles || (invalidFields ? feedback.invalid : conflictText));
+      : missingApplicability >= 0
+        ? `第 ${missingApplicability + 1} 行签字字段至少选择一个适用范围。`
+        : invalidRoles || (invalidFields ? feedback.invalid : conflictText));
   const warning =
     legacy && duplicate
       ? `该配置与第 ${referenceRows.findIndex((row) => row.id === duplicate.id) + 1} 条重复，建议清理`

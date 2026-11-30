@@ -34,6 +34,7 @@ import {
   submissionRefused,
 } from '../single-sign/data';
 import {
+  activeSignerIndices,
   displayFields,
   implementer,
   isLocked,
@@ -43,6 +44,7 @@ import {
   statusOf,
   type Ticket,
   type TicketMeasure,
+  ticketFromConfiguration,
   ticketNumber,
   unit,
   validSignature,
@@ -69,6 +71,12 @@ import { type SigningPreview, signingPreview } from './signingPreview';
 
 function initialTicket(scene: HandlingState) {
   const params = new URLSearchParams(window.location.search);
+  if (params.get('source') === 'config') {
+    discardDrafts();
+    const ticket = ticketFromConfiguration(params.get('configId') ?? undefined);
+    writeTicket(ticket);
+    return ticket;
+  }
   if (params.has('state') && !params.has('from')) {
     discardDrafts();
     const t = handlingFixture(scene);
@@ -79,15 +87,9 @@ function initialTicket(scene: HandlingState) {
 }
 
 function preferredGroup(scene: HandlingState) {
-  return ['跨日续填', '涉及与不涉及', '修改后作废', '并发修改'].includes(scene)
+  return ['跨日续填', '涉及与不涉及', '并发修改'].includes(scene)
     ? '应急准备'
     : '现场准备';
-}
-
-function demoRevokedRows(scene: HandlingState, ticket: Ticket) {
-  return scene === '修改后作废'
-    ? ticket.measures.slice(1, 2).map((row) => row.id)
-    : [];
 }
 
 function sizeOf(text: string) {
@@ -170,9 +172,6 @@ export default function Handling({
   );
   const [conflict, setConflict] = useState(scene === '并发修改');
   const [saved, setSaved] = useState(false);
-  const [revokedRows, setRevokedRows] = useState(() =>
-    demoRevokedRows(scene, ticket),
-  );
   const visible = working.measures.filter(
     (m) => !working.hiddenGroups?.includes(m.group),
   );
@@ -181,9 +180,8 @@ export default function Handling({
   const fault = ['读取失败', '结果未知', '已保存回读失败'].includes(scene);
   const badConfig = visible.some(
     (m) =>
-      m.applicability === '涉及' &&
-      (!m.signers.length ||
-        m.signers.some((_, index) => !itemName(m, index).trim())),
+      !m.signers.length ||
+      activeSignerIndices(m).some((index) => !itemName(m, index).trim()),
   );
   const locked = isLocked(ticket);
   const frozen = locked || fault;
@@ -206,7 +204,6 @@ export default function Handling({
     setFlow(undefined);
     setNotice(undefined);
     setSaved(false);
-    setRevokedRows(demoRevokedRows(next, t));
     setConflict(next === '并发修改');
     setGroup(preferredGroup(next));
     setScene(next);
@@ -218,7 +215,6 @@ export default function Handling({
     stageDraft(base, { ...row, ...patch });
     setWorking(workingTicket(ticket));
     setSaved(false);
-    setRevokedRows([]);
   }
   function save() {
     const latest = readTicket();
@@ -233,17 +229,6 @@ export default function Handling({
     }
     if (controlsDisabled) return;
     const next = commitDrafts(latest, ids);
-    const justRevoked = ids.filter((id) => {
-      const previous = latest.measures.find((row) => row.id === id);
-      const current = next.measures.find((row) => row.id === id);
-      return (
-        previous &&
-        current &&
-        previous.applicability !== current.applicability &&
-        previous.signers.some((_, item) => validSignature(latest, id, item))
-      );
-    });
-    setRevokedRows(justRevoked);
     writeTicket(next);
     refresh(next);
     setFlow(undefined);
@@ -251,7 +236,6 @@ export default function Handling({
     setSaved(true);
   }
   function reload() {
-    setRevokedRows([]);
     const latest = readTicket();
     if (conflict)
       discardDrafts(
@@ -597,7 +581,13 @@ export default function Handling({
                             <Input
                               aria-label={label}
                               style={{ width: 130 }}
-                              value={reviewed && !value.trim() ? '/' : value}
+                              value={
+                                reviewed &&
+                                row.applicability === '涉及' &&
+                                !value.trim()
+                                  ? '/'
+                                  : value
+                              }
                               readOnly={
                                 frozen ||
                                 !!flow ||
@@ -617,13 +607,6 @@ export default function Handling({
                           </Space>
                         );
                       })}
-                      {revokedRows.includes(row.id) && (
-                        <Alert
-                          type="warning"
-                          showIcon
-                          title={`措施「${row.text}」的适用性已修改，原签字已作废。`}
-                        />
-                      )}
                       {displayFields(row).map(({ kind, index }) => {
                         if (kind === 'value') {
                           const i = index,
@@ -663,13 +646,21 @@ export default function Handling({
                         }
                         const item = index;
                         const signature = validSignature(working, row.id, item);
-                        const stillSigned = signature;
-                        const roster = row.signers[item]?.includes('不限角色')
+                        const configuredRoles = row.signers[item] ?? [];
+                        const roleNames = configuredRoles.filter(
+                          (role) => role !== '不限角色',
+                        );
+                        const roster = configuredRoles.includes('不限角色')
                           ? undefined
-                          : candidates(row.signers[item] ?? []);
+                          : candidates(configuredRoles);
                         const eligible = inScope(working, row, item, person);
                         return (
-                          <Flex key={`sign-${item}`} gap="small" align="center">
+                          <Flex
+                            key={`sign-${item}`}
+                            gap="small"
+                            align="center"
+                            wrap="wrap"
+                          >
                             {picking &&
                               flow.items.some(
                                 (it) =>
@@ -700,30 +691,35 @@ export default function Handling({
                             {roster && !signature && !locked && (
                               <CandidateRoster roster={roster} />
                             )}
-                            {signature ? (
-                              <>
+                            <Flex
+                              gap="small"
+                              align="center"
+                              justify="end"
+                              wrap="wrap"
+                              style={{ marginInlineStart: 'auto' }}
+                            >
+                              {signature ? (
                                 <Tag color="success">已签</Tag>
-                                {signature.name}
-                              </>
-                            ) : row.applicability === '不涉及' ? (
-                              <Tag>不涉及</Tag>
-                            ) : (
-                              <Tag>待签</Tag>
-                            )}
-                            {!flow && eligible && !locked && !stillSigned && (
-                              <Button
-                                size="small"
-                                type="link"
-                                disabled={
-                                  controlsDisabled ||
-                                  !eligible ||
-                                  row.applicability !== '涉及'
-                                }
-                                onClick={() => openSigner(row, item)}
-                              >
-                                签字
-                              </Button>
-                            )}
+                              ) : (
+                                <Tag>待签</Tag>
+                              )}
+                              {roleNames.length > 0 && (
+                                <Typography.Text type="secondary">
+                                  {roleNames.join('、')}
+                                </Typography.Text>
+                              )}
+                              {signature?.name}
+                              {!flow && eligible && !locked && !signature && (
+                                <Button
+                                  size="small"
+                                  type="link"
+                                  disabled={controlsDisabled}
+                                  onClick={() => openSigner(row, item)}
+                                >
+                                  签字
+                                </Button>
+                              )}
+                            </Flex>
                           </Flex>
                         );
                       })}

@@ -1,6 +1,7 @@
 import { sameRoles } from '../measure-edit/data';
 import {
   type ConfigField,
+  fieldApplicability,
   signatureType,
   toConfigRows,
 } from '../measure-edit/fieldRows';
@@ -22,18 +23,25 @@ type Retained = {
   reason: 'sameRequest' | 'existingRoles' | 'repeatedRoles';
 };
 
+export function sameSignatureScope(left: ConfigField, right: ConfigField) {
+  return (
+    left.type === signatureType &&
+    right.type === signatureType &&
+    sameRoles(left.roles, right.roles) &&
+    sameRoles(fieldApplicability(left), fieldApplicability(right))
+  );
+}
+
 export function planAppend(measure: Measure, requested: ConfigField[]) {
   const existing = toConfigRows(measure);
   const additions: ConfigField[] = [];
   const retained: Retained[] = [];
   for (const field of requested) {
     const applied = existing.find((other) => other.id === field.id);
-    const matchesRoles = (other: ConfigField) =>
-      field.type === signatureType &&
-      other.type === signatureType &&
-      sameRoles(other.roles, field.roles);
-    const existingRoles = existing.find(matchesRoles);
-    const repeatedRoles = additions.find(matchesRoles);
+    const matchesScope = (other: ConfigField) =>
+      sameSignatureScope(field, other);
+    const existingRoles = existing.find(matchesScope);
+    const repeatedRoles = additions.find(matchesScope);
     if (applied)
       retained.push({
         requested: field,
@@ -59,7 +67,7 @@ export function planAppend(measure: Measure, requested: ConfigField[]) {
 
 export function describeField(field: ConfigField) {
   return field.type === signatureType
-    ? `${field.name}（${field.roles.join('/')}）`
+    ? `${field.name}（${field.roles.join('/')}，${fieldApplicability(field).join('、')}）`
     : `${field.name}（${field.type}）`;
 }
 
@@ -69,6 +77,6 @@ export function retentionMessage(item: Retained) {
   if (item.reason === 'sameRequest')
     return `本次已追加「${requested}」，无需再次追加。`;
   if (item.reason === 'repeatedRoles')
-    return `「${requested}」和本次待追加的「${kept}」签字资格相同，只追加后者。`;
-  return `「${requested}」与已有的「${kept}」签字资格相同，保留已有项。`;
+    return `「${requested}」和本次待追加的「${kept}」签字资格及适用范围相同，只追加后者。`;
+  return `「${requested}」与已有的「${kept}」签字资格及适用范围相同，保留已有项。`;
 }

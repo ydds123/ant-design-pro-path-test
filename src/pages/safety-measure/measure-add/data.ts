@@ -1,6 +1,7 @@
 import { stopped, ticketLevels, unlimited } from '../measure-edit/data';
 import {
   type ConfigField,
+  fieldApplicability,
   invalidFieldRows,
   newField,
 } from '../measure-edit/fieldRows';
@@ -68,5 +69,6 @@ export function manualMeasure(
     applicability: '',
     signers: signers.map((signer) => [...signer.roles]),
     signerNames: signers.map((signer) => signer.name.trim()),
+    signerApplicabilities: signers.map(fieldApplicability),
   };
 }

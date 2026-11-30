@@ -5,6 +5,7 @@ import {
 } from '../batch-sign/data';
 import { itemName, sameContent, signText } from '../single-sign/data';
 import {
+  activeSignerIndices,
   readTicket,
   stampSignatures,
   type Ticket,
@@ -63,12 +64,18 @@ export const noSignableItems = '当前没有可签项。';
 export function availableColumns(flow: Signing): string[] {
   const eligible = new Set(flow.items.map((item) => item.label));
   const columns = new Set<string>();
-  for (const measure of flow.baseline.measures) {
+  const view = workingTicket(
+    flow.baseline,
+    flow.baseline.measures
+      .filter((measure) => !flow.stale.includes(measure.id))
+      .map((measure) => measure.id),
+  );
+  for (const measure of view.measures) {
     if (measure.group !== flow.group) continue;
-    measure.signers.forEach((_, index) => {
-      const name = itemName(measure, index);
+    for (const item of activeSignerIndices(measure)) {
+      const name = itemName(measure, item);
       if (eligible.has(name)) columns.add(name);
-    });
+    }
   }
   return [...columns];
 }

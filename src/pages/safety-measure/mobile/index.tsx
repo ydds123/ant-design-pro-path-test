@@ -6,8 +6,16 @@ import {
   useRef,
   useState,
 } from 'react';
+import { applicabilityOptions } from '../applicability';
+import { blankMarker, contentKind, contentParts } from '../measureContent';
+import {
+  baseRows,
+  type Measure as ConfiguredMeasure,
+  loadDemo,
+} from '../shared';
 import {
   type Applicability,
+  activeSigners,
   available,
   availableNames,
   initialGroups,
@@ -178,6 +186,7 @@ type CardProps = {
   apply: (id: string, value: Applicability) => void;
   fill: (id: string, value: string) => void;
   sign: (keys: Key[]) => void;
+  clear: (id: string, signer: string) => void;
   people: (signer: Signer) => void;
   displayAttributes: boolean;
 };
@@ -193,10 +202,12 @@ function MeasureCard({
   apply,
   fill,
   sign,
+  clear,
   people,
   displayAttributes,
 }: CardProps) {
-  const [before, after] = row.text.split('（　）');
+  const [before, ...tail] = contentParts(row.text);
+  const after = tail.length ? tail.join(blankMarker) : undefined;
   return (
     <article
       className={styles.card}
@@ -230,7 +241,7 @@ function MeasureCard({
         <fieldset className={styles.applicability}>
           <legend>是否涉及</legend>
           <div className={styles.checks}>
-            {(['涉及', '不涉及'] as const).map((value) => (
+            {applicabilityOptions.map((value) => (
               <label className={styles.check} key={value}>
                 <input
                   type="radio"
@@ -245,64 +256,82 @@ function MeasureCard({
           </div>
         </fieldset>
 
-        {row.signers.map((signer, index) => {
-          const key = keyOf({ id: row.id, signer: signer.key });
-          const canSign =
-            !readOnly && !signer.signed && row.applicability === '涉及';
-          return (
-            <div className={styles.measureRow} key={signer.key}>
-              {offered.has(key) && (
-                <label className={styles.batchCheck}>
-                  <input
-                    type="checkbox"
-                    aria-label={`勾选第 ${number} 条${signer.name}`}
-                    checked={checked.has(key)}
-                    onChange={() => select(key)}
-                  />
-                </label>
-              )}
-              {canSign && signer.roles.length > 0 && !selecting ? (
-                <button
-                  type="button"
-                  className={styles.signerName}
-                  aria-label={`查看可签人员 · ${signer.name}`}
-                  onClick={() => people(signer)}
-                >
-                  {signer.name}
-                </button>
-              ) : (
-                <span>{signer.name}</span>
-              )}
-              <span className={styles.signSpace} data-signed={signer.signed}>
-                {signer.signed ? (
-                  <SignatureImage variant={index} />
-                ) : canSign && !selecting ? (
+        {row.applicability &&
+          activeSigners(row).map((signer, index) => {
+            const key = keyOf({ id: row.id, signer: signer.key });
+            const canSign = !readOnly && !signer.signed;
+            return (
+              <div className={styles.measureRow} key={signer.key}>
+                {offered.has(key) && (
+                  <label className={styles.batchCheck}>
+                    <input
+                      type="checkbox"
+                      aria-label={`勾选第 ${number} 条${signer.name}`}
+                      checked={checked.has(key)}
+                      onChange={() => select(key)}
+                    />
+                  </label>
+                )}
+                {canSign && signer.roles.length > 0 && !selecting ? (
                   <button
                     type="button"
-                    onClick={() => sign([{ id: row.id, signer: signer.key }])}
+                    className={styles.signerName}
+                    aria-label={`查看可签人员 · ${signer.name}`}
+                    onClick={() => people(signer)}
                   >
-                    签字
+                    {signer.name}
                   </button>
                 ) : (
-                  <span
-                    role="img"
-                    aria-label={
-                      row.applicability === '涉及'
-                        ? '待签，签名栏为空'
-                        : '签名栏为空'
-                    }
-                  />
+                  <span className={styles.signerName}>{signer.name}</span>
                 )}
-              </span>
-            </div>
-          );
-        })}
-        {row.note && (
-          <div className={styles.measureRow}>
-            <span>现场提示</span>
-            <span className={styles.note}>{row.note}</span>
+                <div className={styles.signerAction}>
+                  {signer.roles.length > 0 && (
+                    <span className={styles.signerRoles}>
+                      {signer.roles.join('、')}
+                    </span>
+                  )}
+                  <span
+                    className={styles.signSpace}
+                    data-signed={signer.signed}
+                  >
+                    {signer.signed ? (
+                      <span className={styles.signatureWrap}>
+                        <SignatureImage variant={index} />
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className={styles.signatureClose}
+                            aria-label={`关闭${signer.name}的签字`}
+                            title="关闭签字"
+                            onClick={() => clear(row.id, signer.key)}
+                          >
+                            ×
+                          </button>
+                        )}
+                      </span>
+                    ) : canSign && !selecting ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          sign([{ id: row.id, signer: signer.key }])
+                        }
+                      >
+                        签字
+                      </button>
+                    ) : (
+                      <span role="img" aria-label="待签，签名栏为空" />
+                    )}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        {row.notes?.map(({ key, name, value }) => (
+          <div key={key} className={styles.measureRow}>
+            <span>{name}</span>
+            <span className={styles.note}>{value}</span>
           </div>
-        )}
+        ))}
         {displayAttributes && row.ticket && (
           <div className={styles.measureRow}>
             <span>票种</span>
@@ -339,33 +368,87 @@ function createSigner(): Signer {
     name: '签字人',
     roles: [],
     signed: false,
+    applicabilityOptions: [...applicabilityOptions],
   };
 }
 
 function NewMeasureForm({
   groups,
   currentGroup,
+  defaultTicket,
+  defaultLevel,
   cancel,
   add,
 }: {
   groups: string[];
   currentGroup: string;
+  defaultTicket: string;
+  defaultLevel: string;
   cancel: () => void;
   add: (next: Measure) => void;
 }) {
-  const [ticket, setTicket] = useState('动火作业');
-  const [level, setLevel] = useState('二级');
+  const [ticket, setTicket] = useState(defaultTicket);
+  const [level, setLevel] = useState(() => {
+    const options = levelsFor(defaultTicket);
+    return options.includes(defaultLevel) ? defaultLevel : (options[0] ?? '');
+  });
   const [group, setGroup] = useState(currentGroup);
   const [text, setText] = useState('');
   const [signers, setSigners] = useState(() => [createSigner()]);
   const [error, setError] = useState('');
   const [specified, setSpecified] = useState<string[]>([]);
+  const [picker, setPicker] = useState<'ticket' | 'level' | 'group' | ''>('');
+  const [editing, setEditing] = useState('');
   const levels = levelsFor(ticket);
+  const editingSigner = signers.find((signer) => signer.key === editing);
+  const pickerOptions =
+    picker === 'ticket'
+      ? ticketOptions
+      : picker === 'level'
+        ? levels
+        : picker === 'group'
+          ? groups.length
+            ? groups
+            : ['现场新增措施']
+          : [];
+  const pickerValue =
+    picker === 'ticket' ? ticket : picker === 'level' ? level : group;
+  const pickerTitle =
+    picker === 'ticket'
+      ? '选择票种'
+      : picker === 'level'
+        ? '选择作业级别'
+        : '选择分组';
 
   function updateSigner(key: string, edit: Partial<Signer>) {
     setSigners((all) =>
       all.map((item) => (item.key === key ? { ...item, ...edit } : item)),
     );
+  }
+
+  function selectOption(value: string) {
+    if (picker === 'ticket') {
+      setTicket(value);
+      if (!levelsFor(value).includes(level)) setLevel('');
+    } else if (picker === 'level') {
+      setLevel(value);
+    } else {
+      setGroup(value);
+    }
+    setPicker('');
+  }
+
+  function addSigner() {
+    const next = createSigner();
+    setSigners((all) => [...all, next]);
+    setEditing(next.key);
+  }
+
+  function removeSigner(key: string) {
+    if (signers.length <= 1) return;
+    setSigners((all) => all.filter((item) => item.key !== key));
+    setSpecified((all) => all.filter((item) => item !== key));
+    setEditing('');
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -376,10 +459,11 @@ function NewMeasureForm({
       signers.some(
         (signer) =>
           !signer.name.trim() ||
+          !signer.applicabilityOptions?.length ||
           (specified.includes(signer.key) && signer.roles.length === 0),
       )
     ) {
-      setError('请填写措施内容、适用级别及有效的签字人信息。');
+      setError('请填写措施内容、适用级别、适用范围及有效的签字人信息。');
       return;
     }
     if (Array.from(text.trim()).length > 256) {
@@ -393,6 +477,7 @@ function NewMeasureForm({
       level,
       text: text.trim(),
       applicability: '',
+      blank: contentKind(text) === '填空' ? '' : undefined,
       signers: signers.map((signer) => ({
         ...signer,
         name: signer.name.trim(),
@@ -402,65 +487,185 @@ function NewMeasureForm({
 
   return (
     <div className={styles.formMain}>
-      <form id="mobile-new-measure" className={styles.form} onSubmit={submit}>
-        <h2>新增安全措施</h2>
-        <label className={styles.field}>
-          票种
-          <select
-            value={ticket}
-            onChange={(event) => {
-              const next = event.target.value;
-              setTicket(next);
-              if (!levelsFor(next).includes(level)) setLevel('');
-            }}
+      <form
+        id="mobile-new-measure"
+        className={styles.addForm}
+        onSubmit={submit}
+      >
+        <div className={styles.addScroll}>
+          <section className={styles.addCard}>
+            <button
+              type="button"
+              className={styles.addRow}
+              onClick={() => setPicker('ticket')}
+            >
+              <span>票种</span>
+              <span className={styles.addRowValue}>
+                {ticket}
+                <i className={styles.chevron} aria-hidden="true">
+                  ›
+                </i>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={styles.addRow}
+              disabled={!levels.length}
+              onClick={() => setPicker('level')}
+            >
+              <span>作业级别</span>
+              <span className={styles.addRowValue}>
+                {levels.length ? level || '请选择' : '—'}
+                <i className={styles.chevron} aria-hidden="true">
+                  ›
+                </i>
+              </span>
+            </button>
+            <button
+              type="button"
+              className={styles.addRow}
+              onClick={() => setPicker('group')}
+            >
+              <span>分组</span>
+              <span className={styles.addRowValue}>
+                {group || '现场新增措施'}
+                <i className={styles.chevron} aria-hidden="true">
+                  ›
+                </i>
+              </span>
+            </button>
+          </section>
+
+          <section className={styles.addCard}>
+            <div className={styles.addCardHead}>
+              <h2>措施内容</h2>
+              <button
+                type="button"
+                className={styles.addLink}
+                onClick={() => setText((current) => `${current}${blankMarker}`)}
+              >
+                ＋ 插入填空
+              </button>
+            </div>
+            <textarea
+              className={styles.addTextarea}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="请输入措施内容"
+              rows={4}
+            />
+          </section>
+
+          <section className={styles.addCard}>
+            <h2 className={styles.addCardTitle}>签字人</h2>
+            <div className={styles.signerList}>
+              {signers.map((signer) => (
+                <button
+                  type="button"
+                  key={signer.key}
+                  className={styles.signerRow}
+                  onClick={() => setEditing(signer.key)}
+                >
+                  <span className={styles.signerRowMain}>
+                    <span className={styles.signerRowName}>
+                      {signer.name.trim() || '未命名签字人'}
+                    </span>
+                    <span className={styles.signerRowScope}>
+                      适用范围：
+                      {signer.applicabilityOptions?.length
+                        ? signer.applicabilityOptions.join('、')
+                        : '未选择'}
+                    </span>
+                  </span>
+                  <span className={styles.signerRowRole}>
+                    {signer.roles.length ? signer.roles.join('、') : '不限角色'}
+                    <i className={styles.chevron} aria-hidden="true">
+                      ›
+                    </i>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={styles.addSigner}
+              onClick={addSigner}
+            >
+              ＋ 新增签字人
+            </button>
+          </section>
+
+          {error && (
+            <p role="alert" className={styles.formError}>
+              {error}
+            </p>
+          )}
+        </div>
+        <div className={styles.addActions}>
+          <button type="button" className={styles.addCancel} onClick={cancel}>
+            取消
+          </button>
+          <button type="submit" className={styles.addConfirm}>
+            确认
+          </button>
+        </div>
+      </form>
+
+      {picker && (
+        <div className={styles.sheetBackdrop} onClick={() => setPicker('')}>
+          <section
+            className={styles.sheet}
+            role="dialog"
+            aria-modal="true"
+            aria-label={pickerTitle}
+            onClick={(event) => event.stopPropagation()}
           >
-            {ticketOptions.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          作业级别
-          <select
-            value={level}
-            disabled={!levels.length}
-            onChange={(event) => setLevel(event.target.value)}
+            <h2 className={styles.sheetTitle}>{pickerTitle}</h2>
+            <div className={styles.pickerList}>
+              {pickerOptions.map((option) => (
+                <button
+                  type="button"
+                  key={option}
+                  className={styles.pickerOption}
+                  aria-pressed={pickerValue === option}
+                  onClick={() => selectOption(option)}
+                >
+                  <span>{option || '—'}</span>
+                  {pickerValue === option && (
+                    <span className={styles.pickerCheck} aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className={styles.sheetCancel}
+              onClick={() => setPicker('')}
+            >
+              取消
+            </button>
+          </section>
+        </div>
+      )}
+
+      {editingSigner && (
+        <div className={styles.sheetBackdrop} onClick={() => setEditing('')}>
+          <section
+            className={styles.sheet}
+            role="dialog"
+            aria-modal="true"
+            aria-label="编辑签字人"
+            onClick={(event) => event.stopPropagation()}
           >
-            <option value="">{levels.length ? '请选择' : '—'}</option>
-            {levels.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          分组
-          <select
-            value={group}
-            onChange={(event) => setGroup(event.target.value)}
-            disabled={!groups.length}
-          >
-            {(groups.length ? groups : ['现场新增措施']).map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-        </label>
-        <label className={styles.field}>
-          措施内容
-          <textarea
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            placeholder="请输入"
-            rows={2}
-          />
-        </label>
-        {signers.map((signer, index) => (
-          <div key={signer.key} className={styles.signerFields}>
+            <h2 className={styles.sheetTitle}>编辑签字人</h2>
             <label className={styles.field}>
               签字人
               <input
-                value={signer.name}
+                value={editingSigner.name}
                 onChange={(event) =>
-                  updateSigner(signer.key, { name: event.target.value })
+                  updateSigner(editingSigner.key, { name: event.target.value })
                 }
               />
             </label>
@@ -470,13 +675,13 @@ function NewMeasureForm({
                 <label className={styles.check}>
                   <input
                     type="radio"
-                    name={`roles-${index}`}
-                    checked={!specified.includes(signer.key)}
+                    name={`edit-roles-${editingSigner.key}`}
+                    checked={!specified.includes(editingSigner.key)}
                     onChange={() => {
                       setSpecified((all) =>
-                        all.filter((item) => item !== signer.key),
+                        all.filter((item) => item !== editingSigner.key),
                       );
-                      updateSigner(signer.key, { roles: [] });
+                      updateSigner(editingSigner.key, { roles: [] });
                     }}
                   />
                   <span>不限角色</span>
@@ -484,25 +689,29 @@ function NewMeasureForm({
                 <label className={styles.check}>
                   <input
                     type="radio"
-                    name={`roles-${index}`}
-                    checked={specified.includes(signer.key)}
-                    onChange={() => setSpecified((all) => [...all, signer.key])}
+                    name={`edit-roles-${editingSigner.key}`}
+                    checked={specified.includes(editingSigner.key)}
+                    onChange={() =>
+                      setSpecified((all) => [...all, editingSigner.key])
+                    }
                   />
                   <span>指定角色</span>
                 </label>
               </div>
-              {specified.includes(signer.key) && (
+              {specified.includes(editingSigner.key) && (
                 <div className={styles.formChoices}>
                   {roleOptions.map((role) => (
                     <label className={styles.check} key={role}>
                       <input
                         type="checkbox"
-                        checked={signer.roles.includes(role)}
+                        checked={editingSigner.roles.includes(role)}
                         onChange={() =>
-                          updateSigner(signer.key, {
-                            roles: signer.roles.includes(role)
-                              ? signer.roles.filter((item) => item !== role)
-                              : [...signer.roles, role],
+                          updateSigner(editingSigner.key, {
+                            roles: editingSigner.roles.includes(role)
+                              ? editingSigner.roles.filter(
+                                  (item) => item !== role,
+                                )
+                              : [...editingSigner.roles, role],
                           })
                         }
                       />
@@ -512,60 +721,112 @@ function NewMeasureForm({
                 </div>
               )}
             </fieldset>
-            {index > 0 && (
+            <fieldset className={styles.roleField}>
+              <legend>适用范围</legend>
+              <div className={styles.formChoices}>
+                {applicabilityOptions.map((scope) => (
+                  <label className={styles.check} key={scope}>
+                    <input
+                      type="checkbox"
+                      checked={editingSigner.applicabilityOptions?.includes(
+                        scope,
+                      )}
+                      onChange={() =>
+                        updateSigner(editingSigner.key, {
+                          applicabilityOptions:
+                            editingSigner.applicabilityOptions?.includes(scope)
+                              ? editingSigner.applicabilityOptions.filter(
+                                  (item) => item !== scope,
+                                )
+                              : [
+                                  ...(editingSigner.applicabilityOptions ?? []),
+                                  scope,
+                                ],
+                        })
+                      }
+                    />
+                    <span>{scope}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {signers.length > 1 && (
               <button
                 type="button"
-                className={styles.fieldAction}
-                onClick={() =>
-                  setSigners((all) =>
-                    all.filter((item) => item.key !== signer.key),
-                  )
-                }
+                className={styles.sheetDanger}
+                onClick={() => removeSigner(editingSigner.key)}
               >
                 删除签字人
               </button>
             )}
-          </div>
-        ))}
-        <button
-          type="button"
-          className={styles.fieldAction}
-          onClick={() => setSigners((all) => [...all, createSigner()])}
-        >
-          ＋ 添加签字人
-        </button>
-        {error && (
-          <p role="alert" className={styles.formError}>
-            {error}
-          </p>
-        )}
-        <div className={styles.formActions}>
-          <button type="button" onClick={cancel}>
-            取消
-          </button>
-          <button type="submit">确认</button>
+            <button
+              type="button"
+              className={styles.sheetDone}
+              onClick={() => setEditing('')}
+            >
+              完成
+            </button>
+          </section>
         </div>
-      </form>
+      )}
     </div>
   );
 }
 
-function initialSigning(scene: Scene, rows: Measure[]) {
-  return scene === 'identify'
-    ? available(rows, initialGroups[0]).slice(0, 1)
-    : [];
-}
-
-function revocationNotice(row: Measure) {
-  return `措施「${row.text}」的适用性已修改，原签字已作废。`;
+function configuredMeasures(configId: string | null): Measure[] {
+  const configurations = loadDemo<ConfiguredMeasure[]>(
+    'rows:primary',
+    baseRows,
+  );
+  const permit = loadDemo('runtime-permit-type', {
+    ticketType: '动火作业',
+    level: '二级',
+  });
+  return configurations
+    .filter(
+      (row) =>
+        row.viewable !== false &&
+        (configId
+          ? row.id === configId
+          : row.ticket === permit.ticketType &&
+            (!permit.level || row.levels.includes(permit.level))),
+    )
+    .map((row) => ({
+      id: row.id,
+      group: row.group || '未分组',
+      text: row.text,
+      applicability: '',
+      blank: contentKind(row.text) === '填空' ? '' : undefined,
+      notes: row.fields?.map(({ name, value }, index) => ({
+        key: `field-${index}`,
+        name,
+        value,
+      })),
+      ticket: row.ticket,
+      level: row.levels.includes(permit.level) ? permit.level : undefined,
+      signers: row.signers.map((roles, index) => ({
+        key: `signer-${index}`,
+        name: row.signerNames?.[index] || '签字人',
+        roles: roles.filter((role) => role !== '不限角色'),
+        signed: false,
+        applicabilityOptions: row.signerApplicabilities?.[index],
+      })),
+    }));
 }
 
 export default function SafetyMeasureMobile() {
   const query = new URLSearchParams(useLocation().search);
   const [scene] = useState(() => readScene(query));
-  const [rows, setRows] = useState(() => setupMeasures(scene));
-  const [groups, setGroups] = useState(initialGroups);
-  const [group, setGroup] = useState(groups[0]);
+  const fromConfig = query.get('source') === 'config';
+  const [rows, setRows] = useState(() =>
+    fromConfig
+      ? configuredMeasures(query.get('configId'))
+      : setupMeasures(scene),
+  );
+  const [groups, setGroups] = useState(() =>
+    fromConfig ? [...new Set(rows.map((row) => row.group))] : initialGroups,
+  );
+  const [group, setGroup] = useState(groups[0] ?? '');
   const [screen, setScreen] = useState(() => readScreen(scene));
   const [panel, setPanel] = useState<Panel>(
     scene === 'choose' || scene === 'select' ? scene : '',
@@ -577,11 +838,22 @@ export default function SafetyMeasureMobile() {
         scene === 'select' ? available(rows, group, '制定人').map(keyOf) : [],
       ),
   );
-  const [pending, setPending] = useState(() => initialSigning(scene, rows));
-  const [notice, setNotice] = useState(
-    scene === 'revoked' ? revocationNotice(rows[0]) : '',
+  const [pending, setPending] = useState(() =>
+    scene === 'identify' ? available(rows, group).slice(0, 1) : [],
   );
+  const [notice, setNotice] = useState('');
   const [candidate, setCandidate] = useState<Signer>();
+  const permit = loadDemo('runtime-permit-type', {
+    ticketType: '动火作业',
+    level: '二级',
+  });
+  const current = rows.find((row) => row.group === group && row.ticket);
+  const defaultAddTicket =
+    current?.ticket ??
+    rows.find((row) => row.ticket)?.ticket ??
+    permit.ticketType;
+  const defaultAddLevel =
+    current?.level ?? rows.find((row) => row.ticket)?.level ?? permit.level;
   const [recognition, setRecognition] = useState<'idle' | 'fail' | 'success'>(
     'idle',
   );
@@ -617,23 +889,28 @@ export default function SafetyMeasureMobile() {
     if (locked) return;
     const row = rows.find((item) => item.id === id);
     if (!row || row.applicability === applicability) return;
-    if (row.signers.some((signer) => signer.signed)) {
-      setNotice(revocationNotice(row));
-    } else setNotice('');
+    resetBatch();
+    setNotice('');
     setRows((all) =>
-      all.map((item) =>
-        item.id === id
+      all.map((item) => (item.id === id ? { ...item, applicability } : item)),
+    );
+  }
+
+  function clearSignature(id: string, signer: string) {
+    if (locked) return;
+    setRows((all) =>
+      all.map((row) =>
+        row.id === id
           ? {
-              ...item,
-              applicability,
-              signers: item.signers.map((signer) => ({
-                ...signer,
-                signed: false,
-              })),
+              ...row,
+              signers: row.signers.map((item) =>
+                item.key === signer ? { ...item, signed: false } : item,
+              ),
             }
-          : item,
+          : row,
       ),
     );
+    setNotice('');
   }
 
   function fill(id: string, blank: string) {
@@ -703,11 +980,12 @@ export default function SafetyMeasureMobile() {
             ? '人员识别'
             : screen === 'detail'
               ? '安全措施详情'
-              : '安全措施确认'
+              : screen === 'add'
+                ? '新增安全措施'
+                : '安全措施确认'
         }
         status={screen === 'handling' ? status : undefined}
         back={goBack}
-        form={screen === 'add' ? 'mobile-new-measure' : undefined}
         submit={
           screen === 'handling'
             ? () =>
@@ -723,6 +1001,8 @@ export default function SafetyMeasureMobile() {
         <NewMeasureForm
           groups={groups}
           currentGroup={group}
+          defaultTicket={defaultAddTicket}
+          defaultLevel={defaultAddLevel}
           cancel={goBack}
           add={add}
         />
@@ -784,6 +1064,9 @@ export default function SafetyMeasureMobile() {
             ))}
           </nav>
           <div className={styles.scroll} key={group}>
+            {!rows.length && (
+              <p className={styles.notice}>未匹配到安全措施，可现场新增。</p>
+            )}
             {screen === 'handling' && (locked || notice) && (
               <p
                 role="status"
@@ -810,6 +1093,7 @@ export default function SafetyMeasureMobile() {
                   apply={apply}
                   fill={fill}
                   sign={sign}
+                  clear={clearSignature}
                   people={showPeople}
                   displayAttributes={screen === 'detail'}
                 />

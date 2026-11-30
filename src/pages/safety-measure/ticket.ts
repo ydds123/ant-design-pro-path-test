@@ -1,3 +1,4 @@
+import type { ApplicabilityOption } from './applicability';
 import { signatureType, textType } from './measure-edit/fieldRows';
 import { blankValues, filledContent, storeBlanks } from './measureContent';
 import { implementer, maker, matchesRole, people, unit } from './people';
@@ -12,14 +13,20 @@ const permitLevel = '二级';
 export interface TicketMeasure
   extends Pick<
     Measure,
-    'id' | 'group' | 'text' | 'signers' | 'signerNames' | 'fields'
+    | 'id'
+    | 'group'
+    | 'text'
+    | 'signers'
+    | 'signerNames'
+    | 'signerApplicabilities'
+    | 'fields'
   > {
   ticketType?: string;
   level?: string;
   fieldOrder?: string[];
   blank: string;
   extraBlanks?: string[];
-  applicability: '' | '涉及' | '不涉及';
+  applicability: '' | ApplicabilityOption;
 }
 export interface AuditEntry {
   id: string;
@@ -42,7 +49,7 @@ export interface Ticket {
   ticketType: string;
   level: string;
 }
-type Preset = 'empty' | 'ready' | 'partial' | 'complete' | 'voided';
+type Preset = 'empty' | 'ready' | 'partial' | 'complete';
 export const validSignature = (t: Ticket, id: string, item: number) =>
   t.audit.find(
     (e) =>
@@ -52,7 +59,7 @@ export function measureText(m: TicketMeasure) {
   return filledContent(m, false);
 }
 export function preparedText(m: TicketMeasure) {
-  return filledContent(m, true);
+  return filledContent(m, m.applicability === '涉及');
 }
 export function snapshotFields(fields: Measure['fields']) {
   return fields?.map((field) =>
@@ -61,18 +68,30 @@ export function snapshotFields(fields: Measure['fields']) {
       : { ...field },
   );
 }
-export function displayFields(m: TicketMeasure) {
+export function activeSignerIndices(m: TicketMeasure) {
+  return m.signers.map((_, index) => index);
+}
+
+export function displayFields(
+  m: TicketMeasure,
+  { includeUnselected = false } = {},
+) {
   const order = m.fieldOrder ?? [
     ...m.signers.map(() => signatureType),
     ...(m.fields ?? []).map((f) => f.type),
   ];
   let item = 0,
     value = 0;
-  return order.map((type) =>
-    type === signatureType
-      ? { kind: 'sign' as const, index: item++ }
-      : { kind: 'value' as const, index: value++ },
-  );
+  return order
+    .map((type) =>
+      type === signatureType
+        ? { kind: 'sign' as const, index: item++ }
+        : { kind: 'value' as const, index: value++ },
+    )
+    .filter(
+      (field) =>
+        field.kind !== 'sign' || includeUnselected || !!m.applicability,
+    );
 }
 export function requiredFieldsFilled(m: TicketMeasure) {
   return (m.fields ?? []).every(
@@ -86,7 +105,7 @@ export function statusOf(
   if (readable && isComplete(t)) return '已完成';
   const visible = visibleMeasures(t);
   return visible.some((m) =>
-    m.signers.some((_, i) => validSignature(saved, m.id, i)),
+    activeSignerIndices(m).some((i) => validSignature(saved, m.id, i)),
   )
     ? '确认中'
     : '待确认';
@@ -102,10 +121,9 @@ function isComplete(t: Ticket) {
     visible.length > 0 &&
     visible.every(
       (m) =>
-        m.applicability === '不涉及' ||
-        (m.applicability === '涉及' &&
-          m.signers.length > 0 &&
-          m.signers.every((_, i) => validSignature(t, m.id, i))),
+        !!m.applicability &&
+        m.signers.length > 0 &&
+        activeSignerIndices(m).every((i) => validSignature(t, m.id, i)),
     )
   );
 }
@@ -167,8 +185,7 @@ export function stampSignatures(
     const m = t.measures.find((r) => r.id === id);
     if (
       !m ||
-      m.applicability !== '涉及' ||
-      !requiredFieldsFilled(m) ||
+      (m.applicability === '涉及' && !requiredFieldsFilled(m)) ||
       !m.signerNames?.[item]?.trim() ||
       t.hiddenGroups?.includes(m.group) ||
       !m.signers[item]?.some((role) => matchesPerson(role, name)) ||
@@ -185,7 +202,7 @@ export function stampSignatures(
     const m = result.measures.find((row) => row.id === id);
     if (!m) continue;
     const values = blankValues(m);
-    if (values.some((value) => !value.trim())) {
+    if (m.applicability === '涉及' && values.some((value) => !value.trim())) {
       Object.assign(
         m,
         storeBlanks(values.map((value) => (value.trim() ? value : '/'))),
@@ -209,7 +226,6 @@ export function changeMeasure(
     JSON.stringify(original) === JSON.stringify(updated)
   )
     return t;
-  const invalidates = original.applicability !== updated.applicability;
   const result = structuredClone(t);
   const time = nextTime(result);
   const operation = `EDIT-${result.audit.length + 1}`;
@@ -228,24 +244,6 @@ export function changeMeasure(
       time,
     ),
   );
-  if (invalidates)
-    for (const e of [...result.audit]) {
-      if (e.measureId !== updated.id || !e.valid || e.action !== '签署')
-        continue;
-      e.valid = false;
-      e.reason = '适用性已修改';
-      const invalid = auditEntry(
-        result,
-        updated,
-        e.item,
-        maker,
-        '作废',
-        e.reason,
-        operation,
-        time,
-      );
-      result.audit.push({ ...invalid, valid: false });
-    }
   return result;
 }
 export function addMeasure(t: Ticket, m: TicketMeasure): Ticket {
@@ -283,11 +281,12 @@ export function demoTicket(preset: Preset): Ticket {
       text: m.text,
       signers: structuredClone(m.signers),
       signerNames: structuredClone(m.signerNames),
+      signerApplicabilities: structuredClone(m.signerApplicabilities),
       blank: '',
       applicability: preset === 'empty' ? '' : '涉及',
     })),
   };
-  if (preset === 'partial' || preset === 'complete' || preset === 'voided') {
+  if (preset === 'partial' || preset === 'complete') {
     t.measures[1].blank = '2';
     t = stampSignatures(
       t,
@@ -300,8 +299,6 @@ export function demoTicket(preset: Preset): Ticket {
         t.measures.map((m) => ({ id: m.id, item: 1 })),
         implementer,
       );
-    if (preset === 'voided')
-      t = changeMeasure(t, { ...t.measures[1], applicability: '不涉及' });
   }
   return t;
 }
@@ -316,21 +313,37 @@ export function readTicket(): Ticket {
       ticketType: saved.ticketType ?? permitType,
       level: saved.level ?? permitLevel,
     };
-  const configurations = loadDemo<Measure[]>('rows:primary', baseRows);
-  const permit = loadDemo('runtime-permit-type', {
-    ticketType: permitType,
-    level: permitLevel,
-  });
-  const t: Ticket = {
+  const ticket = ticketFromConfiguration();
+  writeTicket(ticket);
+  return ticket;
+}
+
+export function ticketFromConfiguration(configId?: string): Ticket {
+  const configurations = loadDemo<Measure[]>('rows:primary', baseRows).filter(
+    (row) => row.viewable !== false,
+  );
+  const selected = configId
+    ? configurations.find((row) => row.id === configId)
+    : undefined;
+  const permit = selected
+    ? { ticketType: selected.ticket, level: selected.levels[0] ?? '' }
+    : loadDemo('runtime-permit-type', {
+        ticketType: permitType,
+        level: permitLevel,
+      });
+  return {
     audit: [],
     ticketType: permit.ticketType,
     level: permit.level,
-    hiddenGroups: loadDemo<string[]>('node-groups:hot:handling', []),
+    hiddenGroups: configId
+      ? []
+      : loadDemo<string[]>('node-groups:hot:handling', []),
     measures: configurations
-      .filter(
-        (row) =>
-          row.ticket === permit.ticketType &&
-          (!permit.level || row.levels.includes(permit.level)),
+      .filter((row) =>
+        configId
+          ? row.id === selected?.id
+          : row.ticket === permit.ticketType &&
+            (!permit.level || row.levels.includes(permit.level)),
       )
       .map((row) => ({
         id: row.id,
@@ -338,14 +351,13 @@ export function readTicket(): Ticket {
         text: row.text,
         signers: structuredClone(row.signers),
         signerNames: structuredClone(row.signerNames),
+        signerApplicabilities: structuredClone(row.signerApplicabilities),
         fieldOrder: row.configFields?.map((f) => f.type),
         fields: snapshotFields(row.fields),
         blank: '',
         applicability: '',
       })),
   };
-  writeTicket(t);
-  return t;
 }
 export function timeLabel(iso: string, print = false) {
   const d = new Date(iso);

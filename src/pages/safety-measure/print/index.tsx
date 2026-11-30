@@ -5,6 +5,7 @@ import { Frame, useScene } from '../shared';
 import { itemName } from '../single-sign/data';
 import {
   type AuditEntry,
+  activeSignerIndices,
   demoTicket,
   displayFields,
   implementer,
@@ -68,12 +69,18 @@ function Sheet({
   legacy: boolean;
   part?: number;
 }) {
+  const printableSignerIndices = (m: TicketMeasure) =>
+    m.applicability
+      ? activeSignerIndices(m)
+      : m.signers.map((_, index) => index);
   const labelsFor = (m: TicketMeasure) =>
-    legacy ? ['确认人', '人员签字'] : m.signers.map((_, i) => itemName(m, i));
+    printableSignerIndices(m).map((index) => itemName(m, index));
   const mixed =
     !legacy &&
     rows.some(
-      (m) => m.fields?.length || new Set(labelsFor(m)).size < m.signers.length,
+      (m) =>
+        m.fields?.length ||
+        new Set(labelsFor(m)).size < printableSignerIndices(m).length,
     );
   const labels = legacy
     ? ['确认人', '人员签字']
@@ -156,22 +163,24 @@ function Sheet({
                   <td>{m.applicability}</td>
                   {mixed ? (
                     <td>
-                      {displayFields(m).map(({ kind, index }) => (
-                        <div key={kind + String(index)}>
-                          {kind === 'value' ? (
-                            m.fields?.[index]?.value
-                          ) : (
-                            <>
-                              {itemName(m, index)}
-                              {(part !== 1 || m.id !== 'A') && (
-                                <Signature
-                                  record={validSignature(ticket, m.id, index)}
-                                />
-                              )}
-                            </>
-                          )}
-                        </div>
-                      ))}
+                      {displayFields(m, { includeUnselected: true }).map(
+                        ({ kind, index }) => (
+                          <div key={kind + String(index)}>
+                            {kind === 'value' ? (
+                              m.fields?.[index]?.value
+                            ) : (
+                              <>
+                                {itemName(m, index)}
+                                {(part !== 1 || m.id !== 'A') && (
+                                  <Signature
+                                    record={validSignature(ticket, m.id, index)}
+                                  />
+                                )}
+                              </>
+                            )}
+                          </div>
+                        ),
+                      )}
                     </td>
                   ) : (
                     labels.map((label) => (
@@ -181,7 +190,9 @@ function Sheet({
                             record={validSignature(
                               ticket,
                               m.id,
-                              labelsFor(m).indexOf(label),
+                              printableSignerIndices(m).find(
+                                (index) => itemName(m, index) === label,
+                              ) ?? -1,
                             )}
                           />
                         )}

@@ -65,8 +65,7 @@ export function inScope(
   return (
     !isLocked(ticket) &&
     !ticket.hiddenGroups?.includes(row.group) &&
-    row.applicability === '涉及' &&
-    requiredFieldsFilled(row) &&
+    (row.applicability !== '涉及' || requiredFieldsFilled(row)) &&
     !!itemName(row, item).trim() &&
     !validSignature(ticket, row.id, item) &&
     !!row.signers[item]?.some((role) => matchesPerson(role, person))

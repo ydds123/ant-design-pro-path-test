@@ -1,12 +1,14 @@
 import { Alert, Button, Modal, Table, Tabs, Typography } from 'antd';
 import { useRef, useState } from 'react';
-import { feedback, sameRoles } from '../measure-edit/data';
+import { feedback } from '../measure-edit/data';
 import FieldTable from '../measure-edit/FieldTable';
 import {
   type ConfigField,
   invalidFieldRows,
   newField,
+  signatureType,
   signerSummary,
+  toConfigRows,
   withConfigRows,
 } from '../measure-edit/fieldRows';
 import {
@@ -20,7 +22,13 @@ import {
   writeRows,
   writeSelection,
 } from '../shared';
-import { describeField, planAppend, retentionMessage, states } from './data';
+import {
+  describeField,
+  planAppend,
+  retentionMessage,
+  sameSignatureScope,
+  states,
+} from './data';
 
 type Failure = { id: string; name: string; reason: string };
 
@@ -31,8 +39,13 @@ function openSelection(scene: string) {
     new URLSearchParams(window.location.search).get('from') === 'list';
   const editable = rows.filter((row) => row.editable);
   const roles = [scene === '全部已有相同资格' ? '落实人' : '巡检员'];
+  const signature = newField(signatureType);
+  if (scene !== '选择资格') {
+    signature.name = scene === '全部已有相同资格' ? '执行人' : '核验人';
+    signature.roles = roles;
+  }
   const includesRole = (row: Measure) =>
-    row.signers.some((item) => sameRoles(item, roles));
+    toConfigRows(row).some((item) => sameSignatureScope(item, signature));
   let chosen: string[];
   if (scene === '选择资格' && (fromList || selection.length)) {
     chosen = selection;
@@ -47,11 +60,6 @@ function openSelection(scene: string) {
       .map((row) => row.id);
   } else {
     chosen = editable.slice(0, 2).map((row) => row.id);
-  }
-  const signature = newField('人员签字');
-  if (scene !== '选择资格') {
-    signature.name = scene === '全部已有相同资格' ? '执行人' : '确认人';
-    signature.roles = roles;
   }
   const fields = [signature];
   if (scene === '部分已有相同资格') {
@@ -222,7 +230,7 @@ function Batch({ scene }: { scene: string }) {
               </Typography.Text>
               {existingCount > 0 && (
                 <Typography.Text type="secondary">
-                  已有相同签字资格，本次不追加 {existingCount} 项。
+                  已有相同签字资格及适用范围，本次不追加 {existingCount} 项。
                 </Typography.Text>
               )}
               {appliedCount > 0 && (
@@ -233,7 +241,7 @@ function Batch({ scene }: { scene: string }) {
               {repeatedCount > 0 && (
                 <Typography.Text type="secondary">
                   待追加字段中有 {repeatedCount}{' '}
-                  项签字资格重复，相同资格只追加一次。
+                  项的签字资格及适用范围重复，只追加一次。
                 </Typography.Text>
               )}
             </div>

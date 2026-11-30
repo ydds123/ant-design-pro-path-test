@@ -1,5 +1,4 @@
 import { queryTickets, ticketLevels } from '../config-list/data';
-import { signerSummary } from '../measure-edit/fieldRows';
 import type { Measure } from '../shared';
 import { headers, sheetNames } from './data';
 import { makeWorkbook } from './workbook';
@@ -18,7 +17,7 @@ function saveFile(file: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function importTemplateWorkbook() {
+export function measureWorkbook(dataRows: string[][]) {
   const levels = queryTickets.map((ticket) => ticketLevels[ticket] ?? []);
   const values = levels.flat();
   const optionRows = Array.from(
@@ -37,29 +36,11 @@ export function importTemplateWorkbook() {
       : names.LevelChoicesEmpty;
     row += values.length;
   });
-  const withLevels = queryTickets.find(
-    (ticket) => ticketLevels[ticket]?.length,
-  );
-  const withoutLevels = queryTickets
-    .filter((ticket) => !ticketLevels[ticket]?.length)
-    .at(-1);
-  const examples: string[][] = [];
-  if (withLevels) {
-    examples.push([
-      withLevels,
-      ticketLevels[withLevels].slice(0, 2).join(','),
-      '演示准备',
-      '核对演示围栏是否就位',
-    ]);
-  }
-  if (withoutLevels) {
-    examples.push([withoutLevels, '', '演示准备', '检查演示设备铭牌']);
-  }
   return makeWorkbook(
     [
       {
         name: sheetNames.data,
-        rows: [Object.values(headers), ...examples],
+        rows: [Object.values(headers), ...dataRows],
         widths: [19, 20, 20, 48],
         validations: [
           { range: 'A2:A1048576', source: 'TicketChoices' },
@@ -75,7 +56,7 @@ export function importTemplateWorkbook() {
         name: sheetNames.instructions,
         rows: [
           ['字段', '填写说明'],
-          ['第一行', '保留表头，从第二行开始填写。模板随附的是演示示例。'],
+          ['第一行', '保留表头，从第二行开始填写。'],
           ['票种', '从下拉列表内选择票种。'],
           [
             '作业级别',
@@ -97,27 +78,41 @@ export function importTemplateWorkbook() {
   );
 }
 
+export function importTemplateWorkbook() {
+  const withLevels = queryTickets.find(
+    (ticket) => ticketLevels[ticket]?.length,
+  );
+  const withoutLevels = queryTickets
+    .filter((ticket) => !ticketLevels[ticket]?.length)
+    .at(-1);
+  const examples: string[][] = [];
+  if (withLevels) {
+    examples.push([
+      withLevels,
+      ticketLevels[withLevels].slice(0, 2).join(','),
+      '演示准备',
+      '核对演示围栏是否就位',
+    ]);
+  }
+  if (withoutLevels) {
+    examples.push([withoutLevels, '', '演示准备', '检查演示设备铭牌']);
+  }
+  return measureWorkbook(examples);
+}
+
 export function downloadTemplate() {
   saveFile(importTemplateWorkbook(), templateFilename);
 }
 
 export function configurationWorkbook(rows: Measure[]) {
-  return makeWorkbook([
-    {
-      name: sheetNames.data,
-      rows: [
-        [...Object.values(headers), '签字人'],
-        ...rows.map((row) => [
-          row.ticket,
-          row.levels.join('、') || '-',
-          row.group || '未分组',
-          row.text,
-          signerSummary(row),
-        ]),
-      ],
-      widths: [19, 20, 20, 48, 45],
-    },
-  ]);
+  return measureWorkbook(
+    rows.map((row) => [
+      row.ticket,
+      row.levels.join(','),
+      row.group?.trim() || '未分组',
+      row.text,
+    ]),
+  );
 }
 
 export function exportMeasures(rows: Measure[]) {

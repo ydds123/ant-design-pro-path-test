@@ -434,7 +434,7 @@ export default function ConfigList() {
             {
               key: 'columns',
               label: '导出列',
-              children: '票种、作业级别、分组、措施内容、签字人',
+              children: '票种、作业级别、分组、措施内容，与导入模板一致',
             },
           ]}
         />
@@ -443,7 +443,7 @@ export default function ConfigList() {
           showIcon
           title={
             shown.length
-              ? '仅供查看，请使用导入模板导入。'
+              ? '导出文件与导入模板字段一致，可修改后重新导入。'
               : '当前查询没有可导出的配置。'
           }
         />

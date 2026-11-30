@@ -1,8 +1,12 @@
+import {
+  type ApplicabilityOption,
+  applicabilityOptions,
+} from '../applicability';
+
 export const scenes = [
   'ready',
   'partial',
   'complete',
-  'revoked',
   'add',
   'choose',
   'select',
@@ -11,13 +15,14 @@ export const scenes = [
 ] as const;
 
 export type Scene = (typeof scenes)[number];
-export type Applicability = '' | '涉及' | '不涉及';
+export type Applicability = '' | ApplicabilityOption;
 
 export interface Signer {
   key: string;
   name: string;
   roles: string[];
   signed: boolean;
+  applicabilityOptions?: ApplicabilityOption[];
 }
 
 export interface Measure {
@@ -26,7 +31,7 @@ export interface Measure {
   text: string;
   applicability: Applicability;
   blank?: string;
-  note?: string;
+  notes?: { key: string; name: string; value: string }[];
   ticket?: string;
   level?: string;
   signers: Signer[];
@@ -59,7 +64,7 @@ const rows: Omit<Measure, 'signers'>[] = [
     group: '车间',
     text: '清理作业区周边的可燃物，检查设备及临近通道，确认符合动火条件。',
     applicability: '涉及',
-    note: '现场核对后填写',
+    notes: [{ key: 'note', name: '现场提示', value: '现场核对后填写' }],
   },
   {
     id: 'M2',
@@ -67,14 +72,14 @@ const rows: Omit<Measure, 'signers'>[] = [
     text: '检查作业区隔离标识，现场准备灭火器（　）具。',
     applicability: '涉及',
     blank: '',
-    note: '器材数量以现场为准',
+    notes: [{ key: 'note', name: '现场提示', value: '器材数量以现场为准' }],
   },
   {
     id: 'M3',
     group: '车间',
     text: '检查作业区的可燃物清理情况，复核隔离与警戒标志。作业过程中，按现场要求保持通道畅通。',
     applicability: '',
-    note: '保持通道畅通',
+    notes: [{ key: 'note', name: '现场提示', value: '保持通道畅通' }],
   },
   {
     id: 'M4',
@@ -99,61 +104,64 @@ const rows: Omit<Measure, 'signers'>[] = [
 export function setupMeasures(scene: Scene): Measure[] {
   return rows.map((item) => {
     const completed = scene === 'complete' || scene === 'detail';
-    const signed =
-      (completed && item.applicability === '涉及') ||
-      ((scene === 'partial' || scene === 'revoked') && item.id === 'M2');
+    const applicability =
+      completed && !item.applicability ? '不涉及' : item.applicability;
+    const first = item.id === 'M1';
+    const makerSigned = completed || (scene === 'partial' && item.id === 'M2');
     return {
       ...item,
-      applicability:
-        scene === 'revoked' && item.id === 'M1'
-          ? '不涉及'
-          : completed && !item.applicability
-            ? '不涉及'
-            : item.applicability,
+      applicability,
       blank: item.blank === undefined ? undefined : completed ? '2' : '',
       signers: [
-        { key: 'maker', name: '制定人', roles: ['现场负责人'], signed },
         {
-          key: 'worker',
-          name: '落实人',
-          roles: ['作业人员'],
-          signed: completed && signed,
+          key: 'maker',
+          name: '制定人',
+          roles: ['现场负责人'],
+          signed: makerSigned,
         },
+        first
+          ? {
+              key: 'confirmation',
+              name: '确认人',
+              roles: [],
+              applicabilityOptions: [...applicabilityOptions],
+              signed: completed,
+            }
+          : {
+              key: 'worker',
+              name: '落实人',
+              roles: ['作业人员'],
+              signed: completed,
+            },
       ],
     };
   });
+}
+
+export function activeSigners(row: Measure) {
+  return row.signers;
 }
 
 export type Key = { id: string; signer: string };
 export const keyOf = ({ id, signer }: Key) => `${id}/${signer}`;
 export function available(rows: Measure[], group: string, name = ''): Key[] {
   return rows
-    .filter((row) => row.group === group && row.applicability === '涉及')
+    .filter((row) => row.group === group)
     .flatMap((row) =>
-      row.signers
+      activeSigners(row)
         .filter((signer) => !signer.signed && (!name || signer.name === name))
         .map((signer) => ({ id: row.id, signer: signer.key })),
     );
 }
 
 export function availableNames(rows: Measure[], group: string) {
-  const offered = new Set(
-    available(rows, group).map(
-      (key) =>
-        rows
-          .find((row) => row.id === key.id)
-          ?.signers.find((signer) => signer.key === key.signer)?.name,
-    ),
-  );
   return [
     ...new Set(
       rows
         .filter((row) => row.group === group)
-        .flatMap((row) =>
-          row.signers
-            .filter((signer) => offered.has(signer.name))
-            .map((signer) => signer.name),
-        ),
+        .flatMap(activeSigners)
+        .filter((signer) => !signer.signed)
+        .map((signer) => signer.name),
     ),
   ];
 }
@@ -163,15 +171,14 @@ export function nodeStatus(rows: Measure[]) {
     rows.length > 0 &&
     rows.every(
       (row) =>
-        row.applicability === '不涉及' ||
-        (row.applicability === '涉及' &&
-          row.signers.length > 0 &&
-          row.signers.every((signer) => signer.signed)),
+        !!row.applicability &&
+        row.signers.length > 0 &&
+        row.signers.every((signer) => signer.signed),
     )
   ) {
     return '已完成';
   }
-  return rows.some((row) => row.signers.some((signer) => signer.signed))
+  return rows.some((row) => activeSigners(row).some((signer) => signer.signed))
     ? '确认中'
     : '待确认';
 }
@@ -180,7 +187,10 @@ export function writeSignatures(rows: Measure[], keys: Key[]): Measure[] {
   const selected = new Set(keys.map(keyOf));
   return rows.map((row) => {
     const signers = row.signers.map((signer) => {
-      if (!selected.has(keyOf({ id: row.id, signer: signer.key })))
+      if (
+        signer.signed ||
+        !selected.has(keyOf({ id: row.id, signer: signer.key }))
+      )
         return signer;
       return { ...signer, signed: true };
     });
@@ -191,7 +201,10 @@ export function writeSignatures(rows: Measure[], keys: Key[]): Measure[] {
       ...row,
       signers,
       blank:
-        signed && row.blank !== undefined && !row.blank.trim()
+        signed &&
+        row.applicability === '涉及' &&
+        row.blank !== undefined &&
+        !row.blank.trim()
           ? '/'
           : row.blank,
     };

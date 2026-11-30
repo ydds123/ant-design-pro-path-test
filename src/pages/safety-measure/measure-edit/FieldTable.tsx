@@ -5,10 +5,16 @@ import {
 } from '@ant-design/icons';
 import { Button, Input, Select, Table } from 'antd';
 import { useState } from 'react';
+import {
+  type ApplicabilityOption,
+  applicabilityOptions,
+  defaultSignerApplicability,
+} from '../applicability';
 import { options } from './data';
 import styles from './editor.module.css';
 import {
   type ConfigField,
+  fieldApplicability,
   fieldTypes,
   newField,
   signatureType,
@@ -56,7 +62,7 @@ export default function FieldTable({
         rowKey="id"
         pagination={false}
         dataSource={value}
-        scroll={{ x: 750 }}
+        scroll={{ x: 930 }}
         rowClassName={(f) =>
           over === f.id && dragged !== f.id ? styles.dropTarget : ''
         }
@@ -139,10 +145,39 @@ export default function FieldTable({
                     editable:
                       type !== textType && (f.type === textType || f.editable),
                     required: type === signatureType,
+                    applicabilityOptions:
+                      type === signatureType
+                        ? defaultSignerApplicability(f.name)
+                        : undefined,
                   })
                 }
               />
             ),
+          },
+          {
+            title: '适用范围',
+            width: 176,
+            render: (_, f, i) =>
+              f.type === signatureType ? (
+                <Select<ApplicabilityOption[]>
+                  aria-label={`第${i + 1}行适用范围`}
+                  mode="multiple"
+                  value={fieldApplicability(f)}
+                  options={applicabilityOptions.map((option) => ({
+                    label: option,
+                    value: option,
+                  }))}
+                  placeholder="请选择适用范围"
+                  status={fieldApplicability(f).length ? undefined : 'error'}
+                  disabled={disabled}
+                  style={{ width: '100%' }}
+                  onChange={(selected) =>
+                    change(f.id, { applicabilityOptions: selected })
+                  }
+                />
+              ) : (
+                '—'
+              ),
           },
           {
             title: '关联角色',

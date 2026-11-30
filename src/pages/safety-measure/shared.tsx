@@ -13,6 +13,7 @@ import {
 import zhCN from 'antd/locale/zh_CN';
 import { type ReactNode, useState } from 'react';
 import CommonTable from '@/components/CommonTable';
+import type { ApplicabilityOption } from './applicability';
 import { type ConfigField, signerSummary } from './measure-edit/fieldRows';
 import { basePath, type PageId, pages, primaryScenes } from './navigation';
 import styles from './style.module.css';
@@ -26,6 +27,7 @@ export interface Measure {
   text: string;
   signers: string[][];
   signerNames?: string[];
+  signerApplicabilities?: ApplicabilityOption[][];
   configFields?: ConfigField[];
   editable: boolean;
   viewable?: boolean;
