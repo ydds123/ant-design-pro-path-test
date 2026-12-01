@@ -399,6 +399,8 @@ function NewMeasureForm({
   const [specified, setSpecified] = useState<string[]>([]);
   const [picker, setPicker] = useState<'ticket' | 'level' | 'group' | ''>('');
   const [editing, setEditing] = useState('');
+  const [rolePage, setRolePage] = useState(false);
+  const [roleDraft, setRoleDraft] = useState<string[]>([]);
   const levels = levelsFor(ticket);
   const editingSigner = signers.find((signer) => signer.key === editing);
   const pickerOptions =
@@ -441,6 +443,7 @@ function NewMeasureForm({
   function addSigner() {
     const next = createSigner();
     setSigners((all) => [...all, next]);
+    setRolePage(false);
     setEditing(next.key);
   }
 
@@ -448,6 +451,7 @@ function NewMeasureForm({
     if (signers.length <= 1) return;
     setSigners((all) => all.filter((item) => item.key !== key));
     setSpecified((all) => all.filter((item) => item !== key));
+    setRolePage(false);
     setEditing('');
   }
 
@@ -564,7 +568,10 @@ function NewMeasureForm({
                   type="button"
                   key={signer.key}
                   className={styles.signerRow}
-                  onClick={() => setEditing(signer.key)}
+                  onClick={() => {
+                    setRolePage(false);
+                    setEditing(signer.key);
+                  }}
                 >
                   <span className={styles.signerRowMain}>
                     <span className={styles.signerRowName}>
@@ -606,7 +613,7 @@ function NewMeasureForm({
             取消
           </button>
           <button type="submit" className={styles.addConfirm}>
-            确认
+            签字确认
           </button>
         </div>
       </form>
@@ -681,6 +688,7 @@ function NewMeasureForm({
                       setSpecified((all) =>
                         all.filter((item) => item !== editingSigner.key),
                       );
+                      setRolePage(false);
                       updateSigner(editingSigner.key, { roles: [] });
                     }}
                   />
@@ -691,33 +699,40 @@ function NewMeasureForm({
                     type="radio"
                     name={`edit-roles-${editingSigner.key}`}
                     checked={specified.includes(editingSigner.key)}
-                    onChange={() =>
-                      setSpecified((all) => [...all, editingSigner.key])
-                    }
+                    onChange={() => {
+                      setSpecified((all) => [...all, editingSigner.key]);
+                      setRoleDraft(editingSigner.roles);
+                      setRolePage(true);
+                    }}
                   />
                   <span>指定角色</span>
                 </label>
               </div>
               {specified.includes(editingSigner.key) && (
-                <div className={styles.formChoices}>
-                  {roleOptions.map((role) => (
-                    <label className={styles.check} key={role}>
-                      <input
-                        type="checkbox"
-                        checked={editingSigner.roles.includes(role)}
-                        onChange={() =>
-                          updateSigner(editingSigner.key, {
-                            roles: editingSigner.roles.includes(role)
-                              ? editingSigner.roles.filter(
-                                  (item) => item !== role,
-                                )
-                              : [...editingSigner.roles, role],
-                          })
-                        }
-                      />
-                      <span>{role}</span>
-                    </label>
-                  ))}
+                <div className={styles.multiSelect}>
+                  <button
+                    type="button"
+                    className={styles.multiSelectTrigger}
+                    onClick={() => {
+                      setRoleDraft(editingSigner.roles);
+                      setRolePage(true);
+                    }}
+                  >
+                    <span
+                      className={
+                        editingSigner.roles.length
+                          ? styles.multiSelectValue
+                          : styles.multiSelectPlaceholder
+                      }
+                    >
+                      {editingSigner.roles.length
+                        ? editingSigner.roles.join('、')
+                        : '请选择角色'}
+                    </span>
+                    <i className={styles.chevron} aria-hidden="true">
+                      ›
+                    </i>
+                  </button>
                 </div>
               )}
             </fieldset>
@@ -750,23 +765,77 @@ function NewMeasureForm({
                 ))}
               </div>
             </fieldset>
-            {signers.length > 1 && (
+            <div className={styles.sheetActions}>
+              {signers.length > 1 ? (
+                <button
+                  type="button"
+                  className={styles.sheetDanger}
+                  onClick={() => removeSigner(editingSigner.key)}
+                >
+                  删除
+                </button>
+              ) : (
+                <span />
+              )}
               <button
                 type="button"
-                className={styles.sheetDanger}
-                onClick={() => removeSigner(editingSigner.key)}
+                className={styles.sheetDone}
+                onClick={() => setEditing('')}
               >
-                删除签字人
+                完成
               </button>
-            )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {rolePage && editingSigner && (
+        <div className={styles.rolePage}>
+          <Header title="选择角色" back={() => setRolePage(false)} />
+          <div className={styles.rolePageContent}>
+            <section className={styles.addCard}>
+              <h2 className={styles.addCardTitle}>可选角色</h2>
+              {roleOptions.map((role) => (
+                <label className={styles.rolePageRow} key={role}>
+                  <span>{role}</span>
+                  <input
+                    type="checkbox"
+                    checked={roleDraft.includes(role)}
+                    onChange={() =>
+                      setRoleDraft((all) =>
+                        all.includes(role)
+                          ? all.filter((item) => item !== role)
+                          : [...all, role],
+                      )
+                    }
+                  />
+                </label>
+              ))}
+            </section>
+            <p className={styles.rolePageHint}>
+              已选 {roleDraft.length} 个角色，至少选择一个。
+            </p>
+          </div>
+          <div className={styles.addActions}>
             <button
               type="button"
-              className={styles.sheetDone}
-              onClick={() => setEditing('')}
+              className={styles.addCancel}
+              onClick={() => setRolePage(false)}
             >
-              完成
+              取消
             </button>
-          </section>
+            <button
+              type="button"
+              className={styles.addConfirm}
+              disabled={!roleDraft.length}
+              onClick={() => {
+                updateSigner(editingSigner.key, { roles: roleDraft });
+                setRolePage(false);
+              }}
+            >
+              确定
+            </button>
+          </div>
         </div>
       )}
     </div>

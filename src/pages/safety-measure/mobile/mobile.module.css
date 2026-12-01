@@ -948,10 +948,106 @@
   color: #fff;
 }
 
+.sheetActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sheetActions .sheetDanger,
+.sheetActions .sheetDone {
+  flex: 1;
+  width: auto;
+  height: 40px;
+  margin: 0;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.sheetActions .sheetDanger {
+  border: 1px solid #e3b4b8;
+  background: #fff;
+  color: #a12d34;
+}
+
 .sheet .sheetDanger {
   padding: 8px 0;
   color: #a12d34;
   font-size: 13px;
+}
+
+.multiSelect {
+  margin: 4px 0 2px;
+}
+
+.sheet .multiSelectTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--body);
+  font-size: 13px;
+  text-align: left;
+}
+
+.multiSelectValue {
+  overflow: hidden;
+  color: #22252c;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multiSelectPlaceholder {
+  color: #a1a6aa;
+}
+
+.rolePage {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(390px, 100vw);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--body);
+  transform: translateX(-50%);
+}
+
+.rolePageContent {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 0 16px;
+}
+
+.rolePageRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-bottom: 1px solid #eceef2;
+  font-size: 14px;
+}
+
+.rolePageRow:last-of-type {
+  border-bottom: 0;
+}
+
+.rolePageHint {
+  width: calc(100% - 32px);
+  margin: 8px auto 0;
+  color: #7b7f8c;
+  font-size: 12px;
+}
+
+.addActions .addConfirm:disabled {
+  opacity: 0.45;
 }
 
 .field,
