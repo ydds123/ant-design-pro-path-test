@@ -63,6 +63,7 @@ export function roleError(row: Measure) {
   if (row.signers.some((roles) => roles.includes(stopped))) {
     return '该角色已不可用，请重新选择或移除后保存。';
   }
+  if (!row.signers.length) return '至少保留一行人员签字。';
   const bad = row.signers.findIndex(
     (roles) =>
       !roles.length ||

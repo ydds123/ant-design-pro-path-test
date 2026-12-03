@@ -271,7 +271,6 @@ function Batch({ scene }: { scene: string }) {
               <FieldTable
                 value={fields}
                 onChange={setFields}
-                batch
                 disabled={busy || needsRead}
               />
             ),

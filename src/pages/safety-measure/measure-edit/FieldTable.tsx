@@ -26,13 +26,11 @@ export default function FieldTable({
   value,
   onChange,
   disabled = false,
-  batch = false,
   inactive = false,
 }: {
   value: ConfigField[];
   onChange: (next: ConfigField[]) => void;
   disabled?: boolean;
-  batch?: boolean;
   inactive?: boolean;
 }) {
   const [dragged, setDragged] = useState<string>();
@@ -49,9 +47,6 @@ export default function FieldTable({
     setDragged(undefined);
     setOver(undefined);
   }
-  const signatureCount = value.filter((f) => f.type === signatureType).length;
-  const lastSigner = (f: ConfigField) =>
-    !batch && f.type === signatureType && signatureCount === 1;
   const change = (id: string, patch: Partial<ConfigField>) =>
     onChange(value.map((f) => (f.id === id ? { ...f, ...patch } : f)));
   return (
@@ -134,10 +129,7 @@ export default function FieldTable({
                 placeholder="请选择字段类型"
                 disabled={disabled}
                 style={{ width: '100%' }}
-                options={options(fieldTypes).map((o) => ({
-                  ...o,
-                  disabled: lastSigner(f) && o.value !== signatureType,
-                }))}
+                options={options(fieldTypes)}
                 onChange={(type) =>
                   change(f.id, {
                     type,
@@ -219,9 +211,9 @@ export default function FieldTable({
               <Button
                 type="text"
                 aria-label={`删除第${i + 1}行`}
-                title={lastSigner(f) ? '须保留一个人员签字字段' : '删除'}
+                title="删除"
                 icon={<DeleteOutlined />}
-                disabled={disabled || lastSigner(f)}
+                disabled={disabled}
                 onClick={() => onChange(value.filter((row) => row.id !== f.id))}
               />
             ),

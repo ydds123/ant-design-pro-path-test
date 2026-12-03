@@ -369,7 +369,7 @@ function Editor({ scene }: { scene: string }) {
               type="secondary"
               style={{ display: 'block', marginTop: 8 }}
             >
-              至少保留一行人员签字，最后一行不可删除，也不能改为单行文本。
+              至少保留一行人员签字；删除或改为单行文本后，保存时会校验。
             </Typography.Text>
           </section>
         </div>
