@@ -220,6 +220,7 @@ export default function OrderDialog({
                   aria-selected={group.name === activeGroup.name}
                   className={styles.tab}
                   data-active={group.name === activeGroup.name}
+                  title="点击切换；拖动调整分组顺序"
                   data-drop={
                     draggedGroup !== undefined &&
                     draggedGroup !== group.name &&
