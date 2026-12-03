@@ -365,6 +365,12 @@ function Editor({ scene }: { scene: string }) {
               inactive={scene === '失效角色'}
               onChange={(next) => change(withConfigRows(draft, next))}
             />
+            <Typography.Text
+              type="secondary"
+              style={{ display: 'block', marginTop: 8 }}
+            >
+              至少保留一行人员签字，最后一行不可删除，也不能改为单行文本。
+            </Typography.Text>
           </section>
         </div>
       </ProForm>

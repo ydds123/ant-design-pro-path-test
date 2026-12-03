@@ -1,7 +1,6 @@
 import { HolderOutlined } from '@ant-design/icons';
 import {
   Button,
-  Card,
   Empty,
   Flex,
   Modal,
@@ -136,6 +135,23 @@ export default function OrderDialog({
 }) {
   const [ticket, setTicket] = useState(initialTicket);
   const [groups, setGroups] = useState(() => groupsFor(rows, initialTicket));
+  const [active, setActive] = useState(
+    () => groupsFor(rows, initialTicket)[0]?.name ?? '',
+  );
+  const [draggedGroup, setDraggedGroup] = useState<string>();
+  const [overGroup, setOverGroup] = useState<string>();
+  const activeGroup =
+    groups.find((group) => group.name === active) ?? groups[0];
+  function moveGroup(fromName: string, toName: string) {
+    setGroups((current) => {
+      const from = current.findIndex((group) => group.name === fromName);
+      const to = current.findIndex((group) => group.name === toName);
+      if (from < 0 || to < 0 || from === to) return current;
+      const next = current.slice();
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
+  }
   function save() {
     const rank = new Map(
       groups
@@ -183,68 +199,92 @@ export default function OrderDialog({
             value={ticket || undefined}
             onChange={(value) => {
               setTicket(value);
-              setGroups(groupsFor(rows, value));
+              const next = groupsFor(rows, value);
+              setGroups(next);
+              setActive(next[0]?.name ?? '');
             }}
           />
         </Space>
         {ticket && !groups.length && <Empty description="暂无数据" />}
-        {groups.length > 0 && (
+        {groups.length > 0 && activeGroup && (
           <>
             <Typography.Text type="secondary">
-              拖动左侧手柄调整分组顺序或组内措施顺序。
+              点击页签切换分组；拖动页签调整分组顺序，拖动左侧手柄调整本组措施顺序。
             </Typography.Text>
-            <SortableList
-              name="分组排序"
-              className={styles.groups}
-              items={groups}
-              itemKey={(group) => group.name}
-              itemLabel={(group) => group.name}
-              onReorder={setGroups}
-              renderItem={(group, groupHandle) => (
-                <Card
-                  size="small"
-                  title={
-                    <Flex align="center" gap={8}>
-                      {groupHandle}
-                      {group.name}
-                    </Flex>
+            <div className={styles.tabs} role="tablist" aria-label="分组">
+              {groups.map((group) => (
+                <button
+                  key={group.name}
+                  type="button"
+                  role="tab"
+                  aria-selected={group.name === activeGroup.name}
+                  className={styles.tab}
+                  data-active={group.name === activeGroup.name}
+                  data-drop={
+                    draggedGroup !== undefined &&
+                    draggedGroup !== group.name &&
+                    overGroup === group.name
                   }
+                  draggable={groups.length > 1}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', group.name);
+                    setDraggedGroup(group.name);
+                  }}
+                  onDragOver={(event) => {
+                    if (draggedGroup === undefined) return;
+                    event.preventDefault();
+                    setOverGroup(group.name);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    if (draggedGroup !== undefined)
+                      moveGroup(draggedGroup, group.name);
+                    setDraggedGroup(undefined);
+                    setOverGroup(undefined);
+                  }}
+                  onDragEnd={() => {
+                    setDraggedGroup(undefined);
+                    setOverGroup(undefined);
+                  }}
+                  onClick={() => setActive(group.name)}
                 >
-                  <SortableList
-                    name={`${group.name}内的措施排序`}
-                    className={styles.items}
-                    items={group.items}
-                    itemKey={(item) => item.id}
-                    itemLabel={(item) => item.text}
-                    onReorder={(items) =>
-                      setGroups((current) =>
-                        current.map((groupRow) =>
-                          groupRow.name === group.name
-                            ? { ...groupRow, items }
-                            : groupRow,
-                        ),
-                      )
-                    }
-                    renderItem={(item, itemHandle) => (
-                      <Flex gap={8} align="flex-start" className={styles.item}>
-                        {itemHandle}
-                        <Flex vertical gap={4}>
-                          <Typography.Text>{item.text}</Typography.Text>
-                          <Flex wrap gap={4} aria-label="适用作业等级">
-                            {item.levels.map((level) => (
-                              <Tag key={level}>
-                                {item.ticket === '动火作业' &&
-                                !level.endsWith(item.ticket)
-                                  ? level + item.ticket
-                                  : level}
-                              </Tag>
-                            ))}
-                          </Flex>
-                        </Flex>
-                      </Flex>
-                    )}
-                  />
-                </Card>
+                  {group.name}
+                </button>
+              ))}
+            </div>
+            <SortableList
+              name={`${activeGroup.name}内的措施排序`}
+              className={styles.items}
+              items={activeGroup.items}
+              itemKey={(item) => item.id}
+              itemLabel={(item) => item.text}
+              onReorder={(items) =>
+                setGroups((current) =>
+                  current.map((groupRow) =>
+                    groupRow.name === activeGroup.name
+                      ? { ...groupRow, items }
+                      : groupRow,
+                  ),
+                )
+              }
+              renderItem={(item, itemHandle) => (
+                <Flex gap={8} align="flex-start" className={styles.item}>
+                  {itemHandle}
+                  <Flex vertical gap={4}>
+                    <Typography.Text>{item.text}</Typography.Text>
+                    <Flex wrap gap={4} aria-label="适用作业等级">
+                      {item.levels.map((level) => (
+                        <Tag key={level}>
+                          {item.ticket === '动火作业' &&
+                          !level.endsWith(item.ticket)
+                            ? level + item.ticket
+                            : level}
+                        </Tag>
+                      ))}
+                    </Flex>
+                  </Flex>
+                </Flex>
               )}
             />
           </>
