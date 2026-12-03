@@ -12,7 +12,6 @@ import {
   Button,
   Checkbox,
   Descriptions,
-  Divider,
   Empty,
   Input,
   Modal,
@@ -297,13 +296,9 @@ export default function ConfigList() {
         )}
         <CommonTable<Measure>
           rowKey="id"
-          headerTitle="措施配置"
-          search={false}
-          options={false}
-          tableLayout="fixed"
-          scroll={{ x: 900 }}
-          toolBarRender={() => [
-            <Space key="actions" wrap>
+          headerTitle={
+            <Space wrap>
+              <span>措施配置</span>
               <Button
                 type="primary"
                 icon={<PlusOutlined />}
@@ -321,7 +316,14 @@ export default function ConfigList() {
               <Button disabled={unavailable} onClick={() => setOrderOpen(true)}>
                 调整顺序
               </Button>
-              <Divider orientation="vertical" />
+            </Space>
+          }
+          search={false}
+          options={false}
+          tableLayout="fixed"
+          scroll={{ x: 900 }}
+          toolBarRender={() => [
+            <Space key="files" wrap>
               <Button icon={<DownloadOutlined />} onClick={downloadTemplate}>
                 下载模板
               </Button>
