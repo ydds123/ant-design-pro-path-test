@@ -209,7 +209,7 @@ export default function OrderDialog({
         {groups.length > 0 && activeGroup && (
           <>
             <Typography.Text type="secondary">
-              点击页签切换分组；拖动页签调整分组顺序，拖动左侧手柄调整本组措施顺序。
+              点击页签切换分组；拖动页签左侧手柄调整分组顺序，拖动措施左侧手柄调整本组措施顺序。
             </Typography.Text>
             <div className={styles.tabs} role="tablist" aria-label="分组">
               {groups.map((group) => (
@@ -220,18 +220,11 @@ export default function OrderDialog({
                   aria-selected={group.name === activeGroup.name}
                   className={styles.tab}
                   data-active={group.name === activeGroup.name}
-                  title="点击切换；拖动调整分组顺序"
                   data-drop={
                     draggedGroup !== undefined &&
                     draggedGroup !== group.name &&
                     overGroup === group.name
                   }
-                  draggable={groups.length > 1}
-                  onDragStart={(event) => {
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('text/plain', group.name);
-                    setDraggedGroup(group.name);
-                  }}
                   onDragOver={(event) => {
                     if (draggedGroup === undefined) return;
                     event.preventDefault();
@@ -244,12 +237,27 @@ export default function OrderDialog({
                     setDraggedGroup(undefined);
                     setOverGroup(undefined);
                   }}
-                  onDragEnd={() => {
-                    setDraggedGroup(undefined);
-                    setOverGroup(undefined);
-                  }}
                   onClick={() => setActive(group.name)}
                 >
+                  <span
+                    className={styles.tabHandle}
+                    draggable={groups.length > 1}
+                    data-disabled={groups.length < 2}
+                    title="拖动调整分组顺序"
+                    aria-hidden="true"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', group.name);
+                      setDraggedGroup(group.name);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedGroup(undefined);
+                      setOverGroup(undefined);
+                    }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <HolderOutlined />
+                  </span>
                   {group.name}
                 </button>
               ))}

@@ -50,12 +50,28 @@
   padding: 8px 14px;
   color: var(--ant-color-text-secondary, #595959);
   font-size: 14px;
-  cursor: grab;
+  cursor: pointer;
   position: relative;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.tab:active {
+.tabHandle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ant-color-text-secondary, #595959);
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.tabHandle[data-disabled="true"] {
+  color: var(--ant-color-text-quaternary, #bfbfbf);
+  cursor: default;
+}
+
+.tabHandle:active {
   cursor: grabbing;
 }
 
