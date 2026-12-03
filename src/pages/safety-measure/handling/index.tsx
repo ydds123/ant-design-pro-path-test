@@ -589,11 +589,6 @@ export default function Handling({
                             change(row, { applicability: e.target.value })
                           }
                         />
-                        {rowLocked && !locked && (
-                          <Typography.Text type="secondary">
-                            已有签字，清除该条全部签字后可修改
-                          </Typography.Text>
-                        )}
                       </Space>
                       {blankValues(row).map((value, index, values) => {
                         const label =

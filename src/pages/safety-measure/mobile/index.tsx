@@ -256,11 +256,6 @@ function MeasureCard({
             ))}
           </div>
         </fieldset>
-        {rowLocked && !readOnly && (
-          <p className={styles.lockedHint}>
-            已有签字，清除本条全部签字后可修改
-          </p>
-        )}
 
         {row.applicability &&
           activeSigners(row).map((signer, index) => {
