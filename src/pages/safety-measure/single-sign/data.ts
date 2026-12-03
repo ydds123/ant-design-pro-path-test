@@ -68,6 +68,7 @@ export function inScope(
   return (
     !isLocked(ticket) &&
     !ticket.hiddenGroups?.includes(row.group) &&
+    !ticket.hiddenMeasures?.includes(row.id) &&
     signerApplies(row, item) &&
     (ignoreContent ||
       row.applicability !== '涉及' ||

@@ -5,6 +5,7 @@ export const states = [
   '默认可见',
   '明确隐藏',
   '恢复可见',
+  '任务票',
   '读取中',
   '读取失败',
   '处理中',
@@ -14,47 +15,78 @@ export const states = [
 export type GroupScene = (typeof states)[number];
 
 export const nodeName = '安全措施办理';
-export const ticketName = '动火作业';
+export const singleTicket = '动火作业';
+export const taskTickets = ['动火作业', '设备点检票'];
 
+const storageKey = 'node-measures:hot:handling';
+const legacyKey = 'node-groups:hot:handling';
+
+export interface NodeMeasure {
+  id: string;
+  text: string;
+  visible: boolean;
+}
 export interface NodeGroup {
   name: string;
-  hidden: boolean;
-  measures: { id: string; text: string }[];
+  measures: NodeMeasure[];
+}
+export type GroupsByTicket = Record<string, NodeGroup[]>;
+
+export function ticketsFor(scene: GroupScene) {
+  return scene === '任务票' ? taskTickets : [singleTicket];
 }
 
-const storageKey = 'node-groups:hot:handling';
-
-export function getGroups(): NodeGroup[] {
-  const hiddenNames = new Set(loadDemo<string[]>(storageKey, []));
+export function getGroups(ticket: string): NodeGroup[] {
+  const hidden = new Set(loadDemo<string[]>(storageKey, []));
+  const legacy = new Set(loadDemo<string[]>(legacyKey, []));
   const groups: NodeGroup[] = [];
-  for (const row of readRows().filter((item) => item.ticket === ticketName)) {
+  for (const row of readRows().filter((item) => item.ticket === ticket)) {
     const name = row.group || '未分组';
     let group = groups.find((item) => item.name === name);
     if (!group) {
-      group = {
-        name,
-        hidden: hiddenNames.has(name),
-        measures: [],
-      };
+      group = { name, measures: [] };
       groups.push(group);
     }
-    group.measures.push({ id: row.id, text: row.text });
+    group.measures.push({
+      id: row.id,
+      text: row.text,
+      visible: !hidden.has(row.id) && !legacy.has(name),
+    });
   }
   return groups;
 }
 
-export function saveGroups(groups: NodeGroup[]) {
-  saveDemo(
-    storageKey,
-    groups.filter((group) => group.hidden).map((group) => group.name),
+export function loadGroups(tickets: string[]): GroupsByTicket {
+  return Object.fromEntries(
+    tickets.map((ticket) => [ticket, getGroups(ticket)]),
   );
 }
 
-export function initialGroups(scene: GroupScene) {
-  return getGroups().map((group, index) => {
-    if (scene === '明确隐藏') return { ...group, hidden: index === 1 };
-    if (scene === '默认可见' || scene === '恢复可见')
-      return { ...group, hidden: false };
-    return group;
-  });
+export function saveGroups(groupsByTicket: GroupsByTicket) {
+  const hidden = Object.values(groupsByTicket).flatMap((groups) =>
+    groups.flatMap((group) =>
+      group.measures
+        .filter((measure) => !measure.visible)
+        .map((measure) => measure.id),
+    ),
+  );
+  saveDemo(storageKey, [...new Set(hidden)]);
+  saveDemo(legacyKey, []);
+}
+
+export function initialGroups(scene: GroupScene): GroupsByTicket {
+  const result = loadGroups(ticketsFor(scene));
+  for (const groups of Object.values(result)) {
+    if (scene === '默认可见' || scene === '恢复可见' || scene === '任务票') {
+      for (const group of groups)
+        for (const measure of group.measures) measure.visible = true;
+    }
+    if (scene === '明确隐藏') {
+      groups.forEach((group, index) => {
+        if (index === 1)
+          for (const measure of group.measures) measure.visible = false;
+      });
+    }
+  }
+  return result;
 }

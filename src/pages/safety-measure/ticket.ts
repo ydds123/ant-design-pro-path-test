@@ -46,6 +46,7 @@ export interface Ticket {
   measures: TicketMeasure[];
   audit: AuditEntry[];
   hiddenGroups?: string[];
+  hiddenMeasures?: string[];
   ticketType: string;
   level: string;
 }
@@ -132,7 +133,10 @@ export function statusOf(
 }
 
 function visibleMeasures(t: Ticket) {
-  return t.measures.filter((m) => !t.hiddenGroups?.includes(m.group));
+  return t.measures.filter(
+    (m) =>
+      !t.hiddenGroups?.includes(m.group) && !t.hiddenMeasures?.includes(m.id),
+  );
 }
 
 function isComplete(t: Ticket) {
@@ -210,6 +214,7 @@ export function stampSignatures(
         (!requiredFieldsFilled(m) || !blanksFilled(m))) ||
       !m.signerNames?.[item]?.trim() ||
       t.hiddenGroups?.includes(m.group) ||
+      t.hiddenMeasures?.includes(m.id) ||
       !m.signers[item]?.some((role) => matchesPerson(role, name)) ||
       validSignature(t, id, item) ||
       seen.has(`${id}:${item}`)
@@ -369,6 +374,9 @@ export function ticketFromConfiguration(configId?: string): Ticket {
     hiddenGroups: configId
       ? []
       : loadDemo<string[]>('node-groups:hot:handling', []),
+    hiddenMeasures: configId
+      ? []
+      : loadDemo<string[]>('node-measures:hot:handling', []),
     measures: configurations
       .filter((row) =>
         configId

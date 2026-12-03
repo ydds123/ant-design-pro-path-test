@@ -176,7 +176,9 @@ export default function Handling({
   const [conflict, setConflict] = useState(scene === '并发修改');
   const [saved, setSaved] = useState(false);
   const visible = working.measures.filter(
-    (m) => !working.hiddenGroups?.includes(m.group),
+    (m) =>
+      !working.hiddenGroups?.includes(m.group) &&
+      !working.hiddenMeasures?.includes(m.id),
   );
   const groups = [...new Set(visible.map((m) => m.group))];
   const active = groups.includes(group) ? group : groups[0];

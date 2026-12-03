@@ -3,13 +3,14 @@ import {
   Alert,
   Button,
   Card,
+  Checkbox,
   Drawer,
   Empty,
   Flex,
   Skeleton,
   Space,
-  Switch,
   Table,
+  Tabs,
   Tag,
   Typography,
 } from 'antd';
@@ -17,12 +18,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Frame, useScene } from '../shared';
 import {
   type GroupScene,
-  getGroups,
+  type GroupsByTicket,
   initialGroups,
+  loadGroups,
   nodeName,
   saveGroups,
   states,
-  ticketName,
+  ticketsFor,
 } from './data';
 
 const messages = {
@@ -34,11 +36,12 @@ const messages = {
 function Visibility({ scene }: { scene: GroupScene }) {
   const [open, setOpen] = useState(scene !== '节点字段显隐');
   const [status, setStatus] = useState(scene);
-  const [groups, setGroups] = useState(() => initialGroups(scene));
-  const fieldArea = useRef<HTMLElement>(null);
-  const [restored, setRestored] = useState<string[]>(
-    scene === '恢复可见' ? ['应急准备'] : [],
+  const [tickets] = useState(() => ticketsFor(scene));
+  const [active, setActive] = useState(tickets[0] ?? '');
+  const [groupsByTicket, setGroupsByTicket] = useState<GroupsByTicket>(() =>
+    initialGroups(scene),
   );
+  const fieldArea = useRef<HTMLElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -52,27 +55,71 @@ function Visibility({ scene }: { scene: GroupScene }) {
       ? messages[status]
       : undefined;
   const blocked = busy || loading || !!feedback;
-  const fromStorage = () => {
-    setGroups(getGroups());
-    setRestored([]);
+  const groups = groupsByTicket[active] ?? [];
+  const hiddenCount = Object.values(groupsByTicket).reduce(
+    (total, list) =>
+      total +
+      list.reduce(
+        (sum, group) =>
+          sum + group.measures.filter((measure) => !measure.visible).length,
+        0,
+      ),
+    0,
+  );
+  function fromStorage() {
+    setGroupsByTicket(loadGroups(tickets));
     setStatus('节点字段显隐');
-  };
-  const save = () => {
+  }
+  function save() {
     if (blocked) return;
     setStatus('处理中');
     saveTimer.current = setTimeout(() => {
-      saveGroups(groups);
+      saveGroups(groupsByTicket);
       setStatus('节点字段显隐');
       setOpen(false);
     }, 350);
-  };
-  const show = () => {
+  }
+  function show() {
     fromStorage();
     setOpen(true);
-  };
+  }
+  function toggleGroup(name: string, visible: boolean) {
+    setGroupsByTicket((current) => ({
+      ...current,
+      [active]: (current[active] ?? []).map((group) =>
+        group.name === name
+          ? {
+              ...group,
+              measures: group.measures.map((measure) => ({
+                ...measure,
+                visible,
+              })),
+            }
+          : group,
+      ),
+    }));
+  }
+  function toggleMeasure(groupName: string, id: string, visible: boolean) {
+    setGroupsByTicket((current) => ({
+      ...current,
+      [active]: (current[active] ?? []).map((group) =>
+        group.name === groupName
+          ? {
+              ...group,
+              measures: group.measures.map((measure) =>
+                measure.id === id ? { ...measure, visible } : measure,
+              ),
+            }
+          : group,
+      ),
+    }));
+  }
   return (
     <>
-      <Card title="流程设计" extra={<Tag>{ticketName}</Tag>}>
+      <Card
+        title="流程设计"
+        extra={<Tag>{tickets.length > 1 ? '任务票' : tickets[0]}</Tag>}
+      >
         <Flex gap={24} align="start" wrap>
           <section style={{ minWidth: 200 }}>
             <Typography.Title level={5}>流程节点</Typography.Title>
@@ -116,13 +163,13 @@ function Visibility({ scene }: { scene: GroupScene }) {
                   ),
                 },
               ]}
-            />
+            />{' '}
           </section>
         </Flex>
       </Card>
       <Drawer
         title="分组显隐"
-        size={520}
+        size={560}
         placement="right"
         getContainer={false}
         rootStyle={{ position: 'absolute' }}
@@ -146,15 +193,13 @@ function Visibility({ scene }: { scene: GroupScene }) {
           </Flex>
         }
       >
-        <Space orientation="vertical" size={18} style={{ width: '100%' }}>
+        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
           <div>
             <Typography.Text type="secondary">当前节点</Typography.Text>
             <Typography.Title level={4} style={{ margin: '4px 0 0' }}>
               {nodeName}
             </Typography.Title>
-            <Typography.Text type="secondary">
-              {ticketName} / 安全措施内容
-            </Typography.Text>
+            <Typography.Text type="secondary">安全措施内容</Typography.Text>
           </div>
           {feedback && (
             <Alert
@@ -172,76 +217,69 @@ function Visibility({ scene }: { scene: GroupScene }) {
             <Skeleton active paragraph={{ rows: 5 }} />
           ) : (
             <>
-              <Typography.Text strong>分组设置</Typography.Text>
+              {tickets.length > 1 && (
+                <Tabs
+                  activeKey={active}
+                  onChange={setActive}
+                  items={tickets.map((ticket) => ({
+                    key: ticket,
+                    label: ticket,
+                  }))}
+                />
+              )}
+              <Typography.Text type="secondary">
+                勾选本节点要显示的措施，默认全部勾选。取消勾选后，该措施不在本节点的办理、签字和完成判定中出现。
+              </Typography.Text>
+              <Typography.Text type="secondary">
+                已隐藏 {hiddenCount} 条措施
+              </Typography.Text>
               {groups.length === 0 && !feedback && (
                 <Empty description="暂无数据" />
               )}
-              {groups.map((group) => (
-                <Card
-                  key={group.name}
-                  size="small"
-                  title={
-                    <Space>
-                      {group.name}
-                      {restored.includes(group.name) && <Tag>恢复可见</Tag>}
-                    </Space>
-                  }
-                >
-                  <Flex
-                    align="center"
-                    justify="space-between"
-                    style={{ marginBottom: 12 }}
+              {groups.map((group) => {
+                const visibleCount = group.measures.filter(
+                  (measure) => measure.visible,
+                ).length;
+                const all = visibleCount === group.measures.length;
+                return (
+                  <Card
+                    key={group.name}
+                    size="small"
+                    title={
+                      <Checkbox
+                        checked={all}
+                        indeterminate={!all && visibleCount > 0}
+                        onChange={(event) =>
+                          toggleGroup(group.name, event.target.checked)
+                        }
+                      >
+                        <Typography.Text strong>{group.name}</Typography.Text>
+                        <Typography.Text type="secondary">
+                          （{visibleCount}/{group.measures.length}）
+                        </Typography.Text>
+                      </Checkbox>
+                    }
                   >
-                    <Tag
-                      color={
-                        status === '读取失败' || status === '保存后回读失败'
-                          ? 'red'
-                          : group.hidden
-                            ? 'default'
-                            : 'green'
-                      }
-                    >
-                      {status === '读取失败' || status === '保存后回读失败'
-                        ? '读取失败'
-                        : group.hidden
-                          ? '明确隐藏'
-                          : '默认可见'}
-                    </Tag>
-                    <Switch
-                      aria-label={`${group.name}可见`}
-                      disabled={blocked}
-                      checked={!group.hidden}
-                      onChange={(visible) => {
-                        setGroups(
-                          groups.map((item) =>
-                            item.name === group.name
-                              ? { ...item, hidden: !visible }
-                              : item,
-                          ),
-                        );
-                        setRestored((old) =>
-                          visible
-                            ? [
-                                ...old.filter((name) => name !== group.name),
-                                group.name,
-                              ]
-                            : old.filter((name) => name !== group.name),
-                        );
-                      }}
-                    />
-                  </Flex>
-                  {group.measures.map((item) => (
-                    <Flex
-                      key={item.id}
-                      gap={8}
-                      align="center"
-                      justify="space-between"
-                    >
-                      <Typography.Text>{item.text}</Typography.Text>
+                    <Flex vertical gap={10}>
+                      {group.measures.map((measure) => (
+                        <Checkbox
+                          key={measure.id}
+                          checked={measure.visible}
+                          onChange={(event) =>
+                            toggleMeasure(
+                              group.name,
+                              measure.id,
+                              event.target.checked,
+                            )
+                          }
+                        >
+                          {measure.text}
+                        </Checkbox>
+                      ))}
                     </Flex>
-                  ))}
-                </Card>
-              ))}
+                  </Card>
+                );
+              })}
             </>
           )}
         </Space>

@@ -58,7 +58,11 @@ export function blockedItems(
     const row = ticket.measures.find((entry) => entry.id === id);
     let why = '';
     if (isLocked(ticket)) why = signText.locked;
-    else if (!row || ticket.hiddenGroups?.includes(row.group))
+    else if (
+      !row ||
+      ticket.hiddenGroups?.includes(row.group) ||
+      ticket.hiddenMeasures?.includes(row.id)
+    )
       return [signText.read];
     else if (row.group !== before.group || itemName(row, item) !== label)
       why = '签字栏已变更';

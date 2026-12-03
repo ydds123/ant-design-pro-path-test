@@ -40,9 +40,12 @@ export function signerDrafts(scene: AddState): ConfigField[] {
 }
 
 export function visibleGroups(ticket: Ticket) {
-  return [...new Set(ticket.measures.map((m) => m.group))].filter(
-    (group) => !ticket.hiddenGroups?.includes(group),
+  const visible = ticket.measures.filter(
+    (measure) =>
+      !ticket.hiddenGroups?.includes(measure.group) &&
+      !ticket.hiddenMeasures?.includes(measure.id),
   );
+  return [...new Set(visible.map((measure) => measure.group))];
 }
 
 export function manualMeasure(
