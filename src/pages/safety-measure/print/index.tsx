@@ -9,7 +9,7 @@ import {
   demoTicket,
   displayFields,
   implementer,
-  measureText,
+  preparedText,
   readTicket,
   type Ticket,
   type TicketMeasure,
@@ -153,7 +153,7 @@ function Sheet({
                   <td>
                     {part && m.id === 'A'
                       ? longContent[part - 1]
-                      : measureText(m)}
+                      : preparedText(m)}
                     {m.ticketType && (
                       <div>
                         {[m.ticketType, m.level].filter(Boolean).join(' · ')}

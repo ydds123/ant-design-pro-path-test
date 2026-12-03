@@ -1,6 +1,7 @@
 import { blankValues } from '../measureContent';
 import { matchesRole, people } from '../people';
 import {
+  blanksFilled,
   isLocked,
   matchesPerson,
   requiredFieldsFilled,
@@ -62,12 +63,15 @@ export function inScope(
   row: TicketMeasure,
   item: number,
   person: string,
+  { ignoreContent = false } = {},
 ) {
   return (
     !isLocked(ticket) &&
     !ticket.hiddenGroups?.includes(row.group) &&
     signerApplies(row, item) &&
-    (row.applicability !== '涉及' || requiredFieldsFilled(row)) &&
+    (ignoreContent ||
+      row.applicability !== '涉及' ||
+      (requiredFieldsFilled(row) && blanksFilled(row))) &&
     !!itemName(row, item).trim() &&
     !validSignature(ticket, row.id, item) &&
     !!row.signers[item]?.some((role) => matchesPerson(role, person))

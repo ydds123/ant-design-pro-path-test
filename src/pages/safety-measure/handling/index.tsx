@@ -35,10 +35,13 @@ import {
 } from '../single-sign/data';
 import {
   activeSignerIndices,
+  blanksFilled,
+  clearSignature,
   displayFields,
   implementer,
   isLocked,
   maker,
+  measureSigned,
   measureText,
   readTicket,
   statusOf,
@@ -209,7 +212,7 @@ export default function Handling({
     setScene(next);
   }
   function change(row: TicketMeasure, patch: Partial<TicketMeasure>) {
-    if (frozen) return;
+    if (frozen || measureSigned(ticket, row.id)) return;
     const base = ticket.measures.find((m) => m.id === row.id);
     if (!base) return;
     stageDraft(base, { ...row, ...patch });
@@ -248,11 +251,24 @@ export default function Handling({
     setScene(current === '已完成' ? '已完成只读' : current);
     refresh(latest);
   }
+  function clear(row: TicketMeasure, item: number) {
+    const latest = readTicket();
+    const next = clearSignature(latest, row.id, item);
+    if (next === latest) return;
+    writeTicket(next);
+    refresh(next);
+    setNotice(undefined);
+    setSaved(false);
+  }
   function openSigner(row?: TicketMeasure, item = 0) {
     if (controlsDisabled) return;
     const latest = readTicket();
     if (isLocked(latest)) {
       refresh(latest);
+      return;
+    }
+    if (row && row.applicability === '涉及' && !blanksFilled(row)) {
+      setNotice('请填写本条措施的全部填空后再签字。');
       return;
     }
     if (draftConflict(latest, row ? [row.id] : visible.map((m) => m.id))) {
@@ -446,6 +462,9 @@ export default function Handling({
             {!flow && notice === noSignableItems && (
               <Alert type="info" showIcon title={notice} />
             )}
+            {!flow && notice && notice !== noSignableItems && (
+              <Alert type="warning" showIcon title={notice} />
+            )}
             {picking && (
               <Flex vertical gap="small">
                 {notice && (
@@ -533,6 +552,7 @@ export default function Handling({
                         flow.keys.includes(it.key),
                     )
                   : undefined;
+                const rowLocked = measureSigned(working, row.id);
                 return (
                   <Card
                     key={row.id}
@@ -563,12 +583,17 @@ export default function Handling({
                         <Radio.Group
                           aria-label={`${row.text}是否涉及`}
                           value={row.applicability}
-                          disabled={frozen || !!flow}
+                          disabled={frozen || !!flow || rowLocked}
                           options={['涉及', '不涉及']}
                           onChange={(e) =>
                             change(row, { applicability: e.target.value })
                           }
                         />
+                        {rowLocked && !locked && (
+                          <Typography.Text type="secondary">
+                            已有签字，清除该条全部签字后可修改
+                          </Typography.Text>
+                        )}
                       </Space>
                       {blankValues(row).map((value, index, values) => {
                         const label =
@@ -583,7 +608,7 @@ export default function Handling({
                               style={{ width: 130 }}
                               value={
                                 reviewed &&
-                                row.applicability === '涉及' &&
+                                row.applicability === '不涉及' &&
                                 !value.trim()
                                   ? '/'
                                   : value
@@ -591,6 +616,7 @@ export default function Handling({
                               readOnly={
                                 frozen ||
                                 !!flow ||
+                                rowLocked ||
                                 row.applicability === '不涉及'
                               }
                               onChange={(e) =>
@@ -629,6 +655,7 @@ export default function Handling({
                                   f.editable === false ||
                                   frozen ||
                                   !!flow ||
+                                  rowLocked ||
                                   row.applicability === '不涉及'
                                 }
                                 onChange={(e) =>
@@ -653,7 +680,9 @@ export default function Handling({
                         const roster = configuredRoles.includes('不限角色')
                           ? undefined
                           : candidates(configuredRoles);
-                        const eligible = inScope(working, row, item, person);
+                        const canAttempt = inScope(working, row, item, person, {
+                          ignoreContent: true,
+                        });
                         return (
                           <Flex
                             key={`sign-${item}`}
@@ -699,7 +728,19 @@ export default function Handling({
                               style={{ marginInlineStart: 'auto' }}
                             >
                               {signature ? (
-                                <Tag color="success">已签</Tag>
+                                <Space size={4}>
+                                  <Tag color="success">已签</Tag>
+                                  {!locked && (
+                                    <Button
+                                      size="small"
+                                      type="link"
+                                      danger
+                                      onClick={() => clear(row, item)}
+                                    >
+                                      清除
+                                    </Button>
+                                  )}
+                                </Space>
                               ) : (
                                 <Tag>待签</Tag>
                               )}
@@ -709,7 +750,7 @@ export default function Handling({
                                 </Typography.Text>
                               )}
                               {signature?.name}
-                              {!flow && eligible && !locked && !signature && (
+                              {!flow && canAttempt && !locked && !signature && (
                                 <Button
                                   size="small"
                                   type="link"

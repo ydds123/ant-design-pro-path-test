@@ -74,18 +74,14 @@ function applyDrafts(ticket: Ticket, selected?: readonly string[]) {
   return ticket.measures.reduce((result, row) => {
     const edit = pending[row.id];
     if (!edit || (selected && !selected.includes(row.id))) return result;
-    return changeMeasure(
-      result,
-      {
-        ...row,
-        text: row.text,
-        blank: edit.after.blank,
-        extraBlanks: edit.after.extraBlanks,
-        applicability: edit.after.applicability,
-        fields: edit.after.fields,
-      },
-      { applyingDrafts: true },
-    );
+    return changeMeasure(result, {
+      ...row,
+      text: row.text,
+      blank: edit.after.blank,
+      extraBlanks: edit.after.extraBlanks,
+      applicability: edit.after.applicability,
+      fields: edit.after.fields,
+    });
   }, ticket);
 }
 

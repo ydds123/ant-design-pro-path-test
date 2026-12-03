@@ -37,7 +37,9 @@ function Value({ row }: { row: TicketMeasure }) {
             <>
               （
               <strong>
-                <u>{values[i - 1]}</u>
+                <u>
+                  {values[i - 1] || (row.applicability === '不涉及' ? '/' : '')}
+                </u>
               </strong>
               ）
             </>

@@ -1174,3 +1174,11 @@
   border-right-color: #aeb5fa;
   border-radius: 7px;
 }
+
+.lockedHint {
+  margin: 2px 0 6px;
+  color: #8b8b8f;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: right;
+}

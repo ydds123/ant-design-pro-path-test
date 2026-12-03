@@ -223,7 +223,7 @@ export function writeSignatures(rows: Measure[], keys: Key[]): Measure[] {
       signers,
       blank:
         signed &&
-        row.applicability === '涉及' &&
+        row.applicability === '不涉及' &&
         row.blank !== undefined &&
         !row.blank.trim()
           ? '/'

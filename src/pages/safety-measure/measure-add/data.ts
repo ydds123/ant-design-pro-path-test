@@ -36,7 +36,7 @@ export function signerDrafts(scene: AddState): ConfigField[] {
   if (scene === '手工配置签字人')
     return [signer('制定人', [unlimited]), signer('落实人', ['落实人'])];
   if (scene === '签字角色失效') return [signer('确认人', [stopped])];
-  return [signer('签字人', [unlimited])];
+  return [signer('确认人', [unlimited])];
 }
 
 export function visibleGroups(ticket: Ticket) {

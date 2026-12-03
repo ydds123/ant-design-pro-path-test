@@ -208,6 +208,7 @@ function MeasureCard({
 }: CardProps) {
   const [before, ...tail] = contentParts(row.text);
   const after = tail.length ? tail.join(blankMarker) : undefined;
+  const rowLocked = row.signers.some((signer) => signer.signed);
   return (
     <article
       className={styles.card}
@@ -228,7 +229,7 @@ function MeasureCard({
                 placeholder="　"
                 value={row.blank}
                 onChange={(event) => fill(row.id, event.target.value)}
-                disabled={row.applicability === '不涉及'}
+                disabled={row.applicability === '不涉及' || rowLocked}
               />
             )}
             ）{after}
@@ -248,13 +249,18 @@ function MeasureCard({
                   name={`applicability-${row.id}`}
                   checked={row.applicability === value}
                   onChange={() => apply(row.id, value)}
-                  disabled={readOnly}
+                  disabled={readOnly || rowLocked}
                 />
                 <span>{value}</span>
               </label>
             ))}
           </div>
         </fieldset>
+        {rowLocked && !readOnly && (
+          <p className={styles.lockedHint}>
+            已有签字，清除本条全部签字后可修改
+          </p>
+        )}
 
         {row.applicability &&
           activeSigners(row).map((signer, index) => {
@@ -365,7 +371,7 @@ let nextDemoId = 100;
 function createSigner(): Signer {
   return {
     key: `signer-${++nextDemoId}`,
-    name: '签字人',
+    name: '确认人',
     roles: [],
     signed: false,
     applicabilityOptions: [...applicabilityOptions],
@@ -875,7 +881,7 @@ function configuredMeasures(configId: string | null): Measure[] {
       level: row.levels.includes(permit.level) ? permit.level : undefined,
       signers: row.signers.map((roles, index) => ({
         key: `signer-${index}`,
-        name: row.signerNames?.[index] || '签字人',
+        name: row.signerNames?.[index] || '确认人',
         roles: roles.filter((role) => role !== '不限角色'),
         signed: false,
         applicabilityOptions: row.signerApplicabilities?.[index],
@@ -958,6 +964,10 @@ export default function SafetyMeasureMobile() {
     if (locked) return;
     const row = rows.find((item) => item.id === id);
     if (!row || row.applicability === applicability) return;
+    if (row.signers.some((signer) => signer.signed)) {
+      setNotice('该措施已有签字，请清除全部签字后再修改。');
+      return;
+    }
     resetBatch();
     setNotice('');
     setRows((all) =>
@@ -983,14 +993,28 @@ export default function SafetyMeasureMobile() {
   }
 
   function fill(id: string, blank: string) {
-    if (!locked)
-      setRows((all) =>
-        all.map((item) => (item.id === id ? { ...item, blank } : item)),
-      );
+    if (locked) return;
+    const row = rows.find((item) => item.id === id);
+    if (row?.signers.some((signer) => signer.signed)) return;
+    setRows((all) =>
+      all.map((item) => (item.id === id ? { ...item, blank } : item)),
+    );
   }
 
   function sign(keys: Key[]) {
     if (locked || keys.length === 0) return;
+    const unfilled = keys.some((key) => {
+      const row = rows.find((item) => item.id === key.id);
+      return (
+        row?.applicability === '涉及' &&
+        row.blank !== undefined &&
+        !row.blank.trim()
+      );
+    });
+    if (unfilled) {
+      setNotice('请填写本条措施的全部填空后再签字。');
+      return;
+    }
     setPending(keys);
     setRecognition('idle');
     setScreen('identify');

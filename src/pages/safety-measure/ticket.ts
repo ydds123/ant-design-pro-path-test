@@ -55,11 +55,19 @@ export const validSignature = (t: Ticket, id: string, item: number) =>
     (e) =>
       e.measureId === id && e.item === item && e.action === '签署' && e.valid,
   );
+export function measureSigned(t: Ticket, id: string) {
+  return t.audit.some(
+    (e) => e.measureId === id && e.action === '签署' && e.valid,
+  );
+}
+export function blanksFilled(m: TicketMeasure) {
+  return blankValues(m).every((value) => !!value.trim());
+}
 export function measureText(m: TicketMeasure) {
   return filledContent(m, false);
 }
 export function preparedText(m: TicketMeasure) {
-  return filledContent(m, m.applicability === '涉及');
+  return filledContent(m, m.applicability === '不涉及');
 }
 export function snapshotFields(fields: Measure['fields']) {
   return fields?.map((field) =>
@@ -198,7 +206,8 @@ export function stampSignatures(
     if (
       !m ||
       !signerApplies(m, item) ||
-      (m.applicability === '涉及' && !requiredFieldsFilled(m)) ||
+      (m.applicability === '涉及' &&
+        (!requiredFieldsFilled(m) || !blanksFilled(m))) ||
       !m.signerNames?.[item]?.trim() ||
       t.hiddenGroups?.includes(m.group) ||
       !m.signers[item]?.some((role) => matchesPerson(role, name)) ||
@@ -215,7 +224,7 @@ export function stampSignatures(
     const m = result.measures.find((row) => row.id === id);
     if (!m) continue;
     const values = blankValues(m);
-    if (m.applicability === '涉及' && values.some((value) => !value.trim())) {
+    if (m.applicability === '不涉及' && values.some((value) => !value.trim())) {
       Object.assign(
         m,
         storeBlanks(values.map((value) => (value.trim() ? value : '/'))),
@@ -227,14 +236,23 @@ export function stampSignatures(
   }
   return result;
 }
-export function changeMeasure(
-  t: Ticket,
-  updated: TicketMeasure,
-  { applyingDrafts = false }: { applyingDrafts?: boolean } = {},
-): Ticket {
+export function clearSignature(t: Ticket, id: string, item: number): Ticket {
+  if (isLocked(t)) return t;
+  const entry = t.audit.find(
+    (e) =>
+      e.measureId === id && e.item === item && e.action === '签署' && e.valid,
+  );
+  if (!entry) return t;
+  const result = structuredClone(t);
+  const target = result.audit.find((e) => e.id === entry.id);
+  if (target) target.valid = false;
+  return result;
+}
+export function changeMeasure(t: Ticket, updated: TicketMeasure): Ticket {
   const original = t.measures.find((row) => row.id === updated.id);
   if (
-    (!applyingDrafts && isLocked(t)) ||
+    isLocked(t) ||
+    measureSigned(t, updated.id) ||
     !original ||
     JSON.stringify(original) === JSON.stringify(updated)
   )
