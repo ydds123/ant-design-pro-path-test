@@ -46,7 +46,10 @@ const RECOG_PEOPLE: Record<SignKind, RecogPerson[]> = {
     { name: '王芳', dept: '安全员' },
   ],
   notifier: [{ name: '赵敏', dept: '作业负责人' }],
-  executor: [{ name: '陈刚', dept: '焊工' }],
+  executor: [
+    { name: '陈刚', dept: '焊工' },
+    { name: '刘洋', dept: '焊工' },
+  ],
 };
 
 const SIGN_PATHS = [
@@ -103,9 +106,9 @@ export default function AppSign() {
   const [picked, setPicked] = useState<string[]>([]);
 
   const [recog, setRecog] = useState<RecogTarget | null>(null);
-  const [recogStage, setRecogStage] = useState<'camera' | 'loading' | 'result'>(
-    'camera',
-  );
+  const [recogStage, setRecogStage] = useState<
+    'camera' | 'loading' | 'result' | 'error'
+  >('camera');
   const [recogPerson, setRecogPerson] = useState<RecogPerson | null>(null);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -167,9 +170,14 @@ export default function AppSign() {
     if (!recog) return;
     const pool = RECOG_PEOPLE[recog.kind];
     const used = usedNames(recog.kind, recog.stepKey);
-    const person = pool.find((item) => !used.includes(item.name)) ?? pool[0];
+    const person = pool.find((item) => !used.includes(item.name)) ?? null;
     setRecogStage('loading');
     window.setTimeout(() => {
+      if (!person) {
+        setRecogPerson(null);
+        setRecogStage('error');
+        return;
+      }
       setRecogPerson(person);
       setRecogStage('result');
     }, 700);
@@ -472,7 +480,7 @@ export default function AppSign() {
   const renderPickPage = () => {
     if (page?.name !== 'pick') return null;
     return (
-      <div className="jsa-page">
+      <div className="jsa-page is-pick">
         <div className="jsa-app-title">
           <button
             type="button"
@@ -525,6 +533,7 @@ export default function AppSign() {
         </div>
 
         <div className="jsa-pick-list">
+          {pickList.length === 0 && <div className="jsa-empty">暂无数据</div>}
           {pickList.map((item) => {
             const selected = picked.includes(item.name);
             return (
@@ -946,6 +955,21 @@ export default function AppSign() {
                   onClick={confirmRecog}
                 >
                   确定
+                </button>
+              </div>
+            )}
+
+            {recogStage === 'error' && (
+              <div className="jsa-app-result">
+                <span className="jsa-app-result-text is-left">
+                  识别失败,请重拍
+                </span>
+                <button
+                  type="button"
+                  className="jsa-app-result-ok"
+                  onClick={() => setRecogStage('camera')}
+                >
+                  重拍
                 </button>
               </div>
             )}

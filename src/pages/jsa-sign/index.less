@@ -919,11 +919,27 @@
   font-size: 15px;
 }
 
+.jsa-app-result-text.is-left {
+  flex: 1;
+  margin: 0;
+}
+
+.jsa-empty {
+  padding: 40px 0;
+  color: #737373;
+  text-align: center;
+  font-size: 13px;
+}
+
 .jsa-page {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+.jsa-page.is-pick {
+  background: #fff;
 }
 
 .jsa-page-body {
@@ -1097,7 +1113,7 @@
   display: flex;
   justify-content: space-between;
   margin-top: 10px;
-  color: #999;
+  color: #737373;
   font-size: 12px;
 }
 
@@ -1129,7 +1145,7 @@
 
 .jsa-app-detail-tip {
   margin-top: 10px;
-  color: #999;
+  color: #737373;
   font-size: 12px;
 }
 
@@ -1294,6 +1310,14 @@
 
 .jsa-app-title span.jsa-app-back {
   cursor: default;
+}
+
+/* iOS 聚焦放大阈值 16px：触屏设备上放大输入字号，桌面保持参照尺寸 */
+@media (pointer: coarse) {
+  .jsa-pick-search-input,
+  .jsa-dialog-input {
+    font-size: 16px;
+  }
 }
 
 @media (max-width: 760px) {
