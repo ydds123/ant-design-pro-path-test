@@ -270,6 +270,7 @@
   max-height: 780px;
   overflow: hidden;
   background: #f6f8fa;
+  -webkit-font-smoothing: antialiased;
 }
 
 .jsa-app-status {
@@ -414,6 +415,11 @@
   padding-bottom: 15px;
 }
 
+.jsa-app-info > .jsa-app-hr {
+  margin-top: 10px;
+  margin-left: 10px;
+}
+
 .jsa-app-code {
   padding: 10px 10px 0;
   color: #000;
@@ -481,8 +487,7 @@
 .jsa-app-signer {
   display: flex;
   align-items: center;
-  min-height: 58px;
-  padding: 0 10px 0 15px;
+  padding: 15px 10px 15px 15px;
 }
 
 .jsa-app-signer-label {
@@ -565,6 +570,10 @@
   background: #fff;
 }
 
+.jsa-app-step > .jsa-app-hr {
+  margin-top: 10px;
+}
+
 .jsa-app-step-head {
   display: flex;
   align-items: center;
@@ -622,6 +631,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  margin-top: 10px;
+}
+
+.jsa-app-block-head:first-child {
   margin-top: 12px;
 }
 
@@ -1210,6 +1223,77 @@
   text-align: center;
   font-size: 14px;
   line-height: 1.5;
+}
+
+.jsa-app-phone :focus-visible {
+  outline: 2px solid #4c5efd;
+  outline-offset: 2px;
+}
+
+.jsa-app-title :focus-visible,
+.jsa-app-recog :focus-visible {
+  outline-color: #fff;
+}
+
+.jsa-app-sign-btn,
+.jsa-app-chip,
+.jsa-app-sig-del,
+.jsa-app-step-del,
+.jsa-app-back,
+.jsa-app-add,
+.jsa-tpl-btn,
+.jsa-app-temp,
+.jsa-app-commit,
+.jsa-dialog-btn,
+.jsa-pick-tabs button,
+.jsa-app-title-right {
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.jsa-app-sign-btn:active,
+.jsa-app-chip:active,
+.jsa-app-sig-del:active,
+.jsa-app-step-del:active,
+.jsa-app-back:active,
+.jsa-app-add:active,
+.jsa-tpl-btn:active,
+.jsa-dialog-btn:active,
+.jsa-pick-tabs button:active,
+.jsa-app-title-right:active {
+  transform: scale(0.96);
+}
+
+.jsa-app-temp:active,
+.jsa-app-commit:active {
+  transform: scale(0.98);
+}
+
+/* 小控件扩热区：视觉尺寸不变，点按范围补到接近 44px */
+.jsa-app-sign-btn,
+.jsa-app-chip,
+.jsa-app-step-del,
+.jsa-app-sig-del,
+.jsa-app-back {
+  position: relative;
+}
+
+.jsa-app-sign-btn::after,
+.jsa-app-chip::after,
+.jsa-app-step-del::after,
+.jsa-app-back::after {
+  position: absolute;
+  content: "";
+  inset: -8px;
+}
+
+.jsa-app-sig-del::after {
+  position: absolute;
+  content: "";
+  inset: -8px 0;
+}
+
+.jsa-app-title span.jsa-app-back {
+  cursor: default;
 }
 
 @media (max-width: 760px) {
