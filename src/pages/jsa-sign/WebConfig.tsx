@@ -1,5 +1,4 @@
 import {
-  ArrowLeftOutlined,
   DeleteOutlined,
   PlusOutlined,
   SearchOutlined,
@@ -18,7 +17,13 @@ import {
   Table,
 } from 'antd';
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
+import {
+  forwardRef,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   buildCategoryTree,
   HAZARD_LIBRARY,
@@ -65,17 +70,18 @@ const kindLabel = (kind: RefKind) =>
 const libraryOf = (kind: RefKind) =>
   kind === 'hazard' ? HAZARD_LIBRARY : MEASURE_LIBRARY;
 
-function TemplateEditor({
-  mode,
-  initial,
-  onBack,
-  onSave,
-}: {
-  mode: EditorMode;
-  initial?: JsaTemplate;
-  onBack: () => void;
-  onSave: (data: EditorData) => void;
-}) {
+export type TemplateEditorHandle = {
+  save: () => void;
+};
+
+const TemplateEditor = forwardRef<
+  TemplateEditorHandle,
+  {
+    mode: EditorMode;
+    initial?: JsaTemplate;
+    onSave: (data: EditorData) => void;
+  }
+>(function TemplateEditor({ mode, initial, onSave }, ref) {
   const readOnly = mode === 'view';
   const [title, setTitle] = useState(initial?.title ?? '');
   const [workType, setWorkType] = useState(initial?.workType ?? '动火作业');
@@ -246,25 +252,6 @@ function TemplateEditor({
     );
   };
 
-  const reset = () => {
-    setTitle(initial?.title ?? '');
-    setWorkType(initial?.workType ?? '动火作业');
-    setLevels(initial?.levels ?? ['二级']);
-    setSteps(
-      initial?.steps
-        ? structuredClone(initial.steps)
-        : [
-            {
-              key: `step-${Date.now()}`,
-              name: '',
-              hazards: [],
-              measures: [],
-            },
-          ],
-    );
-    message.success('已恢复初始配置');
-  };
-
   const save = () => {
     if (!title.trim()) {
       message.error('请输入模板标题');
@@ -288,21 +275,10 @@ function TemplateEditor({
     onSave({ title, workType, levels, steps });
   };
 
+  useImperativeHandle(ref, () => ({ save }));
+
   return (
     <div className="jsa-web">
-      <div className="jsa-editor-head">
-        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
-          返回列表
-        </Button>
-        <span className="jsa-editor-title">
-          {mode === 'add'
-            ? '新增JSA模板'
-            : mode === 'edit'
-              ? '修改JSA模板'
-              : '查看JSA模板'}
-        </span>
-      </div>
-
       <section className="jsa-panel">
         <div className="jsa-panel-head">
           <h3>基本信息</h3>
@@ -489,19 +465,6 @@ function TemplateEditor({
         )}
       </section>
 
-      <div className="jsa-web-actions">
-        {readOnly ? (
-          <Button onClick={onBack}>返回列表</Button>
-        ) : (
-          <>
-            <Button onClick={reset}>重置</Button>
-            <Button type="primary" onClick={save}>
-              保存配置
-            </Button>
-          </>
-        )}
-      </div>
-
       <Modal
         open={library.open}
         title={`添加${kindLabel(library.kind)}`}
@@ -671,7 +634,7 @@ function TemplateEditor({
       </Modal>
     </div>
   );
-}
+});
 
 export default function WebConfig() {
   const [templates, setTemplates] = useState<JsaTemplate[]>(() =>
@@ -681,6 +644,7 @@ export default function WebConfig() {
     mode: EditorMode;
     template?: JsaTemplate;
   } | null>(null);
+  const editorRef = useRef<TemplateEditorHandle>(null);
   const [keyword, setKeyword] = useState('');
   const [updater, setUpdater] = useState('all');
   const [applied, setApplied] = useState({ keyword: '', updater: 'all' });
@@ -711,44 +675,37 @@ export default function WebConfig() {
     message.success('已删除该模板');
   };
 
-  if (editing) {
-    return (
-      <TemplateEditor
-        key={`${editing.mode}-${editing.template?.id ?? 'new'}`}
-        mode={editing.mode}
-        initial={editing.template}
-        onBack={() => setEditing(null)}
-        onSave={(data) => {
-          if (editing.mode === 'add') {
-            const next: JsaTemplate = {
-              id: `tpl-${Date.now()}`,
-              ...data,
-              updatedBy: '当前用户',
-              updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
-            };
-            setTemplates((prev) => [next, ...prev]);
-            message.success('JSA模板已新增');
-          } else if (editing.template) {
-            const id = editing.template.id;
-            setTemplates((prev) =>
-              prev.map((item) =>
-                item.id === id
-                  ? {
-                      ...item,
-                      ...data,
-                      updatedBy: '当前用户',
-                      updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
-                    }
-                  : item,
-              ),
-            );
-            message.success('JSA模板已保存');
-          }
-          setEditing(null);
-        }}
-      />
-    );
-  }
+  const closeEditor = () => setEditing(null);
+
+  const handleSave = (data: EditorData) => {
+    if (!editing) return;
+    if (editing.mode === 'add') {
+      const next: JsaTemplate = {
+        id: `tpl-${Date.now()}`,
+        ...data,
+        updatedBy: '当前用户',
+        updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
+      };
+      setTemplates((prev) => [next, ...prev]);
+      message.success('JSA模板已新增');
+    } else if (editing.template) {
+      const id = editing.template.id;
+      setTemplates((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                ...data,
+                updatedBy: '当前用户',
+                updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
+              }
+            : item,
+        ),
+      );
+      message.success('JSA模板已保存');
+    }
+    setEditing(null);
+  };
 
   const columns: TableColumnsType<JsaTemplate> = [
     {
@@ -871,6 +828,40 @@ export default function WebConfig() {
           }}
         />
       </section>
+
+      <Modal
+        open={Boolean(editing)}
+        title={
+          editing?.mode === 'add'
+            ? '新增JSA模板'
+            : editing?.mode === 'edit'
+              ? '修改JSA模板'
+              : '查看JSA模板'
+        }
+        width={1040}
+        style={{ top: 32 }}
+        destroyOnHidden
+        okText="保存"
+        cancelText={editing?.mode === 'view' ? '关闭' : '取消'}
+        footer={
+          editing?.mode === 'view' ? (
+            <Button onClick={closeEditor}>关闭</Button>
+          ) : undefined
+        }
+        onOk={() => editorRef.current?.save()}
+        onCancel={closeEditor}
+        styles={{ body: { maxHeight: '68vh', overflowY: 'auto' } }}
+      >
+        {editing && (
+          <TemplateEditor
+            key={`${editing.mode}-${editing.template?.id ?? 'new'}`}
+            ref={editorRef}
+            mode={editing.mode}
+            initial={editing.template}
+            onSave={handleSave}
+          />
+        )}
+      </Modal>
     </div>
   );
 }
