@@ -29,12 +29,18 @@ import {
 type SignerKind = 'leader' | 'member' | 'notifier';
 type SignKind = SignerKind | 'executor';
 
-type RecogTarget = { kind: SignKind; stepKey?: string; hazardKey?: string };
+type RecogTarget = {
+  kind: SignKind;
+  stepKey?: string;
+  hazardKey?: string;
+  batchKeys?: string[];
+};
 type RecogPerson = { name: string; dept: string };
 
 type PageState =
   | null
   | { name: 'pick'; pick: PickPage }
+  | { name: 'batch'; stepKey: string }
   | { name: 'template' }
   | { name: 'detail'; index: number };
 
@@ -148,6 +154,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const [page, setPage] = useState<PageState>(null);
   const [pickTab, setPickTab] = useState<'todo' | 'done'>('todo');
   const [pickKeyword, setPickKeyword] = useState('');
+  const [batchSelected, setBatchSelected] = useState<string[]>([]);
   const [customPool, setCustomPool] = useState<{
     hazard: RefItem[];
     measure: RefItem[];
@@ -281,6 +288,25 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           ? prev
           : [...prev, record],
       );
+    } else if (recog.batchKeys?.length && recog.stepKey) {
+      const { stepKey, batchKeys } = recog;
+      setNewSteps((prev) =>
+        prev.map((step) =>
+          step.key === stepKey
+            ? {
+                ...step,
+                hazards: step.hazards.map((hazard) =>
+                  batchKeys.includes(hazard.key)
+                    ? { ...hazard, signature: record }
+                    : hazard,
+                ),
+              }
+            : step,
+        ),
+      );
+      setPage(null);
+      setBatchSelected([]);
+      showToast(`已为${batchKeys.length}个危害因素签字`);
     } else if (recog.hazardKey && recog.stepKey) {
       const { stepKey, hazardKey } = recog;
       setNewSteps((prev) =>
@@ -319,6 +345,35 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       return;
     }
     openRecog(kind);
+  };
+
+  const openBatch = (stepKey: string) => {
+    const step = newSteps.find((item) => item.key === stepKey);
+    if (!step) return;
+    const eligible = step.hazards.filter(
+      (hazard) => !hazard.signature && hazard.measures.length > 0,
+    );
+    if (!eligible.length) {
+      showToast('当前步骤没有待签字的危害因素');
+      return;
+    }
+    setBatchSelected(eligible.map((hazard) => hazard.key));
+    setPage({ name: 'batch', stepKey });
+  };
+
+  const toggleBatch = (hazardKey: string) => {
+    setBatchSelected((prev) =>
+      prev.includes(hazardKey)
+        ? prev.filter((key) => key !== hazardKey)
+        : [...prev, hazardKey],
+    );
+  };
+
+  const openBatchSign = (stepKey: string) => {
+    if (!batchSelected.length) return;
+    setRecog({ kind: 'executor', stepKey, batchKeys: batchSelected });
+    setRecogStage('camera');
+    setRecogPerson(null);
   };
 
   const removeSigner = (kind: SignerKind, person: string) => {
@@ -1053,6 +1108,103 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     );
   };
 
+  const renderBatchPage = () => {
+    if (page?.name !== 'batch') return null;
+    const step = newSteps.find((item) => item.key === page.stepKey);
+    if (!step) return null;
+    const eligible = step.hazards.filter(
+      (hazard) => !hazard.signature && hazard.measures.length > 0,
+    );
+    const allSelected =
+      eligible.length > 0 && batchSelected.length === eligible.length;
+
+    return (
+      <div className="jsa-page is-pick">
+        <div className="jsa-app-title">
+          <button
+            type="button"
+            className="jsa-app-back"
+            aria-label="返回"
+            onClick={() => {
+              setPage(null);
+              setBatchSelected([]);
+            }}
+          >
+            <ArrowLeftOutlined />
+          </button>
+          <span className="jsa-app-title-text">批量签字</span>
+        </div>
+
+        <div className="jsa-batch-tip">
+          选择本次签字的危害因素，签字后一并写入
+        </div>
+
+        <div className="jsa-pick-list">
+          {step.hazards.map((hazard, index) => {
+            const disabled =
+              Boolean(hazard.signature) || !hazard.measures.length;
+            const checked = batchSelected.includes(hazard.key);
+            return (
+              <button
+                type="button"
+                className="jsa-pick-row"
+                key={hazard.key}
+                disabled={disabled}
+                onClick={() => toggleBatch(hazard.key)}
+              >
+                <span className="jsa-pick-info">
+                  <span className="jsa-pick-name">
+                    {index + 1}. {hazard.name}
+                  </span>
+                  <span className="jsa-pick-flag">
+                    {hazard.signature
+                      ? '已签'
+                      : hazard.measures.length
+                        ? `${hazard.measures.length} 条措施`
+                        : '未添加措施'}
+                  </span>
+                </span>
+                <span
+                  className={`jsa-pick-check${checked ? ' is-on' : ''}${
+                    hazard.signature ? ' is-done' : ''
+                  }`}
+                >
+                  {hazard.signature || checked ? (
+                    <CheckCircleFilled />
+                  ) : (
+                    <span className="jsa-pick-dot" />
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="jsa-batch-bar">
+          <button
+            type="button"
+            className="jsa-link-btn"
+            onClick={() =>
+              setBatchSelected(
+                allSelected ? [] : eligible.map((hazard) => hazard.key),
+              )
+            }
+          >
+            {allSelected ? '取消全选' : '全选'}
+          </button>
+          <button
+            type="button"
+            className="jsa-batch-sign"
+            disabled={!batchSelected.length}
+            onClick={() => openBatchSign(page.stepKey)}
+          >
+            签字{batchSelected.length ? `（${batchSelected.length}）` : ''}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const renderTemplatePage = () => {
     if (page?.name !== 'template') return null;
     return (
@@ -1250,6 +1402,15 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                   >
                     选择危害因素
                   </button>
+                  {step.hazards.length > 0 && (
+                    <button
+                      type="button"
+                      className="jsa-link-btn"
+                      onClick={() => openBatch(step.key)}
+                    >
+                      批量签字
+                    </button>
+                  )}
                 </div>
 
                 {step.hazards.length === 0 && (
@@ -1543,6 +1704,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       {page ? (
         <>
           {page.name === 'pick' && renderPickPage()}
+          {page.name === 'batch' && renderBatchPage()}
           {page.name === 'template' && renderTemplatePage()}
           {page.name === 'detail' && renderDetailPage()}
         </>
