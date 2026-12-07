@@ -1,0 +1,135 @@
+export const basePath = '/prd-preview/safety-measure';
+export const pages = [
+  {
+    id: 'P01',
+    path: 'config-list',
+    name: '安全措施配置列表',
+    short: '配置列表',
+    kind: '改造功能',
+    chapter: '2.2',
+    ui: 'UI-01～03',
+  },
+  {
+    id: 'P02',
+    path: 'measure-edit',
+    name: '措施编辑弹窗',
+    short: '措施编辑',
+    kind: '改造功能',
+    chapter: '2.2',
+    ui: 'UI-04～06',
+  },
+  {
+    id: 'P03',
+    path: 'batch-signers',
+    name: '批量配置签字人',
+    short: '批量配置签字人',
+    kind: '新增功能',
+    chapter: '2.2',
+    ui: 'UI-14',
+  },
+  {
+    id: 'P04',
+    path: 'import',
+    name: '导入安全措施',
+    short: '导入',
+    kind: '改造功能',
+    chapter: '2.2',
+    ui: 'UI-15、24',
+  },
+  {
+    id: 'P05',
+    path: 'delete-confirm',
+    name: '删除确认弹窗',
+    short: '删除确认',
+    kind: '改造功能',
+    chapter: '2.2',
+    ui: 'UI-16、24',
+  },
+  {
+    id: 'P06',
+    path: 'group-visibility',
+    name: '分组节点显隐设置',
+    short: '分组节点显隐',
+    kind: '新增功能',
+    chapter: '2.2',
+    ui: 'UI-17',
+  },
+  {
+    id: 'P08',
+    path: 'handling',
+    name: '安全措施办理区',
+    short: '安全措施办理区',
+    kind: '改造功能',
+    chapter: '3.2',
+    ui: 'UI-07、08、19',
+  },
+  {
+    id: 'P09',
+    path: 'measure-add',
+    name: '新增措施页',
+    short: '新增措施',
+    kind: '改造功能',
+    chapter: '3.2',
+    ui: 'UI-09',
+  },
+  {
+    id: 'P10',
+    path: 'single-sign',
+    name: '人员识别与签字反馈',
+    short: '人员识别与签字反馈',
+    kind: '改造功能',
+    chapter: '4.2',
+    ui: 'UI-20',
+  },
+  {
+    id: 'P11',
+    path: 'batch-sign',
+    name: '批签清单',
+    short: '批签清单',
+    kind: '改造功能',
+    chapter: '4.2',
+    ui: 'UI-10、21',
+  },
+  {
+    id: 'P12',
+    path: 'ticket-detail',
+    name: '作业票详情中的安全措施',
+    short: '作业票详情中的安全措施',
+    kind: '改造功能',
+    chapter: '5.2',
+    ui: 'UI-11、12、23',
+  },
+  {
+    id: 'P14',
+    path: 'print',
+    name: '打印票面',
+    short: '打印票面',
+    kind: '改造功能',
+    chapter: '5.2',
+    ui: 'UI-13',
+  },
+] as const;
+export type PageId = (typeof pages)[number]['id'];
+
+const mainStates: Partial<Record<PageId, readonly string[]>> = {
+  P01: ['配置列表', '调整顺序', '导出说明'],
+  P02: ['新建', '编辑回显', '无作业级别'],
+  P03: ['选择资格', '部分已有相同资格'],
+  P04: ['选择文件', '导入成功', '逐行错误'],
+  P06: ['节点字段显隐', '默认可见'],
+  P08: ['待确认', '确认中', '已完成只读'],
+  P09: ['选择分组', '手工配置签字人'],
+  P10: ['人员识别', '签字成功'],
+  P11: ['选择签字栏', '默认全选', '逐项取消'],
+  P12: ['本票详情', '有效签字'],
+  P14: ['动火票面', '高处票面'],
+};
+export function primaryScenes<T extends string>(
+  page: PageId,
+  states: readonly T[],
+): T[] {
+  const names = mainStates[page];
+  return names
+    ? states.filter((state) => names.includes(state))
+    : states.slice(0, 1);
+}

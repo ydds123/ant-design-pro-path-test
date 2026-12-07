@@ -1,0 +1,31 @@
+.safety-preview .ant-pro-page-container-children-container {
+  padding: 16px 24px 24px;
+  margin: 0;
+}
+.safety-preview [data-prototype-stage] .ant-modal-root .ant-modal-mask,
+.safety-preview [data-prototype-stage] .ant-modal-root .ant-modal-wrap {
+  position: absolute;
+}
+.safety-preview [data-prototype-stage] .measure-modal .ant-modal {
+  top: 20px;
+  padding-bottom: 20px;
+  max-width: calc(100% - 32px);
+}
+.safety-preview [data-prototype-stage] .measure-modal .ant-modal-body {
+  max-height: calc(100dvh - 360px);
+  overflow: auto;
+}
+
+@media print {
+  .safety-preview:has([data-prototype-stage="P14"]) .ant-page-header,
+  .safety-preview:has([data-prototype-stage="P14"])
+    .ant-pro-page-container-warp-page-header,
+  .safety-preview:has([data-prototype-stage="P14"])
+    .ant-pro-page-container-children-container
+    > .ant-card {
+    display: none;
+  }
+  .safety-preview:has([data-prototype-stage="P14"]) {
+    background: white;
+  }
+}

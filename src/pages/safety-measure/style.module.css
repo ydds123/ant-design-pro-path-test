@@ -1,0 +1,45 @@
+.shell {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100dvh - 210px);
+}
+.scenes,
+.backFilter {
+  margin-bottom: 16px;
+}
+.filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 16px;
+  background: var(--ant-color-bg-container, #fff);
+  border-radius: 6px;
+}
+.filters label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+.selectLine {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  margin: 0 0 12px;
+  border-radius: 6px;
+  background: var(--ant-color-fill-quaternary, #fafafa);
+}
+.selectLine > span {
+  margin-left: auto;
+  color: var(--ant-color-text-secondary, rgba(0, 0, 0, 0.65));
+}
+.listBody {
+  min-width: 0;
+}

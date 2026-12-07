@@ -1,0 +1,58 @@
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 20px 24px;
+  align-items: start;
+}
+.section {
+  min-width: 0;
+  border-top: 1px solid var(--measure-editor-divider);
+  padding-top: 12px;
+}
+.section h3 {
+  margin: 0 0 11px;
+  line-height: 1.5;
+  font-size: 15px;
+}
+.inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.tableSection {
+  grid-column: 1 / -1;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.editor [class~="ant-form-item"] {
+  margin-bottom: 10px;
+}
+.editor [class~="ant-form-item-label"] {
+  padding-bottom: 3px;
+}
+.editor [class~="ant-btn-link"] {
+  padding-left: 0;
+}
+.fieldName {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dragHandle:not(:disabled) {
+  color: var(--ant-color-text-secondary);
+  cursor: grab;
+}
+.dragHandle:not(:disabled):active {
+  cursor: grabbing;
+}
+.dropTarget > td {
+  box-shadow: inset 0 -2px var(--ant-color-primary);
+}
+@media (max-width: 850px) {
+  .editor {
+    grid-template-columns: 1fr;
+  }
+}

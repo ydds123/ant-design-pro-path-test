@@ -35,6 +35,76 @@ export default [
     ],
   },
   {
+    path: '/prd-preview/safety-measure',
+    layout: false,
+    component: './safety-measure',
+  },
+  {
+    path: '/prd-preview/safety-measure/config-list',
+    layout: false,
+    component: './safety-measure/config-list',
+  },
+  {
+    path: '/prd-preview/safety-measure/measure-edit',
+    layout: false,
+    component: './safety-measure/measure-edit',
+  },
+  {
+    path: '/prd-preview/safety-measure/batch-signers',
+    layout: false,
+    component: './safety-measure/batch-signers',
+  },
+  {
+    path: '/prd-preview/safety-measure/import',
+    layout: false,
+    component: './safety-measure/import',
+  },
+  {
+    path: '/prd-preview/safety-measure/delete-confirm',
+    layout: false,
+    component: './safety-measure/delete-confirm',
+  },
+  {
+    path: '/prd-preview/safety-measure/group-visibility',
+    layout: false,
+    component: './safety-measure/group-visibility',
+  },
+  {
+    path: '/prd-preview/safety-measure/handling',
+    layout: false,
+    component: './safety-measure/handling',
+  },
+  {
+    path: '/prd-preview/safety-measure/measure-add',
+    layout: false,
+    component: './safety-measure/measure-add',
+  },
+  {
+    path: '/prd-preview/safety-measure/single-sign',
+    layout: false,
+    component: './safety-measure/single-sign',
+  },
+  {
+    path: '/prd-preview/safety-measure/batch-sign',
+    layout: false,
+    component: './safety-measure/batch-sign',
+  },
+  {
+    path: '/prd-preview/safety-measure/ticket-detail',
+    layout: false,
+    component: './safety-measure/ticket-detail',
+  },
+  {
+    path: '/prd-preview/safety-measure/mobile',
+    layout: false,
+    component: './safety-measure/mobile',
+  },
+  {
+    path: '/prd-preview/safety-measure/print',
+    layout: false,
+    component: './safety-measure/print',
+  },
+  {
     path: '/prd-preview/risk-response-config',
     layout: false,
     component: './risk-response-config',

@@ -1,0 +1,100 @@
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.entry {
+  border-radius: var(--ant-border-radius, 6px);
+}
+
+.entry[data-drop="true"] {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -2px;
+}
+
+.groups > .entry + .entry {
+  margin-block-start: 12px;
+}
+
+.items > .entry + .entry {
+  border-top: 1px solid var(--ant-color-split, #f0f0f0);
+}
+
+.item {
+  padding-block: 8px;
+}
+
+.handle {
+  color: var(--ant-color-text-secondary, #595959);
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--ant-color-split, #f0f0f0);
+  margin-block-end: 8px;
+  overflow-x: auto;
+}
+
+.tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 8px 14px;
+  color: var(--ant-color-text-secondary, #595959);
+  font-size: 14px;
+  cursor: pointer;
+  position: relative;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tabHandle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ant-color-text-secondary, #595959);
+  cursor: grab;
+  flex-shrink: 0;
+}
+
+.tabHandle[data-disabled="true"] {
+  color: var(--ant-color-text-quaternary, #bfbfbf);
+  cursor: default;
+}
+
+.tabHandle:active {
+  cursor: grabbing;
+}
+
+.tab:hover {
+  color: var(--ant-color-primary, #1677ff);
+}
+
+.tab[data-active="true"] {
+  color: var(--ant-color-primary, #1677ff);
+  font-weight: 600;
+}
+
+.tab[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 10px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ant-color-primary, #1677ff);
+}
+
+.tab[data-drop="true"] {
+  outline: 2px solid var(--ant-color-primary, #1677ff);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
