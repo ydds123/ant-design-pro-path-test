@@ -97,7 +97,6 @@ export type AppVariant = 'old' | 'new';
 const newMeasure = (name: string): StepMeasure => ({
   key: `m-${Date.now()}-${name.slice(0, 6)}`,
   name,
-  involved: true,
   signature: null,
 });
 
@@ -268,25 +267,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               ...step,
               executors: step.executors.filter(
                 (item) => item.person !== person,
-              ),
-            }
-          : step,
-      ),
-    );
-  };
-
-  const setMeasureInvolved = (
-    stepKey: string,
-    measureKey: string,
-    involved: boolean,
-  ) => {
-    setSteps((prev) =>
-      prev.map((step) =>
-        step.key === stepKey
-          ? {
-              ...step,
-              measures: step.measures.map((measure) =>
-                measure.key === measureKey ? { ...measure, involved } : measure,
               ),
             }
           : step,
@@ -477,7 +457,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       }
       if (variant === 'new') {
         const pending = step.measures.findIndex(
-          (measure) => measure.involved && !measure.signature,
+          (measure) => !measure.signature,
         );
         if (pending >= 0) {
           showToast(`第${index + 1}条第${pending + 1}项未签字确认`);
@@ -896,40 +876,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     <div className="jsa-mrow" key={measure.key}>
                       <div className="jsa-mrow-content">
                         {measureIndex + 1}. {measure.name}
-                      </div>
-
-                      <div className="jsa-mrow-line">
-                        <span className="jsa-mrow-label">是否涉及</span>
-                        <span className="jsa-mrow-options">
-                          <button
-                            type="button"
-                            className={`jsa-mradio${measure.involved ? ' is-on' : ''}`}
-                            onClick={() =>
-                              setMeasureInvolved(step.key, measure.key, true)
-                            }
-                          >
-                            {measure.involved ? (
-                              <CheckCircleFilled />
-                            ) : (
-                              <span className="jsa-radio-dot" />
-                            )}
-                            涉及
-                          </button>
-                          <button
-                            type="button"
-                            className={`jsa-mradio${measure.involved ? '' : ' is-on'}`}
-                            onClick={() =>
-                              setMeasureInvolved(step.key, measure.key, false)
-                            }
-                          >
-                            {measure.involved ? (
-                              <span className="jsa-radio-dot" />
-                            ) : (
-                              <CheckCircleFilled />
-                            )}
-                            不涉及
-                          </button>
-                        </span>
                       </div>
 
                       <div className="jsa-mrow-line">

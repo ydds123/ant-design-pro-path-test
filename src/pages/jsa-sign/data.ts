@@ -39,7 +39,6 @@ export type SignRecord = {
 export type StepMeasure = {
   key: string;
   name: string;
-  involved: boolean;
   signature: SignRecord | null;
 };
 
@@ -192,13 +191,11 @@ export const INITIAL_APP_STEPS: AppStep[] = [
       {
         key: 'app-step-1-m1',
         name: '清理动火点周围 10m 内可燃物',
-        involved: true,
         signature: null,
       },
       {
         key: 'app-step-1-m2',
         name: '配备灭火器、接火盆与消防水带',
-        involved: true,
         signature: null,
       },
     ],
@@ -212,13 +209,11 @@ export const INITIAL_APP_STEPS: AppStep[] = [
       {
         key: 'app-step-2-m1',
         name: '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
-        involved: true,
         signature: null,
       },
       {
         key: 'app-step-2-m2',
         name: '佩戴安全帽、防护手套与护目镜',
-        involved: true,
         signature: null,
       },
     ],
