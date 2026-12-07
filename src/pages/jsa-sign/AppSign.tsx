@@ -20,6 +20,7 @@ import {
   MEASURE_LIBRARY,
   type NewAppStep,
   type NewHazard,
+  type NewMeasure,
   type RefItem,
   type SignRecord,
   type StepMeasure,
@@ -50,7 +51,13 @@ type InvalidTarget =
 
 type DialogState =
   | { type: 'input'; title: string; onOk: (value: string) => void }
-  | { type: 'confirm'; title: string; content: string; onOk: () => void };
+  | { type: 'confirm'; title: string; content: string; onOk: () => void }
+  | {
+      type: 'edit';
+      title: string;
+      onSave: (value: string) => void;
+      onDelete: () => void;
+    };
 
 const RECOG_PEOPLE: Record<SignKind, RecogPerson[]> = {
   leader: [{ name: '张伟', dept: '车间主任' }],
@@ -112,16 +119,18 @@ const newMeasure = (name: string): StepMeasure => ({
   signature: null,
 });
 
-const newMeasureRow = (name: string) => ({
+const newMeasureRow = (name: string, custom = false) => ({
   key: `nm-${Date.now()}-${name.slice(0, 6)}`,
   name,
+  custom,
 });
 
-const newHazard = (name: string): NewHazard => ({
+const newHazard = (name: string, custom = false): NewHazard => ({
   key: `h-${Date.now()}-${name.slice(0, 6)}`,
   name,
   measures: [],
   signature: null,
+  custom,
 });
 
 export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
@@ -199,6 +208,16 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
 
   const openConfirm = (title: string, content: string, onOk: () => void) => {
     setDialog({ type: 'confirm', title, content, onOk });
+  };
+
+  const openEdit = (
+    title: string,
+    initial: string,
+    onSave: (value: string) => void,
+    onDelete: () => void,
+  ) => {
+    setDialogValue(initial);
+    setDialog({ type: 'edit', title, onSave, onDelete });
   };
 
   const closeDialog = () => {
@@ -337,6 +356,111 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             }
           : step,
       ),
+    );
+  };
+
+  const editHazard = (stepKey: string, hazard: NewHazard) => {
+    openEdit(
+      '编辑危害因素',
+      hazard.name,
+      (value) => {
+        const name = value.trim();
+        if (!name || name === hazard.name) return;
+        setNewSteps((prev) =>
+          prev.map((step) =>
+            step.key === stepKey
+              ? {
+                  ...step,
+                  hazards: step.hazards.map((item) =>
+                    item.key === hazard.key
+                      ? { ...item, name, signature: null }
+                      : item,
+                  ),
+                }
+              : step,
+          ),
+        );
+        if (hazard.signature) showToast('内容已变更，请重新签字');
+      },
+      () => {
+        setNewSteps((prev) =>
+          prev.map((step) =>
+            step.key === stepKey
+              ? {
+                  ...step,
+                  hazards: step.hazards.filter(
+                    (item) => item.key !== hazard.key,
+                  ),
+                }
+              : step,
+          ),
+        );
+        showToast('已删除');
+      },
+    );
+  };
+
+  const editMeasure = (
+    stepKey: string,
+    hazardKey: string,
+    measure: NewMeasure,
+  ) => {
+    const signed = Boolean(
+      newSteps
+        .find((step) => step.key === stepKey)
+        ?.hazards.find((hazard) => hazard.key === hazardKey)?.signature,
+    );
+    openEdit(
+      '编辑控制措施',
+      measure.name,
+      (value) => {
+        const name = value.trim();
+        if (!name || name === measure.name) return;
+        setNewSteps((prev) =>
+          prev.map((step) =>
+            step.key === stepKey
+              ? {
+                  ...step,
+                  hazards: step.hazards.map((hazard) =>
+                    hazard.key === hazardKey
+                      ? {
+                          ...hazard,
+                          measures: hazard.measures.map((item) =>
+                            item.key === measure.key ? { ...item, name } : item,
+                          ),
+                          signature: null,
+                        }
+                      : hazard,
+                  ),
+                }
+              : step,
+          ),
+        );
+        if (signed) showToast('内容已变更，请重新签字');
+      },
+      () => {
+        setNewSteps((prev) =>
+          prev.map((step) =>
+            step.key === stepKey
+              ? {
+                  ...step,
+                  hazards: step.hazards.map((hazard) =>
+                    hazard.key === hazardKey
+                      ? {
+                          ...hazard,
+                          measures: hazard.measures.filter(
+                            (item) => item.key !== measure.key,
+                          ),
+                          signature: null,
+                        }
+                      : hazard,
+                  ),
+                }
+              : step,
+          ),
+        );
+        showToast(signed ? '内容已变更，请重新签字' : '已删除');
+      },
     );
   };
 
@@ -542,6 +666,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       return;
     }
     const { kind, stepKey, hazardKey } = page.pick;
+    const libraryNames = new Set(libraryOf(kind).map((item) => item.name));
 
     if (variant === 'new') {
       const willInvalidate =
@@ -560,7 +685,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               hazards: picked.map(
                 (name) =>
                   step.hazards.find((hazard) => hazard.name === name) ??
-                  newHazard(name),
+                  newHazard(name, !libraryNames.has(name)),
               ),
             };
           }
@@ -573,7 +698,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                 measures: picked.map(
                   (name) =>
                     hazard.measures.find((measure) => measure.name === name) ??
-                    newMeasureRow(name),
+                    newMeasureRow(name, !libraryNames.has(name)),
                 ),
                 signature: null,
               };
@@ -1141,6 +1266,16 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                         <span className="jsa-hz-name">
                           {hazardIndex + 1}. {hazard.name}
                         </span>
+                        {hazard.custom && (
+                          <button
+                            type="button"
+                            className="jsa-hz-edit"
+                            aria-label={`编辑${hazard.name}`}
+                            onClick={() => editHazard(step.key, hazard)}
+                          >
+                            <EditOutlined />
+                          </button>
+                        )}
                         <span
                           className={`jsa-hz-status${
                             hazard.signature ? ' is-signed' : ''
@@ -1171,6 +1306,18 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                                 <span className="jsa-hz-item-text">
                                   {measure.name}
                                 </span>
+                                {measure.custom && (
+                                  <button
+                                    type="button"
+                                    className="jsa-hz-edit is-inline"
+                                    aria-label={`编辑${measure.name}`}
+                                    onClick={() =>
+                                      editMeasure(step.key, hazard.key, measure)
+                                    }
+                                  >
+                                    <EditOutlined />
+                                  </button>
+                                )}
                               </div>
                             ))}
                           </div>
@@ -1475,35 +1622,69 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         <div className="jsa-dialog-mask">
           <div className="jsa-dialog">
             <div className="jsa-dialog-title">{dialog.title}</div>
-            {dialog.type === 'input' ? (
+            {dialog.type === 'confirm' ? (
+              <div className="jsa-dialog-content">{dialog.content}</div>
+            ) : (
               <input
                 className="jsa-dialog-input"
                 value={dialogValue}
                 onChange={(event) => setDialogValue(event.target.value)}
               />
-            ) : (
-              <div className="jsa-dialog-content">{dialog.content}</div>
             )}
             <div className="jsa-dialog-actions">
-              <button
-                type="button"
-                className="jsa-dialog-btn"
-                onClick={closeDialog}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                className="jsa-dialog-btn is-primary"
-                onClick={() => {
-                  const handler = dialog.onOk;
-                  const value = dialogValue;
-                  closeDialog();
-                  handler(value);
-                }}
-              >
-                确定
-              </button>
+              {dialog.type === 'edit' ? (
+                <>
+                  <button
+                    type="button"
+                    className="jsa-dialog-btn is-danger"
+                    onClick={() => {
+                      const handler = dialog.onDelete;
+                      closeDialog();
+                      handler();
+                    }}
+                  >
+                    删除
+                  </button>
+                  <button
+                    type="button"
+                    className="jsa-dialog-btn is-primary"
+                    onClick={() => {
+                      if (!dialogValue.trim()) {
+                        showToast('内容不能为空');
+                        return;
+                      }
+                      const handler = dialog.onSave;
+                      const value = dialogValue;
+                      closeDialog();
+                      handler(value);
+                    }}
+                  >
+                    保存
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="jsa-dialog-btn"
+                    onClick={closeDialog}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="jsa-dialog-btn is-primary"
+                    onClick={() => {
+                      const handler = dialog.onOk;
+                      const value = dialogValue;
+                      closeDialog();
+                      handler(value);
+                    }}
+                  >
+                    确定
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

@@ -1015,6 +1015,36 @@
   overflow-wrap: anywhere;
 }
 
+.jsa-hz-edit {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #98a2b3;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jsa-hz-edit::after {
+  position: absolute;
+  content: "";
+  inset: -6px;
+}
+
+.jsa-hz-edit.is-inline {
+  width: 20px;
+  height: 20px;
+  margin: -1px 0;
+  font-size: 12px;
+}
+
 .jsa-hz-bullet {
   flex: 0 0 auto;
   width: 4px;
@@ -1618,6 +1648,10 @@
 .jsa-dialog-btn.is-primary {
   color: #4c5efd;
   font-weight: 500;
+}
+
+.jsa-dialog-btn.is-danger {
+  color: #d92d20;
 }
 
 .jsa-toast {

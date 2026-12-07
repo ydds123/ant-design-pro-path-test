@@ -49,6 +49,7 @@ export type StepMeasure = {
 export type NewMeasure = {
   key: string;
   name: string;
+  custom?: boolean;
 };
 
 export type NewHazard = {
@@ -56,6 +57,7 @@ export type NewHazard = {
   name: string;
   measures: NewMeasure[];
   signature: SignRecord | null;
+  custom?: boolean;
 };
 
 export type NewAppStep = {
