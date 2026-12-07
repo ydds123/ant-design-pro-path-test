@@ -23,11 +23,14 @@ export const buildCategoryTree = (items: RefItem[]): CategoryNode[] => {
   }));
 };
 
+export type JsaHazard = RefItem & {
+  measures: RefItem[];
+};
+
 export type JsaStep = {
   key: string;
   name: string;
-  hazards: RefItem[];
-  measures: RefItem[];
+  hazards: JsaHazard[];
 };
 
 export type SignRecord = {
@@ -190,14 +193,20 @@ export const INITIAL_STEPS: JsaStep[] = [
   {
     key: 'step-1',
     name: '作业前准备',
-    hazards: [HAZARD_LIBRARY[1]],
-    measures: [MEASURE_LIBRARY[1], MEASURE_LIBRARY[2]],
+    hazards: [
+      {
+        ...HAZARD_LIBRARY[1],
+        measures: [MEASURE_LIBRARY[1], MEASURE_LIBRARY[2]],
+      },
+    ],
   },
   {
     key: 'step-2',
     name: '管线切割与焊接',
-    hazards: [HAZARD_LIBRARY[0], HAZARD_LIBRARY[2]],
-    measures: [MEASURE_LIBRARY[0], MEASURE_LIBRARY[5]],
+    hazards: [
+      { ...HAZARD_LIBRARY[0], measures: [MEASURE_LIBRARY[0]] },
+      { ...HAZARD_LIBRARY[2], measures: [MEASURE_LIBRARY[5]] },
+    ],
   },
 ];
 
@@ -255,7 +264,16 @@ const makeStep = (
   name: string,
   hazards: RefItem[],
   measures: RefItem[],
-): JsaStep => ({ key, name, hazards, measures });
+): JsaStep => ({
+  key,
+  name,
+  hazards: hazards.map((hazard, index) => ({
+    ...hazard,
+    measures: measures.filter(
+      (_, measureIndex) => measureIndex % hazards.length === index,
+    ),
+  })),
+});
 
 export const JSA_TEMPLATES: JsaTemplate[] = [
   {

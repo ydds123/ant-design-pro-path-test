@@ -572,8 +572,10 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         template.steps.map((step, stepIndex) => ({
           key: `tpl-${template.id}-${stepIndex}`,
           name: step.name,
-          hazards: step.hazards.map((item) => item.name),
-          measures: step.measures.map((item) => newMeasure(item.name)),
+          hazards: step.hazards.map((hazard) => hazard.name),
+          measures: step.hazards.flatMap((hazard) =>
+            hazard.measures.map((measure) => newMeasure(measure.name)),
+          ),
           executors: [],
         })),
       );
@@ -584,13 +586,10 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           hazards: step.hazards.map((hazard, hazardIndex) => ({
             key: `tpl-new-${template.id}-${stepIndex}-h${hazardIndex}`,
             name: hazard.name,
-            measures:
-              hazardIndex === 0
-                ? step.measures.map((measure, measureIndex) => ({
-                    key: `tpl-new-${template.id}-${stepIndex}-h${hazardIndex}-m${measureIndex}`,
-                    name: measure.name,
-                  }))
-                : [],
+            measures: hazard.measures.map((measure, measureIndex) => ({
+              key: `tpl-new-${template.id}-${stepIndex}-h${hazardIndex}-m${measureIndex}`,
+              name: measure.name,
+            })),
             signature: null,
           })),
         })),
@@ -937,32 +936,32 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               </div>
               <div className="jsa-app-hr" />
 
-              <div className="jsa-app-block">
-                <div className="jsa-app-block-head">
-                  <span className="jsa-app-block-title">危害因素</span>
-                </div>
-                {step.hazards.length > 0 && (
+              {step.hazards.map((hazard, hazardIndex) => (
+                <div className="jsa-app-block" key={hazard.id}>
+                  <div className="jsa-app-block-head">
+                    <span className="jsa-app-block-title">危害因素</span>
+                  </div>
                   <div className="jsa-app-content jsa-app-hazard">
-                    {numbered(step.hazards.map((item) => item.name))}
+                    {hazardIndex + 1}. {hazard.name}
                   </div>
-                )}
 
-                <div className="jsa-app-block-head">
-                  <span className="jsa-app-block-title">风险控制措施</span>
-                </div>
-                {step.measures.length > 0 && (
-                  <div className="jsa-app-content jsa-app-measure">
-                    {numbered(step.measures.map((item) => item.name))}
+                  <div className="jsa-app-block-head">
+                    <span className="jsa-app-block-title">风险控制措施</span>
                   </div>
-                )}
-              </div>
+                  {hazard.measures.length > 0 && (
+                    <div className="jsa-app-content jsa-app-measure">
+                      {numbered(hazard.measures.map((item) => item.name))}
+                    </div>
+                  )}
 
-              <div className="jsa-app-executor">
-                <div className="jsa-app-executor-head">
-                  <span className="jsa-app-block-title">执行人</span>
+                  <div className="jsa-app-executor">
+                    <div className="jsa-app-executor-head">
+                      <span className="jsa-app-block-title">执行人</span>
+                    </div>
+                    <div className="jsa-app-detail-tip">模板引用后指定</div>
+                  </div>
                 </div>
-                <div className="jsa-app-detail-tip">模板引用后指定</div>
-              </div>
+              ))}
             </div>
           ))}
         </div>

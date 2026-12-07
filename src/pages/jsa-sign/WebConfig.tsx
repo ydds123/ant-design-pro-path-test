@@ -29,6 +29,7 @@ import {
   buildCategoryTree,
   HAZARD_LIBRARY,
   JSA_TEMPLATES,
+  type JsaHazard,
   type JsaStep,
   type JsaTemplate,
   MEASURE_LIBRARY,
@@ -50,6 +51,7 @@ type LibraryState = {
   open: boolean;
   kind: RefKind;
   stepKey: string;
+  hazardId?: string;
   selected: string[];
   category: string;
 };
@@ -58,6 +60,7 @@ type CustomState = {
   open: boolean;
   kind: RefKind;
   stepKey: string;
+  hazardId?: string;
   category1: string;
   category2: string;
   name: string;
@@ -93,7 +96,6 @@ const TemplateEditor = forwardRef<
             key: `step-${Date.now()}`,
             name: '',
             hazards: [],
-            measures: [],
           },
         ],
   );
@@ -130,6 +132,26 @@ const TemplateEditor = forwardRef<
     [customTree, custom.category1],
   );
 
+  const libraryTarget = useMemo(() => {
+    const step = steps.find((item) => item.key === library.stepKey);
+    if (!step) return '';
+    if (library.kind === 'hazard') {
+      return `所属作业步骤：${step.name || '未命名步骤'}`;
+    }
+    const hazard = step.hazards.find((item) => item.id === library.hazardId);
+    return `所属危害因素：${hazard?.name ?? '-'}`;
+  }, [steps, library.kind, library.stepKey, library.hazardId]);
+
+  const customTarget = useMemo(() => {
+    const step = steps.find((item) => item.key === custom.stepKey);
+    if (!step) return '';
+    if (custom.kind === 'hazard') {
+      return `所属作业步骤：${step.name || '未命名步骤'}`;
+    }
+    const hazard = step.hazards.find((item) => item.id === custom.hazardId);
+    return `所属危害因素：${hazard?.name ?? '-'}`;
+  }, [steps, custom.kind, custom.stepKey, custom.hazardId]);
+
   const libraryItems = useMemo(() => {
     const search = keyword.trim().toLowerCase();
     return libraryOf(library.kind).filter((item) => {
@@ -149,7 +171,6 @@ const TemplateEditor = forwardRef<
         key: `step-${Date.now()}`,
         name: '',
         hazards: [],
-        measures: [],
       },
     ]);
   };
@@ -168,9 +189,16 @@ const TemplateEditor = forwardRef<
     );
   };
 
-  const openLibrary = (kind: RefKind, stepKey: string) => {
+  const openLibrary = (kind: RefKind, stepKey: string, hazardId?: string) => {
     setKeyword('');
-    setLibrary({ open: true, kind, stepKey, selected: [], category: 'all' });
+    setLibrary({
+      open: true,
+      kind,
+      stepKey,
+      hazardId,
+      selected: [],
+      category: 'all',
+    });
   };
 
   const confirmLibrary = () => {
@@ -184,26 +212,38 @@ const TemplateEditor = forwardRef<
     setSteps((prev) =>
       prev.map((step) => {
         if (step.key !== library.stepKey) return step;
-        const current =
-          library.kind === 'hazard' ? step.hazards : step.measures;
-        const merged = [...current];
-        picked.forEach((item) => {
-          if (!merged.some((row) => row.id === item.id)) merged.push(item);
-        });
-        return library.kind === 'hazard'
-          ? { ...step, hazards: merged }
-          : { ...step, measures: merged };
+        if (library.kind === 'hazard') {
+          const merged: JsaHazard[] = [...step.hazards];
+          picked.forEach((item) => {
+            if (!merged.some((row) => row.id === item.id)) {
+              merged.push({ ...item, measures: [] });
+            }
+          });
+          return { ...step, hazards: merged };
+        }
+        return {
+          ...step,
+          hazards: step.hazards.map((hazard) => {
+            if (hazard.id !== library.hazardId) return hazard;
+            const merged = [...hazard.measures];
+            picked.forEach((item) => {
+              if (!merged.some((row) => row.id === item.id)) merged.push(item);
+            });
+            return { ...hazard, measures: merged };
+          }),
+        };
       }),
     );
     setLibrary((prev) => ({ ...prev, open: false }));
     message.success(`已添加 ${picked.length} 项${kindLabel(library.kind)}`);
   };
 
-  const openCustom = (kind: RefKind, stepKey: string) => {
+  const openCustom = (kind: RefKind, stepKey: string, hazardId?: string) => {
     setCustom({
       open: true,
       kind,
       stepKey,
+      hazardId,
       category1: '',
       category2: '',
       name: '',
@@ -228,26 +268,62 @@ const TemplateEditor = forwardRef<
     setSteps((prev) =>
       prev.map((step) => {
         if (step.key !== custom.stepKey) return step;
-        return custom.kind === 'hazard'
-          ? { ...step, hazards: [...step.hazards, item] }
-          : { ...step, measures: [...step.measures, item] };
+        if (custom.kind === 'hazard') {
+          return {
+            ...step,
+            hazards: [...step.hazards, { ...item, measures: [] }],
+          };
+        }
+        return {
+          ...step,
+          hazards: step.hazards.map((hazard) =>
+            hazard.id === custom.hazardId
+              ? { ...hazard, measures: [...hazard.measures, item] }
+              : hazard,
+          ),
+        };
       }),
     );
     setCustom((prev) => ({ ...prev, open: false }));
     message.success(`已添加自定义${kindLabel(custom.kind)}`);
   };
 
-  const removeRef = (stepKey: string, kind: RefKind, id: string) => {
+  const removeHazard = (stepKey: string, hazardId: string) => {
     setSteps((prev) =>
-      prev.map((step) => {
-        if (step.key !== stepKey) return step;
-        return kind === 'hazard'
-          ? { ...step, hazards: step.hazards.filter((item) => item.id !== id) }
-          : {
+      prev.map((step) =>
+        step.key === stepKey
+          ? {
               ...step,
-              measures: step.measures.filter((item) => item.id !== id),
-            };
-      }),
+              hazards: step.hazards.filter((item) => item.id !== hazardId),
+            }
+          : step,
+      ),
+    );
+  };
+
+  const removeMeasure = (
+    stepKey: string,
+    hazardId: string,
+    measureId: string,
+  ) => {
+    setSteps((prev) =>
+      prev.map((step) =>
+        step.key === stepKey
+          ? {
+              ...step,
+              hazards: step.hazards.map((hazard) =>
+                hazard.id === hazardId
+                  ? {
+                      ...hazard,
+                      measures: hazard.measures.filter(
+                        (item) => item.id !== measureId,
+                      ),
+                    }
+                  : hazard,
+              ),
+            }
+          : step,
+      ),
     );
   };
 
@@ -266,8 +342,13 @@ const TemplateEditor = forwardRef<
         message.error(`第${index + 1}个作业步骤请选择危险因素`);
         return;
       }
-      if (!step.measures.length) {
-        message.error(`第${index + 1}个作业步骤请选择风险控制措施`);
+      const missing = step.hazards.findIndex(
+        (hazard) => !hazard.measures.length,
+      );
+      if (missing >= 0) {
+        message.error(
+          `第${index + 1}个作业步骤第${missing + 1}个危害因素请选择风险控制措施`,
+        );
         return;
       }
     }
@@ -343,98 +424,99 @@ const TemplateEditor = forwardRef<
                   </Space>
                 )}
               </div>
-              <Table<RefItem>
-                rowKey="id"
-                size="small"
-                pagination={false}
-                dataSource={step.hazards}
-                locale={{ emptyText: '暂无数据' }}
-                columns={[
-                  {
-                    title: '级别',
-                    dataIndex: 'category1',
-                    width: '36%',
-                    render: (_, item) =>
-                      `${item.category1} / ${item.category2}`,
-                  },
-                  { title: '危险因素', dataIndex: 'name' },
-                  {
-                    title: '操作',
-                    width: 70,
-                    render: (_, item) =>
-                      readOnly ? null : (
-                        <Button
-                          type="link"
-                          size="small"
-                          danger
-                          onClick={() => removeRef(step.key, 'hazard', item.id)}
-                        >
-                          删除
-                        </Button>
-                      ),
-                  },
-                ]}
-              />
-            </div>
 
-            <div className="jsa-step-block">
-              <div className="jsa-step-block-head">
-                <span className="jsa-step-block-title">风险控制措施</span>
-                {!readOnly && (
-                  <Space size={10}>
-                    <Button
-                      type="link"
+              {!step.hazards.length && (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="暂无危害因素"
+                />
+              )}
+
+              {step.hazards.map((hazard, hazardIndex) => (
+                <div className="jsa-hazard-block" key={hazard.id}>
+                  <div className="jsa-hazard-head">
+                    <span className="jsa-hazard-index">{hazardIndex + 1}</span>
+                    <span className="jsa-hazard-name">{hazard.name}</span>
+                    <span className="jsa-hazard-level">
+                      {hazard.category1} / {hazard.category2}
+                    </span>
+                    {!readOnly && (
+                      <Button
+                        type="link"
+                        size="small"
+                        danger
+                        onClick={() => removeHazard(step.key, hazard.id)}
+                      >
+                        删除
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="jsa-step-block">
+                    <div className="jsa-step-block-head">
+                      <span className="jsa-step-block-title">风险控制措施</span>
+                      {!readOnly && (
+                        <Space size={10}>
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<EditOutlined />}
+                            onClick={() =>
+                              openLibrary('measure', step.key, hazard.id)
+                            }
+                          >
+                            选择
+                          </Button>
+                          <Button
+                            type="link"
+                            size="small"
+                            icon={<PlusOutlined />}
+                            onClick={() =>
+                              openCustom('measure', step.key, hazard.id)
+                            }
+                          >
+                            自定义
+                          </Button>
+                        </Space>
+                      )}
+                    </div>
+                    <Table<RefItem>
+                      rowKey="id"
                       size="small"
-                      icon={<EditOutlined />}
-                      onClick={() => openLibrary('measure', step.key)}
-                    >
-                      选择
-                    </Button>
-                    <Button
-                      type="link"
-                      size="small"
-                      icon={<PlusOutlined />}
-                      onClick={() => openCustom('measure', step.key)}
-                    >
-                      自定义
-                    </Button>
-                  </Space>
-                )}
-              </div>
-              <Table<RefItem>
-                rowKey="id"
-                size="small"
-                pagination={false}
-                dataSource={step.measures}
-                locale={{ emptyText: '暂无数据' }}
-                columns={[
-                  {
-                    title: '级别',
-                    dataIndex: 'category1',
-                    width: '36%',
-                    render: (_, item) =>
-                      `${item.category1} / ${item.category2}`,
-                  },
-                  { title: '风险控制措施', dataIndex: 'name' },
-                  {
-                    title: '操作',
-                    width: 70,
-                    render: (_, item) =>
-                      readOnly ? null : (
-                        <Button
-                          type="link"
-                          size="small"
-                          danger
-                          onClick={() =>
-                            removeRef(step.key, 'measure', item.id)
-                          }
-                        >
-                          删除
-                        </Button>
-                      ),
-                  },
-                ]}
-              />
+                      pagination={false}
+                      dataSource={hazard.measures}
+                      locale={{ emptyText: '暂无数据' }}
+                      columns={[
+                        {
+                          title: '级别',
+                          dataIndex: 'category1',
+                          width: '36%',
+                          render: (_, item) =>
+                            `${item.category1} / ${item.category2}`,
+                        },
+                        { title: '风险控制措施', dataIndex: 'name' },
+                        {
+                          title: '操作',
+                          width: 70,
+                          render: (_, item) =>
+                            readOnly ? null : (
+                              <Button
+                                type="link"
+                                size="small"
+                                danger
+                                onClick={() =>
+                                  removeMeasure(step.key, hazard.id, item.id)
+                                }
+                              >
+                                删除
+                              </Button>
+                            ),
+                        },
+                      ]}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </article>
         ))}
@@ -457,6 +539,7 @@ const TemplateEditor = forwardRef<
         onOk={confirmLibrary}
         onCancel={() => setLibrary((prev) => ({ ...prev, open: false }))}
       >
+        <div className="jsa-lib-target">{libraryTarget}</div>
         <div className="jsa-lib-layout">
           <aside className="jsa-lib-tree">
             <div
@@ -568,6 +651,7 @@ const TemplateEditor = forwardRef<
         onOk={confirmCustom}
         onCancel={() => setCustom((prev) => ({ ...prev, open: false }))}
       >
+        <div className="jsa-lib-target">{customTarget}</div>
         <div className="jsa-field">
           <span>一级分类</span>
           <Select
@@ -712,6 +796,26 @@ export default function WebConfig() {
           .map((step) => step.name)
           .filter(Boolean)
           .join(' / ') || '-',
+    },
+    {
+      title: '危害因素 / 措施',
+      width: 140,
+      render: (_, row) => {
+        const hazards = row.steps.reduce(
+          (total, step) => total + step.hazards.length,
+          0,
+        );
+        const measures = row.steps.reduce(
+          (total, step) =>
+            total +
+            step.hazards.reduce(
+              (count, hazard) => count + hazard.measures.length,
+              0,
+            ),
+          0,
+        );
+        return `${hazards} / ${measures}`;
+      },
     },
     {
       title: '最近更新人',
