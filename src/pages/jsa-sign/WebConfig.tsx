@@ -280,16 +280,9 @@ function TemplateEditor({
         </span>
       </div>
 
-      <div className="jsa-note">
-        <span className="jsa-note-dot" />
-        复刻 HSE「作业安全 → 预设内容配置 →
-        JSA模板」的配置表单：维护作业步骤、危害因素与风险控制措施，保存前逐项校验。
-      </div>
-
       <section className="jsa-panel">
         <div className="jsa-panel-head">
           <h3>基本信息</h3>
-          <span className="jsa-panel-sub">JSA 模板</span>
         </div>
         <div className="jsa-form-grid">
           <div className="jsa-field">
@@ -330,7 +323,7 @@ function TemplateEditor({
         <div className="jsa-panel-head">
           <h3>JSA 作业步骤</h3>
           <span className="jsa-panel-sub">
-            共 {steps.length} 个步骤 · 每步至少 1 条危害因素与 1 条控制措施
+            每步至少 1 条危害因素与 1 条控制措施
           </span>
         </div>
 
@@ -606,7 +599,7 @@ export default function WebConfig() {
 
   const remove = (id: string) => {
     setTemplates((prev) => prev.filter((item) => item.id !== id));
-    message.success('已删除该模板（原型数据）');
+    message.success('已删除该模板');
   };
 
   if (editing) {
@@ -625,7 +618,7 @@ export default function WebConfig() {
               updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
             };
             setTemplates((prev) => [next, ...prev]);
-            message.success('JSA模板已新增（原型数据）');
+            message.success('JSA模板已新增');
           } else if (editing.template) {
             const id = editing.template.id;
             setTemplates((prev) =>
@@ -640,7 +633,7 @@ export default function WebConfig() {
                   : item,
               ),
             );
-            message.success('JSA模板已保存（原型数据）');
+            message.success('JSA模板已保存');
           }
           setEditing(null);
         }}
@@ -709,18 +702,9 @@ export default function WebConfig() {
 
   return (
     <div className="jsa-web">
-      <div className="jsa-note">
-        <span className="jsa-note-dot" />
-        Web 端复刻 HSE「作业安全 → 预设内容配置 →
-        JSA模板」：列表支持搜索、更新人筛选、查看/修改/删除，新增或修改进入配置表单。
-      </div>
-
       <section className="jsa-panel">
         <div className="jsa-panel-head">
           <h3>JSA模板</h3>
-          <span className="jsa-panel-sub">
-            共 {templates.length} 个模板 · 当前筛选 {filtered.length} 个
-          </span>
         </div>
 
         <div className="jsa-list-toolbar">

@@ -179,7 +179,7 @@ export default function AppSign() {
     }
     Modal.success({
       title: '提交成功',
-      content: `JSA ${APP_INFO.code} 已完成逐项签字（原型演示，不会写入后端）。`,
+      content: `JSA ${APP_INFO.code} 已完成逐项签字。`,
     });
   };
 
@@ -188,7 +188,7 @@ export default function AppSign() {
     setMembers([]);
     setNotifiers([]);
     setSteps(structuredClone(INITIAL_APP_STEPS));
-    message.success('已重置 APP 端演示数据');
+    message.success('已重置');
   };
 
   const renderSigner = (
@@ -234,32 +234,12 @@ export default function AppSign() {
   );
 
   return (
-    <div className="jsa-app-layout">
-      <aside className="jsa-app-guide">
-        <h3>APP 端 · JSA 逐项签字</h3>
-        <p>
-          复刻 HSE 手持端 JSA
-          页面：分析组长、成员、告知确认分别签字，作业步骤内由执行人逐项签字。
-        </p>
-        <ul>
-          <li>分析组长仅允许一人签字，重签会覆盖原签字</li>
-          <li>成员与告知确认支持多人签字</li>
-          <li>每个作业步骤都必须完成执行人签字</li>
-          <li>提交时按“组长 → 成员 → 告知 → 逐项执行人”顺序校验</li>
-        </ul>
+    <div className="jsa-app-tab">
+      <div className="jsa-app-toolbar">
         <Button icon={<ReloadOutlined />} onClick={reset}>
-          重置演示
+          重置
         </Button>
-        <div className="jsa-app-progress-card">
-          <div>
-            <span>签字进度</span>
-            <strong>
-              {doneCount}/{total}
-            </strong>
-          </div>
-          <Progress percent={percent} size="small" showInfo={false} />
-        </div>
-      </aside>
+      </div>
 
       <div className="jsa-phone">
         <div className="jsa-phone-notch" />
@@ -282,6 +262,16 @@ export default function AppSign() {
             <div className="jsa-app-name">{APP_INFO.workName}</div>
             <div className="jsa-app-meta">{APP_INFO.area}</div>
             <div className="jsa-app-meta">分析日期 {APP_INFO.analysisTime}</div>
+          </div>
+
+          <div className="jsa-app-progress">
+            <div>
+              <span>签字进度</span>
+              <strong>
+                {doneCount}/{total}
+              </strong>
+            </div>
+            <Progress percent={percent} size="small" showInfo={false} />
           </div>
 
           <div className="jsa-app-card">
@@ -362,9 +352,7 @@ export default function AppSign() {
         </div>
 
         <div className="jsa-app-footer">
-          <Button onClick={() => message.success('已暂存（原型演示）')}>
-            暂 存
-          </Button>
+          <Button onClick={() => message.success('已暂存')}>暂 存</Button>
           <Button type="primary" onClick={submit}>
             提 交
           </Button>
@@ -403,7 +391,6 @@ export default function AppSign() {
           <Button size="small" onClick={initCanvas}>
             清除重签
           </Button>
-          <span>签名仅用于原型演示，不会上传</span>
         </div>
       </Modal>
     </div>
