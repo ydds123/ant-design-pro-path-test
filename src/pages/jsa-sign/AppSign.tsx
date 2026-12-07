@@ -19,21 +19,22 @@ import {
   MEASURE_LIBRARY,
   type RefItem,
   type SignRecord,
+  type StepMeasure,
 } from './data';
 
 type SignerKind = 'leader' | 'member' | 'notifier';
 type SignKind = SignerKind | 'executor';
 
-type RecogTarget = { kind: SignKind; stepKey?: string };
+type RecogTarget = { kind: SignKind; stepKey?: string; measureKey?: string };
 type RecogPerson = { name: string; dept: string };
-
-type PickPage = { kind: 'hazard' | 'measure'; stepKey: string };
 
 type PageState =
   | null
   | { name: 'pick'; pick: PickPage }
   | { name: 'template' }
   | { name: 'detail'; index: number };
+
+type PickPage = { kind: 'hazard' | 'measure'; stepKey: string };
 
 type DialogState =
   | { type: 'input'; title: string; onOk: (value: string) => void }
@@ -91,7 +92,16 @@ const libraryOf = (kind: 'hazard' | 'measure'): RefItem[] =>
 const numbered = (list: string[]) =>
   list.map((item, index) => `${index + 1}. ${item}`).join('\n');
 
-export default function AppSign() {
+export type AppVariant = 'old' | 'new';
+
+const newMeasure = (name: string): StepMeasure => ({
+  key: `m-${Date.now()}-${name.slice(0, 6)}`,
+  name,
+  involved: true,
+  signature: null,
+});
+
+export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const [leader, setLeader] = useState<SignRecord | null>(null);
   const [members, setMembers] = useState<SignRecord[]>([]);
   const [notifiers, setNotifiers] = useState<SignRecord[]>([]);
@@ -149,8 +159,8 @@ export default function AppSign() {
     setDialogValue('');
   };
 
-  const openRecog = (kind: SignKind, stepKey?: string) => {
-    setRecog({ kind, stepKey });
+  const openRecog = (kind: SignKind, stepKey?: string, measureKey?: string) => {
+    setRecog({ kind, stepKey, measureKey });
     setRecogStage('camera');
     setRecogPerson(null);
   };
@@ -204,6 +214,22 @@ export default function AppSign() {
           ? prev
           : [...prev, record],
       );
+    } else if (recog.measureKey && recog.stepKey) {
+      const { stepKey, measureKey } = recog;
+      setSteps((prev) =>
+        prev.map((step) =>
+          step.key === stepKey
+            ? {
+                ...step,
+                measures: step.measures.map((measure) =>
+                  measure.key === measureKey
+                    ? { ...measure, signature: record }
+                    : measure,
+                ),
+              }
+            : step,
+        ),
+      );
     } else if (recog.stepKey) {
       const stepKey = recog.stepKey;
       setSteps((prev) =>
@@ -242,6 +268,42 @@ export default function AppSign() {
               ...step,
               executors: step.executors.filter(
                 (item) => item.person !== person,
+              ),
+            }
+          : step,
+      ),
+    );
+  };
+
+  const setMeasureInvolved = (
+    stepKey: string,
+    measureKey: string,
+    involved: boolean,
+  ) => {
+    setSteps((prev) =>
+      prev.map((step) =>
+        step.key === stepKey
+          ? {
+              ...step,
+              measures: step.measures.map((measure) =>
+                measure.key === measureKey ? { ...measure, involved } : measure,
+              ),
+            }
+          : step,
+      ),
+    );
+  };
+
+  const clearMeasureSign = (stepKey: string, measureKey: string) => {
+    setSteps((prev) =>
+      prev.map((step) =>
+        step.key === stepKey
+          ? {
+              ...step,
+              measures: step.measures.map((measure) =>
+                measure.key === measureKey
+                  ? { ...measure, signature: null }
+                  : measure,
               ),
             }
           : step,
@@ -293,7 +355,10 @@ export default function AppSign() {
             if (item.key !== step.key) return item;
             return kind === 'hazard'
               ? { ...item, hazards: [...item.hazards, value.trim()] }
-              : { ...item, measures: [...item.measures, value.trim()] };
+              : {
+                  ...item,
+                  measures: [...item.measures, newMeasure(value.trim())],
+                };
           }),
         );
       },
@@ -302,7 +367,10 @@ export default function AppSign() {
 
   const openPick = (step: AppStep, kind: 'hazard' | 'measure') => {
     const names = new Set(libraryOf(kind).map((item) => item.name));
-    const current = kind === 'hazard' ? step.hazards : step.measures;
+    const current =
+      kind === 'hazard'
+        ? step.hazards
+        : step.measures.map((measure) => measure.name);
     setPicked(current.filter((name) => names.has(name)));
     setPickTab('todo');
     setPickKeyword('');
@@ -332,8 +400,15 @@ export default function AppSign() {
           const customs = step.hazards.filter((name) => !names.has(name));
           return { ...step, hazards: [...customs, ...picked] };
         }
-        const customs = step.measures.filter((name) => !names.has(name));
-        return { ...step, measures: [...customs, ...picked] };
+        const customs = step.measures.filter(
+          (measure) => !names.has(measure.name),
+        );
+        const selected = picked.map(
+          (name) =>
+            step.measures.find((measure) => measure.name === name) ??
+            newMeasure(name),
+        );
+        return { ...step, measures: [...customs, ...selected] };
       }),
     );
     setPage(null);
@@ -348,7 +423,7 @@ export default function AppSign() {
           key: `tpl-${template.id}-${stepIndex}`,
           name: step.name,
           hazards: step.hazards.map((item) => item.name),
-          measures: step.measures.map((item) => item.name),
+          measures: step.measures.map((item) => newMeasure(item.name)),
           executors: [],
         })),
       );
@@ -399,6 +474,16 @@ export default function AppSign() {
       if (!step.measures.length) {
         showToast(`请添加作业步骤第${index + 1}条风险控制措施`);
         return;
+      }
+      if (variant === 'new') {
+        const pending = step.measures.findIndex(
+          (measure) => measure.involved && !measure.signature,
+        );
+        if (pending >= 0) {
+          showToast(`第${index + 1}条第${pending + 1}项未签字确认`);
+          return;
+        }
+        continue;
       }
       if (!step.executors.length) {
         showToast(`请添加作业步骤第${index + 1}条的执行人签字`);
@@ -805,44 +890,127 @@ export default function AppSign() {
                   </button>
                 </span>
               </div>
-              {step.measures.length > 0 && (
-                <div className="jsa-app-content jsa-app-measure">
-                  {numbered(step.measures)}
+              {variant === 'new' ? (
+                <div className="jsa-app-measures">
+                  {step.measures.map((measure, measureIndex) => (
+                    <div className="jsa-mrow" key={measure.key}>
+                      <div className="jsa-mrow-content">
+                        {measureIndex + 1}. {measure.name}
+                      </div>
+
+                      <div className="jsa-mrow-line">
+                        <span className="jsa-mrow-label">是否涉及</span>
+                        <span className="jsa-mrow-options">
+                          <button
+                            type="button"
+                            className={`jsa-mradio${measure.involved ? ' is-on' : ''}`}
+                            onClick={() =>
+                              setMeasureInvolved(step.key, measure.key, true)
+                            }
+                          >
+                            {measure.involved ? (
+                              <CheckCircleFilled />
+                            ) : (
+                              <span className="jsa-radio-dot" />
+                            )}
+                            涉及
+                          </button>
+                          <button
+                            type="button"
+                            className={`jsa-mradio${measure.involved ? '' : ' is-on'}`}
+                            onClick={() =>
+                              setMeasureInvolved(step.key, measure.key, false)
+                            }
+                          >
+                            {measure.involved ? (
+                              <span className="jsa-radio-dot" />
+                            ) : (
+                              <CheckCircleFilled />
+                            )}
+                            不涉及
+                          </button>
+                        </span>
+                      </div>
+
+                      <div className="jsa-mrow-line">
+                        <span className="jsa-mrow-label">执行人</span>
+                        <span className="jsa-app-sigs jsa-mrow-sigs">
+                          {measure.signature?.image && (
+                            <span className="jsa-app-sig">
+                              <img
+                                src={measure.signature.image}
+                                alt={measure.signature.person}
+                              />
+                              <button
+                                type="button"
+                                className="jsa-app-sig-del"
+                                aria-label={`删除${measure.signature.person}的签字`}
+                                onClick={() =>
+                                  clearMeasureSign(step.key, measure.key)
+                                }
+                              >
+                                <CloseOutlined />
+                              </button>
+                            </span>
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          className="jsa-app-chip"
+                          onClick={() =>
+                            openRecog('executor', step.key, measure.key)
+                          }
+                        >
+                          签字
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              ) : (
+                step.measures.length > 0 && (
+                  <div className="jsa-app-content jsa-app-measure">
+                    {numbered(step.measures.map((measure) => measure.name))}
+                  </div>
+                )
               )}
             </div>
 
-            <div className="jsa-app-executor">
-              <div className="jsa-app-executor-head">
-                <span className="jsa-app-block-title">执行人</span>
-                <button
-                  type="button"
-                  className="jsa-app-chip"
-                  onClick={() => openRecog('executor', step.key)}
-                >
-                  签字
-                </button>
+            {variant === 'old' && (
+              <div className="jsa-app-executor">
+                <div className="jsa-app-executor-head">
+                  <span className="jsa-app-block-title">执行人</span>
+                  <button
+                    type="button"
+                    className="jsa-app-chip"
+                    onClick={() => openRecog('executor', step.key)}
+                  >
+                    签字
+                  </button>
+                </div>
+                <div className="jsa-app-executor-sigs">
+                  {step.executors.map((record) => (
+                    <span className="jsa-app-sig" key={record.person}>
+                      {record.image ? (
+                        <img src={record.image} alt={record.person} />
+                      ) : (
+                        <span className="jsa-app-sig-name">
+                          {record.person}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="jsa-app-sig-del"
+                        aria-label={`删除${record.person}的签字`}
+                        onClick={() => removeExecutor(step.key, record.person)}
+                      >
+                        <CloseOutlined />
+                      </button>
+                    </span>
+                  ))}
+                </div>
               </div>
-              <div className="jsa-app-executor-sigs">
-                {step.executors.map((record) => (
-                  <span className="jsa-app-sig" key={record.person}>
-                    {record.image ? (
-                      <img src={record.image} alt={record.person} />
-                    ) : (
-                      <span className="jsa-app-sig-name">{record.person}</span>
-                    )}
-                    <button
-                      type="button"
-                      className="jsa-app-sig-del"
-                      aria-label={`删除${record.person}的签字`}
-                      onClick={() => removeExecutor(step.key, record.person)}
-                    >
-                      <CloseOutlined />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
+            )}
           </div>
         ))}
 
@@ -872,150 +1040,144 @@ export default function AppSign() {
   );
 
   return (
-    <div className="jsa-app-tab">
-      <div className="jsa-app-phone">
-        <div className="jsa-app-status">
-          <span>9:41</span>
-          <span className="jsa-app-status-icons">
-            <span className="jsa-app-bars">
-              <i />
-              <i />
-              <i />
-              <i />
-            </span>
-            <span className="jsa-app-5g">5G</span>
-            <span className="jsa-app-battery" />
+    <div className="jsa-app-phone">
+      <div className="jsa-app-status">
+        <span>9:41</span>
+        <span className="jsa-app-status-icons">
+          <span className="jsa-app-bars">
+            <i />
+            <i />
+            <i />
+            <i />
           </span>
-        </div>
-
-        {page ? (
-          <>
-            {page.name === 'pick' && renderPickPage()}
-            {page.name === 'template' && renderTemplatePage()}
-            {page.name === 'detail' && renderDetailPage()}
-          </>
-        ) : (
-          renderMainPage()
-        )}
-
-        {recog && (
-          <div className="jsa-app-recog">
-            <div className="jsa-app-recog-head">
-              <button
-                type="button"
-                className="jsa-app-recog-back"
-                aria-label="返回"
-                onClick={() => setRecog(null)}
-              >
-                <ArrowLeftOutlined />
-              </button>
-              <span className="jsa-app-recog-title">人员识别</span>
-              <span className="jsa-app-recog-flash">
-                <ThunderboltOutlined />
-              </span>
-            </div>
-
-            <div className="jsa-app-recog-body">
-              <p className="jsa-app-recog-tip">请将人像对准取景框</p>
-              <p className="jsa-app-recog-sub">单人正脸出镜，并保持静止</p>
-              <div className="jsa-app-face" />
-            </div>
-
-            <div className="jsa-app-recog-foot">
-              <button
-                type="button"
-                className="jsa-app-shutter"
-                aria-label="拍照"
-                onClick={shoot}
-              />
-            </div>
-
-            {recogStage === 'loading' && (
-              <div className="jsa-app-result">
-                <span className="jsa-app-result-text">处理中..</span>
-              </div>
-            )}
-
-            {recogStage === 'result' && recogPerson && (
-              <div className="jsa-app-result">
-                <span className="jsa-app-avatar">
-                  {recogPerson.name.slice(0, 1)}
-                </span>
-                <span className="jsa-app-result-main">
-                  <span className="jsa-app-result-name">
-                    {recogPerson.name}
-                  </span>
-                  <span className="jsa-app-result-dept">
-                    {recogPerson.dept}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="jsa-app-result-ok"
-                  onClick={confirmRecog}
-                >
-                  确定
-                </button>
-              </div>
-            )}
-
-            {recogStage === 'error' && (
-              <div className="jsa-app-result">
-                <span className="jsa-app-result-text is-left">
-                  识别失败,请重拍
-                </span>
-                <button
-                  type="button"
-                  className="jsa-app-result-ok"
-                  onClick={() => setRecogStage('camera')}
-                >
-                  重拍
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {dialog && (
-          <div className="jsa-dialog-mask">
-            <div className="jsa-dialog">
-              <div className="jsa-dialog-title">{dialog.title}</div>
-              {dialog.type === 'input' ? (
-                <input
-                  className="jsa-dialog-input"
-                  value={dialogValue}
-                  onChange={(event) => setDialogValue(event.target.value)}
-                />
-              ) : (
-                <div className="jsa-dialog-content">{dialog.content}</div>
-              )}
-              <div className="jsa-dialog-actions">
-                <button
-                  type="button"
-                  className="jsa-dialog-btn"
-                  onClick={closeDialog}
-                >
-                  取消
-                </button>
-                <button
-                  type="button"
-                  className="jsa-dialog-btn is-primary"
-                  onClick={() => {
-                    const handler = dialog.onOk;
-                    const value = dialogValue;
-                    closeDialog();
-                    handler(value);
-                  }}
-                >
-                  确定
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {toast && <div className="jsa-toast">{toast}</div>}
+          <span className="jsa-app-5g">5G</span>
+          <span className="jsa-app-battery" />
+        </span>
       </div>
+
+      {page ? (
+        <>
+          {page.name === 'pick' && renderPickPage()}
+          {page.name === 'template' && renderTemplatePage()}
+          {page.name === 'detail' && renderDetailPage()}
+        </>
+      ) : (
+        renderMainPage()
+      )}
+
+      {recog && (
+        <div className="jsa-app-recog">
+          <div className="jsa-app-recog-head">
+            <button
+              type="button"
+              className="jsa-app-recog-back"
+              aria-label="返回"
+              onClick={() => setRecog(null)}
+            >
+              <ArrowLeftOutlined />
+            </button>
+            <span className="jsa-app-recog-title">人员识别</span>
+            <span className="jsa-app-recog-flash">
+              <ThunderboltOutlined />
+            </span>
+          </div>
+
+          <div className="jsa-app-recog-body">
+            <p className="jsa-app-recog-tip">请将人像对准取景框</p>
+            <p className="jsa-app-recog-sub">单人正脸出镜，并保持静止</p>
+            <div className="jsa-app-face" />
+          </div>
+
+          <div className="jsa-app-recog-foot">
+            <button
+              type="button"
+              className="jsa-app-shutter"
+              aria-label="拍照"
+              onClick={shoot}
+            />
+          </div>
+
+          {recogStage === 'loading' && (
+            <div className="jsa-app-result">
+              <span className="jsa-app-result-text">处理中..</span>
+            </div>
+          )}
+
+          {recogStage === 'result' && recogPerson && (
+            <div className="jsa-app-result">
+              <span className="jsa-app-avatar">
+                {recogPerson.name.slice(0, 1)}
+              </span>
+              <span className="jsa-app-result-main">
+                <span className="jsa-app-result-name">{recogPerson.name}</span>
+                <span className="jsa-app-result-dept">{recogPerson.dept}</span>
+              </span>
+              <button
+                type="button"
+                className="jsa-app-result-ok"
+                onClick={confirmRecog}
+              >
+                确定
+              </button>
+            </div>
+          )}
+
+          {recogStage === 'error' && (
+            <div className="jsa-app-result">
+              <span className="jsa-app-result-text is-left">
+                识别失败,请重拍
+              </span>
+              <button
+                type="button"
+                className="jsa-app-result-ok"
+                onClick={() => setRecogStage('camera')}
+              >
+                重拍
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {dialog && (
+        <div className="jsa-dialog-mask">
+          <div className="jsa-dialog">
+            <div className="jsa-dialog-title">{dialog.title}</div>
+            {dialog.type === 'input' ? (
+              <input
+                className="jsa-dialog-input"
+                value={dialogValue}
+                onChange={(event) => setDialogValue(event.target.value)}
+              />
+            ) : (
+              <div className="jsa-dialog-content">{dialog.content}</div>
+            )}
+            <div className="jsa-dialog-actions">
+              <button
+                type="button"
+                className="jsa-dialog-btn"
+                onClick={closeDialog}
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                className="jsa-dialog-btn is-primary"
+                onClick={() => {
+                  const handler = dialog.onOk;
+                  const value = dialogValue;
+                  closeDialog();
+                  handler(value);
+                }}
+              >
+                确定
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="jsa-toast">{toast}</div>}
     </div>
   );
 }

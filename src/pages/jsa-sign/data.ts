@@ -36,11 +36,18 @@ export type SignRecord = {
   image?: string;
 };
 
+export type StepMeasure = {
+  key: string;
+  name: string;
+  involved: boolean;
+  signature: SignRecord | null;
+};
+
 export type AppStep = {
   key: string;
   name: string;
   hazards: string[];
-  measures: string[];
+  measures: StepMeasure[];
   executors: SignRecord[];
 };
 
@@ -181,7 +188,20 @@ export const INITIAL_APP_STEPS: AppStep[] = [
     key: 'app-step-1',
     name: '作业前准备',
     hazards: ['动火火花引燃周边可燃物'],
-    measures: ['清理动火点周围 10m 内可燃物', '配备灭火器、接火盆与消防水带'],
+    measures: [
+      {
+        key: 'app-step-1-m1',
+        name: '清理动火点周围 10m 内可燃物',
+        involved: true,
+        signature: null,
+      },
+      {
+        key: 'app-step-1-m2',
+        name: '配备灭火器、接火盆与消防水带',
+        involved: true,
+        signature: null,
+      },
+    ],
     executors: [],
   },
   {
@@ -189,8 +209,18 @@ export const INITIAL_APP_STEPS: AppStep[] = [
     name: '管线切割与焊接',
     hazards: ['易燃易爆气体泄漏，遇火源爆炸', '高温熔渣飞溅造成灼烫'],
     measures: [
-      '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
-      '佩戴安全帽、防护手套与护目镜',
+      {
+        key: 'app-step-2-m1',
+        name: '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
+        involved: true,
+        signature: null,
+      },
+      {
+        key: 'app-step-2-m2',
+        name: '佩戴安全帽、防护手套与护目镜',
+        involved: true,
+        signature: null,
+      },
     ],
     executors: [],
   },

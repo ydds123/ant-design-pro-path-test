@@ -43,7 +43,20 @@ export default function JsaSignPage() {
           {
             key: 'app',
             label: 'APP端签字',
-            children: <AppSign />,
+            children: (
+              <div className="jsa-app-compare">
+                <div className="jsa-app-col">
+                  <div className="jsa-app-col-label">旧版 · 步骤执行人签字</div>
+                  <AppSign variant="old" />
+                </div>
+                <div className="jsa-app-col">
+                  <div className="jsa-app-col-label">
+                    新版 · 风险控制措施逐项确认
+                  </div>
+                  <AppSign variant="new" />
+                </div>
+              </div>
+            ),
           },
         ]}
       />

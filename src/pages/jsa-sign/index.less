@@ -254,10 +254,24 @@
 
 /* ==================== APP 端：作业安全分析记录表 ==================== */
 
-.jsa-app-tab {
+.jsa-app-compare {
   display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
   justify-content: center;
   padding: 6px 0 20px;
+}
+
+.jsa-app-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.jsa-app-col-label {
+  color: #98a2b3;
+  font-size: 12px;
 }
 
 .jsa-app-phone {
@@ -729,6 +743,84 @@
   margin-top: 10px;
   color: #4c5efd;
   font-size: 12px;
+}
+
+/* 新版：风险控制措施逐项确认（参考安全措施确认） */
+.jsa-app-measures {
+  margin-top: 4px;
+}
+
+.jsa-mrow {
+  padding: 10px 0 2px;
+  border-bottom: 1px solid rgb(0 0 0 / 8%);
+}
+
+.jsa-mrow:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.jsa-mrow-content {
+  color: #000;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.jsa-mrow-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 40px;
+}
+
+.jsa-mrow-label {
+  flex: 0 0 auto;
+  color: #000;
+  font-size: 13px;
+}
+
+.jsa-mrow-options {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin-left: auto;
+  padding-right: 5px;
+}
+
+.jsa-mradio {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9d9a9a;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jsa-mradio .anticon {
+  font-size: 14px;
+}
+
+.jsa-mradio.is-on {
+  color: #4c5efd;
+}
+
+.jsa-radio-dot {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid #c9ccd1;
+  border-radius: 50%;
+}
+
+.jsa-mrow-sigs {
+  flex: 1;
+  gap: 4px;
+  justify-content: flex-end;
+  margin-left: 0;
 }
 
 .jsa-app-footer {
