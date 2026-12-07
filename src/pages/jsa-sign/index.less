@@ -881,15 +881,75 @@
   line-height: 1.5;
 }
 
-.jsa-mini-btn {
-  padding: 5px 8px;
+.jsa-icon-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: #4c5efd;
-  font-family: inherit;
-  font-size: 12px;
-  line-height: 1.2;
+  font-size: 15px;
   cursor: pointer;
+}
+
+.jsa-icon-btn::after {
+  position: absolute;
+  content: "";
+  inset: -8px;
+}
+
+.jsa-sheet-mask {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: rgb(0 0 0 / 35%);
+  cursor: pointer;
+}
+
+.jsa-sheet {
+  position: absolute;
+  z-index: 41;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: 12px 12px 0 0;
+  background: #fff;
+  box-shadow: 0 -2px 12px rgb(0 0 0 / 8%);
+}
+
+.jsa-sheet-title {
+  padding: 12px;
+  color: #6b7280;
+  text-align: center;
+  font-size: 12px;
+}
+
+.jsa-sheet-item {
+  display: block;
+  width: 100%;
+  height: 52px;
+  border: 0;
+  border-top: 1px solid #f2f4f7;
+  background: #fff;
+  color: #111827;
+  font-family: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.jsa-sheet-item:active {
+  background: #f9fafb;
+}
+
+.jsa-sheet-item.is-cancel {
+  color: #6b7280;
 }
 
 .jsa-hz-card {
@@ -1046,17 +1106,10 @@
   cursor: not-allowed;
 }
 
-.jsa-mini-btn,
 .jsa-sign-btn,
 .jsa-step-del,
 .jsa-step-title {
   position: relative;
-}
-
-.jsa-mini-btn::after {
-  position: absolute;
-  content: "";
-  inset: -8px 0;
 }
 
 .jsa-sign-btn::after {
