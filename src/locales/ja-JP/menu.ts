@@ -62,4 +62,5 @@ export default {
   'menu.company-duty.watch-log': '当直ログ',
   'menu.company-duty.handover-log': '引継ぎログ',
   'menu.company-duty.leave-record': '休暇記録',
+  'menu.safety-measure': '安全対策',
 };

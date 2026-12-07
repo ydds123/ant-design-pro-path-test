@@ -134,6 +134,7 @@ export const layout: RunTimeLayoutConfig = ({
     menuDataRender: (menuData) => {
       // 平台功能路由
       const platformPaths = [
+        '/safety-measure',
         '/risk-response-config',
         '/emergency-plan',
         '/contractor',

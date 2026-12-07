@@ -77,4 +77,5 @@ export default {
   'menu.corp.equipment': '设备管理',
   'menu.duty': '企业值班值守',
   'menu.duty.duty-log': '值班日志',
+  'menu.safety-measure': '安全措施',
 };

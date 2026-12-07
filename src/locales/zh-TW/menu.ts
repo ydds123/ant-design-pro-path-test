@@ -62,4 +62,5 @@ export default {
   'menu.company-duty.watch-log': '值班日誌',
   'menu.company-duty.handover-log': '交班日誌',
   'menu.company-duty.leave-record': '請假記錄',
+  'menu.safety-measure': '安全措施',
 };

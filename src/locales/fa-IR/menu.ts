@@ -62,4 +62,5 @@ export default {
   'menu.company-duty.watch-log': 'گزارش شیفت',
   'menu.company-duty.handover-log': 'گزارش تحویل شیفت',
   'menu.company-duty.leave-record': 'سوابق مرخصی',
+  'menu.safety-measure': 'اقدامات ایمنی',
 };

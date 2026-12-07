@@ -121,6 +121,12 @@ export default [
   },
   // ==================== 平台功能 ====================
   {
+    path: '/safety-measure',
+    name: 'safety-measure',
+    icon: 'safetyCertificate',
+    component: './safety-measure',
+  },
+  {
     path: '/risk-response-config',
     name: 'risk-response-config',
     icon: 'warning',

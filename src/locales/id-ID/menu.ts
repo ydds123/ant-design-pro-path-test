@@ -63,4 +63,5 @@ export default {
   'menu.company-duty.watch-log': 'Log Piket',
   'menu.company-duty.handover-log': 'Log Serah Terima',
   'menu.company-duty.leave-record': 'Catatan Izin',
+  'menu.safety-measure': 'Tindakan Keselamatan',
 };

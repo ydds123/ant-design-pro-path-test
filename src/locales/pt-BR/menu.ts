@@ -64,4 +64,5 @@ export default {
   'menu.company-duty.watch-log': 'Registro de Plantão',
   'menu.company-duty.handover-log': 'Registro de Passagem',
   'menu.company-duty.leave-record': 'Registro de Licença',
+  'menu.safety-measure': 'Medidas de Segurança',
 };
