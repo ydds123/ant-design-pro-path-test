@@ -16,13 +16,12 @@ import {
   Select,
   Space,
   Table,
-  Tag,
 } from 'antd';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import {
+  buildCategoryTree,
   HAZARD_LIBRARY,
-  ITEM_LEVELS,
   JSA_TEMPLATES,
   type JsaStep,
   type JsaTemplate,
@@ -48,13 +47,15 @@ type LibraryState = {
   kind: RefKind;
   stepKey: string;
   selected: string[];
+  category: string;
 };
 
 type CustomState = {
   open: boolean;
   kind: RefKind;
   stepKey: string;
-  level: string;
+  category1: string;
+  category2: string;
   name: string;
 };
 
@@ -63,12 +64,6 @@ const kindLabel = (kind: RefKind) =>
 
 const libraryOf = (kind: RefKind) =>
   kind === 'hazard' ? HAZARD_LIBRARY : MEASURE_LIBRARY;
-
-const refColor = (level: string) => {
-  if (level === '重大' || level === '关键') return 'red';
-  if (level === '较大') return 'orange';
-  return 'blue';
-};
 
 function TemplateEditor({
   mode,
@@ -102,23 +97,45 @@ function TemplateEditor({
     kind: 'hazard',
     stepKey: '',
     selected: [],
+    category: 'all',
   });
   const [custom, setCustom] = useState<CustomState>({
     open: false,
     kind: 'hazard',
     stepKey: '',
-    level: '较大',
+    category1: '',
+    category2: '',
     name: '',
   });
   const [keyword, setKeyword] = useState('');
 
-  const libraryItems = useMemo(
-    () =>
-      libraryOf(library.kind).filter((item) =>
-        item.name.toLowerCase().includes(keyword.trim().toLowerCase()),
-      ),
-    [library.kind, keyword],
+  const categoryTree = useMemo(
+    () => buildCategoryTree(libraryOf(library.kind)),
+    [library.kind],
   );
+
+  const customTree = useMemo(
+    () => buildCategoryTree(libraryOf(custom.kind)),
+    [custom.kind],
+  );
+
+  const customChildren = useMemo(
+    () =>
+      customTree.find((item) => item.name === custom.category1)?.children ?? [],
+    [customTree, custom.category1],
+  );
+
+  const libraryItems = useMemo(() => {
+    const search = keyword.trim().toLowerCase();
+    return libraryOf(library.kind).filter((item) => {
+      const matchKeyword = item.name.toLowerCase().includes(search);
+      const matchCategory =
+        library.category === 'all' ||
+        library.category === item.category1 ||
+        library.category === `${item.category1}/${item.category2}`;
+      return matchKeyword && matchCategory;
+    });
+  }, [library.kind, library.category, keyword]);
 
   const addStep = () => {
     setSteps((prev) => [
@@ -148,7 +165,7 @@ function TemplateEditor({
 
   const openLibrary = (kind: RefKind, stepKey: string) => {
     setKeyword('');
-    setLibrary({ open: true, kind, stepKey, selected: [] });
+    setLibrary({ open: true, kind, stepKey, selected: [], category: 'all' });
   };
 
   const confirmLibrary = () => {
@@ -182,19 +199,25 @@ function TemplateEditor({
       open: true,
       kind,
       stepKey,
-      level: kind === 'hazard' ? '较大' : '关键',
+      category1: '',
+      category2: '',
       name: '',
     });
   };
 
   const confirmCustom = () => {
+    if (!custom.category1 || !custom.category2) {
+      message.warning(`请选择${kindLabel(custom.kind)}分类`);
+      return;
+    }
     if (!custom.name.trim()) {
       message.warning(`请输入${kindLabel(custom.kind)}内容`);
       return;
     }
     const item: RefItem = {
       id: `${custom.kind}-${Date.now()}`,
-      level: custom.level,
+      category1: custom.category1,
+      category2: custom.category2,
       name: custom.name.trim(),
     };
     setSteps((prev) =>
@@ -374,7 +397,9 @@ function TemplateEditor({
                   <div className="jsa-ref-list">
                     {step.hazards.map((item) => (
                       <div className="jsa-ref-row" key={item.id}>
-                        <Tag color={refColor(item.level)}>{item.level}</Tag>
+                        <span className="jsa-ref-category">
+                          {item.category1} / {item.category2}
+                        </span>
                         <span className="jsa-ref-text">{item.name}</span>
                         {!readOnly && (
                           <Button
@@ -422,7 +447,9 @@ function TemplateEditor({
                   <div className="jsa-ref-list">
                     {step.measures.map((item) => (
                       <div className="jsa-ref-row" key={item.id}>
-                        <Tag color={refColor(item.level)}>{item.level}</Tag>
+                        <span className="jsa-ref-category">
+                          {item.category1} / {item.category2}
+                        </span>
                         <span className="jsa-ref-text">{item.name}</span>
                         {!readOnly && (
                           <Button
@@ -478,55 +505,112 @@ function TemplateEditor({
       <Modal
         open={library.open}
         title={`添加${kindLabel(library.kind)}`}
-        width={720}
+        width={860}
         okText="添加所选"
         cancelText="取消"
         onOk={confirmLibrary}
         onCancel={() => setLibrary((prev) => ({ ...prev, open: false }))}
       >
-        <Input
-          allowClear
-          prefix={<SearchOutlined />}
-          placeholder={`搜索${kindLabel(library.kind)}内容`}
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          className="jsa-lib-search"
-        />
-        <div className="jsa-lib-list">
-          {libraryItems.map((item) => {
-            const checked = library.selected.includes(item.id);
-            return (
-              <label
-                className={`jsa-lib-row${checked ? ' is-checked' : ''}`}
-                key={item.id}
-                htmlFor={`jsa-lib-${item.id}`}
-              >
-                <Checkbox
-                  id={`jsa-lib-${item.id}`}
-                  checked={checked}
-                  onChange={(event) =>
+        <div className="jsa-lib-layout">
+          <aside className="jsa-lib-tree">
+            <div
+              className={`jsa-lib-tree-node${
+                library.category === 'all' ? ' is-active' : ''
+              }`}
+              onClick={() =>
+                setLibrary((prev) => ({ ...prev, category: 'all' }))
+              }
+            >
+              全部分类
+            </div>
+            {categoryTree.map((category) => (
+              <div key={category.name}>
+                <div
+                  className={`jsa-lib-tree-node is-level1${
+                    library.category === category.name ? ' is-active' : ''
+                  }`}
+                  onClick={() =>
                     setLibrary((prev) => ({
                       ...prev,
-                      selected: event.target.checked
-                        ? [...prev.selected, item.id]
-                        : prev.selected.filter((id) => id !== item.id),
+                      category: category.name,
                     }))
                   }
-                />
-                <Tag color={refColor(item.level)}>{item.level}</Tag>
-                <span>{item.name}</span>
-              </label>
-            );
-          })}
-          {!libraryItems.length && (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="没有匹配的内容"
+                >
+                  {category.name}
+                </div>
+                {category.children.map((child) => {
+                  const value = `${category.name}/${child}`;
+                  return (
+                    <div
+                      key={value}
+                      className={`jsa-lib-tree-node is-level2${
+                        library.category === value ? ' is-active' : ''
+                      }`}
+                      onClick={() =>
+                        setLibrary((prev) => ({ ...prev, category: value }))
+                      }
+                    >
+                      {child}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </aside>
+
+          <div className="jsa-lib-main">
+            <Input
+              allowClear
+              prefix={<SearchOutlined />}
+              placeholder={`搜索${kindLabel(library.kind)}内容`}
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              className="jsa-lib-search"
             />
-          )}
-        </div>
-        <div className="jsa-lib-tip">
-          已选 {library.selected.length} 项 · 与步骤内已有内容自动去重
+            <div className="jsa-lib-header">
+              <span />
+              <span>一级分类</span>
+              <span>二级分类</span>
+              <span>内容</span>
+            </div>
+            <div className="jsa-lib-list">
+              {libraryItems.map((item) => {
+                const checked = library.selected.includes(item.id);
+                return (
+                  <label
+                    className={`jsa-lib-row${checked ? ' is-checked' : ''}`}
+                    key={item.id}
+                    htmlFor={`jsa-lib-${item.id}`}
+                  >
+                    <Checkbox
+                      id={`jsa-lib-${item.id}`}
+                      checked={checked}
+                      onChange={(event) =>
+                        setLibrary((prev) => ({
+                          ...prev,
+                          selected: event.target.checked
+                            ? [...prev.selected, item.id]
+                            : prev.selected.filter((id) => id !== item.id),
+                        }))
+                      }
+                    />
+                    <span>{item.category1}</span>
+                    <span>{item.category2}</span>
+                    <span>{item.name}</span>
+                  </label>
+                );
+              })}
+              {!libraryItems.length && (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description="没有匹配的内容"
+                />
+              )}
+            </div>
+            <div className="jsa-lib-tip">
+              已选 {library.selected.length} 项 · 与步骤内已有内容自动去重
+            </div>
+          </div>
         </div>
       </Modal>
 
@@ -539,12 +623,37 @@ function TemplateEditor({
         onCancel={() => setCustom((prev) => ({ ...prev, open: false }))}
       >
         <div className="jsa-field">
-          <span>级别</span>
+          <span>一级分类</span>
           <Select
-            value={custom.level}
-            options={ITEM_LEVELS.map((item) => ({ label: item, value: item }))}
+            value={custom.category1 || undefined}
+            placeholder="请选择一级分类"
+            options={customTree.map((item) => ({
+              label: item.name,
+              value: item.name,
+            }))}
             onChange={(value) =>
-              setCustom((prev) => ({ ...prev, level: value }))
+              setCustom((prev) => ({
+                ...prev,
+                category1: value,
+                category2: '',
+              }))
+            }
+          />
+        </div>
+        <div className="jsa-field">
+          <span>二级分类</span>
+          <Select
+            value={custom.category2 || undefined}
+            placeholder={
+              custom.category1 ? '请选择二级分类' : '请先选择一级分类'
+            }
+            disabled={!custom.category1}
+            options={customChildren.map((item) => ({
+              label: item,
+              value: item,
+            }))}
+            onChange={(value) =>
+              setCustom((prev) => ({ ...prev, category2: value }))
             }
           />
         </div>

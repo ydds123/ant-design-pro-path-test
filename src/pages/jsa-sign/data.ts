@@ -1,7 +1,26 @@
 export type RefItem = {
   id: string;
-  level: string;
+  category1: string;
+  category2: string;
   name: string;
+};
+
+export type CategoryNode = {
+  name: string;
+  children: string[];
+};
+
+export const buildCategoryTree = (items: RefItem[]): CategoryNode[] => {
+  const map = new Map<string, Set<string>>();
+  items.forEach((item) => {
+    const children = map.get(item.category1) ?? new Set<string>();
+    children.add(item.category2);
+    map.set(item.category1, children);
+  });
+  return Array.from(map, ([name, children]) => ({
+    name,
+    children: Array.from(children),
+  }));
 };
 
 export type JsaStep = {
@@ -38,30 +57,108 @@ export const WORK_TYPES = [
 
 export const WORK_LEVELS = ['特级', '一级', '二级', '三级'];
 
-export const ITEM_LEVELS = ['关键', '重大', '较大', '一般'];
-
 export const PEOPLE = ['张伟', '李强', '王芳', '赵敏', '陈刚', '刘洋'];
 
 export const HAZARD_LIBRARY: RefItem[] = [
-  { id: 'h1', level: '重大', name: '易燃易爆气体泄漏，遇火源爆炸' },
-  { id: 'h2', level: '较大', name: '动火火花引燃周边可燃物' },
-  { id: 'h3', level: '较大', name: '高温熔渣飞溅造成灼烫' },
-  { id: 'h4', level: '一般', name: '作业人员触电' },
-  { id: 'h5', level: '较大', name: '高处作业坠落' },
-  { id: 'h6', level: '重大', name: '受限空间内有毒有害气体积聚' },
-  { id: 'h7', level: '一般', name: '交叉作业物体打击' },
-  { id: 'h8', level: '较大', name: '厂内车辆伤害' },
+  {
+    id: 'h1',
+    category1: '动火作业',
+    category2: '作业前准备',
+    name: '易燃易爆气体泄漏，遇火源爆炸',
+  },
+  {
+    id: 'h2',
+    category1: '动火作业',
+    category2: '动火作业过程',
+    name: '动火火花引燃周边可燃物',
+  },
+  {
+    id: 'h3',
+    category1: '动火作业',
+    category2: '动火作业过程',
+    name: '高温熔渣飞溅造成灼烫',
+  },
+  {
+    id: 'h4',
+    category1: '通用',
+    category2: '人员操作',
+    name: '作业人员触电',
+  },
+  {
+    id: 'h5',
+    category1: '高处作业',
+    category2: '作业过程',
+    name: '高处作业坠落',
+  },
+  {
+    id: 'h6',
+    category1: '受限空间',
+    category2: '作业过程',
+    name: '受限空间内有毒有害气体积聚',
+  },
+  {
+    id: 'h7',
+    category1: '通用',
+    category2: '交叉作业',
+    name: '交叉作业物体打击',
+  },
+  {
+    id: 'h8',
+    category1: '通用',
+    category2: '厂内交通',
+    name: '厂内车辆伤害',
+  },
 ];
 
 export const MEASURE_LIBRARY: RefItem[] = [
-  { id: 'm1', level: '关键', name: '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）' },
-  { id: 'm2', level: '关键', name: '清理动火点周围 10m 内可燃物' },
-  { id: 'm3', level: '关键', name: '配备灭火器、接火盆与消防水带' },
-  { id: 'm4', level: '一般', name: '设置警戒区并安排专人监护' },
-  { id: 'm5', level: '关键', name: '断电挂牌上锁（LOTO）' },
-  { id: 'm6', level: '一般', name: '佩戴安全帽、防护手套与护目镜' },
-  { id: 'm7', level: '关键', name: '办理动火作业票并确认审批完成' },
-  { id: 'm8', level: '一般', name: '作业结束后清理现场并留守观察 30 分钟' },
+  {
+    id: 'm1',
+    category1: '技术措施',
+    category2: '检测监测',
+    name: '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
+  },
+  {
+    id: 'm2',
+    category1: '技术措施',
+    category2: '隔离清理',
+    name: '清理动火点周围 10m 内可燃物',
+  },
+  {
+    id: 'm3',
+    category1: '应急措施',
+    category2: '消防器材',
+    name: '配备灭火器、接火盆与消防水带',
+  },
+  {
+    id: 'm4',
+    category1: '管理措施',
+    category2: '现场监护',
+    name: '设置警戒区并安排专人监护',
+  },
+  {
+    id: 'm5',
+    category1: '技术措施',
+    category2: '能量隔离',
+    name: '断电挂牌上锁（LOTO）',
+  },
+  {
+    id: 'm6',
+    category1: '个体防护',
+    category2: '防护用品',
+    name: '佩戴安全帽、防护手套与护目镜',
+  },
+  {
+    id: 'm7',
+    category1: '管理措施',
+    category2: '作业许可',
+    name: '办理动火作业票并确认审批完成',
+  },
+  {
+    id: 'm8',
+    category1: '管理措施',
+    category2: '作业收尾',
+    name: '作业结束后清理现场并留守观察 30 分钟',
+  },
 ];
 
 export const INITIAL_STEPS: JsaStep[] = [

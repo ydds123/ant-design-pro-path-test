@@ -154,6 +154,12 @@
   background: #fcfcfd;
 }
 
+.jsa-ref-category {
+  flex: 0 0 auto;
+  color: #667085;
+  font-size: 12px;
+}
+
 .jsa-ref-text {
   flex: 1;
   min-width: 0;
@@ -186,17 +192,72 @@
   margin-bottom: 12px;
 }
 
+.jsa-lib-layout {
+  display: flex;
+  gap: 16px;
+  min-height: 360px;
+}
+
+.jsa-lib-tree {
+  flex: 0 0 180px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding-right: 12px;
+  border-right: 1px solid #eaecf0;
+}
+
+.jsa-lib-tree-node {
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: #475467;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jsa-lib-tree-node.is-level1 {
+  margin-top: 6px;
+  color: #101828;
+  font-weight: 600;
+}
+
+.jsa-lib-tree-node.is-level2 {
+  padding-left: 22px;
+}
+
+.jsa-lib-tree-node.is-active {
+  background: #eff4ff;
+  color: #1d4ed8;
+}
+
+.jsa-lib-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.jsa-lib-header {
+  display: grid;
+  grid-template-columns: 20px 110px 110px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #f9fafb;
+  color: #667085;
+  font-weight: 600;
+  font-size: 12px;
+}
+
 .jsa-lib-list {
-  max-height: 360px;
+  max-height: 300px;
   overflow-y: auto;
 }
 
 .jsa-lib-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 20px 110px 110px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
-  margin-bottom: 8px;
-  padding: 10px 12px;
+  margin-top: 8px;
+  padding: 8px 12px;
   border: 1px solid #eaecf0;
   border-radius: 8px;
   cursor: pointer;
@@ -571,6 +632,20 @@
   .jsa-form-grid,
   .jsa-step-grid {
     grid-template-columns: 1fr;
+  }
+
+  .jsa-lib-layout {
+    flex-direction: column;
+  }
+
+  .jsa-lib-tree {
+    flex: none;
+    width: 100%;
+    max-height: 160px;
+    padding-right: 0;
+    padding-bottom: 8px;
+    border-right: none;
+    border-bottom: 1px solid #eaecf0;
   }
 
   .jsa-app-toolbar {
