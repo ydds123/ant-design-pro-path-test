@@ -28,7 +28,6 @@ import {
   buildCategoryTree,
   HAZARD_LIBRARY,
   JSA_TEMPLATES,
-  type JsaHazard,
   type JsaStep,
   type JsaTemplate,
   MEASURE_LIBRARY,
@@ -190,12 +189,20 @@ const TemplateEditor = forwardRef<
 
   const openLibrary = (kind: RefKind, stepKey: string, hazardId?: string) => {
     setKeyword('');
+    const step = steps.find((item) => item.key === stepKey);
+    const libraryIds = new Set(libraryOf(kind).map((item) => item.id));
+    const currentIds =
+      kind === 'hazard'
+        ? (step?.hazards.map((item) => item.id) ?? [])
+        : (step?.hazards
+            .find((item) => item.id === hazardId)
+            ?.measures.map((item) => item.id) ?? []);
     setLibrary({
       open: true,
       kind,
       stepKey,
       hazardId,
-      selected: [],
+      selected: currentIds.filter((id) => libraryIds.has(id)),
       category: 'all',
     });
   };
@@ -211,30 +218,39 @@ const TemplateEditor = forwardRef<
     setSteps((prev) =>
       prev.map((step) => {
         if (step.key !== library.stepKey) return step;
+        const libraryIds = new Set(
+          libraryOf(library.kind).map((item) => item.id),
+        );
         if (library.kind === 'hazard') {
-          const merged: JsaHazard[] = [...step.hazards];
-          picked.forEach((item) => {
-            if (!merged.some((row) => row.id === item.id)) {
-              merged.push({ ...item, measures: [] });
-            }
-          });
-          return { ...step, hazards: merged };
+          const kept = step.hazards.filter(
+            (hazard) =>
+              !libraryIds.has(hazard.id) ||
+              library.selected.includes(hazard.id),
+          );
+          const keptIds = new Set(kept.map((hazard) => hazard.id));
+          const added = picked
+            .filter((item) => !keptIds.has(item.id))
+            .map((item) => ({ ...item, measures: [] }));
+          return { ...step, hazards: [...kept, ...added] };
         }
         return {
           ...step,
           hazards: step.hazards.map((hazard) => {
             if (hazard.id !== library.hazardId) return hazard;
-            const merged = [...hazard.measures];
-            picked.forEach((item) => {
-              if (!merged.some((row) => row.id === item.id)) merged.push(item);
-            });
-            return { ...hazard, measures: merged };
+            const kept = hazard.measures.filter(
+              (measure) =>
+                !libraryIds.has(measure.id) ||
+                library.selected.includes(measure.id),
+            );
+            const keptIds = new Set(kept.map((measure) => measure.id));
+            const added = picked.filter((item) => !keptIds.has(item.id));
+            return { ...hazard, measures: [...kept, ...added] };
           }),
         };
       }),
     );
     setLibrary((prev) => ({ ...prev, open: false }));
-    message.success(`已添加 ${picked.length} 项${kindLabel(library.kind)}`);
+    message.success(`已保存 ${picked.length} 项${kindLabel(library.kind)}`);
   };
 
   const openCustom = (kind: RefKind, stepKey: string, hazardId?: string) => {
