@@ -43,6 +43,11 @@ type PickPage = {
   hazardKey?: string;
 };
 
+type InvalidTarget =
+  | { kind: 'signer'; signer: SignerKind }
+  | { kind: 'hazard'; stepKey: string; hazardKey: string }
+  | null;
+
 type DialogState =
   | { type: 'input'; title: string; onOk: (value: string) => void }
   | { type: 'confirm'; title: string; content: string; onOk: () => void };
@@ -145,9 +150,11 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [dialogValue, setDialogValue] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<InvalidTarget>(null);
 
   const toastTimer = useRef<number | null>(null);
   const dragFrom = useRef<number | null>(null);
+  const phoneRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(
     () => () => {
@@ -160,6 +167,21 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     setToast(text);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 2000);
+  };
+
+  const focusInvalid = (target: InvalidTarget) => {
+    setInvalid(target);
+    window.requestAnimationFrame(() => {
+      const root = phoneRef.current;
+      if (!root || !target) return;
+      const selector =
+        target.kind === 'signer'
+          ? `[data-sig="${target.signer}"]`
+          : `[data-hz="${target.stepKey}::${target.hazardKey}"]`;
+      root
+        .querySelector(selector)
+        ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
   };
 
   const openText = (
@@ -264,6 +286,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     }
     setRecog(null);
     setRecogPerson(null);
+    setInvalid(null);
   };
 
   const signSigner = (kind: SignerKind) => {
@@ -334,6 +357,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
 
   const deleteStep = (step: { key: string }) => {
     openConfirm('提示', '确定删除吗？', () => {
+      setInvalid(null);
       if (variant === 'new') {
         setNewSteps((prev) => prev.filter((item) => item.key !== step.key));
         return;
@@ -381,6 +405,13 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         const text = value.trim();
         if (!text) return;
         if (variant === 'new') {
+          const willInvalidate =
+            kind === 'measure' &&
+            Boolean(
+              newSteps
+                .find((step) => step.key === stepKey)
+                ?.hazards.find((hazard) => hazard.key === hazardKey)?.signature,
+            );
           setNewSteps((prev) =>
             prev.map((step) => {
               if (step.key !== stepKey) return step;
@@ -394,12 +425,15 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     ? {
                         ...hazard,
                         measures: [...hazard.measures, newMeasureRow(text)],
+                        signature: null,
                       }
                     : hazard,
                 ),
               };
             }),
           );
+          setInvalid(null);
+          if (willInvalidate) showToast('措施已变更，请重新签字');
           return;
         }
         setSteps((prev) =>
@@ -460,6 +494,13 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     const names = new Set(libraryOf(kind).map((item) => item.name));
 
     if (variant === 'new') {
+      const willInvalidate =
+        kind === 'measure' &&
+        Boolean(
+          newSteps
+            .find((step) => step.key === stepKey)
+            ?.hazards.find((hazard) => hazard.key === hazardKey)?.signature,
+        );
       setNewSteps((prev) =>
         prev.map((step) => {
           if (step.key !== stepKey) return step;
@@ -486,12 +527,18 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                   hazard.measures.find((measure) => measure.name === name) ??
                   newMeasureRow(name),
               );
-              return { ...hazard, measures: [...customs, ...selected] };
+              return {
+                ...hazard,
+                measures: [...customs, ...selected],
+                signature: null,
+              };
             }),
           };
         }),
       );
       setPage(null);
+      setInvalid(null);
+      if (willInvalidate) showToast('措施已变更，请重新签字');
       return;
     }
 
@@ -571,14 +618,17 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       return;
     }
     if (!leader) {
+      focusInvalid({ kind: 'signer', signer: 'leader' });
       showToast('分析组长请签字');
       return;
     }
     if (!members.length) {
+      focusInvalid({ kind: 'signer', signer: 'member' });
       showToast('成员请签字');
       return;
     }
     if (!notifiers.length) {
+      focusInvalid({ kind: 'signer', signer: 'notifier' });
       showToast('告知确认请签字');
       return;
     }
@@ -593,12 +643,32 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           showToast(`请添加作业步骤第${index + 1}条危害因素`);
           return;
         }
+        const noMeasure = step.hazards.findIndex(
+          (hazard) => !hazard.measures.length,
+        );
+        if (noMeasure >= 0) {
+          focusInvalid({
+            kind: 'hazard',
+            stepKey: step.key,
+            hazardKey: step.hazards[noMeasure].key,
+          });
+          showToast(
+            `第${index + 1}条第${noMeasure + 1}个危害因素未添加风险控制措施`,
+          );
+          return;
+        }
         const pending = step.hazards.findIndex((hazard) => !hazard.signature);
         if (pending >= 0) {
+          focusInvalid({
+            kind: 'hazard',
+            stepKey: step.key,
+            hazardKey: step.hazards[pending].key,
+          });
           showToast(`第${index + 1}条第${pending + 1}个危害因素未签字确认`);
           return;
         }
       }
+      setInvalid(null);
       setConfirmed(true);
       showToast('保存成功');
       return;
@@ -679,7 +749,14 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     kind: SignerKind,
     records: SignRecord[],
   ) => (
-    <div className="jsa-app-signer">
+    <div
+      className={`jsa-app-signer${
+        invalid?.kind === 'signer' && invalid.signer === kind
+          ? ' is-invalid'
+          : ''
+      }`}
+      data-sig={kind}
+    >
       <span className="jsa-app-signer-label">
         {label}
         <i className="jsa-app-req">*</i>
@@ -989,88 +1066,112 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                   </span>
                 </div>
 
-                {step.hazards.map((hazard, hazardIndex) => (
-                  <div className="jsa-hz-card" key={hazard.key}>
-                    <div className="jsa-hz-title">
-                      <i className="jsa-hz-bar" />
-                      <span>
-                        {hazardIndex + 1}. {hazard.name}
-                      </span>
-                    </div>
-
-                    <div className="jsa-hz-body">
-                      <div className="jsa-hz-measures-head">
-                        <span className="jsa-hz-caption">风险控制措施</span>
-                        <span className="jsa-hz-acts">
-                          <button
-                            type="button"
-                            className="jsa-mini-btn"
-                            onClick={() =>
-                              openPick(step.key, 'measure', hazard.key)
-                            }
-                          >
-                            选择
-                          </button>
-                          <button
-                            type="button"
-                            className="jsa-mini-btn"
-                            onClick={() =>
-                              addCustom(step.key, 'measure', hazard.key)
-                            }
-                          >
-                            新增
-                          </button>
+                {step.hazards.map((hazard, hazardIndex) => {
+                  const hazardInvalid =
+                    invalid?.kind === 'hazard' &&
+                    invalid.stepKey === step.key &&
+                    invalid.hazardKey === hazard.key;
+                  return (
+                    <div
+                      className={`jsa-hz-card${hazardInvalid ? ' is-invalid' : ''}`}
+                      key={hazard.key}
+                      data-hz={`${step.key}::${hazard.key}`}
+                    >
+                      <div className="jsa-hz-title">
+                        <i className="jsa-hz-bar" />
+                        <span>
+                          {hazardIndex + 1}. {hazard.name}
                         </span>
-                      </div>
-
-                      {hazard.measures.length > 0 && (
-                        <div className="jsa-hz-list">
-                          {hazard.measures.map((measure, measureIndex) => (
-                            <div className="jsa-hz-item" key={measure.key}>
-                              <span className="jsa-hz-item-num">
-                                {measureIndex + 1}
-                              </span>
-                              <span>{measure.name}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="jsa-hz-sign">
-                        <span className="jsa-hz-sign-label">执行人</span>
-                        <span className="jsa-app-sigs jsa-hz-sign-sigs">
-                          {hazard.signature?.image && (
-                            <span className="jsa-app-sig">
-                              <img
-                                src={hazard.signature.image}
-                                alt={hazard.signature.person}
-                              />
-                              <button
-                                type="button"
-                                className="jsa-app-sig-del"
-                                aria-label={`删除${hazard.signature.person}的签字`}
-                                onClick={() =>
-                                  clearHazardSign(step.key, hazard.key)
-                                }
-                              >
-                                <CloseOutlined />
-                              </button>
-                            </span>
-                          )}
-                        </span>
-                        <button
-                          type="button"
-                          className="jsa-sign-btn"
-                          onClick={() =>
-                            openRecog('executor', step.key, hazard.key)
-                          }
+                        <span
+                          className={`jsa-hz-status${
+                            hazard.signature ? ' is-signed' : ''
+                          }${hazardInvalid ? ' is-invalid' : ''}`}
                         >
-                          签字
-                        </button>
+                          {hazard.signature ? '已签' : '待签'}
+                        </span>
+                      </div>
+
+                      <div className="jsa-hz-body">
+                        <div className="jsa-hz-measures-head">
+                          <span className="jsa-hz-caption">风险控制措施</span>
+                          <span className="jsa-hz-acts">
+                            <button
+                              type="button"
+                              className="jsa-mini-btn"
+                              onClick={() =>
+                                openPick(step.key, 'measure', hazard.key)
+                              }
+                            >
+                              选择
+                            </button>
+                            <button
+                              type="button"
+                              className="jsa-mini-btn"
+                              onClick={() =>
+                                addCustom(step.key, 'measure', hazard.key)
+                              }
+                            >
+                              新增
+                            </button>
+                          </span>
+                        </div>
+
+                        {hazard.measures.length > 0 ? (
+                          <div className="jsa-hz-list">
+                            {hazard.measures.map((measure) => (
+                              <div className="jsa-hz-item" key={measure.key}>
+                                <i className="jsa-hz-bullet" />
+                                <span>{measure.name}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div
+                            className={`jsa-hz-empty${
+                              hazardInvalid ? ' is-error' : ''
+                            }`}
+                          >
+                            尚未添加控制措施
+                          </div>
+                        )}
+
+                        <div className="jsa-hz-sign">
+                          <span className="jsa-hz-sign-label">执行人</span>
+                          <span className="jsa-app-sigs jsa-hz-sign-sigs">
+                            {hazard.signature?.image && (
+                              <span className="jsa-app-sig">
+                                <img
+                                  src={hazard.signature.image}
+                                  alt={hazard.signature.person}
+                                />
+                                <button
+                                  type="button"
+                                  className="jsa-app-sig-del"
+                                  aria-label={`删除${hazard.signature.person}的签字`}
+                                  onClick={() =>
+                                    clearHazardSign(step.key, hazard.key)
+                                  }
+                                >
+                                  <CloseOutlined />
+                                </button>
+                              </span>
+                            )}
+                          </span>
+                          <button
+                            type="button"
+                            className="jsa-sign-btn"
+                            disabled={hazard.measures.length === 0}
+                            onClick={() =>
+                              openRecog('executor', step.key, hazard.key)
+                            }
+                          >
+                            签字
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ))
           : steps.map((step, index) => (
@@ -1221,7 +1322,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   );
 
   return (
-    <div className="jsa-app-phone">
+    <div className="jsa-app-phone" ref={phoneRef}>
       <div className="jsa-app-status">
         <span>9:41</span>
         <span className="jsa-app-status-icons">
