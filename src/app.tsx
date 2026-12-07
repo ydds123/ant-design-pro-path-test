@@ -137,6 +137,7 @@ export const layout: RunTimeLayoutConfig = ({
         '/safety-measure',
         '/risk-response-config',
         '/emergency-plan',
+        '/gas-analysis-library',
         '/contractor',
         '/corp',
         '/duty',
@@ -144,6 +145,8 @@ export const layout: RunTimeLayoutConfig = ({
         '/video-alarm-rule',
         '/alarm-center',
         '/data-report-record',
+        '/personnel-positioning-dashboard',
+        '/special-work-dashboard',
       ];
 
       const platformMenus = menuData.filter((item) =>
