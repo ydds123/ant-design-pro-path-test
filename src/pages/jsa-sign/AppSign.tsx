@@ -48,11 +48,6 @@ type InvalidTarget =
   | { kind: 'hazard'; stepKey: string; hazardKey: string }
   | null;
 
-type SheetState =
-  | { kind: 'hazard'; stepKey: string }
-  | { kind: 'measure'; stepKey: string; hazardKey: string }
-  | null;
-
 type DialogState =
   | { type: 'input'; title: string; onOk: (value: string) => void }
   | { type: 'confirm'; title: string; content: string; onOk: () => void };
@@ -156,7 +151,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const [dialogValue, setDialogValue] = useState('');
   const [toast, setToast] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<InvalidTarget>(null);
-  const [sheet, setSheet] = useState<SheetState>(null);
 
   const toastTimer = useRef<number | null>(null);
   const dragFrom = useRef<number | null>(null);
@@ -1069,19 +1063,20 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                 </div>
 
                 <div className="jsa-step-meta">
-                  <span>危害因素</span>
-                  <span className="jsa-step-meta-acts">
-                    <button
-                      type="button"
-                      className="jsa-icon-btn"
-                      aria-label="新增危害因素"
-                      onClick={() =>
-                        setSheet({ kind: 'hazard', stepKey: step.key })
-                      }
-                    >
-                      <PlusOutlined />
-                    </button>
-                  </span>
+                  <button
+                    type="button"
+                    className="jsa-link-btn"
+                    onClick={() => openPick(step.key, 'hazard')}
+                  >
+                    选择危害因素
+                  </button>
+                  <button
+                    type="button"
+                    className="jsa-link-btn is-secondary"
+                    onClick={() => addCustom(step.key, 'hazard')}
+                  >
+                    自定义
+                  </button>
                 </div>
 
                 {step.hazards.length === 0 && (
@@ -1115,23 +1110,24 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
 
                       <div className="jsa-hz-body">
                         <div className="jsa-hz-measures-head">
-                          <span className="jsa-hz-caption">风险控制措施</span>
-                          <span className="jsa-hz-acts">
-                            <button
-                              type="button"
-                              className="jsa-icon-btn"
-                              aria-label="新增控制措施"
-                              onClick={() =>
-                                setSheet({
-                                  kind: 'measure',
-                                  stepKey: step.key,
-                                  hazardKey: hazard.key,
-                                })
-                              }
-                            >
-                              <PlusOutlined />
-                            </button>
-                          </span>
+                          <button
+                            type="button"
+                            className="jsa-link-btn"
+                            onClick={() =>
+                              openPick(step.key, 'measure', hazard.key)
+                            }
+                          >
+                            选择控制措施
+                          </button>
+                          <button
+                            type="button"
+                            className="jsa-link-btn is-secondary"
+                            onClick={() =>
+                              addCustom(step.key, 'measure', hazard.key)
+                            }
+                          >
+                            自定义
+                          </button>
                         </div>
 
                         {hazard.measures.length > 0 ? (
@@ -1476,67 +1472,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             </div>
           </div>
         </div>
-      )}
-
-      {sheet && (
-        <>
-          <button
-            type="button"
-            className="jsa-sheet-mask"
-            aria-label="关闭"
-            onClick={() => setSheet(null)}
-          />
-          <div
-            className="jsa-sheet"
-            role="dialog"
-            aria-label={
-              sheet.kind === 'hazard' ? '新增危害因素' : '新增控制措施'
-            }
-          >
-            <div className="jsa-sheet-title">
-              {sheet.kind === 'hazard' ? '新增危害因素' : '新增控制措施'}
-            </div>
-            <button
-              type="button"
-              className="jsa-sheet-item"
-              onClick={() => {
-                const target = sheet;
-                setSheet(null);
-                if (target.kind === 'hazard') {
-                  openPick(target.stepKey, 'hazard');
-                } else {
-                  openPick(target.stepKey, 'measure', target.hazardKey);
-                }
-              }}
-            >
-              {sheet.kind === 'hazard'
-                ? '从危害因素库选择'
-                : '从风险控制措施库选择'}
-            </button>
-            <button
-              type="button"
-              className="jsa-sheet-item"
-              onClick={() => {
-                const target = sheet;
-                setSheet(null);
-                if (target.kind === 'hazard') {
-                  addCustom(target.stepKey, 'hazard');
-                } else {
-                  addCustom(target.stepKey, 'measure', target.hazardKey);
-                }
-              }}
-            >
-              自定义填写
-            </button>
-            <button
-              type="button"
-              className="jsa-sheet-item is-cancel"
-              onClick={() => setSheet(null)}
-            >
-              取消
-            </button>
-          </div>
-        </>
       )}
 
       {toast && <div className="jsa-toast">{toast}</div>}

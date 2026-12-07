@@ -861,17 +861,31 @@
 
 .jsa-step-meta {
   display: flex;
+  gap: 16px;
   align-items: center;
-  justify-content: space-between;
   padding: 2px 10px 0;
-  color: #6b7280;
-  font-size: 12px;
 }
 
-.jsa-step-meta-acts,
-.jsa-hz-acts {
-  display: flex;
-  gap: 2px;
+.jsa-link-btn {
+  position: relative;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: #4c5efd;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.jsa-link-btn::after {
+  position: absolute;
+  content: "";
+  inset: -8px -4px;
+}
+
+.jsa-link-btn.is-secondary {
+  color: #4b5563;
 }
 
 .jsa-step-empty {
@@ -879,77 +893,6 @@
   color: #9ca3af;
   font-size: 12px;
   line-height: 1.5;
-}
-
-.jsa-icon-btn {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #4c5efd;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.jsa-icon-btn::after {
-  position: absolute;
-  content: "";
-  inset: -8px;
-}
-
-.jsa-sheet-mask {
-  position: absolute;
-  z-index: 40;
-  inset: 0;
-  border: 0;
-  padding: 0;
-  background: rgb(0 0 0 / 35%);
-  cursor: pointer;
-}
-
-.jsa-sheet {
-  position: absolute;
-  z-index: 41;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  overflow: hidden;
-  border-radius: 12px 12px 0 0;
-  background: #fff;
-  box-shadow: 0 -2px 12px rgb(0 0 0 / 8%);
-}
-
-.jsa-sheet-title {
-  padding: 12px;
-  color: #6b7280;
-  text-align: center;
-  font-size: 12px;
-}
-
-.jsa-sheet-item {
-  display: block;
-  width: 100%;
-  height: 52px;
-  border: 0;
-  border-top: 1px solid #f2f4f7;
-  background: #fff;
-  color: #111827;
-  font-family: inherit;
-  font-size: 15px;
-  cursor: pointer;
-}
-
-.jsa-sheet-item:active {
-  background: #f9fafb;
-}
-
-.jsa-sheet-item.is-cancel {
-  color: #6b7280;
 }
 
 .jsa-hz-card {
@@ -1013,13 +956,9 @@
 
 .jsa-hz-measures-head {
   display: flex;
+  gap: 16px;
   align-items: center;
-  justify-content: space-between;
-}
-
-.jsa-hz-caption {
-  color: #6b7280;
-  font-size: 12px;
+  margin-top: 4px;
 }
 
 .jsa-hz-list {
