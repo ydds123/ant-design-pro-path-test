@@ -948,12 +948,12 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
 
         {variant === 'new'
           ? newSteps.map((step, index) => (
-              <div className="jsa-app-step" key={step.key}>
-                <div className="jsa-app-step-head">
-                  <span className="jsa-app-num">{index + 1}</span>
+              <div className="jsa-step-section" key={step.key}>
+                <div className="jsa-step-head">
+                  <span className="jsa-step-num">{index + 1}</span>
                   <button
                     type="button"
-                    className="jsa-app-step-name"
+                    className="jsa-step-title"
                     onClick={() => renameStep(step)}
                   >
                     {step.name}
@@ -961,50 +961,50 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                   </button>
                   <button
                     type="button"
-                    className="jsa-app-step-del"
+                    className="jsa-step-del"
                     aria-label={`删除${step.name}`}
                     onClick={() => deleteStep(step)}
                   >
                     <DeleteOutlined />
                   </button>
                 </div>
-                <div className="jsa-app-hr" />
 
-                <div className="jsa-app-block">
-                  <div className="jsa-app-block-head">
-                    <span className="jsa-app-block-title">危害因素</span>
-                    <span className="jsa-app-block-acts">
-                      <button
-                        type="button"
-                        className="jsa-app-chip"
-                        onClick={() => openPick(step.key, 'hazard')}
-                      >
-                        选择
-                      </button>
-                      <button
-                        type="button"
-                        className="jsa-app-chip"
-                        onClick={() => addCustom(step.key, 'hazard')}
-                      >
-                        新增
-                      </button>
-                    </span>
-                  </div>
+                <div className="jsa-step-meta">
+                  <span>危害因素</span>
+                  <span className="jsa-step-meta-acts">
+                    <button
+                      type="button"
+                      className="jsa-mini-btn"
+                      onClick={() => openPick(step.key, 'hazard')}
+                    >
+                      选择
+                    </button>
+                    <button
+                      type="button"
+                      className="jsa-mini-btn"
+                      onClick={() => addCustom(step.key, 'hazard')}
+                    >
+                      新增
+                    </button>
+                  </span>
+                </div>
 
-                  {step.hazards.map((hazard, hazardIndex) => (
-                    <div className="jsa-hz" key={hazard.key}>
-                      <div className="jsa-app-content jsa-app-hazard">
+                {step.hazards.map((hazard, hazardIndex) => (
+                  <div className="jsa-hz-card" key={hazard.key}>
+                    <div className="jsa-hz-title">
+                      <i className="jsa-hz-bar" />
+                      <span>
                         {hazardIndex + 1}. {hazard.name}
-                      </div>
+                      </span>
+                    </div>
 
-                      <div className="jsa-app-block-head">
-                        <span className="jsa-app-block-title">
-                          风险控制措施
-                        </span>
-                        <span className="jsa-app-block-acts">
+                    <div className="jsa-hz-body">
+                      <div className="jsa-hz-measures-head">
+                        <span className="jsa-hz-caption">风险控制措施</span>
+                        <span className="jsa-hz-acts">
                           <button
                             type="button"
-                            className="jsa-app-chip"
+                            className="jsa-mini-btn"
                             onClick={() =>
                               openPick(step.key, 'measure', hazard.key)
                             }
@@ -1013,7 +1013,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                           </button>
                           <button
                             type="button"
-                            className="jsa-app-chip"
+                            className="jsa-mini-btn"
                             onClick={() =>
                               addCustom(step.key, 'measure', hazard.key)
                             }
@@ -1022,17 +1022,23 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                           </button>
                         </span>
                       </div>
+
                       {hazard.measures.length > 0 && (
-                        <div className="jsa-app-content jsa-app-measure">
-                          {numbered(
-                            hazard.measures.map((measure) => measure.name),
-                          )}
+                        <div className="jsa-hz-list">
+                          {hazard.measures.map((measure, measureIndex) => (
+                            <div className="jsa-hz-item" key={measure.key}>
+                              <span className="jsa-hz-item-num">
+                                {measureIndex + 1}
+                              </span>
+                              <span>{measure.name}</span>
+                            </div>
+                          ))}
                         </div>
                       )}
 
-                      <div className="jsa-rexec">
-                        <span className="jsa-app-block-title">执行人</span>
-                        <span className="jsa-app-sigs jsa-mrow-sigs">
+                      <div className="jsa-hz-sign">
+                        <span className="jsa-hz-sign-label">执行人</span>
+                        <span className="jsa-app-sigs jsa-hz-sign-sigs">
                           {hazard.signature?.image && (
                             <span className="jsa-app-sig">
                               <img
@@ -1054,7 +1060,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                         </span>
                         <button
                           type="button"
-                          className="jsa-app-chip"
+                          className="jsa-sign-btn"
                           onClick={() =>
                             openRecog('executor', step.key, hazard.key)
                           }
@@ -1063,8 +1069,8 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                         </button>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ))}
               </div>
             ))
           : steps.map((step, index) => (

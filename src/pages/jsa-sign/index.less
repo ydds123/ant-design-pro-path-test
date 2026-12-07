@@ -746,25 +746,216 @@
 }
 
 /* 新版：步骤 → 危害因素 → 措施，每个危害因素一个签字 */
-.jsa-hz + .jsa-hz {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgb(0 0 0 / 8%);
+.jsa-step-section {
+  margin-top: 16px;
 }
 
-.jsa-rexec {
+.jsa-step-head {
   display: flex;
   gap: 8px;
   align-items: center;
-  min-height: 40px;
-  margin-top: 4px;
+  height: 32px;
+  padding: 0 10px;
 }
 
-.jsa-mrow-sigs {
+.jsa-step-num {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #4c5efd;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.jsa-step-title {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #111827;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.jsa-step-title .anticon {
+  color: #9aa0a6;
+  font-size: 13px;
+}
+
+.jsa-step-del {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9aa0a6;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.jsa-step-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 10px 0;
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.jsa-step-meta-acts,
+.jsa-hz-acts {
+  display: flex;
+  gap: 2px;
+}
+
+.jsa-mini-btn {
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: #4c5efd;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.jsa-hz-card {
+  margin: 8px 10px 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.jsa-hz-title {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: #111827;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.jsa-hz-bar {
+  flex: 0 0 auto;
+  width: 3px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: #f97066;
+}
+
+.jsa-hz-body {
+  margin-top: 8px;
+  margin-left: 11px;
+  padding-left: 10px;
+  border-left: 2px solid #f0f2f5;
+}
+
+.jsa-hz-measures-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.jsa-hz-caption {
+  color: #6b7280;
+  font-size: 12px;
+}
+
+.jsa-hz-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.jsa-hz-item {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.jsa-hz-item-num {
+  flex: 0 0 auto;
+  width: 14px;
+  color: #9ca3af;
+  text-align: right;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.jsa-hz-sign {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #f2f4f7;
+}
+
+.jsa-hz-sign-label {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.jsa-hz-sign-sigs {
   flex: 1;
   gap: 4px;
   justify-content: flex-end;
   margin-left: 0;
+}
+
+.jsa-sign-btn {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: #eaf2ff;
+  color: #4c5efd;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.jsa-sign-btn:active {
+  transform: scale(0.96);
+}
+
+.jsa-sign-btn:hover {
+  background: #dfebff;
+}
+
+.jsa-mini-btn,
+.jsa-sign-btn,
+.jsa-step-del,
+.jsa-step-title {
+  position: relative;
+}
+
+.jsa-mini-btn::after {
+  position: absolute;
+  content: "";
+  inset: -8px 0;
+}
+
+.jsa-sign-btn::after {
+  position: absolute;
+  content: "";
+  inset: -7px 0;
 }
 
 .jsa-app-footer {
