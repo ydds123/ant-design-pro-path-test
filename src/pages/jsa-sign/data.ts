@@ -41,7 +41,7 @@ export type AppStep = {
   name: string;
   hazards: string[];
   measures: string[];
-  executor: SignRecord | null;
+  executors: SignRecord[];
 };
 
 export const WORK_TYPES = [
@@ -182,7 +182,7 @@ export const INITIAL_APP_STEPS: AppStep[] = [
     name: '作业前准备',
     hazards: ['动火火花引燃周边可燃物'],
     measures: ['清理动火点周围 10m 内可燃物', '配备灭火器、接火盆与消防水带'],
-    executor: null,
+    executors: [],
   },
   {
     key: 'app-step-2',
@@ -192,7 +192,7 @@ export const INITIAL_APP_STEPS: AppStep[] = [
       '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
       '佩戴安全帽、防护手套与护目镜',
     ],
-    executor: null,
+    executors: [],
   },
 ];
 
