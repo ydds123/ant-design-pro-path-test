@@ -460,30 +460,6 @@ const TemplateEditor = forwardRef<
                   <div className="jsa-step-block">
                     <div className="jsa-step-block-head">
                       <span className="jsa-step-block-title">风险控制措施</span>
-                      {!readOnly && (
-                        <Space size={10}>
-                          <Button
-                            type="link"
-                            size="small"
-                            icon={<SearchOutlined />}
-                            onClick={() =>
-                              openLibrary('measure', step.key, hazard.id)
-                            }
-                          >
-                            选择控制措施
-                          </Button>
-                          <Button
-                            type="link"
-                            size="small"
-                            icon={<PlusOutlined />}
-                            onClick={() =>
-                              openCustom('measure', step.key, hazard.id)
-                            }
-                          >
-                            新增控制措施
-                          </Button>
-                        </Space>
-                      )}
                     </div>
                     <Table<RefItem>
                       rowKey="id"
@@ -521,6 +497,30 @@ const TemplateEditor = forwardRef<
                         },
                       ]}
                     />
+                    {!readOnly && (
+                      <div className="jsa-step-block-foot">
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<SearchOutlined />}
+                          onClick={() =>
+                            openLibrary('measure', step.key, hazard.id)
+                          }
+                        >
+                          选择控制措施
+                        </Button>
+                        <Button
+                          type="link"
+                          size="small"
+                          icon={<PlusOutlined />}
+                          onClick={() =>
+                            openCustom('measure', step.key, hazard.id)
+                          }
+                        >
+                          新增控制措施
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
