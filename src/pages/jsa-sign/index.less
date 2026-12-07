@@ -48,10 +48,26 @@
   padding: 0;
 }
 
-.jsa-form-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+.jsa-form-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.jsa-form-label {
+  flex: 0 0 auto;
+  color: #344054;
+  font-size: 13px;
+}
+
+.jsa-required {
+  margin-right: 4px;
+  color: #f04438;
+}
+
+.jsa-title-input {
+  max-width: 420px;
 }
 
 .jsa-field {
@@ -65,12 +81,23 @@
   font-size: 13px;
 }
 
+.jsa-step-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.jsa-section-title {
+  color: #101828;
+  font-weight: 600;
+  font-size: 15px;
+}
+
 .jsa-step {
-  margin-bottom: 14px;
-  padding: 16px;
+  padding: 14px;
   border: 1px solid #eaecf0;
-  border-radius: 10px;
-  background: #fbfcfe;
+  border-radius: 8px;
+  background: #fff;
 }
 
 .jsa-step-head {
@@ -79,8 +106,8 @@
   align-items: center;
 }
 
-.jsa-step-head .ant-input {
-  max-width: 420px;
+.jsa-step-name-input {
+  max-width: 360px;
 }
 
 .jsa-step-num {
@@ -97,72 +124,41 @@
   font-size: 13px;
 }
 
-.jsa-step-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+.jsa-step-block {
   margin-top: 14px;
 }
 
-.jsa-sub {
-  padding: 12px;
-  border: 1px solid #eaecf0;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.jsa-sub-head {
+.jsa-step-block-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
-.jsa-sub-title {
+.jsa-step-block-title {
   color: #344054;
   font-weight: 600;
   font-size: 13px;
 }
 
-.jsa-ref-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.jsa-ref-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 10px;
-  border: 1px solid #f2f4f7;
-  border-radius: 8px;
-  background: #fcfcfd;
-}
-
-.jsa-ref-category {
-  flex: 0 0 auto;
-  color: #667085;
+.jsa-step .ant-table {
   font-size: 12px;
 }
 
-.jsa-ref-text {
-  flex: 1;
-  min-width: 0;
-  color: #344054;
-  font-size: 13px;
-  line-height: 1.5;
+.jsa-step .ant-table-thead > tr > th {
+  padding: 8px 10px;
+  background: #f9fafb;
+  font-weight: 600;
 }
 
-.jsa-sub .ant-empty {
-  margin: 12px 0;
+.jsa-step .ant-table-tbody > tr > td {
+  padding: 8px 10px;
 }
 
-.jsa-add-step {
-  height: 44px;
-  margin-top: 4px;
+.jsa-add-step-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 6px;
 }
 
 .jsa-lib-search {
@@ -606,11 +602,6 @@
 }
 
 @media (max-width: 760px) {
-  .jsa-form-grid,
-  .jsa-step-grid {
-    grid-template-columns: 1fr;
-  }
-
   .jsa-lib-layout {
     flex-direction: column;
   }

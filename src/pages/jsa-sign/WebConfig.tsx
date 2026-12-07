@@ -1,5 +1,6 @@
 import {
   DeleteOutlined,
+  EditOutlined,
   PlusOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -32,8 +33,6 @@ import {
   type JsaTemplate,
   MEASURE_LIBRARY,
   type RefItem,
-  WORK_LEVELS,
-  WORK_TYPES,
 } from './data';
 
 type RefKind = 'hazard' | 'measure';
@@ -84,8 +83,8 @@ const TemplateEditor = forwardRef<
 >(function TemplateEditor({ mode, initial, onSave }, ref) {
   const readOnly = mode === 'view';
   const [title, setTitle] = useState(initial?.title ?? '');
-  const [workType, setWorkType] = useState(initial?.workType ?? '动火作业');
-  const [levels, setLevels] = useState<string[]>(initial?.levels ?? ['二级']);
+  const workType = initial?.workType ?? '动火作业';
+  const levels = initial?.levels ?? ['二级'];
   const [steps, setSteps] = useState<JsaStep[]>(() =>
     initial?.steps
       ? structuredClone(initial.steps)
@@ -279,58 +278,30 @@ const TemplateEditor = forwardRef<
 
   return (
     <div className="jsa-web">
-      <section className="jsa-panel">
-        <div className="jsa-panel-head">
-          <h3>基本信息</h3>
-        </div>
-        <div className="jsa-form-grid">
-          <div className="jsa-field">
-            <span>模板标题</span>
-            <Input
-              value={title}
-              disabled={readOnly}
-              placeholder="请输入模板标题"
-              onChange={(event) => setTitle(event.target.value)}
-            />
-          </div>
-          <div className="jsa-field">
-            <span>关联作业票类型</span>
-            <Select
-              value={workType}
-              disabled={readOnly}
-              options={WORK_TYPES.map((item) => ({ label: item, value: item }))}
-              onChange={setWorkType}
-            />
-          </div>
-          <div className="jsa-field">
-            <span>适用作业级别</span>
-            <Select
-              mode="multiple"
-              value={levels}
-              disabled={readOnly}
-              options={WORK_LEVELS.map((item) => ({
-                label: item,
-                value: item,
-              }))}
-              onChange={setLevels}
-            />
-          </div>
-        </div>
-      </section>
+      <div className="jsa-form-row">
+        <label className="jsa-form-label" htmlFor="jsa-template-title">
+          <span className="jsa-required">*</span>
+          模板标题
+        </label>
+        <Input
+          id="jsa-template-title"
+          className="jsa-title-input"
+          value={title}
+          disabled={readOnly}
+          placeholder="请输入模板标题"
+          onChange={(event) => setTitle(event.target.value)}
+        />
+      </div>
 
-      <section className="jsa-panel">
-        <div className="jsa-panel-head">
-          <h3>JSA 作业步骤</h3>
-          <span className="jsa-panel-sub">
-            每步至少 1 条危害因素与 1 条控制措施
-          </span>
-        </div>
+      <div className="jsa-step-section">
+        <div className="jsa-section-title">JSA 作业步骤</div>
 
         {steps.map((step, index) => (
           <article className="jsa-step" key={step.key}>
             <div className="jsa-step-head">
               <span className="jsa-step-num">{index + 1}</span>
               <Input
+                className="jsa-step-name-input"
                 value={step.name}
                 disabled={readOnly}
                 placeholder="请输入作业步骤名称"
@@ -338,132 +309,144 @@ const TemplateEditor = forwardRef<
               />
               {!readOnly && (
                 <Button
-                  type="text"
+                  type="link"
                   danger
                   icon={<DeleteOutlined />}
                   onClick={() => removeStep(step.key)}
                 >
-                  删除步骤
+                  删除
                 </Button>
               )}
             </div>
 
-            <div className="jsa-step-grid">
-              <div className="jsa-sub">
-                <div className="jsa-sub-head">
-                  <span className="jsa-sub-title">危害因素</span>
-                  {!readOnly && (
-                    <Space size={6}>
-                      <Button
-                        size="small"
-                        onClick={() => openLibrary('hazard', step.key)}
-                      >
-                        从库选择
-                      </Button>
-                      <Button
-                        size="small"
-                        onClick={() => openCustom('hazard', step.key)}
-                      >
-                        自定义新增
-                      </Button>
-                    </Space>
-                  )}
-                </div>
-                {step.hazards.length ? (
-                  <div className="jsa-ref-list">
-                    {step.hazards.map((item) => (
-                      <div className="jsa-ref-row" key={item.id}>
-                        <span className="jsa-ref-category">
-                          {item.category1} / {item.category2}
-                        </span>
-                        <span className="jsa-ref-text">{item.name}</span>
-                        {!readOnly && (
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            onClick={() =>
-                              removeRef(step.key, 'hazard', item.id)
-                            }
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="暂未选择危害因素"
-                  />
+            <div className="jsa-step-block">
+              <div className="jsa-step-block-head">
+                <span className="jsa-step-block-title">危害因素</span>
+                {!readOnly && (
+                  <Space size={10}>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => openLibrary('hazard', step.key)}
+                    >
+                      选择
+                    </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<PlusOutlined />}
+                      onClick={() => openCustom('hazard', step.key)}
+                    >
+                      自定义
+                    </Button>
+                  </Space>
                 )}
               </div>
+              <Table<RefItem>
+                rowKey="id"
+                size="small"
+                pagination={false}
+                dataSource={step.hazards}
+                locale={{ emptyText: '暂无数据' }}
+                columns={[
+                  {
+                    title: '级别',
+                    dataIndex: 'category1',
+                    width: '36%',
+                    render: (_, item) =>
+                      `${item.category1} / ${item.category2}`,
+                  },
+                  { title: '危险因素', dataIndex: 'name' },
+                  {
+                    title: '删除',
+                    width: 70,
+                    render: (_, item) =>
+                      readOnly ? null : (
+                        <Button
+                          type="link"
+                          size="small"
+                          danger
+                          onClick={() => removeRef(step.key, 'hazard', item.id)}
+                        >
+                          删除
+                        </Button>
+                      ),
+                  },
+                ]}
+              />
+            </div>
 
-              <div className="jsa-sub is-measure">
-                <div className="jsa-sub-head">
-                  <span className="jsa-sub-title">风险控制措施</span>
-                  {!readOnly && (
-                    <Space size={6}>
-                      <Button
-                        size="small"
-                        onClick={() => openLibrary('measure', step.key)}
-                      >
-                        从库选择
-                      </Button>
-                      <Button
-                        size="small"
-                        onClick={() => openCustom('measure', step.key)}
-                      >
-                        自定义新增
-                      </Button>
-                    </Space>
-                  )}
-                </div>
-                {step.measures.length ? (
-                  <div className="jsa-ref-list">
-                    {step.measures.map((item) => (
-                      <div className="jsa-ref-row" key={item.id}>
-                        <span className="jsa-ref-category">
-                          {item.category1} / {item.category2}
-                        </span>
-                        <span className="jsa-ref-text">{item.name}</span>
-                        {!readOnly && (
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            icon={<DeleteOutlined />}
-                            onClick={() =>
-                              removeRef(step.key, 'measure', item.id)
-                            }
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <Empty
-                    image={Empty.PRESENTED_IMAGE_SIMPLE}
-                    description="暂未选择风险控制措施"
-                  />
+            <div className="jsa-step-block">
+              <div className="jsa-step-block-head">
+                <span className="jsa-step-block-title">风险控制措施</span>
+                {!readOnly && (
+                  <Space size={10}>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<EditOutlined />}
+                      onClick={() => openLibrary('measure', step.key)}
+                    >
+                      选择
+                    </Button>
+                    <Button
+                      type="link"
+                      size="small"
+                      icon={<PlusOutlined />}
+                      onClick={() => openCustom('measure', step.key)}
+                    >
+                      自定义
+                    </Button>
+                  </Space>
                 )}
               </div>
+              <Table<RefItem>
+                rowKey="id"
+                size="small"
+                pagination={false}
+                dataSource={step.measures}
+                locale={{ emptyText: '暂无数据' }}
+                columns={[
+                  {
+                    title: '级别',
+                    dataIndex: 'category1',
+                    width: '36%',
+                    render: (_, item) =>
+                      `${item.category1} / ${item.category2}`,
+                  },
+                  { title: '风险控制措施', dataIndex: 'name' },
+                  {
+                    title: '删除',
+                    width: 70,
+                    render: (_, item) =>
+                      readOnly ? null : (
+                        <Button
+                          type="link"
+                          size="small"
+                          danger
+                          onClick={() =>
+                            removeRef(step.key, 'measure', item.id)
+                          }
+                        >
+                          删除
+                        </Button>
+                      ),
+                  },
+                ]}
+              />
             </div>
           </article>
         ))}
 
         {!readOnly && (
-          <Button
-            type="dashed"
-            block
-            icon={<PlusOutlined />}
-            onClick={addStep}
-            className="jsa-add-step"
-          >
-            添加作业步骤
-          </Button>
+          <div className="jsa-add-step-wrap">
+            <Button type="primary" icon={<PlusOutlined />} onClick={addStep}>
+              添加作业步骤
+            </Button>
+          </div>
         )}
-      </section>
+      </div>
 
       <Modal
         open={library.open}
@@ -838,10 +821,10 @@ export default function WebConfig() {
               ? '修改JSA模板'
               : '查看JSA模板'
         }
-        width={1040}
+        width={1000}
         style={{ top: 32 }}
         destroyOnHidden
-        okText="保存"
+        okText="确定"
         cancelText={editing?.mode === 'view' ? '关闭' : '取消'}
         footer={
           editing?.mode === 'view' ? (
