@@ -1230,16 +1230,25 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     onClick={() => renameStep(step)}
                   >
                     {step.name}
-                    <EditOutlined />
                   </button>
-                  <button
-                    type="button"
-                    className="jsa-step-del"
-                    aria-label={`删除${step.name}`}
-                    onClick={() => deleteStep(step)}
-                  >
-                    <DeleteOutlined />
-                  </button>
+                  <span className="jsa-step-actions">
+                    <button
+                      type="button"
+                      className="jsa-step-edit"
+                      aria-label={`修改${step.name}名称`}
+                      onClick={() => renameStep(step)}
+                    >
+                      <EditOutlined />
+                    </button>
+                    <button
+                      type="button"
+                      className="jsa-step-del"
+                      aria-label={`删除${step.name}`}
+                      onClick={() => deleteStep(step)}
+                    >
+                      <DeleteOutlined />
+                    </button>
+                  </span>
                 </div>
 
                 <div className="jsa-step-meta">

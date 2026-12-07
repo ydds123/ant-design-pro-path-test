@@ -879,17 +879,16 @@
   cursor: pointer;
 }
 
-.jsa-step-title .anticon {
+.jsa-step-actions {
+  display: flex;
   flex: 0 0 auto;
-  margin-top: 5px;
-  color: #9aa0a6;
-  font-size: 13px;
+  gap: 16px;
+  align-items: center;
+  margin-top: 4px;
 }
 
-.jsa-step-del {
-  flex: 0 0 auto;
-  margin-top: 4px;
-  margin-left: auto;
+.jsa-step-edit {
+  position: relative;
   padding: 0;
   border: 0;
   background: transparent;
@@ -898,10 +897,34 @@
   cursor: pointer;
 }
 
+.jsa-step-edit::after {
+  position: absolute;
+  content: "";
+  inset: -8px;
+}
+
+.jsa-step-del {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #9aa0a6;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.jsa-step-del::after {
+  position: absolute;
+  content: "";
+  inset: -8px;
+}
+
 .jsa-step-meta {
   display: flex;
   gap: 16px;
   align-items: center;
+  justify-content: flex-end;
   padding: 2px 10px 0;
 }
 
@@ -1003,6 +1026,7 @@
   display: flex;
   gap: 16px;
   align-items: center;
+  justify-content: flex-end;
   margin-top: 4px;
 }
 
