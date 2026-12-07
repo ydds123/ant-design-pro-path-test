@@ -359,7 +359,7 @@ const TemplateEditor = forwardRef<
                   },
                   { title: '危险因素', dataIndex: 'name' },
                   {
-                    title: '删除',
+                    title: '操作',
                     width: 70,
                     render: (_, item) =>
                       readOnly ? null : (
@@ -417,7 +417,7 @@ const TemplateEditor = forwardRef<
                   },
                   { title: '风险控制措施', dataIndex: 'name' },
                   {
-                    title: '删除',
+                    title: '操作',
                     width: 70,
                     render: (_, item) =>
                       readOnly ? null : (
