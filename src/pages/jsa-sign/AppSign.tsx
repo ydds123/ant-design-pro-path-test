@@ -1201,11 +1201,13 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             <i className="jsa-app-arrow">›</i>
           </div>
           <div className="jsa-app-meta">
-            <span>区域/工艺过程&nbsp;&nbsp;&nbsp;&nbsp;{APP_INFO.area}</span>
+            <span className="jsa-app-meta-label">区域/工艺过程</span>
+            <span className="jsa-app-meta-value">{APP_INFO.area}</span>
             <i className="jsa-app-arrow">›</i>
           </div>
           <div className="jsa-app-meta jsa-app-date">
-            <span>分析日期&nbsp;&nbsp;&nbsp;&nbsp;{APP_INFO.analysisTime}</span>
+            <span className="jsa-app-meta-label">分析日期</span>
+            <span className="jsa-app-meta-value">{APP_INFO.analysisTime}</span>
           </div>
         </div>
 
