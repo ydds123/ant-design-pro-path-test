@@ -1252,6 +1252,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                 </div>
 
                 <div className="jsa-step-meta">
+                  <span className="jsa-step-meta-label">危害因素</span>
                   <button
                     type="button"
                     className="jsa-link-btn"
@@ -1302,6 +1303,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
 
                       <div className="jsa-hz-body">
                         <div className="jsa-hz-measures-head">
+                          <span className="jsa-hz-caption">风险控制措施</span>
                           <button
                             type="button"
                             className="jsa-link-btn"
