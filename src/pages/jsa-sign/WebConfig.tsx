@@ -785,6 +785,7 @@ export default function WebConfig() {
     {
       title: '模板标题',
       dataIndex: 'title',
+      width: '24%',
       render: (_, row) => (
         <Button
           type="link"
@@ -798,6 +799,7 @@ export default function WebConfig() {
     {
       title: '模板步骤',
       dataIndex: 'steps',
+      width: '25%',
       render: (_, row) =>
         row.steps
           .map((step) => step.name)
@@ -806,7 +808,7 @@ export default function WebConfig() {
     },
     {
       title: '危害因素 / 措施',
-      width: 140,
+      width: '12%',
       render: (_, row) => {
         const hazards = row.steps.reduce(
           (total, step) => total + step.hazards.length,
@@ -827,16 +829,16 @@ export default function WebConfig() {
     {
       title: '最近更新人',
       dataIndex: 'updatedBy',
-      width: 130,
+      width: '10%',
     },
     {
       title: '最近更新时间',
       dataIndex: 'updatedAt',
-      width: 180,
+      width: '15%',
     },
     {
       title: '操作',
-      width: 190,
+      width: '14%',
       render: (_, row) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => open('view', row)}>
@@ -914,6 +916,7 @@ export default function WebConfig() {
 
         <Table<JsaTemplate>
           rowKey="id"
+          tableLayout="fixed"
           columns={columns}
           dataSource={filtered}
           pagination={{

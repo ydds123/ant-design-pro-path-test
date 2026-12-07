@@ -8,6 +8,13 @@
   overflow-wrap: anywhere;
 }
 
+.jsa-web .ant-table-cell .ant-btn-link {
+  height: auto;
+  padding: 0;
+  white-space: normal;
+  text-align: left;
+}
+
 .jsa-panel {
   padding: 18px 20px;
   border: 1px solid #eaecf0;
@@ -532,6 +539,8 @@
 
 .jsa-app-name span {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .jsa-app-meta {
@@ -558,6 +567,8 @@
 
 .jsa-app-meta .jsa-app-meta-value {
   color: #111827;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .jsa-app-date {
@@ -1555,12 +1566,11 @@
 
 .jsa-tpl-title {
   max-width: 100%;
-  overflow: hidden;
   color: #000;
   font-weight: 700;
   font-size: 16px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .jsa-tpl-steps {
