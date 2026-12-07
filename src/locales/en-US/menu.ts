@@ -75,4 +75,5 @@ export default {
   'menu.company-duty.handover-log': 'Handover Log',
   'menu.company-duty.leave-record': 'Leave Record',
   'menu.safety-measure': 'Safety Measures',
+  'menu.data-report-record': 'Data Report Records',
 };

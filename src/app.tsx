@@ -143,6 +143,7 @@ export const layout: RunTimeLayoutConfig = ({
         '/emergency-resource',
         '/video-alarm-rule',
         '/alarm-center',
+        '/data-report-record',
       ];
 
       const platformMenus = menuData.filter((item) =>

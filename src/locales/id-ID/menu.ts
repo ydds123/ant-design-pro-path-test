@@ -64,4 +64,5 @@ export default {
   'menu.company-duty.handover-log': 'Log Serah Terima',
   'menu.company-duty.leave-record': 'Catatan Izin',
   'menu.safety-measure': 'Tindakan Keselamatan',
+  'menu.data-report-record': 'Catatan Pelaporan Data',
 };

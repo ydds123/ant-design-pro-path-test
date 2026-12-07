@@ -63,4 +63,5 @@ export default {
   'menu.company-duty.handover-log': 'হস্তান্তর লগ',
   'menu.company-duty.leave-record': 'ছুটির রেকর্ড',
   'menu.safety-measure': 'নিরাপত্তা ব্যবস্থা',
+  'menu.data-report-record': 'ডেটা রিপোর্ট রেকর্ড',
 };

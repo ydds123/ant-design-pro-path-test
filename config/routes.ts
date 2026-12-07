@@ -145,6 +145,12 @@ export default [
     component: './gas-analysis-library',
   },
   {
+    path: '/data-report-record',
+    name: 'data-report-record',
+    icon: 'table',
+    component: './data-report-record',
+  },
+  {
     path: '/contractor',
     name: 'contractor',
     icon: 'team',

@@ -63,4 +63,5 @@ export default {
   'menu.company-duty.handover-log': '引継ぎログ',
   'menu.company-duty.leave-record': '休暇記録',
   'menu.safety-measure': '安全対策',
+  'menu.data-report-record': 'データ報告記録',
 };

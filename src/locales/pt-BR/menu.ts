@@ -65,4 +65,5 @@ export default {
   'menu.company-duty.handover-log': 'Registro de Passagem',
   'menu.company-duty.leave-record': 'Registro de Licença',
   'menu.safety-measure': 'Medidas de Segurança',
+  'menu.data-report-record': 'Registros de Envio de Dados',
 };
