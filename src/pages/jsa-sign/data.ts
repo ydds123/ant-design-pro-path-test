@@ -280,7 +280,7 @@ const makeStep = (
 export const JSA_TEMPLATES: JsaTemplate[] = [
   {
     id: 'tpl-1',
-    title: '二级动火作业 JSA 模板',
+    title: '二级动火作业 JSA 模板（罐区管线焊接与配套管廊改造）',
     workType: '动火作业',
     levels: ['二级'],
     steps: INITIAL_STEPS,
@@ -373,7 +373,7 @@ export const INITIAL_NEW_APP_STEPS: NewAppStep[] = [
   },
   {
     key: 'new-step-2',
-    name: '管线切割与焊接',
+    name: '管线切割、焊接与探伤作业及周边区域清理',
     hazards: [
       {
         key: 'new-step-2-h1',
@@ -381,14 +381,14 @@ export const INITIAL_NEW_APP_STEPS: NewAppStep[] = [
         measures: [
           {
             key: 'new-step-2-h1-m1',
-            name: '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
+            name: '作业前对动火点周围 10m 范围内的地沟、孔洞进行气体检测并持续监测',
           },
         ],
         signature: null,
       },
       {
         key: 'new-step-2-h2',
-        name: '高温熔渣飞溅造成灼烫',
+        name: '高温熔渣飞溅造成灼烫并引燃下方可燃材料形成二次火灾',
         measures: [
           { key: 'new-step-2-h2-m1', name: '佩戴安全帽、防护手套与护目镜' },
         ],
@@ -400,7 +400,7 @@ export const INITIAL_NEW_APP_STEPS: NewAppStep[] = [
 
 export const APP_INFO = {
   code: 'JSA-2026-112-001',
-  workName: '二级动火作业 · 罐区管线焊接',
-  area: '液氯罐区 / 管线改造',
+  workName: '二级动火作业 · 罐区管线焊接与配套管廊改造及附属设备安装调试',
+  area: '液氯罐区 / 管线改造 / 二期扩建区域 / 配套管廊',
   analysisTime: '2026-12-07 14:28',
 };
