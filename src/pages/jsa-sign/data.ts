@@ -99,6 +99,101 @@ export const INITIAL_APP_STEPS: AppStep[] = [
   },
 ];
 
+export type JsaTemplate = {
+  id: string;
+  title: string;
+  workType: string;
+  levels: string[];
+  steps: JsaStep[];
+  updatedBy: string;
+  updatedAt: string;
+};
+
+const makeStep = (
+  key: string,
+  name: string,
+  hazards: RefItem[],
+  measures: RefItem[],
+): JsaStep => ({ key, name, hazards, measures });
+
+export const JSA_TEMPLATES: JsaTemplate[] = [
+  {
+    id: 'tpl-1',
+    title: '二级动火作业 JSA 模板',
+    workType: '动火作业',
+    levels: ['二级'],
+    steps: INITIAL_STEPS,
+    updatedBy: '张伟',
+    updatedAt: '2026-12-07 14:28',
+  },
+  {
+    id: 'tpl-2',
+    title: '受限空间作业 JSA 模板',
+    workType: '受限空间作业',
+    levels: ['一级'],
+    steps: [
+      makeStep(
+        'tpl-2-s1',
+        '通风置换与气体检测',
+        [HAZARD_LIBRARY[5]],
+        [MEASURE_LIBRARY[0], MEASURE_LIBRARY[3]],
+      ),
+      makeStep(
+        'tpl-2-s2',
+        '进入受限空间作业',
+        [HAZARD_LIBRARY[5], HAZARD_LIBRARY[3]],
+        [MEASURE_LIBRARY[5], MEASURE_LIBRARY[3]],
+      ),
+    ],
+    updatedBy: '李强',
+    updatedAt: '2026-12-06 09:15',
+  },
+  {
+    id: 'tpl-3',
+    title: '高处作业 JSA 模板',
+    workType: '高处作业',
+    levels: ['二级'],
+    steps: [
+      makeStep(
+        'tpl-3-s1',
+        '作业前检查',
+        [HAZARD_LIBRARY[4]],
+        [MEASURE_LIBRARY[5], MEASURE_LIBRARY[3]],
+      ),
+      makeStep(
+        'tpl-3-s2',
+        '登高作业',
+        [HAZARD_LIBRARY[4], HAZARD_LIBRARY[6]],
+        [MEASURE_LIBRARY[5], MEASURE_LIBRARY[3]],
+      ),
+    ],
+    updatedBy: '王芳',
+    updatedAt: '2026-12-05 16:40',
+  },
+  {
+    id: 'tpl-4',
+    title: '吊装作业 JSA 模板',
+    workType: '吊装作业',
+    levels: ['一级'],
+    steps: [
+      makeStep(
+        'tpl-4-s1',
+        '吊装准备',
+        [HAZARD_LIBRARY[6], HAZARD_LIBRARY[7]],
+        [MEASURE_LIBRARY[3], MEASURE_LIBRARY[5]],
+      ),
+      makeStep(
+        'tpl-4-s2',
+        '吊装作业',
+        [HAZARD_LIBRARY[6]],
+        [MEASURE_LIBRARY[3], MEASURE_LIBRARY[6]],
+      ),
+    ],
+    updatedBy: '赵敏',
+    updatedAt: '2026-12-04 11:02',
+  },
+];
+
 export const APP_INFO = {
   code: 'JSA-2026-112-001',
   workName: '二级动火作业 · 罐区管线焊接',

@@ -1,8 +1,10 @@
 import {
+  ArrowLeftOutlined,
   DeleteOutlined,
   PlusOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
+import type { TableColumnsType } from 'antd';
 import {
   Button,
   Checkbox,
@@ -10,16 +12,20 @@ import {
   Input,
   Modal,
   message,
+  Popconfirm,
   Select,
   Space,
+  Table,
   Tag,
 } from 'antd';
+import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import {
   HAZARD_LIBRARY,
-  INITIAL_STEPS,
   ITEM_LEVELS,
+  JSA_TEMPLATES,
   type JsaStep,
+  type JsaTemplate,
   MEASURE_LIBRARY,
   type RefItem,
   WORK_LEVELS,
@@ -27,6 +33,15 @@ import {
 } from './data';
 
 type RefKind = 'hazard' | 'measure';
+
+type EditorMode = 'add' | 'edit' | 'view';
+
+type EditorData = {
+  title: string;
+  workType: string;
+  levels: string[];
+  steps: JsaStep[];
+};
 
 type LibraryState = {
   open: boolean;
@@ -55,12 +70,32 @@ const refColor = (level: string) => {
   return 'blue';
 };
 
-export default function WebConfig() {
-  const [title, setTitle] = useState('二级动火作业 JSA 模板');
-  const [workType, setWorkType] = useState('动火作业');
-  const [levels, setLevels] = useState<string[]>(['二级']);
+function TemplateEditor({
+  mode,
+  initial,
+  onBack,
+  onSave,
+}: {
+  mode: EditorMode;
+  initial?: JsaTemplate;
+  onBack: () => void;
+  onSave: (data: EditorData) => void;
+}) {
+  const readOnly = mode === 'view';
+  const [title, setTitle] = useState(initial?.title ?? '');
+  const [workType, setWorkType] = useState(initial?.workType ?? '动火作业');
+  const [levels, setLevels] = useState<string[]>(initial?.levels ?? ['二级']);
   const [steps, setSteps] = useState<JsaStep[]>(() =>
-    structuredClone(INITIAL_STEPS),
+    initial?.steps
+      ? structuredClone(initial.steps)
+      : [
+          {
+            key: `step-${Date.now()}`,
+            name: '',
+            hazards: [],
+            measures: [],
+          },
+        ],
   );
   const [library, setLibrary] = useState<LibraryState>({
     open: false,
@@ -188,6 +223,25 @@ export default function WebConfig() {
     );
   };
 
+  const reset = () => {
+    setTitle(initial?.title ?? '');
+    setWorkType(initial?.workType ?? '动火作业');
+    setLevels(initial?.levels ?? ['二级']);
+    setSteps(
+      initial?.steps
+        ? structuredClone(initial.steps)
+        : [
+            {
+              key: `step-${Date.now()}`,
+              name: '',
+              hazards: [],
+              measures: [],
+            },
+          ],
+    );
+    message.success('已恢复初始配置');
+  };
+
   const save = () => {
     if (!title.trim()) {
       message.error('请输入模板标题');
@@ -208,23 +262,28 @@ export default function WebConfig() {
         return;
       }
     }
-    message.success('JSA 配置已保存（原型数据，不会写入后端）');
-  };
-
-  const reset = () => {
-    setTitle('二级动火作业 JSA 模板');
-    setWorkType('动火作业');
-    setLevels(['二级']);
-    setSteps(structuredClone(INITIAL_STEPS));
-    message.success('已恢复示例配置');
+    onSave({ title, workType, levels, steps });
   };
 
   return (
     <div className="jsa-web">
+      <div className="jsa-editor-head">
+        <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
+          返回列表
+        </Button>
+        <span className="jsa-editor-title">
+          {mode === 'add'
+            ? '新增JSA模板'
+            : mode === 'edit'
+              ? '修改JSA模板'
+              : '查看JSA模板'}
+        </span>
+      </div>
+
       <div className="jsa-note">
         <span className="jsa-note-dot" />
-        Web 端复刻 HSE「作业安全 → 预设内容配置 → JSA
-        模板」：维护作业步骤、危害因素与风险控制措施，保存前逐项校验。
+        复刻 HSE「作业安全 → 预设内容配置 →
+        JSA模板」的配置表单：维护作业步骤、危害因素与风险控制措施，保存前逐项校验。
       </div>
 
       <section className="jsa-panel">
@@ -237,6 +296,7 @@ export default function WebConfig() {
             <span>模板标题</span>
             <Input
               value={title}
+              disabled={readOnly}
               placeholder="请输入模板标题"
               onChange={(event) => setTitle(event.target.value)}
             />
@@ -245,6 +305,7 @@ export default function WebConfig() {
             <span>关联作业票类型</span>
             <Select
               value={workType}
+              disabled={readOnly}
               options={WORK_TYPES.map((item) => ({ label: item, value: item }))}
               onChange={setWorkType}
             />
@@ -254,6 +315,7 @@ export default function WebConfig() {
             <Select
               mode="multiple"
               value={levels}
+              disabled={readOnly}
               options={WORK_LEVELS.map((item) => ({
                 label: item,
                 value: item,
@@ -278,37 +340,42 @@ export default function WebConfig() {
               <span className="jsa-step-num">{index + 1}</span>
               <Input
                 value={step.name}
+                disabled={readOnly}
                 placeholder="请输入作业步骤名称"
                 onChange={(event) => renameStep(step.key, event.target.value)}
               />
-              <Button
-                type="text"
-                danger
-                icon={<DeleteOutlined />}
-                onClick={() => removeStep(step.key)}
-              >
-                删除步骤
-              </Button>
+              {!readOnly && (
+                <Button
+                  type="text"
+                  danger
+                  icon={<DeleteOutlined />}
+                  onClick={() => removeStep(step.key)}
+                >
+                  删除步骤
+                </Button>
+              )}
             </div>
 
             <div className="jsa-step-grid">
               <div className="jsa-sub">
                 <div className="jsa-sub-head">
                   <span className="jsa-sub-title">危害因素</span>
-                  <Space size={6}>
-                    <Button
-                      size="small"
-                      onClick={() => openLibrary('hazard', step.key)}
-                    >
-                      从库选择
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => openCustom('hazard', step.key)}
-                    >
-                      自定义新增
-                    </Button>
-                  </Space>
+                  {!readOnly && (
+                    <Space size={6}>
+                      <Button
+                        size="small"
+                        onClick={() => openLibrary('hazard', step.key)}
+                      >
+                        从库选择
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => openCustom('hazard', step.key)}
+                      >
+                        自定义新增
+                      </Button>
+                    </Space>
+                  )}
                 </div>
                 {step.hazards.length ? (
                   <div className="jsa-ref-list">
@@ -316,13 +383,17 @@ export default function WebConfig() {
                       <div className="jsa-ref-row" key={item.id}>
                         <Tag color={refColor(item.level)}>{item.level}</Tag>
                         <span className="jsa-ref-text">{item.name}</span>
-                        <Button
-                          type="text"
-                          size="small"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() => removeRef(step.key, 'hazard', item.id)}
-                        />
+                        {!readOnly && (
+                          <Button
+                            type="text"
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                            onClick={() =>
+                              removeRef(step.key, 'hazard', item.id)
+                            }
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -337,20 +408,22 @@ export default function WebConfig() {
               <div className="jsa-sub is-measure">
                 <div className="jsa-sub-head">
                   <span className="jsa-sub-title">风险控制措施</span>
-                  <Space size={6}>
-                    <Button
-                      size="small"
-                      onClick={() => openLibrary('measure', step.key)}
-                    >
-                      从库选择
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => openCustom('measure', step.key)}
-                    >
-                      自定义新增
-                    </Button>
-                  </Space>
+                  {!readOnly && (
+                    <Space size={6}>
+                      <Button
+                        size="small"
+                        onClick={() => openLibrary('measure', step.key)}
+                      >
+                        从库选择
+                      </Button>
+                      <Button
+                        size="small"
+                        onClick={() => openCustom('measure', step.key)}
+                      >
+                        自定义新增
+                      </Button>
+                    </Space>
+                  )}
                 </div>
                 {step.measures.length ? (
                   <div className="jsa-ref-list">
@@ -358,15 +431,17 @@ export default function WebConfig() {
                       <div className="jsa-ref-row" key={item.id}>
                         <Tag color={refColor(item.level)}>{item.level}</Tag>
                         <span className="jsa-ref-text">{item.name}</span>
-                        <Button
-                          type="text"
-                          size="small"
-                          danger
-                          icon={<DeleteOutlined />}
-                          onClick={() =>
-                            removeRef(step.key, 'measure', item.id)
-                          }
-                        />
+                        {!readOnly && (
+                          <Button
+                            type="text"
+                            size="small"
+                            danger
+                            icon={<DeleteOutlined />}
+                            onClick={() =>
+                              removeRef(step.key, 'measure', item.id)
+                            }
+                          />
+                        )}
                       </div>
                     ))}
                   </div>
@@ -381,22 +456,30 @@ export default function WebConfig() {
           </article>
         ))}
 
-        <Button
-          type="dashed"
-          block
-          icon={<PlusOutlined />}
-          onClick={addStep}
-          className="jsa-add-step"
-        >
-          添加作业步骤
-        </Button>
+        {!readOnly && (
+          <Button
+            type="dashed"
+            block
+            icon={<PlusOutlined />}
+            onClick={addStep}
+            className="jsa-add-step"
+          >
+            添加作业步骤
+          </Button>
+        )}
       </section>
 
       <div className="jsa-web-actions">
-        <Button onClick={reset}>重置</Button>
-        <Button type="primary" onClick={save}>
-          保存配置
-        </Button>
+        {readOnly ? (
+          <Button onClick={onBack}>返回列表</Button>
+        ) : (
+          <>
+            <Button onClick={reset}>重置</Button>
+            <Button type="primary" onClick={save}>
+              保存配置
+            </Button>
+          </>
+        )}
       </div>
 
       <Modal
@@ -484,6 +567,217 @@ export default function WebConfig() {
           />
         </div>
       </Modal>
+    </div>
+  );
+}
+
+export default function WebConfig() {
+  const [templates, setTemplates] = useState<JsaTemplate[]>(() =>
+    structuredClone(JSA_TEMPLATES),
+  );
+  const [editing, setEditing] = useState<{
+    mode: EditorMode;
+    template?: JsaTemplate;
+  } | null>(null);
+  const [keyword, setKeyword] = useState('');
+  const [updater, setUpdater] = useState('all');
+  const [applied, setApplied] = useState({ keyword: '', updater: 'all' });
+
+  const updaters = useMemo(
+    () => Array.from(new Set(templates.map((item) => item.updatedBy))),
+    [templates],
+  );
+
+  const filtered = useMemo(
+    () =>
+      templates.filter((item) => {
+        const matchKeyword =
+          !applied.keyword || item.title.includes(applied.keyword);
+        const matchUpdater =
+          applied.updater === 'all' || item.updatedBy === applied.updater;
+        return matchKeyword && matchUpdater;
+      }),
+    [templates, applied],
+  );
+
+  const open = (mode: EditorMode, template?: JsaTemplate) => {
+    setEditing({ mode, template });
+  };
+
+  const remove = (id: string) => {
+    setTemplates((prev) => prev.filter((item) => item.id !== id));
+    message.success('已删除该模板（原型数据）');
+  };
+
+  if (editing) {
+    return (
+      <TemplateEditor
+        key={`${editing.mode}-${editing.template?.id ?? 'new'}`}
+        mode={editing.mode}
+        initial={editing.template}
+        onBack={() => setEditing(null)}
+        onSave={(data) => {
+          if (editing.mode === 'add') {
+            const next: JsaTemplate = {
+              id: `tpl-${Date.now()}`,
+              ...data,
+              updatedBy: '当前用户',
+              updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
+            };
+            setTemplates((prev) => [next, ...prev]);
+            message.success('JSA模板已新增（原型数据）');
+          } else if (editing.template) {
+            const id = editing.template.id;
+            setTemplates((prev) =>
+              prev.map((item) =>
+                item.id === id
+                  ? {
+                      ...item,
+                      ...data,
+                      updatedBy: '当前用户',
+                      updatedAt: dayjs().format('YYYY-MM-DD HH:mm'),
+                    }
+                  : item,
+              ),
+            );
+            message.success('JSA模板已保存（原型数据）');
+          }
+          setEditing(null);
+        }}
+      />
+    );
+  }
+
+  const columns: TableColumnsType<JsaTemplate> = [
+    {
+      title: '模板标题',
+      dataIndex: 'title',
+      render: (_, row) => (
+        <Button
+          type="link"
+          className="jsa-title-link"
+          onClick={() => open('view', row)}
+        >
+          {row.title}
+        </Button>
+      ),
+    },
+    {
+      title: '模板步骤',
+      dataIndex: 'steps',
+      render: (_, row) =>
+        row.steps
+          .map((step) => step.name)
+          .filter(Boolean)
+          .join(' / ') || '-',
+    },
+    {
+      title: '最近更新人',
+      dataIndex: 'updatedBy',
+      width: 130,
+    },
+    {
+      title: '最近更新时间',
+      dataIndex: 'updatedAt',
+      width: 180,
+    },
+    {
+      title: '操作',
+      width: 190,
+      render: (_, row) => (
+        <Space size={4}>
+          <Button type="link" size="small" onClick={() => open('view', row)}>
+            查看
+          </Button>
+          <Button type="link" size="small" onClick={() => open('edit', row)}>
+            修改
+          </Button>
+          <Popconfirm
+            title="确认删除该JSA模板？"
+            okText="删除"
+            cancelText="取消"
+            onConfirm={() => remove(row.id)}
+          >
+            <Button type="link" size="small" danger>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <div className="jsa-web">
+      <div className="jsa-note">
+        <span className="jsa-note-dot" />
+        Web 端复刻 HSE「作业安全 → 预设内容配置 →
+        JSA模板」：列表支持搜索、更新人筛选、查看/修改/删除，新增或修改进入配置表单。
+      </div>
+
+      <section className="jsa-panel">
+        <div className="jsa-panel-head">
+          <h3>JSA模板</h3>
+          <span className="jsa-panel-sub">
+            共 {templates.length} 个模板 · 当前筛选 {filtered.length} 个
+          </span>
+        </div>
+
+        <div className="jsa-list-toolbar">
+          <Space wrap size={10}>
+            <Input
+              allowClear
+              prefix={<SearchOutlined />}
+              placeholder="请输入模板标题"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              style={{ width: 220 }}
+            />
+            <Select
+              value={updater}
+              onChange={setUpdater}
+              style={{ width: 170 }}
+              options={[
+                { label: '全部更新人', value: 'all' },
+                ...updaters.map((item) => ({ label: item, value: item })),
+              ]}
+            />
+            <Button
+              type="primary"
+              onClick={() => setApplied({ keyword: keyword.trim(), updater })}
+            >
+              查询
+            </Button>
+            <Button
+              onClick={() => {
+                setKeyword('');
+                setUpdater('all');
+                setApplied({ keyword: '', updater: 'all' });
+              }}
+            >
+              重置
+            </Button>
+          </Space>
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => open('add')}
+          >
+            新增JSA模板
+          </Button>
+        </div>
+
+        <Table<JsaTemplate>
+          rowKey="id"
+          columns={columns}
+          dataSource={filtered}
+          pagination={{
+            pageSize: 5,
+            showSizeChanger: false,
+            showTotal: (total) => `共 ${total} 条`,
+          }}
+        />
+      </section>
     </div>
   );
 }
