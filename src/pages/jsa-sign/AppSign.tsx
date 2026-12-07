@@ -139,6 +139,10 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const [page, setPage] = useState<PageState>(null);
   const [pickTab, setPickTab] = useState<'todo' | 'done'>('todo');
   const [pickKeyword, setPickKeyword] = useState('');
+  const [customPool, setCustomPool] = useState<{
+    hazard: RefItem[];
+    measure: RefItem[];
+  }>({ hazard: [], measure: [] });
   const [picked, setPicked] = useState<string[]>([]);
 
   const [recog, setRecog] = useState<RecogTarget | null>(null);
@@ -474,7 +478,24 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           ? (step?.hazards ?? [])
           : (step?.measures.map((measure) => measure.name) ?? []);
     }
-    setPicked(current.filter((name) => names.has(name)));
+    const customSeeds: RefItem[] = current
+      .filter((name) => !names.has(name))
+      .map((name, index) => ({
+        id: `seed-${kind}-${index}`,
+        category1: '自定义',
+        category2: '自定义',
+        name,
+      }));
+    setCustomPool((prev) => ({
+      ...prev,
+      [kind]: [
+        ...prev[kind],
+        ...customSeeds.filter(
+          (seed) => !prev[kind].some((item) => item.name === seed.name),
+        ),
+      ],
+    }));
+    setPicked(current);
     setPickTab('todo');
     setPickKeyword('');
     setPage({ name: 'pick', pick: { kind, stepKey, hazardKey } });
@@ -485,6 +506,28 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       prev.includes(name)
         ? prev.filter((item) => item !== name)
         : [...prev, name],
+    );
+  };
+
+  const addPickCustom = () => {
+    if (page?.name !== 'pick') return;
+    const { kind } = page.pick;
+    openText(
+      kind === 'hazard' ? '新增危害因素' : '新增风险控制措施',
+      '',
+      (value) => {
+        const name = value.trim();
+        if (!name) return;
+        const item: RefItem = {
+          id: `custom-${kind}-${Date.now()}`,
+          category1: '自定义',
+          category2: '自定义',
+          name,
+        };
+        setCustomPool((prev) => ({ ...prev, [kind]: [...prev[kind], item] }));
+        setPicked((prev) => (prev.includes(name) ? prev : [...prev, name]));
+        setPickKeyword('');
+      },
     );
   };
 
@@ -499,7 +542,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       return;
     }
     const { kind, stepKey, hazardKey } = page.pick;
-    const names = new Set(libraryOf(kind).map((item) => item.name));
 
     if (variant === 'new') {
       const willInvalidate =
@@ -513,31 +555,26 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         prev.map((step) => {
           if (step.key !== stepKey) return step;
           if (kind === 'hazard') {
-            const customs = step.hazards.filter(
-              (hazard) => !names.has(hazard.name),
-            );
-            const selected = picked.map(
-              (name) =>
-                step.hazards.find((hazard) => hazard.name === name) ??
-                newHazard(name),
-            );
-            return { ...step, hazards: [...customs, ...selected] };
+            return {
+              ...step,
+              hazards: picked.map(
+                (name) =>
+                  step.hazards.find((hazard) => hazard.name === name) ??
+                  newHazard(name),
+              ),
+            };
           }
           return {
             ...step,
             hazards: step.hazards.map((hazard) => {
               if (hazard.key !== hazardKey) return hazard;
-              const customs = hazard.measures.filter(
-                (measure) => !names.has(measure.name),
-              );
-              const selected = picked.map(
-                (name) =>
-                  hazard.measures.find((measure) => measure.name === name) ??
-                  newMeasureRow(name),
-              );
               return {
                 ...hazard,
-                measures: [...customs, ...selected],
+                measures: picked.map(
+                  (name) =>
+                    hazard.measures.find((measure) => measure.name === name) ??
+                    newMeasureRow(name),
+                ),
                 signature: null,
               };
             }),
@@ -554,18 +591,16 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       prev.map((step) => {
         if (step.key !== stepKey) return step;
         if (kind === 'hazard') {
-          const customs = step.hazards.filter((name) => !names.has(name));
-          return { ...step, hazards: [...customs, ...picked] };
+          return { ...step, hazards: picked };
         }
-        const customs = step.measures.filter(
-          (measure) => !names.has(measure.name),
-        );
-        const selected = picked.map(
-          (name) =>
-            step.measures.find((measure) => measure.name === name) ??
-            newMeasure(name),
-        );
-        return { ...step, measures: [...customs, ...selected] };
+        return {
+          ...step,
+          measures: picked.map(
+            (name) =>
+              step.measures.find((measure) => measure.name === name) ??
+              newMeasure(name),
+          ),
+        };
       }),
     );
     setPage(null);
@@ -718,14 +753,17 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     });
   };
 
-  const pickLibrary = page?.name === 'pick' ? libraryOf(page.pick.kind) : [];
+  const pickKind = page?.name === 'pick' ? page.pick.kind : null;
+  const pickLibrary = pickKind ? libraryOf(pickKind) : [];
+  const pickCustom = pickKind ? customPool[pickKind] : [];
+  const pickAll = [...pickCustom, ...pickLibrary];
   const pickList: RefItem[] =
     pickTab === 'todo'
-      ? pickLibrary.filter(
+      ? pickAll.filter(
           (item) => !pickKeyword || item.name.includes(pickKeyword),
         )
       : picked
-          .map((name) => pickLibrary.find((item) => item.name === name))
+          .map((name) => pickAll.find((item) => item.name === name))
           .filter((item): item is RefItem => Boolean(item));
 
   const renderSignatures = (
@@ -870,6 +908,17 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               </button>
             );
           })}
+        </div>
+
+        <div className="jsa-pick-custom">
+          <button
+            type="button"
+            className="jsa-pick-custom-btn"
+            onClick={addPickCustom}
+          >
+            <PlusOutlined />
+            自定义新增
+          </button>
         </div>
       </div>
     );
@@ -1070,13 +1119,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                   >
                     选择危害因素
                   </button>
-                  <button
-                    type="button"
-                    className="jsa-link-btn is-secondary"
-                    onClick={() => addCustom(step.key, 'hazard')}
-                  >
-                    自定义
-                  </button>
                 </div>
 
                 {step.hazards.length === 0 && (
@@ -1096,7 +1138,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     >
                       <div className="jsa-hz-title">
                         <i className="jsa-hz-bar" />
-                        <span>
+                        <span className="jsa-hz-name">
                           {hazardIndex + 1}. {hazard.name}
                         </span>
                         <span
@@ -1119,15 +1161,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                           >
                             选择控制措施
                           </button>
-                          <button
-                            type="button"
-                            className="jsa-link-btn is-secondary"
-                            onClick={() =>
-                              addCustom(step.key, 'measure', hazard.key)
-                            }
-                          >
-                            自定义
-                          </button>
                         </div>
 
                         {hazard.measures.length > 0 ? (
@@ -1135,7 +1168,9 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                             {hazard.measures.map((measure) => (
                               <div className="jsa-hz-item" key={measure.key}>
                                 <i className="jsa-hz-bullet" />
-                                <span>{measure.name}</span>
+                                <span className="jsa-hz-item-text">
+                                  {measure.name}
+                                </span>
                               </div>
                             ))}
                           </div>

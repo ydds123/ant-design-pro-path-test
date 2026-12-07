@@ -4,6 +4,10 @@
   gap: 16px;
 }
 
+.jsa-web .ant-table-cell {
+  overflow-wrap: anywhere;
+}
+
 .jsa-panel {
   padding: 18px 20px;
   border: 1px solid #eaecf0;
@@ -256,6 +260,7 @@
   margin-bottom: 12px;
   color: #667085;
   font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .jsa-hazard-block {
@@ -293,11 +298,19 @@
   color: #101828;
   font-weight: 600;
   font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .jsa-hazard-level {
   color: #667085;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.jsa-lib-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .jsa-hazard-block .jsa-step-block {
@@ -445,10 +458,14 @@
 }
 
 .jsa-app-title-text {
+  flex: 1;
+  min-width: 0;
   margin-left: 6px;
+  overflow: hidden;
   font-weight: 500;
   font-size: 17px;
   white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .jsa-app-title-right {
@@ -810,9 +827,9 @@
 .jsa-step-head {
   display: flex;
   gap: 8px;
-  align-items: center;
-  height: 32px;
-  padding: 0 10px;
+  align-items: flex-start;
+  min-height: 32px;
+  padding: 4px 10px;
 }
 
 .jsa-step-num {
@@ -822,6 +839,7 @@
   justify-content: center;
   width: 26px;
   height: 26px;
+  margin-top: 1px;
   border-radius: 50%;
   background: #4c5efd;
   color: #fff;
@@ -833,7 +851,8 @@
   display: flex;
   flex: 1;
   gap: 8px;
-  align-items: center;
+  align-items: flex-start;
+  min-width: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -841,15 +860,22 @@
   font-family: inherit;
   font-weight: 600;
   font-size: 16px;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
 .jsa-step-title .anticon {
+  flex: 0 0 auto;
+  margin-top: 5px;
   color: #9aa0a6;
   font-size: 13px;
 }
 
 .jsa-step-del {
+  flex: 0 0 auto;
+  margin-top: 4px;
   margin-left: auto;
   padding: 0;
   border: 0;
@@ -916,6 +942,12 @@
   line-height: 1.4;
 }
 
+.jsa-hz-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .jsa-hz-status {
   flex: 0 0 auto;
   margin-left: auto;
@@ -975,6 +1007,12 @@
   color: #4b5563;
   font-size: 13px;
   line-height: 1.5;
+}
+
+.jsa-hz-item-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .jsa-hz-bullet {
@@ -1347,6 +1385,33 @@
   display: none;
 }
 
+.jsa-pick-custom {
+  flex: 0 0 auto;
+  padding: 8px 10px 10px;
+  border-top: 1px solid #f0f2f5;
+  background: #fff;
+}
+
+.jsa-pick-custom-btn {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 44px;
+  border: 1px dashed #c6cbd4;
+  border-radius: 6px;
+  background: #fff;
+  color: #4c5efd;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.jsa-pick-custom-btn:active {
+  background: #f5f8ff;
+}
+
 .jsa-pick-row {
   display: flex;
   align-items: center;
@@ -1369,6 +1434,7 @@
   flex-direction: column;
   gap: 3px;
   align-items: flex-start;
+  min-width: 0;
   padding-right: 10px;
 }
 
@@ -1376,6 +1442,7 @@
   color: #000;
   font-size: 13px;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .jsa-pick-flag {
@@ -1420,6 +1487,7 @@
 }
 
 .jsa-tpl-title {
+  max-width: 100%;
   overflow: hidden;
   color: #000;
   font-weight: 700;
@@ -1509,6 +1577,7 @@
   text-align: center;
   font-size: 14px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .jsa-dialog-input {
@@ -1565,6 +1634,7 @@
   text-align: center;
   font-size: 14px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .jsa-app-phone :focus-visible {
