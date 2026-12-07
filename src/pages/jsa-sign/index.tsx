@@ -29,7 +29,7 @@ export default function JsaSignPage() {
   };
 
   return (
-    <PageContainer title="JSA逐项签字">
+    <PageContainer title={false}>
       <Tabs
         activeKey={activeKey}
         onChange={handleTabChange}

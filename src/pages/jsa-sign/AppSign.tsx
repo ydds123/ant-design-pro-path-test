@@ -168,6 +168,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const toastTimer = useRef<number | null>(null);
   const dragFrom = useRef<number | null>(null);
   const phoneRef = useRef<HTMLDivElement | null>(null);
+  const pickListRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(
     () => () => {
@@ -651,6 +652,9 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         setCustomPool((prev) => ({ ...prev, [kind]: [...prev[kind], item] }));
         setPicked((prev) => (prev.includes(name) ? prev : [...prev, name]));
         setPickKeyword('');
+        window.requestAnimationFrame(() => {
+          pickListRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+        });
       },
     );
   };
@@ -1002,7 +1006,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           </button>
         </div>
 
-        <div className="jsa-pick-list">
+        <div className="jsa-pick-list" ref={pickListRef}>
           {pickList.length === 0 && (
             <div className="jsa-empty">
               {pickKeyword ? '没有匹配的内容' : '暂无数据'}
