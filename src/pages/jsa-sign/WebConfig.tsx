@@ -1,6 +1,5 @@
 import {
   DeleteOutlined,
-  EditOutlined,
   PlusOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -285,7 +284,7 @@ const TemplateEditor = forwardRef<
       }),
     );
     setCustom((prev) => ({ ...prev, open: false }));
-    message.success(`已添加自定义${kindLabel(custom.kind)}`);
+    message.success(`已新增${kindLabel(custom.kind)}`);
   };
 
   const removeHazard = (stepKey: string, hazardId: string) => {
@@ -339,7 +338,7 @@ const TemplateEditor = forwardRef<
         return;
       }
       if (!step.hazards.length) {
-        message.error(`第${index + 1}个作业步骤请选择危险因素`);
+        message.error(`第${index + 1}个作业步骤请选择危害因素`);
         return;
       }
       const missing = step.hazards.findIndex(
@@ -375,7 +374,7 @@ const TemplateEditor = forwardRef<
       </div>
 
       <div className="jsa-step-section">
-        <div className="jsa-section-title">JSA 作业步骤</div>
+        <div className="jsa-section-title">作业步骤</div>
 
         {steps.map((step, index) => (
           <article className="jsa-step" key={step.key}>
@@ -408,7 +407,7 @@ const TemplateEditor = forwardRef<
                     <Button
                       type="link"
                       size="small"
-                      icon={<EditOutlined />}
+                      icon={<SearchOutlined />}
                       onClick={() => openLibrary('hazard', step.key)}
                     >
                       选择
@@ -419,7 +418,7 @@ const TemplateEditor = forwardRef<
                       icon={<PlusOutlined />}
                       onClick={() => openCustom('hazard', step.key)}
                     >
-                      自定义
+                      新增
                     </Button>
                   </Space>
                 )}
@@ -428,7 +427,7 @@ const TemplateEditor = forwardRef<
               {!step.hazards.length && (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="暂无危害因素"
+                  description="暂无危害因素，可通过上方「选择」或「新增」添加"
                 />
               )}
 
@@ -460,7 +459,7 @@ const TemplateEditor = forwardRef<
                           <Button
                             type="link"
                             size="small"
-                            icon={<EditOutlined />}
+                            icon={<SearchOutlined />}
                             onClick={() =>
                               openLibrary('measure', step.key, hazard.id)
                             }
@@ -475,7 +474,7 @@ const TemplateEditor = forwardRef<
                               openCustom('measure', step.key, hazard.id)
                             }
                           >
-                            自定义
+                            新增
                           </Button>
                         </Space>
                       )}
@@ -485,7 +484,7 @@ const TemplateEditor = forwardRef<
                       size="small"
                       pagination={false}
                       dataSource={hazard.measures}
-                      locale={{ emptyText: '暂无数据' }}
+                      locale={{ emptyText: '暂无控制措施' }}
                       columns={[
                         {
                           title: '级别',
@@ -524,7 +523,7 @@ const TemplateEditor = forwardRef<
         {!readOnly && (
           <div className="jsa-add-step-wrap">
             <Button type="primary" icon={<PlusOutlined />} onClick={addStep}>
-              添加作业步骤
+              新增作业步骤
             </Button>
           </div>
         )}
@@ -532,7 +531,7 @@ const TemplateEditor = forwardRef<
 
       <Modal
         open={library.open}
-        title={`添加${kindLabel(library.kind)}`}
+        title={`选择${kindLabel(library.kind)}`}
         width={860}
         okText="添加所选"
         cancelText="取消"
@@ -645,7 +644,7 @@ const TemplateEditor = forwardRef<
 
       <Modal
         open={custom.open}
-        title={`自定义${kindLabel(custom.kind)}`}
+        title={`新增${kindLabel(custom.kind)}`}
         okText="添加"
         cancelText="取消"
         onOk={confirmCustom}
@@ -814,7 +813,7 @@ export default function WebConfig() {
             ),
           0,
         );
-        return `${hazards} / ${measures}`;
+        return `${hazards} 个 / ${measures} 条`;
       },
     },
     {
@@ -840,6 +839,7 @@ export default function WebConfig() {
           </Button>
           <Popconfirm
             title="确认删除该JSA模板？"
+            description="删除后不可恢复"
             okText="删除"
             cancelText="取消"
             onConfirm={() => remove(row.id)}
@@ -865,7 +865,7 @@ export default function WebConfig() {
             <Input
               allowClear
               prefix={<SearchOutlined />}
-              placeholder="请输入模板标题"
+              placeholder="搜索模板标题"
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               style={{ width: 220 }}
@@ -928,7 +928,7 @@ export default function WebConfig() {
         width={1000}
         style={{ top: 32 }}
         destroyOnHidden
-        okText="确定"
+        okText="保存"
         cancelText={editing?.mode === 'view' ? '关闭' : '取消'}
         footer={
           editing?.mode === 'view' ? (

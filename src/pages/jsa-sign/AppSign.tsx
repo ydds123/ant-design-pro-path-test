@@ -356,18 +356,22 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   };
 
   const deleteStep = (step: { key: string }) => {
-    openConfirm('提示', '确定删除吗？', () => {
-      setInvalid(null);
-      if (variant === 'new') {
-        setNewSteps((prev) => prev.filter((item) => item.key !== step.key));
-        return;
-      }
-      setSteps((prev) => prev.filter((item) => item.key !== step.key));
-    });
+    openConfirm(
+      '提示',
+      '删除后该步骤的危害因素、控制措施与签字将一并删除，确定删除吗？',
+      () => {
+        setInvalid(null);
+        if (variant === 'new') {
+          setNewSteps((prev) => prev.filter((item) => item.key !== step.key));
+          return;
+        }
+        setSteps((prev) => prev.filter((item) => item.key !== step.key));
+      },
+    );
   };
 
   const addStep = () => {
-    openText('添加作业步骤', '', (value) => {
+    openText('新增作业步骤', '', (value) => {
       if (!value.trim()) return;
       if (variant === 'new') {
         setNewSteps((prev) => [
@@ -399,7 +403,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     hazardKey?: string,
   ) => {
     openText(
-      kind === 'hazard' ? '添加危害因素' : '添加风险控制措施',
+      kind === 'hazard' ? '新增危害因素' : '新增风险控制措施',
       '',
       (value) => {
         const text = value.trim();
@@ -487,7 +491,11 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
   const confirmPick = () => {
     if (page?.name !== 'pick') return;
     if (!picked.length) {
-      showToast('至少选择一个');
+      showToast(
+        `请至少选择一项${
+          page.pick.kind === 'hazard' ? '危害因素' : '风险控制措施'
+        }`,
+      );
       return;
     }
     const { kind, stepKey, hazardKey } = page.pick;
@@ -599,7 +607,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     if (activeSteps.length) {
       openConfirm(
         '提示',
-        '当前JSA已存在步骤内容,引用后将覆盖原有内容，是否继续',
+        '当前JSA已存在步骤内容，引用后将覆盖原有内容，是否继续',
         replace,
       );
       return;
@@ -652,7 +660,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             hazardKey: step.hazards[noMeasure].key,
           });
           showToast(
-            `第${index + 1}条第${noMeasure + 1}个危害因素未添加风险控制措施`,
+            `第${index + 1}个作业步骤第${noMeasure + 1}个危害因素未添加风险控制措施`,
           );
           return;
         }
@@ -663,7 +671,9 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             stepKey: step.key,
             hazardKey: step.hazards[pending].key,
           });
-          showToast(`第${index + 1}条第${pending + 1}个危害因素未签字确认`);
+          showToast(
+            `第${index + 1}个作业步骤第${pending + 1}个危害因素未签字确认`,
+          );
           return;
         }
       }
@@ -804,7 +814,9 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             className="jsa-pick-search-input"
             value={pickKeyword}
             maxLength={6}
-            placeholder="输入关键词"
+            placeholder={
+              page?.pick.kind === 'hazard' ? '搜索危害因素' : '搜索风险控制措施'
+            }
             onChange={(event) => setPickKeyword(event.target.value)}
           />
         </div>
@@ -827,7 +839,11 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         </div>
 
         <div className="jsa-pick-list">
-          {pickList.length === 0 && <div className="jsa-empty">暂无数据</div>}
+          {pickList.length === 0 && (
+            <div className="jsa-empty">
+              {pickKeyword ? '没有匹配的内容' : '暂无数据'}
+            </div>
+          )}
           {pickList.map((item) => {
             const selected = picked.includes(item.name);
             return (
@@ -880,11 +896,11 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               <div className="jsa-tpl-title">{template.title}</div>
               <div className="jsa-app-hr" />
               <div className="jsa-tpl-steps">
-                模板步骤: {template.steps.map((step) => step.name).join('、')}
+                模板步骤：{template.steps.map((step) => step.name).join('、')}
               </div>
               <div className="jsa-tpl-meta">
-                <span>创建人: {template.updatedBy}</span>
-                <span>更新时间: {template.updatedAt}</span>
+                <span>创建人：{template.updatedBy}</span>
+                <span>更新时间：{template.updatedAt}</span>
               </div>
               <div className="jsa-tpl-acts">
                 <button
@@ -1064,6 +1080,10 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     </button>
                   </span>
                 </div>
+
+                {step.hazards.length === 0 && (
+                  <div className="jsa-step-empty">尚未添加危害因素</div>
+                )}
 
                 {step.hazards.map((hazard, hazardIndex) => {
                   const hazardInvalid =
@@ -1299,7 +1319,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           <span className="jsa-app-add-circle">
             <PlusOutlined />
           </span>
-          <span className="jsa-app-add-text">添加作业步骤</span>
+          <span className="jsa-app-add-text">新增作业步骤</span>
         </button>
       </div>
 
@@ -1380,7 +1400,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
 
           {recogStage === 'loading' && (
             <div className="jsa-app-result">
-              <span className="jsa-app-result-text">处理中..</span>
+              <span className="jsa-app-result-text">处理中…</span>
             </div>
           )}
 
@@ -1406,7 +1426,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           {recogStage === 'error' && (
             <div className="jsa-app-result">
               <span className="jsa-app-result-text is-left">
-                识别失败,请重拍
+                识别失败，请重拍
               </span>
               <button
                 type="button"
