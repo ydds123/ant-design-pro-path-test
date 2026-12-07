@@ -745,38 +745,19 @@
   font-size: 12px;
 }
 
-/* 新版：风险控制措施逐项确认（参考安全措施确认） */
-.jsa-app-measures {
-  margin-top: 4px;
+/* 新版：步骤 → 危害因素 → 措施，每个危害因素一个签字 */
+.jsa-hz + .jsa-hz {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgb(0 0 0 / 8%);
 }
 
-.jsa-mrow {
-  padding: 10px 0 2px;
-  border-bottom: 1px solid rgb(0 0 0 / 8%);
-}
-
-.jsa-mrow:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.jsa-mrow-content {
-  color: #000;
-  font-size: 14px;
-  line-height: 1.35;
-}
-
-.jsa-mrow-line {
+.jsa-rexec {
   display: flex;
   gap: 8px;
   align-items: center;
   min-height: 40px;
-}
-
-.jsa-mrow-label {
-  flex: 0 0 auto;
-  color: #000;
-  font-size: 13px;
+  margin-top: 4px;
 }
 
 .jsa-mrow-sigs {

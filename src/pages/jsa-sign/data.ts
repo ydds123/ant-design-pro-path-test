@@ -42,6 +42,25 @@ export type StepMeasure = {
   signature: SignRecord | null;
 };
 
+/** 新版：一条作业步骤 → 多个危害因素 → 每个危害因素多条措施 + 一个签字 */
+export type NewMeasure = {
+  key: string;
+  name: string;
+};
+
+export type NewHazard = {
+  key: string;
+  name: string;
+  measures: NewMeasure[];
+  signature: SignRecord | null;
+};
+
+export type NewAppStep = {
+  key: string;
+  name: string;
+  hazards: NewHazard[];
+};
+
 export type AppStep = {
   key: string;
   name: string;
@@ -313,6 +332,49 @@ export const JSA_TEMPLATES: JsaTemplate[] = [
     ],
     updatedBy: '赵敏',
     updatedAt: '2026-12-04 11:02',
+  },
+];
+
+export const INITIAL_NEW_APP_STEPS: NewAppStep[] = [
+  {
+    key: 'new-step-1',
+    name: '作业前准备',
+    hazards: [
+      {
+        key: 'new-step-1-h1',
+        name: '动火火花引燃周边可燃物',
+        measures: [
+          { key: 'new-step-1-h1-m1', name: '清理动火点周围 10m 内可燃物' },
+          { key: 'new-step-1-h1-m2', name: '配备灭火器、接火盆与消防水带' },
+        ],
+        signature: null,
+      },
+    ],
+  },
+  {
+    key: 'new-step-2',
+    name: '管线切割与焊接',
+    hazards: [
+      {
+        key: 'new-step-2-h1',
+        name: '易燃易爆气体泄漏，遇火源爆炸',
+        measures: [
+          {
+            key: 'new-step-2-h1-m1',
+            name: '作业前气体检测合格（可燃气体 ≤ 0.5%LEL）',
+          },
+        ],
+        signature: null,
+      },
+      {
+        key: 'new-step-2-h2',
+        name: '高温熔渣飞溅造成灼烫',
+        measures: [
+          { key: 'new-step-2-h2-m1', name: '佩戴安全帽、防护手套与护目镜' },
+        ],
+        signature: null,
+      },
+    ],
   },
 ];
 

@@ -51,7 +51,7 @@ export default function JsaSignPage() {
                 </div>
                 <div className="jsa-app-col">
                   <div className="jsa-app-col-label">
-                    新版 · 措施逐条执行人签字
+                    新版 · 危害因素逐项签字
                   </div>
                   <AppSign variant="new" />
                 </div>
