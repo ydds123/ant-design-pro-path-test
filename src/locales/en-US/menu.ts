@@ -76,4 +76,5 @@ export default {
   'menu.company-duty.leave-record': 'Leave Record',
   'menu.safety-measure': 'Safety Measures',
   'menu.data-report-record': 'Data Report Records',
+  'menu.jsa-sign': 'JSA Item-by-Item Signing',
 };

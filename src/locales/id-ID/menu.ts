@@ -65,4 +65,5 @@ export default {
   'menu.company-duty.leave-record': 'Catatan Izin',
   'menu.safety-measure': 'Tindakan Keselamatan',
   'menu.data-report-record': 'Catatan Pelaporan Data',
+  'menu.jsa-sign': 'Tanda Tangan JSA per Item',
 };

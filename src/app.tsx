@@ -2,6 +2,7 @@ import {
   AppstoreOutlined,
   ExperimentOutlined,
   LinkOutlined,
+  RocketOutlined,
 } from '@ant-design/icons';
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
@@ -153,9 +154,16 @@ export const layout: RunTimeLayoutConfig = ({
         platformPaths.some((path) => item.path?.startsWith(path)),
       );
 
+      // 112迭代路由
+      const iterationPaths = ['/jsa-sign'];
+      const iterationMenus = menuData.filter((item) =>
+        iterationPaths.some((path) => item.path?.startsWith(path)),
+      );
+
       const demoMenus = menuData.filter(
         (item) =>
           !platformPaths.some((path) => item.path?.startsWith(path)) &&
+          !iterationPaths.some((path) => item.path?.startsWith(path)) &&
           item.path !== '/user' &&
           item.name !== '404',
       );
@@ -166,6 +174,12 @@ export const layout: RunTimeLayoutConfig = ({
           icon: <AppstoreOutlined />,
           path: '/platform-group',
           children: platformMenus,
+        },
+        {
+          name: '112迭代',
+          icon: <RocketOutlined />,
+          path: '/iteration-112-group',
+          children: iterationMenus,
         },
         {
           name: '示例 Demo',

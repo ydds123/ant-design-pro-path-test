@@ -64,4 +64,5 @@ export default {
   'menu.company-duty.leave-record': 'سوابق مرخصی',
   'menu.safety-measure': 'اقدامات ایمنی',
   'menu.data-report-record': 'سوابق گزارش داده',
+  'menu.jsa-sign': 'امضای موردی JSA',
 };

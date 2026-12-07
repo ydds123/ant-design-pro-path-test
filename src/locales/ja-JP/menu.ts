@@ -64,4 +64,5 @@ export default {
   'menu.company-duty.leave-record': '休暇記録',
   'menu.safety-measure': '安全対策',
   'menu.data-report-record': 'データ報告記録',
+  'menu.jsa-sign': 'JSA項目別署名',
 };

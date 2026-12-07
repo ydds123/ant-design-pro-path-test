@@ -66,4 +66,5 @@ export default {
   'menu.company-duty.leave-record': 'Registro de Licença',
   'menu.safety-measure': 'Medidas de Segurança',
   'menu.data-report-record': 'Registros de Envio de Dados',
+  'menu.jsa-sign': 'Assinatura Item a Item do JSA',
 };

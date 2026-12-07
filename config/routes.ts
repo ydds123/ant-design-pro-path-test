@@ -266,6 +266,13 @@ export default [
       },
     ],
   },
+  // ==================== 112迭代 ====================
+  {
+    path: '/jsa-sign',
+    name: 'jsa-sign',
+    icon: 'safetyCertificate',
+    component: './jsa-sign',
+  },
   // ==================== 示例 Demo ====================
   {
     path: '/welcome',
