@@ -388,14 +388,17 @@ const TemplateEditor = forwardRef<
                 onChange={(event) => renameStep(step.key, event.target.value)}
               />
               {!readOnly && (
-                <Button
-                  type="link"
-                  danger
-                  icon={<DeleteOutlined />}
-                  onClick={() => removeStep(step.key)}
+                <Popconfirm
+                  title="确认删除该作业步骤？"
+                  description="步骤下的危害因素与控制措施会一并删除"
+                  okText="删除"
+                  cancelText="取消"
+                  onConfirm={() => removeStep(step.key)}
                 >
-                  删除
-                </Button>
+                  <Button type="link" danger icon={<DeleteOutlined />}>
+                    删除步骤
+                  </Button>
+                </Popconfirm>
               )}
             </div>
 
@@ -410,7 +413,7 @@ const TemplateEditor = forwardRef<
                       icon={<SearchOutlined />}
                       onClick={() => openLibrary('hazard', step.key)}
                     >
-                      选择
+                      选择危害因素
                     </Button>
                     <Button
                       type="link"
@@ -418,7 +421,7 @@ const TemplateEditor = forwardRef<
                       icon={<PlusOutlined />}
                       onClick={() => openCustom('hazard', step.key)}
                     >
-                      新增
+                      新增危害因素
                     </Button>
                   </Space>
                 )}
@@ -440,14 +443,17 @@ const TemplateEditor = forwardRef<
                       {hazard.category1} / {hazard.category2}
                     </span>
                     {!readOnly && (
-                      <Button
-                        type="link"
-                        size="small"
-                        danger
-                        onClick={() => removeHazard(step.key, hazard.id)}
+                      <Popconfirm
+                        title="确认删除该危害因素？"
+                        description="其下的控制措施会一并删除"
+                        okText="删除"
+                        cancelText="取消"
+                        onConfirm={() => removeHazard(step.key, hazard.id)}
                       >
-                        删除
-                      </Button>
+                        <Button type="link" size="small" danger>
+                          删除危害
+                        </Button>
+                      </Popconfirm>
                     )}
                   </div>
 
@@ -464,7 +470,7 @@ const TemplateEditor = forwardRef<
                               openLibrary('measure', step.key, hazard.id)
                             }
                           >
-                            选择
+                            选择控制措施
                           </Button>
                           <Button
                             type="link"
@@ -474,7 +480,7 @@ const TemplateEditor = forwardRef<
                               openCustom('measure', step.key, hazard.id)
                             }
                           >
-                            新增
+                            新增控制措施
                           </Button>
                         </Space>
                       )}
@@ -496,19 +502,21 @@ const TemplateEditor = forwardRef<
                         { title: '风险控制措施', dataIndex: 'name' },
                         {
                           title: '操作',
-                          width: 70,
+                          width: 96,
                           render: (_, item) =>
                             readOnly ? null : (
-                              <Button
-                                type="link"
-                                size="small"
-                                danger
-                                onClick={() =>
+                              <Popconfirm
+                                title="确认删除该控制措施？"
+                                okText="删除"
+                                cancelText="取消"
+                                onConfirm={() =>
                                   removeMeasure(step.key, hazard.id, item.id)
                                 }
                               >
-                                删除
-                              </Button>
+                                <Button type="link" size="small" danger>
+                                  删除措施
+                                </Button>
+                              </Popconfirm>
                             ),
                         },
                       ]}

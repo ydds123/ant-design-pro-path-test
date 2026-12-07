@@ -774,6 +774,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       <button
         type="button"
         className="jsa-app-sign-btn"
+        aria-label={`${label}签字`}
         onClick={() => signSigner(kind)}
       >
         签字
@@ -915,7 +916,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                   className="jsa-tpl-btn is-primary"
                   onClick={() => applyTemplate(index)}
                 >
-                  引用
+                  引用此模板
                 </button>
               </div>
             </div>
@@ -1069,14 +1070,14 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                       className="jsa-mini-btn"
                       onClick={() => openPick(step.key, 'hazard')}
                     >
-                      选择
+                      选择危害因素
                     </button>
                     <button
                       type="button"
                       className="jsa-mini-btn"
                       onClick={() => addCustom(step.key, 'hazard')}
                     >
-                      新增
+                      新增危害因素
                     </button>
                   </span>
                 </div>
@@ -1121,7 +1122,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                                 openPick(step.key, 'measure', hazard.key)
                               }
                             >
-                              选择
+                              选择控制措施
                             </button>
                             <button
                               type="button"
@@ -1130,7 +1131,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                                 addCustom(step.key, 'measure', hazard.key)
                               }
                             >
-                              新增
+                              新增控制措施
                             </button>
                           </span>
                         </div>
@@ -1180,6 +1181,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                             type="button"
                             className="jsa-sign-btn"
                             disabled={hazard.measures.length === 0}
+                            aria-label={`${hazard.name}执行人签字`}
                             onClick={() =>
                               openRecog('executor', step.key, hazard.key)
                             }
