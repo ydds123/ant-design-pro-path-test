@@ -474,9 +474,6 @@ const TemplateEditor = forwardRef<
                   </div>
 
                   <div className="jsa-step-block">
-                    <div className="jsa-step-block-head">
-                      <span className="jsa-step-block-title">风险控制措施</span>
-                    </div>
                     <Table<RefItem>
                       rowKey="id"
                       size="small"
