@@ -671,6 +671,13 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     }
     const { kind, stepKey, hazardKey } = page.pick;
     const libraryNames = new Set(libraryOf(kind).map((item) => item.name));
+    const createdNames = new Set(
+      customPool[kind]
+        .filter((item) => item.id.startsWith('custom-'))
+        .map((item) => item.name),
+    );
+    const isCustomName = (name: string) =>
+      !libraryNames.has(name) && createdNames.has(name);
 
     if (variant === 'new') {
       const willInvalidate =
@@ -689,7 +696,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               hazards: picked.map(
                 (name) =>
                   step.hazards.find((hazard) => hazard.name === name) ??
-                  newHazard(name, !libraryNames.has(name)),
+                  newHazard(name, isCustomName(name)),
               ),
             };
           }
@@ -702,7 +709,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                 measures: picked.map(
                   (name) =>
                     hazard.measures.find((measure) => measure.name === name) ??
-                    newMeasureRow(name, !libraryNames.has(name)),
+                    newMeasureRow(name, isCustomName(name)),
                 ),
                 signature: null,
               };
