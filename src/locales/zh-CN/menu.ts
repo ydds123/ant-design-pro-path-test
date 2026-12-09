@@ -80,4 +80,5 @@ export default {
   'menu.safety-measure': '安全措施',
   'menu.data-report-record': '数据上报记录',
   'menu.jsa-sign': 'JSA逐项签字',
+  'menu.lowcode-engine': '台账配置引擎',
 };
