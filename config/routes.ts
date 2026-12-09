@@ -119,6 +119,41 @@ export default [
     layout: false,
     component: './ai-video-alarm-rule',
   },
+  {
+    path: '/prd-preview/lowcode-engine',
+    layout: false,
+    component: './lowcode-engine/shell/PlatformShell',
+    routes: [
+      {
+        path: '/prd-preview/lowcode-engine',
+        redirect: '/prd-preview/lowcode-engine/console',
+      },
+      {
+        path: '/prd-preview/lowcode-engine/console',
+        component: './lowcode-engine/console',
+      },
+      {
+        path: '/prd-preview/lowcode-engine/workbench',
+        component: './lowcode-engine/workbench',
+      },
+      {
+        path: '/prd-preview/lowcode-engine/ledger/:code',
+        component: './lowcode-engine/runtime/web/LedgerPage',
+      },
+      {
+        path: '/prd-preview/lowcode-engine/ledger/:code/record/:recordId',
+        component: './lowcode-engine/runtime/web/RecordPage',
+      },
+      {
+        path: '/prd-preview/lowcode-engine/dedupe/:ledgerId/:fieldId',
+        component: './lowcode-engine/dedupe',
+      },
+      {
+        path: '/prd-preview/lowcode-engine/menu/:menuId',
+        component: './lowcode-engine/shell/PlaceholderPage',
+      },
+    ],
+  },
   // ==================== 平台功能 ====================
   {
     path: '/safety-measure',
