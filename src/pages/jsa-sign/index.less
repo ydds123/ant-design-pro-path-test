@@ -1026,6 +1026,11 @@
   color: #067647;
 }
 
+.jsa-hz-status.is-partial {
+  background: #eef2ff;
+  color: #4c5efd;
+}
+
 .jsa-hz-status.is-invalid {
   background: #fef3f2;
   color: #b42318;
@@ -1058,8 +1063,31 @@
 .jsa-hz-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0;
   margin-top: 2px;
+}
+
+.jsa-hz-measure {
+  padding: 8px 0;
+}
+
+.jsa-hz-measure + .jsa-hz-measure {
+  border-top: 1px solid #f2f4f7;
+}
+
+.jsa-hz-measure:first-child {
+  padding-top: 2px;
+}
+
+.jsa-hz-measure:last-child {
+  padding-bottom: 0;
+}
+
+.jsa-hz-measure-sign {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
 }
 
 .jsa-hz-item {
@@ -1125,15 +1153,6 @@
 
 .jsa-hz-empty.is-error {
   color: #b42318;
-}
-
-.jsa-hz-sign {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid #f2f4f7;
 }
 
 .jsa-hz-sign-label {

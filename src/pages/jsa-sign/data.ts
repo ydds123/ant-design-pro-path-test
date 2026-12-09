@@ -45,18 +45,18 @@ export type StepMeasure = {
   signature: SignRecord | null;
 };
 
-/** 新版：一条作业步骤 → 多个危害因素 → 每个危害因素多条措施 + 一个签字 */
+/** 新版：一条作业步骤 → 多个危害因素 → 每个危害因素多条措施 + 每条措施一个签字 */
 export type NewMeasure = {
   key: string;
   name: string;
   custom?: boolean;
+  signature: SignRecord | null;
 };
 
 export type NewHazard = {
   key: string;
   name: string;
   measures: NewMeasure[];
-  signature: SignRecord | null;
   custom?: boolean;
 };
 
@@ -364,10 +364,17 @@ export const INITIAL_NEW_APP_STEPS: NewAppStep[] = [
         key: 'new-step-1-h1',
         name: '动火火花引燃周边可燃物',
         measures: [
-          { key: 'new-step-1-h1-m1', name: '清理动火点周围 10m 内可燃物' },
-          { key: 'new-step-1-h1-m2', name: '配备灭火器、接火盆与消防水带' },
+          {
+            key: 'new-step-1-h1-m1',
+            name: '清理动火点周围 10m 内可燃物',
+            signature: null,
+          },
+          {
+            key: 'new-step-1-h1-m2',
+            name: '配备灭火器、接火盆与消防水带',
+            signature: null,
+          },
         ],
-        signature: null,
       },
     ],
   },
@@ -382,17 +389,20 @@ export const INITIAL_NEW_APP_STEPS: NewAppStep[] = [
           {
             key: 'new-step-2-h1-m1',
             name: '作业前对动火点周围 10m 范围内的地沟、孔洞进行气体检测并持续监测',
+            signature: null,
           },
         ],
-        signature: null,
       },
       {
         key: 'new-step-2-h2',
         name: '高温熔渣飞溅造成灼烫并引燃下方可燃材料形成二次火灾',
         measures: [
-          { key: 'new-step-2-h2-m1', name: '佩戴安全帽、防护手套与护目镜' },
+          {
+            key: 'new-step-2-h2-m1',
+            name: '佩戴安全帽、防护手套与护目镜',
+            signature: null,
+          },
         ],
-        signature: null,
       },
     ],
   },

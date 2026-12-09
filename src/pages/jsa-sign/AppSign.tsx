@@ -29,7 +29,12 @@ import {
 type SignerKind = 'leader' | 'member' | 'notifier';
 type SignKind = SignerKind | 'executor';
 
-type RecogTarget = { kind: SignKind; stepKey?: string; hazardKey?: string };
+type RecogTarget = {
+  kind: SignKind;
+  stepKey?: string;
+  hazardKey?: string;
+  measureKey?: string;
+};
 type RecogPerson = { name: string; dept: string };
 
 type PageState =
@@ -123,13 +128,13 @@ const newMeasureRow = (name: string, custom = false) => ({
   key: `nm-${Date.now()}-${name.slice(0, 6)}`,
   name,
   custom,
+  signature: null,
 });
 
 const newHazard = (name: string, custom = false): NewHazard => ({
   key: `h-${Date.now()}-${name.slice(0, 6)}`,
   name,
   measures: [],
-  signature: null,
   custom,
 });
 
@@ -226,8 +231,13 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     setDialogValue('');
   };
 
-  const openRecog = (kind: SignKind, stepKey?: string, hazardKey?: string) => {
-    setRecog({ kind, stepKey, hazardKey });
+  const openRecog = (
+    kind: SignKind,
+    stepKey?: string,
+    hazardKey?: string,
+    measureKey?: string,
+  ) => {
+    setRecog({ kind, stepKey, hazardKey, measureKey });
     setRecogStage('camera');
     setRecogPerson(null);
   };
@@ -282,7 +292,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           : [...prev, record],
       );
     } else if (recog.hazardKey && recog.stepKey) {
-      const { stepKey, hazardKey } = recog;
+      const { stepKey, hazardKey, measureKey } = recog;
       setNewSteps((prev) =>
         prev.map((step) =>
           step.key === stepKey
@@ -290,7 +300,14 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                 ...step,
                 hazards: step.hazards.map((hazard) =>
                   hazard.key === hazardKey
-                    ? { ...hazard, signature: record }
+                    ? {
+                        ...hazard,
+                        measures: hazard.measures.map((measure) =>
+                          measure.key === measureKey
+                            ? { ...measure, signature: record }
+                            : measure,
+                        ),
+                      }
                     : hazard,
                 ),
               }
@@ -343,7 +360,11 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     );
   };
 
-  const clearHazardSign = (stepKey: string, hazardKey: string) => {
+  const clearMeasureSign = (
+    stepKey: string,
+    hazardKey: string,
+    measureKey: string,
+  ) => {
     setNewSteps((prev) =>
       prev.map((step) =>
         step.key === stepKey
@@ -351,7 +372,14 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               ...step,
               hazards: step.hazards.map((hazard) =>
                 hazard.key === hazardKey
-                  ? { ...hazard, signature: null }
+                  ? {
+                      ...hazard,
+                      measures: hazard.measures.map((measure) =>
+                        measure.key === measureKey
+                          ? { ...measure, signature: null }
+                          : measure,
+                      ),
+                    }
                   : hazard,
               ),
             }
@@ -373,15 +401,12 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
               ? {
                   ...step,
                   hazards: step.hazards.map((item) =>
-                    item.key === hazard.key
-                      ? { ...item, name, signature: null }
-                      : item,
+                    item.key === hazard.key ? { ...item, name } : item,
                   ),
                 }
               : step,
           ),
         );
-        if (hazard.signature) showToast('内容已变更，请重新签字');
       },
       () => {
         setNewSteps((prev) =>
@@ -406,11 +431,7 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
     hazardKey: string,
     measure: NewMeasure,
   ) => {
-    const signed = Boolean(
-      newSteps
-        .find((step) => step.key === stepKey)
-        ?.hazards.find((hazard) => hazard.key === hazardKey)?.signature,
-    );
+    const signed = Boolean(measure.signature);
     openEdit(
       '编辑控制措施',
       measure.name,
@@ -427,9 +448,10 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                       ? {
                           ...hazard,
                           measures: hazard.measures.map((item) =>
-                            item.key === measure.key ? { ...item, name } : item,
+                            item.key === measure.key
+                              ? { ...item, name, signature: null }
+                              : item,
                           ),
-                          signature: null,
                         }
                       : hazard,
                   ),
@@ -452,7 +474,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                           measures: hazard.measures.filter(
                             (item) => item.key !== measure.key,
                           ),
-                          signature: null,
                         }
                       : hazard,
                   ),
@@ -538,13 +559,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
         const text = value.trim();
         if (!text) return;
         if (variant === 'new') {
-          const willInvalidate =
-            kind === 'measure' &&
-            Boolean(
-              newSteps
-                .find((step) => step.key === stepKey)
-                ?.hazards.find((hazard) => hazard.key === hazardKey)?.signature,
-            );
           setNewSteps((prev) =>
             prev.map((step) => {
               if (step.key !== stepKey) return step;
@@ -558,7 +572,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     ? {
                         ...hazard,
                         measures: [...hazard.measures, newMeasureRow(text)],
-                        signature: null,
                       }
                     : hazard,
                 ),
@@ -566,7 +579,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             }),
           );
           setInvalid(null);
-          if (willInvalidate) showToast('措施已变更，请重新签字');
           return;
         }
         setSteps((prev) =>
@@ -680,13 +692,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       !libraryNames.has(name) && createdNames.has(name);
 
     if (variant === 'new') {
-      const willInvalidate =
-        kind === 'measure' &&
-        Boolean(
-          newSteps
-            .find((step) => step.key === stepKey)
-            ?.hazards.find((hazard) => hazard.key === hazardKey)?.signature,
-        );
       setNewSteps((prev) =>
         prev.map((step) => {
           if (step.key !== stepKey) return step;
@@ -711,7 +716,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     hazard.measures.find((measure) => measure.name === name) ??
                     newMeasureRow(name, isCustomName(name)),
                 ),
-                signature: null,
               };
             }),
           };
@@ -719,7 +723,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
       );
       setPage(null);
       setInvalid(null);
-      if (willInvalidate) showToast('措施已变更，请重新签字');
       return;
     }
 
@@ -768,8 +771,8 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
             measures: hazard.measures.map((measure, measureIndex) => ({
               key: `tpl-new-${template.id}-${stepIndex}-h${hazardIndex}-m${measureIndex}`,
               name: measure.name,
+              signature: null,
             })),
-            signature: null,
           })),
         })),
       );
@@ -835,15 +838,21 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
           );
           return;
         }
-        const pending = step.hazards.findIndex((hazard) => !hazard.signature);
-        if (pending >= 0) {
+        const pendingHazard = step.hazards.findIndex((hazard) =>
+          hazard.measures.some((measure) => !measure.signature),
+        );
+        if (pendingHazard >= 0) {
+          const hazard = step.hazards[pendingHazard];
+          const pendingMeasure = hazard.measures.findIndex(
+            (measure) => !measure.signature,
+          );
           focusInvalid({
             kind: 'hazard',
             stepKey: step.key,
-            hazardKey: step.hazards[pending].key,
+            hazardKey: hazard.key,
           });
           showToast(
-            `第${index + 1}个作业步骤第${pending + 1}个危害因素未签字确认`,
+            `第${index + 1}个作业步骤第${pendingHazard + 1}个危害因素第${pendingMeasure + 1}条措施未签字确认`,
           );
           return;
         }
@@ -1278,6 +1287,13 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                     invalid?.kind === 'hazard' &&
                     invalid.stepKey === step.key &&
                     invalid.hazardKey === hazard.key;
+                  const signedCount = hazard.measures.filter(
+                    (measure) => measure.signature,
+                  ).length;
+                  const allSigned =
+                    hazard.measures.length > 0 &&
+                    signedCount === hazard.measures.length;
+                  const partial = signedCount > 0 && !allSigned;
                   return (
                     <div
                       className={`jsa-hz-card${hazardInvalid ? ' is-invalid' : ''}`}
@@ -1301,10 +1317,16 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                         )}
                         <span
                           className={`jsa-hz-status${
-                            hazard.signature ? ' is-signed' : ''
-                          }${hazardInvalid ? ' is-invalid' : ''}`}
+                            allSigned ? ' is-signed' : ''
+                          }${partial ? ' is-partial' : ''}${
+                            hazardInvalid ? ' is-invalid' : ''
+                          }`}
                         >
-                          {hazard.signature ? '已签' : '待签'}
+                          {allSigned
+                            ? '已签'
+                            : partial
+                              ? `已签 ${signedCount}/${hazard.measures.length}`
+                              : '待签'}
                         </span>
                       </div>
 
@@ -1325,23 +1347,73 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                         {hazard.measures.length > 0 ? (
                           <div className="jsa-hz-list">
                             {hazard.measures.map((measure) => (
-                              <div className="jsa-hz-item" key={measure.key}>
-                                <i className="jsa-hz-bullet" />
-                                <span className="jsa-hz-item-text">
-                                  {measure.name}
-                                </span>
-                                {measure.custom && (
+                              <div className="jsa-hz-measure" key={measure.key}>
+                                <div className="jsa-hz-item">
+                                  <i className="jsa-hz-bullet" />
+                                  <span className="jsa-hz-item-text">
+                                    {measure.name}
+                                  </span>
+                                  {measure.custom && (
+                                    <button
+                                      type="button"
+                                      className="jsa-hz-edit is-inline"
+                                      aria-label={`编辑${measure.name}`}
+                                      onClick={() =>
+                                        editMeasure(
+                                          step.key,
+                                          hazard.key,
+                                          measure,
+                                        )
+                                      }
+                                    >
+                                      <EditOutlined />
+                                    </button>
+                                  )}
+                                </div>
+                                <div className="jsa-hz-measure-sign">
+                                  <span className="jsa-hz-sign-label">
+                                    执行人
+                                  </span>
+                                  <span className="jsa-app-sigs jsa-hz-sign-sigs">
+                                    {measure.signature?.image && (
+                                      <span className="jsa-app-sig">
+                                        <img
+                                          src={measure.signature.image}
+                                          alt={measure.signature.person}
+                                        />
+                                        <button
+                                          type="button"
+                                          className="jsa-app-sig-del"
+                                          aria-label={`删除${measure.signature.person}的签字`}
+                                          onClick={() =>
+                                            clearMeasureSign(
+                                              step.key,
+                                              hazard.key,
+                                              measure.key,
+                                            )
+                                          }
+                                        >
+                                          <CloseOutlined />
+                                        </button>
+                                      </span>
+                                    )}
+                                  </span>
                                   <button
                                     type="button"
-                                    className="jsa-hz-edit is-inline"
-                                    aria-label={`编辑${measure.name}`}
+                                    className="jsa-sign-btn"
+                                    aria-label={`${measure.name}执行人签字`}
                                     onClick={() =>
-                                      editMeasure(step.key, hazard.key, measure)
+                                      openRecog(
+                                        'executor',
+                                        step.key,
+                                        hazard.key,
+                                        measure.key,
+                                      )
                                     }
                                   >
-                                    <EditOutlined />
+                                    签字
                                   </button>
-                                )}
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -1354,41 +1426,6 @@ export default function AppSign({ variant = 'old' }: { variant?: AppVariant }) {
                             尚未添加控制措施
                           </div>
                         )}
-
-                        <div className="jsa-hz-sign">
-                          <span className="jsa-hz-sign-label">执行人</span>
-                          <span className="jsa-app-sigs jsa-hz-sign-sigs">
-                            {hazard.signature?.image && (
-                              <span className="jsa-app-sig">
-                                <img
-                                  src={hazard.signature.image}
-                                  alt={hazard.signature.person}
-                                />
-                                <button
-                                  type="button"
-                                  className="jsa-app-sig-del"
-                                  aria-label={`删除${hazard.signature.person}的签字`}
-                                  onClick={() =>
-                                    clearHazardSign(step.key, hazard.key)
-                                  }
-                                >
-                                  <CloseOutlined />
-                                </button>
-                              </span>
-                            )}
-                          </span>
-                          <button
-                            type="button"
-                            className="jsa-sign-btn"
-                            disabled={hazard.measures.length === 0}
-                            aria-label={`${hazard.name}执行人签字`}
-                            onClick={() =>
-                              openRecog('executor', step.key, hazard.key)
-                            }
-                          >
-                            签字
-                          </button>
-                        </div>
                       </div>
                     </div>
                   );
