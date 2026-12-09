@@ -51,4 +51,35 @@ describe('失败注入与深拷贝', () => {
     const current = await ledgerService.getCurrentUser();
     expect(current.user.id).toBe('u-zhangsan');
   });
+
+  // R2：演示控制操作不受失败注入影响，否则注入一条规则就会把演示面板本身锁死
+  it('注入 demoSetFaults 的失败规则后，仍能通过 demoSetFaults 清空规则', async () => {
+    await ledgerService.demoSetFaults([
+      {
+        id: 'fault-demo-set',
+        op: 'demoSetFaults',
+        mode: 'fail',
+        message: '模拟失败',
+        once: false,
+      },
+    ]);
+    await expect(ledgerService.demoSetFaults([])).resolves.toBeUndefined();
+    expect(getState().demo.faults).toHaveLength(0);
+  });
+
+  it('注入 demoReset 的失败规则后，demoReset 仍能重置状态', async () => {
+    await ledgerService.demoSwitchUser('u-lisi');
+    await ledgerService.demoSetFaults([
+      {
+        id: 'fault-demo-reset',
+        op: 'demoReset',
+        mode: 'fail',
+        message: '模拟失败',
+        once: false,
+      },
+    ]);
+    await expect(ledgerService.demoReset()).resolves.toBeUndefined();
+    const current = await ledgerService.getCurrentUser();
+    expect(current.user.id).toBe('u-zhangsan');
+  });
 });

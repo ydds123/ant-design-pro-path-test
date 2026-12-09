@@ -51,6 +51,14 @@ export async function run<T>(op: string, fn: () => T): Promise<T> {
   return deepClone(fn());
 }
 
+/**
+ * 演示控制专用：不等待延迟、不检查失败注入，只做深拷贝返回。
+ * 演示面板的操作必须永远可用，否则注入一条规则就可能把面板本身锁死。
+ */
+export async function runDemo<T>(fn: () => T): Promise<T> {
+  return deepClone(fn());
+}
+
 /** 自增通用序列，返回 `${prefix}-${n}`。 */
 export function nextId(prefix: string): string {
   let value = 0;

@@ -10,6 +10,7 @@ import {
   Select,
   Space,
   Switch,
+  Tag,
   Typography,
 } from 'antd';
 import { useState } from 'react';
@@ -54,10 +55,10 @@ export default function DemoPanel() {
   });
 
   const draftLedgers = ledgers.filter((ledger) => ledger.draft);
-  const opOptions = Object.entries(SERVICE_OPS).map(([value, label]) => ({
-    value,
-    label,
-  }));
+  // R2：演示控制自己的四个操作不走失败注入，下拉里也不提供
+  const opOptions = Object.entries(SERVICE_OPS)
+    .filter(([key]) => !key.startsWith('demo'))
+    .map(([value, label]) => ({ value, label }));
 
   const switchUser = async (userId: string) => {
     try {
@@ -128,21 +129,40 @@ export default function DemoPanel() {
   const modeLabel = (value: FaultRule['mode']): string =>
     FAULT_MODES.find((item) => item.value === value)?.label ?? value;
 
+  const currentUser = users.find((user) => user.id === currentUserId);
+  const currentDept = depts.find((dept) => dept.id === currentUser?.deptId);
+
   return (
     <>
-      <FloatButton
-        type="primary"
-        icon={<ExperimentOutlined />}
-        tooltip="演示控制"
-        onClick={() => setOpen(true)}
-      />
+      <div
+        style={{
+          position: 'fixed',
+          insetInlineEnd: 24,
+          insetBlockEnd: 24,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          zIndex: 1000,
+        }}
+      >
+        <Tag color="blue">
+          演示身份：{currentUser?.name ?? ''} · {currentDept?.name ?? ''}
+        </Tag>
+        <FloatButton
+          type="primary"
+          icon={<ExperimentOutlined />}
+          tooltip="演示控制"
+          onClick={() => setOpen(true)}
+          style={{ position: 'static', inset: 'auto' }}
+        />
+      </div>
       <Drawer
         title="演示控制"
-        width={420}
+        size={420}
         open={open}
         onClose={() => setOpen(false)}
       >
-        <Typography.Title level={5}>当前用户</Typography.Title>
+        <Typography.Title level={5}>演示身份</Typography.Title>
         <Select
           style={{ width: '100%' }}
           value={currentUserId}
@@ -152,7 +172,7 @@ export default function DemoPanel() {
         <Divider />
 
         <Typography.Title level={5}>失败注入</Typography.Title>
-        <Space direction="vertical" style={{ width: '100%' }} size="small">
+        <Space orientation="vertical" style={{ width: '100%' }} size="small">
           <Select
             style={{ width: '100%' }}
             value={op}
@@ -222,7 +242,7 @@ export default function DemoPanel() {
         <Divider />
 
         <Typography.Title level={5}>数据</Typography.Title>
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Popconfirm
             title="将清空所有配置与记录并恢复初始数据，确定？"
             onConfirm={resetDemo}

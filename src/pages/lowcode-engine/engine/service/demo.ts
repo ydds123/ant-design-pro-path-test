@@ -2,14 +2,14 @@ import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, resetState, updateState } from '../store';
 import { nowStr } from '../time';
 import type { FaultRule } from '../types';
-import { run } from './core';
+import { runDemo } from './core';
 
 export const demoService: Pick<
   LedgerService,
   'demoSwitchUser' | 'demoReset' | 'demoSetFaults' | 'demoBumpDraft'
 > = {
   demoSwitchUser(userId) {
-    return run('demoSwitchUser', () => {
+    return runDemo(() => {
       const exists = getState().platform.users.some(
         (user) => user.id === userId,
       );
@@ -23,13 +23,13 @@ export const demoService: Pick<
   },
 
   demoReset() {
-    return run('demoReset', () => {
+    return runDemo(() => {
       resetState();
     });
   },
 
   demoSetFaults(faults: FaultRule[]) {
-    return run('demoSetFaults', () => {
+    return runDemo(() => {
       updateState((draft) => {
         draft.demo.faults = faults;
       });
@@ -37,7 +37,7 @@ export const demoService: Pick<
   },
 
   demoBumpDraft(ledgerId) {
-    return run('demoBumpDraft', () => {
+    return runDemo(() => {
       const ledger = getState().ledgers.find((item) => item.id === ledgerId);
       if (!ledger) {
         throw new ServiceError('NOT_FOUND', '台账不存在');
@@ -47,7 +47,7 @@ export const demoService: Pick<
       }
       updateState((draft) => {
         const target = draft.ledgers.find((item) => item.id === ledgerId);
-        if (!target || !target.draft) {
+        if (!target?.draft) {
           return;
         }
         target.draftRev += 1;

@@ -1,13 +1,14 @@
+import { pickVisibleMenus } from '../rules/visibility';
 import { ledgerService } from '../service';
-import { __resetStoreForTest } from '../store';
+import { __resetStoreForTest, getState } from '../store';
 
 describe('侧栏可见菜单', () => {
   beforeEach(() => {
     __resetStoreForTest();
   });
 
-  it('张三：含巡检点台账，不含停用目录、按钮和无可见菜单的目录', async () => {
-    const menus = await ledgerService.listVisibleMenus('web');
+  it('张三：含巡检点台账，不含停用目录、按钮和无可见菜单的目录', () => {
+    const menus = pickVisibleMenus(getState(), 'web');
     const names = menus.map((menu) => menu.name);
 
     expect(names).toContain('巡检点台账');
@@ -20,7 +21,7 @@ describe('侧栏可见菜单', () => {
 
   it('王五：只剩智能巡检、隐患排查治理两组菜单', async () => {
     await ledgerService.demoSwitchUser('u-wangwu');
-    const menus = await ledgerService.listVisibleMenus('web');
+    const menus = pickVisibleMenus(getState(), 'web');
     expect(menus.map((menu) => menu.name)).toEqual([
       '智能巡检',
       '巡检任务管理',

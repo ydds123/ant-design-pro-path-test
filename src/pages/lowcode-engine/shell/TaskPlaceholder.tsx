@@ -1,5 +1,6 @@
+import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useParams } from '@umijs/max';
-import { Card, Result, Typography } from 'antd';
+import { Result, Typography } from 'antd';
 
 interface TaskPlaceholderProps {
   task: string;
@@ -20,7 +21,7 @@ export default function TaskPlaceholder({ task, title }: TaskPlaceholderProps) {
   const queryText = location.search ? location.search.replace(/^\?/, '') : '无';
 
   return (
-    <Card>
+    <PageContainer title={title}>
       <Result status="info" title={title} subTitle={`${task} 实现`} />
       <Typography.Paragraph>
         <Typography.Text code>路径参数：{paramText}</Typography.Text>
@@ -28,6 +29,6 @@ export default function TaskPlaceholder({ task, title }: TaskPlaceholderProps) {
       <Typography.Paragraph style={{ marginBottom: 0 }}>
         <Typography.Text code>查询参数：{queryText}</Typography.Text>
       </Typography.Paragraph>
-    </Card>
+    </PageContainer>
   );
 }

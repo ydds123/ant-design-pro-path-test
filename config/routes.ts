@@ -119,38 +119,37 @@ export default [
     layout: false,
     component: './ai-video-alarm-rule',
   },
+  // ==================== 111迭代 · 低代码引擎 ====================
   {
-    path: '/prd-preview/lowcode-engine',
-    layout: false,
-    component: './lowcode-engine/shell/PlatformShell',
+    path: '/lowcode-engine',
+    name: 'lowcode-engine',
+    icon: 'setting',
+    component: './lowcode-engine/shell/LowcodeWrapper',
     routes: [
+      { path: '/lowcode-engine', redirect: '/lowcode-engine/console' },
       {
-        path: '/prd-preview/lowcode-engine',
-        redirect: '/prd-preview/lowcode-engine/console',
-      },
-      {
-        path: '/prd-preview/lowcode-engine/console',
+        path: '/lowcode-engine/console',
         component: './lowcode-engine/console',
       },
       {
-        path: '/prd-preview/lowcode-engine/workbench',
+        path: '/lowcode-engine/workbench',
         component: './lowcode-engine/workbench',
+        hideInMenu: true,
       },
       {
-        path: '/prd-preview/lowcode-engine/ledger/:code',
+        path: '/lowcode-engine/ledger/:code',
         component: './lowcode-engine/runtime/web/LedgerPage',
+        hideInMenu: true,
       },
       {
-        path: '/prd-preview/lowcode-engine/ledger/:code/record/:recordId',
+        path: '/lowcode-engine/ledger/:code/record/:recordId',
         component: './lowcode-engine/runtime/web/RecordPage',
+        hideInMenu: true,
       },
       {
-        path: '/prd-preview/lowcode-engine/dedupe/:ledgerId/:fieldId',
+        path: '/lowcode-engine/dedupe/:ledgerId/:fieldId',
         component: './lowcode-engine/dedupe',
-      },
-      {
-        path: '/prd-preview/lowcode-engine/menu/:menuId',
-        component: './lowcode-engine/shell/PlaceholderPage',
+        hideInMenu: true,
       },
     ],
   },
