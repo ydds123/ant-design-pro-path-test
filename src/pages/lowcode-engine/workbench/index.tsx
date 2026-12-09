@@ -161,6 +161,7 @@ function WorkbenchLoaded({ params, data }: WorkbenchLoadedProps) {
     setMode('edit');
     setLedger(saved);
     const query = new URLSearchParams(window.location.search);
+    query.delete('webParentId');
     query.set('mode', 'edit');
     query.set('ledgerId', saved.id);
     query.set('tab', tabRef.current);
