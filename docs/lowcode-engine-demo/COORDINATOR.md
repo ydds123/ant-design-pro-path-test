@@ -64,8 +64,9 @@
 1. 合并：
    ```
    git fetch origin
-   git merge --no-ff origin/<合并消息里给出的分支名> -m "merge(lowcode): Txx <名称>"
+   git merge --no-ff --no-edit origin/<合并消息里给出的分支名>
    ```
+   用 git 默认的合并说明（Merge remote-tracking branch …），commitlint 会自动忽略这类合并提交；不要自拟 `merge(...)` 前缀，`merge` 不是允许的提交类型。
    - 出现冲突 → `git merge --abort`，停下来把冲突文件列表告诉用户，**不要**自己解决冲突。
 2. 合并完一个就运行一次 `node scripts/lowcode/verify.mjs --full`：
    - 失败 → `git reset --merge ORIG_HEAD` 撤销这次合并，停下来把失败输出告诉用户。

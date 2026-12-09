@@ -54,7 +54,7 @@ git status --short
 - 规格不清、与 PRD 冲突、需要改契约或改别的任务的文件时，不要猜：
   - 编排派发 → 用 `orca orchestration ask` 提问；
   - 否则 → 写进报告「待 Claude 确认」，先把能做的做完。
-- 小步提交，提交信息 `feat(lowcode): Txx <摘要>`。多行信息先写进文件，再 `git commit -F <文件>`。**不要用 heredoc（`<<`）**，在 Orca 终端里可能卡住。
+- 小步提交，提交信息 `feat(lowcode): <中文摘要>（Txx）`。冒号后不要以英文大写字母开头（仓库 commitlint 的 subject-case 规则会拒绝 `feat(lowcode): T01 …` 这种写法），任务号放在末尾括号里。多行信息先写进文件，再 `git commit -F <文件>`。**不要用 heredoc（`<<`）**，在 Orca 终端里可能卡住。
 
 ## 4. 校验（不通过不许结束）
 
@@ -68,7 +68,7 @@ git status --short
 
 ## 5. 界面验收：用 Orca 内置浏览器走查
 
-1. 工作区有一个 `dev-server` 标签页，会自动启动开发服务器。用 `orca ports --json` 找到本工作区的端口。没在运行时，用 `orca terminal create --command "npm start"` 启动。
+1. 工作区有一个 `dev-server` 标签页，会自动启动开发服务器。用 `orca ports --json` 找到本工作区的端口。没在运行时，用 `orca terminal create --command "node scripts/lowcode/dev.mjs"` 启动。**不要直接用 `npm start`**：它走仓库默认的 utoopack，在本机不稳定（见 reports/T00.md）；`dev.mjs` 会设置 `LOWCODE_BUNDLER=webpack`。
 2. 第一次使用浏览器命令前，运行 `orca skills get orca-cli`，并按其中的说明阅读 browser 的 reference。
 3. 对规格「界面验收」的**每一条**：
    - `orca goto` 打开对应路由；
@@ -107,4 +107,4 @@ git status --short
 - 只改意见涉及的内容，不顺手重构无关代码。
 - 每条「必改」在合理的情况下补一个防回退的测试。
 
-然后重新走第 4～6 节。报告末尾追加「## 返工 rN」，不要覆盖原内容。提交信息用 `fix(lowcode): Txx 返工 rN`。
+然后重新走第 4～6 节。报告末尾追加「## 返工 rN」，不要覆盖原内容。提交信息用 `fix(lowcode): 返工 rN（Txx）`。

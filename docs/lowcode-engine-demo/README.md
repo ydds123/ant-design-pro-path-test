@@ -177,7 +177,9 @@ master                    仓库主干（其他需求也在用，本 demo 不直
    └─ …
 ```
 
-- 任务分支只由该任务的 worker 提交；合并只在 Claude 审查通过后进行，用 `--no-ff`。
+- 任务分支只由该任务的 worker 提交；合并只在 Claude 审查通过后进行，用 `--no-ff --no-edit`。
+- 提交信息遵守仓库 commitlint：`feat(lowcode): <中文摘要>（Txx）`，任务号放末尾。
+- 开发服务器一律用 `node scripts/lowcode/dev.mjs`（设置 `LOWCODE_BUNDLER=webpack`）。仓库默认的 utoopack 在本机不稳定，见 `reports/T00.md`；`master` 的默认行为不变。
 - demo 全部完成后，从 `feat/lowcode-engine` 向 `master` 开一个 PR（可用 Orca 的 PR 功能生成说明）。
 
 ### 8.2 工作区
