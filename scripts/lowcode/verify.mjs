@@ -25,7 +25,7 @@ function exec(cmd, args) {
     encoding: 'utf-8',
     shell: isWin,
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', CI: 'true' },
+    env: { ...process.env, FORCE_COLOR: '0', CI: 'true', LOWCODE_BUNDLER: 'webpack' },
   });
   return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
