@@ -128,7 +128,7 @@ src/pages/lowcode-engine/
 ├─ 台账配置引擎        /lowcode-engine/console
 └─ 业务端台账          （动态：当前演示身份可见的已发布台账）
    ├─ 智能巡检 / 巡检点台账     /lowcode-engine/ledger/LDG0001
-   └─ …                        名称前缀为该台账在模拟平台菜单树中的一级目录
+   └─ …                        名称前缀为该台账在模拟平台菜单树中的直接上级菜单
 ```
 
 | 路由 | 页面 | 菜单中 | 实现任务 |
@@ -141,7 +141,11 @@ src/pages/lowcode-engine/
 | `/lowcode-engine/dedupe/:ledgerId/:fieldId` | 处理重复数据 | 否 | T13 |
 | `/lowcode-engine/app/*` | APP 手机外框（P2，届时再加） | 否 | T18、T19 |
 
-所有 `/lowcode-engine/*` 路由都挂 `wrappers: ['@/pages/lowcode-engine/shell/LowcodeWrapper']`。
+实现方式（T01 落地后的实际做法）：
+
+- 路由为一个 `/lowcode-engine` 父路由（`component: './lowcode-engine/shell/LowcodeWrapper'`，菜单名 `menu.lowcode-engine`），上表各页面是它的子路由。不用逐条 `wrappers`，因为仓库开了 `exportStatic`，`wrappers` 拆出的动态子路由在 Windows 上会让生产构建失败（见 reports/T01.md「返工 r2」）。
+- 左侧菜单的刷新由 `LowcodeWrapper` 在「业务端台账」签名变化时调用 `@@initialState` 的 `refresh()` 触发（`setInitialState` 内容不变会被 umi 深比较跳过）。
+- 新增页面只需在该父路由的 `routes` 里加子路由；需要出现在左侧菜单的页面另议。
 
 ## 6. 编码约定
 
