@@ -69,14 +69,15 @@ git status --short
 ## 5. 界面验收：用 Orca 内置浏览器走查
 
 1. 工作区有一个 `dev-server` 标签页，会自动启动开发服务器。用 `orca ports --json` 找到本工作区的端口。没在运行时，用 `orca terminal create --command "node scripts/lowcode/dev.mjs"` 启动。**不要直接用 `npm start`**：它走仓库默认的 utoopack，在本机不稳定（见 reports/T00.md）；`dev.mjs` 会设置 `LOWCODE_BUNDLER=webpack`。
-2. 第一次使用浏览器命令前，运行 `orca skills get orca-cli`，并按其中的说明阅读 browser 的 reference。
-3. 对规格「界面验收」的**每一条**：
+2. 页面在仓库的 Ant Design Pro 布局里，需要登录：先打开 `/user/login`，用 mock 账号 admin / ant.design 登录。开发服务器重启后要重新登录。
+3. 第一次使用浏览器命令前，运行 `orca skills get orca-cli`，并按其中的说明阅读 browser 的 reference。
+4. 对规格「界面验收」的**每一条**：
    - `orca goto` 打开对应路由；
    - 用 `orca snapshot` 读页面文字，用 `click`、`fill`、`select` 完成操作；
    - 核对文字、状态与规格一致；
    - 在报告里记 ✅ / ⚠️ / ❌，并写一句证据（看到的文字或状态）。
-4. 标了 📸 的条目用 `orca screenshot` 截图，把打印出的 PNG 复制到 `docs/lowcode-engine-demo/reports/Txx/<条目号>-<简述>.png`。
-5. 演示数据被走查改乱时，用演示面板「重置演示数据」恢复后再继续。
+5. 标了 📸 的条目用 `orca screenshot` 截图，把打印出的 PNG 复制到 `docs/lowcode-engine-demo/reports/Txx/<条目号>-<简述>.png`。
+6. 演示数据被走查改乱时，用演示面板「重置演示数据」恢复后再继续。
 
 ## 6. 报告、提交与结束
 

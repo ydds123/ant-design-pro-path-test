@@ -10,11 +10,24 @@
 做一个**除后端接口外都正常工作**的 demo：配置端改的东西真的驱动运行端。完成后能完整演示：
 
 1. 在控制台新建「设备管理」台账 → 菜单配置 → 表单与字段配置 → 页面与列表配置（含分类树）→ 保存草稿。
-2. 首次发布 V1 → 侧栏出现台账菜单 → 业务用户进入 Web 台账，录入 10 条，查询、分类、排序、分页、查看、编辑、删除。
+2. 首次发布 V1 → 左侧菜单「111迭代 / 业务端台账」下出现该台账 → 业务用户进入 Web 台账，录入 10 条，查询、分类、排序、分页、查看、编辑、删除。
 3. 改版：加「保养周期」、调整列表 → 保存草稿后业务端仍用 V1 → 发布 V2 → 旧记录显示「历史版本」，编辑时按新版规则校验。
 4. （P1/P2）单据编号、唯一性与重复清理、条件默认、自定义表格明细、批量操作、APP 台账、扫码试填、权限对照、异常演示。
 
 验收口径：PRD 1.2 成功标准 + 1.5「用设备台账走一遍」。**正文规则优先于原型图**（PRD 第 3 章开头的约定）。
+
+### 1.1 「高保真」的定义（用户确认）
+
+| 维度 | 含义 | 验收方式 |
+|---|---|---|
+| 功能保真 | 本期范围内的 PRD 规则全部用真实逻辑实现，不做静态截图式的假页面。配置端配的东西真实驱动运行端（加字段→表单出现；设筛选→查询区出现；发布 V2→旧记录显示「历史版本」） | 按 1.5 走完设备台账全流程，再按各章节逐条核对规则 |
+| 数据保真 | 真实的增删改查与流转，存浏览器本地，刷新不丢、可一键重置；示例数据贴近业务，数量足以验证分页、分类计数、同名区分 | 录 10 条设备记录后分页、排序、计数都对得上 |
+| 交互保真 | 每个读取有加载中 / 空 / 失败可重试三态；提交中按钮禁用并显示「保存中…」；该有的二次确认、离开提示、错误定位都有；文案逐字用 PRD 原文 | 对照 PRD 各节提示语和状态表抽查 |
+| 视觉保真 | **风格沿用本仓库现有页面**（Ant Design Pro 布局、左侧菜单、`PageContainer`、`CommonTable`、`Modal + ProForm`，与安全措施等页面一致）；**页面结构参照 PRD 原型图**（区块、字段顺序、按钮位置、抽屉还是弹窗），不照搬原型图里 HSE 平台的配色与外壳；原型与正文冲突按正文 | 与仓库现有页面并排看风格一致，与原型图对照结构一致 |
+| 异常保真 | PRD 各节「异常」表的情况都能演示，通过演示面板触发 | 按异常表逐条触发并核对提示 |
+| 角色保真 | 可切换配置人员、业务用户、只读用户等演示身份，菜单、按钮、数据范围随之变化 | PRD 2.4 的两组角色对照 |
+
+明确不追求保真、用模拟代替的：后端接口与数据库（前端本地存储）、真实文件存储（只做本地校验）、真实地图（静态底图）、真实 APP（浏览器内手机外框）、扫码（「模拟扫码」按钮）、多人同时编辑（演示面板模拟「他人已保存」）。
 
 ## 2. 范围
 
@@ -26,12 +39,12 @@
 
 | 编号 | 决策 | 说明 |
 |---|---|---|
-| D1 | 路由放在 `/prd-preview/lowcode-engine/*` | 该前缀已被 `src/utils/prdPreview.ts` 识别：不套 ProLayout、不触发登录跳转。demo 自带平台外壳，不改 `src/app.tsx` |
+| D1 | 并入仓库现有 Ant Design Pro 布局 | 路由为 `/lowcode-engine/*`，与其他页面一样需要登录（mock 账号 admin / ant.design）。左侧菜单新增「111迭代」目录（与「112迭代」同级），下挂「台账配置引擎」和「业务端台账」两项，见第 5 节。为此 T01 允许修改 `src/app.tsx` 的菜单分组和 `src/locales/zh-CN/menu.ts` |
 | D2 | 假后端 = localStorage + `engine/service/` | 单一存储键 `lowcode-demo:v1`，结构见 `contracts/types.ts` 的 `DemoState`。所有方法 async，带 300–600 ms 延迟，可注入失败 |
 | D3 | 页面只调 service | 禁止页面直接读写 localStorage 或 store；以后接真接口只换 service 实现 |
 | D4 | 一份配置，两端渲染 | 配置端预览、Web 台账、APP 台账共用 `shared/` 下的表单渲染器、筛选控件和 `engine/rules/` 下的规则函数 |
-| D5 | 演示控制面板 | 右下角悬浮：切换当前用户、重置演示数据、注入失败（下一次某操作失败、超时、冲突、无权限）、模拟他人保存草稿。用来演示 PRD 的异常表 |
-| D6 | 平台外壳仿 HSE 平台 | 蓝色顶栏 + 深色侧栏 + 面包屑；侧栏菜单从 service 读，台账首发后真实出现在侧栏。企业名用虚构名「示例化工园区智能安全管控平台」 |
+| D5 | 演示控制面板 | 右下角悬浮：切换演示身份、重置演示数据、注入失败（下一次某操作失败、超时、冲突、无权限）、模拟他人保存草稿。用来演示 PRD 的异常表。演示身份独立于仓库的登录账号，当前身份常驻显示在悬浮按钮旁 |
+| D6 | 不另做外壳 | 视觉沿用仓库现有页面风格（见 1.1「视觉保真」）。种子数据里的「平台菜单树」只用于 PRD 要求的「选择上级菜单」和控制台树表，不渲染成左侧菜单 |
 | D7 | 文案逐字取 PRD | 提示、空态、按钮文字一律复制 PRD 原文 |
 | D8 | 新依赖逐个批准 | P0 只新增 `@dnd-kit/core`、`@dnd-kit/sortable`（T04）。富文本编辑器在 T17 前由 Claude 选定。二维码用 antd 自带 `QRCode` |
 | D9 | 热点文件预先拆开 | 为了让多个工作区并行而不冲突：T01 一次注册全部 P0 路由（先挂占位页）；service 按领域拆文件，各归一个任务；字段控件按类型分目录（T06 建注册表）|
@@ -85,7 +98,7 @@ src/pages/lowcode-engine/
 │  ├─ constants.ts time.ts store.ts seed.ts
 │  ├─ service/                    假后端，按领域拆分（见下表）
 │  └─ rules/                      纯函数 + __tests__
-├─ shell/                         PlatformShell、DemoPanel、PlaceholderPage
+├─ shell/                         LowcodeWrapper（路由包装：演示面板 + 菜单刷新）、DemoPanel、layoutMenu（供 app.tsx 生成「业务端台账」菜单）、TaskPlaceholder
 ├─ console/                       控制台（3.1）
 ├─ workbench/                     工作台：menu/ form-designer/ list-config/ publish/
 ├─ runtime/web/                   Web 台账（4.1）及记录详情、明细
@@ -108,18 +121,27 @@ src/pages/lowcode-engine/
 | `service/detail.ts` | 明细 | T15 |
 | `service/batch.ts` | 批量 | T16 |
 
-### 路由（T01 一次注册齐，未实现的先挂占位页）
+### 左侧菜单与路由（T01 一次注册齐，未实现的先挂占位页）
 
-| 路由 | 页面 | 实现任务 |
-|---|---|---|
-| `/prd-preview/lowcode-engine` | 重定向到控制台 | T01 |
-| `/prd-preview/lowcode-engine/console` | 台账配置引擎控制台 | T02 |
-| `/prd-preview/lowcode-engine/workbench` | 工作台（`?mode=create&webParentId=` 或 `?mode=edit&ledgerId=`，`&tab=menu\|form\|list`） | T03 |
-| `/prd-preview/lowcode-engine/ledger/:code` | Web 正式台账 | T10 |
-| `/prd-preview/lowcode-engine/ledger/:code/record/:recordId` | 记录详情（含明细入口） | T10、T15 |
-| `/prd-preview/lowcode-engine/dedupe/:ledgerId/:fieldId` | 处理重复数据 | T13 |
-| `/prd-preview/lowcode-engine/menu/:menuId` | 平台既有功能占位页 | T01 |
-| `/prd-preview/lowcode-engine/app/*` | APP 手机外框（P2，届时再加） | T18、T19 |
+```
+111迭代                                  （app.tsx 的 menuDataRender 新增分组，与「112迭代」同级）
+├─ 台账配置引擎        /lowcode-engine/console
+└─ 业务端台账          （动态：当前演示身份可见的已发布台账）
+   ├─ 智能巡检 / 巡检点台账     /lowcode-engine/ledger/LDG0001
+   └─ …                        名称前缀为该台账在模拟平台菜单树中的一级目录
+```
+
+| 路由 | 页面 | 菜单中 | 实现任务 |
+|---|---|---|---|
+| `/lowcode-engine` | 重定向到控制台 | 否 | T01 |
+| `/lowcode-engine/console` | 台账配置引擎控制台 | 是 | T02 |
+| `/lowcode-engine/workbench` | 工作台（`?mode=create&webParentId=` 或 `?mode=edit&ledgerId=`，`&tab=menu\|form\|list`） | 否 | T03 |
+| `/lowcode-engine/ledger/:code` | Web 正式台账 | 动态 | T10 |
+| `/lowcode-engine/ledger/:code/record/:recordId` | 记录详情（含明细入口） | 否 | T10、T15 |
+| `/lowcode-engine/dedupe/:ledgerId/:fieldId` | 处理重复数据 | 否 | T13 |
+| `/lowcode-engine/app/*` | APP 手机外框（P2，届时再加） | 否 | T18、T19 |
+
+所有 `/lowcode-engine/*` 路由都挂 `wrappers: ['@/pages/lowcode-engine/shell/LowcodeWrapper']`。
 
 ## 6. 编码约定
 
@@ -140,7 +162,7 @@ node scripts/lowcode/verify.mjs --full   # 再加生产构建，任务收尾必�
 
 | 波次 | 任务 | 内容 | PRD | 规格 |
 |---|---|---|---|---|
-| W1 | T01 | 地基：契约落地、store、service 框架、种子数据、平台外壳、演示面板、全部 P0 路由占位 | 2.1、2.4 | 已写 |
+| W1 | T01 | 地基：契约落地、store、service 框架、种子数据、「111迭代」菜单接入、演示面板、全部 P0 路由占位 | 2.1、2.4 | 已写（r2 改版） |
 | W2 | T02 | 控制台 | 3.1 | 已写 |
 | W2 | T03 | 工作台框架 + 菜单配置 + 保存草稿／建表／离开 | 2.3、3.2 | 待写 |
 | W3 | T04 | 表单设计器 I：组件库、画布、拖拽、分组、系统默认字段 | 3.3 | 待写 |
