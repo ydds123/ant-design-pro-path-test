@@ -5,7 +5,7 @@
 
 ## 硬性规则
 
-1. **改动范围**：只能改下列位置，其他页面、`src/app.tsx`、`src/components/**`、`scripts/**`、`orca.yaml` 一律不碰。
+1. **改动范围**：只能改下列位置。其他页面、`src/app.tsx`、`src/locales/**`、`src/components/**`、`scripts/**`、`orca.yaml` 一律不碰，除非当前任务规格的「交付物」明确列出（如 T01 的菜单接入）。
    - 当前任务规格「交付物」列出的文件；
    - `docs/lowcode-engine-demo/reports/Txx.md` 与 `reports/Txx/`。
 2. **契约不可改**：`engine/types.ts`、`engine/serviceContract.ts` 是 `docs/lowcode-engine-demo/contracts/` 的副本。需要调整时提问或写进报告「待 Claude 确认」。
@@ -18,6 +18,7 @@
 
 ## 页面写法
 
+- 页面放在仓库现有 Ant Design Pro 布局里，每个页面用 `PageContainer` 包裹，不另做外壳、不自定义整页配色。
 - 沿用仓库 `.claude/pm-page-conventions.md`：
   - 列表用 `@/components/CommonTable`；
   - 配置端表单弹窗用 `Modal + ProForm`；
