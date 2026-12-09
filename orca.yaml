@@ -1,0 +1,15 @@
+# Orca 工作区配置（只存在于 feat/lowcode-engine 及其任务分支上）
+# 参考：https://orca.dev/docs/model/orca-yaml
+#
+# - 新建工作区时先安装依赖，装完再启动 agent，避免 agent 在依赖缺失时跑 tsc 得到假错误。
+# - 额外开一个 dev 标签页跑开发服务器；多个工作区同时运行时，umi 会自动顺延端口（8000、8001…），
+#   agent 用 `orca ports --json` 查自己工作区的地址。
+# - 不共享 node_modules：并行的多个 dev server 共用 node_modules/.cache 有互相污染的风险。
+scripts:
+  setup: |
+    node scripts/lowcode/orca-setup.mjs
+setupAgentStartupPolicy: wait-for-setup
+defaultTabs:
+  - title: dev-server
+    command: node scripts/lowcode/dev.mjs
+    color: "#1677ff"
