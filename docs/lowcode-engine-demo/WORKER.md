@@ -5,7 +5,7 @@
 
 ## 0. 确认环境
 
-你在一个 Orca 工作区（git worktree）里，只负责**一个任务 Txx**。分支名应为 `lowcode-Txx`，从集成分支 `feat/lowcode-engine` 拉出。其他任务可能正在别的工作区并行进行，不要去碰。
+你在一个 Orca 工作区（git worktree）里，只负责**一个任务 Txx**。工作区名为 `lowcode-Txx`；分支名以 `lowcode-Txx` 结尾即可（Orca 可能自动加账号前缀，如 `ydds123/lowcode-Txx`），从集成分支 `feat/lowcode-engine` 拉出。下文的「任务分支」都指你的实际分支名。其他任务可能正在别的工作区并行进行，不要去碰。
 
 开工前运行：
 
@@ -18,7 +18,7 @@ git status --short
 
 | 结果 | 处理 |
 |---|---|
-| 分支不是 `lowcode-Txx` | 停下，报告 |
+| 分支名不以 `lowcode-Txx` 结尾 | 停下，报告 |
 | 没有输出 BASE_OK | 停下，说明分支不是从最新集成分支拉出的。不要自己 rebase 或 merge |
 | 工作区不干净 | 停下，列出未提交的改动 |
 
@@ -84,14 +84,14 @@ git status --short
 2. 只 `git add` 本任务的文件，提交，然后 `git push -u origin HEAD`。
 3. 结束：
    - 编排派发 → `orca orchestration send --type worker_done ... --outcome succeeded --body-file docs/lowcode-engine-demo/reports/Txx.md --files-modified "<逗号分隔的文件>"`。只要做完了，即使报告里有 ⚠️ / ❌ 也用 succeeded；真的无法继续时才用 failed；
-   - 否则 → 回复「Txx 已推送到 lowcode-Txx，报告见 reports/Txx.md」。
+   - 否则 → 回复「Txx 已推送到 <实际分支名>，报告见 reports/Txx.md」。
 4. **不要**合并到 `feat/lowcode-engine` 或 `master`，不要开 PR，不要开始下一个任务。
 
 ### 完成证据（四项缺一不可）
 
 1. `node scripts/lowcode/verify.mjs --full` 最后一次运行的退出码为 0；
 2. `reports/Txx.md` 已写，界面验收逐条有结论，📸 条目有截图；
-3. `git status` 干净，且与 `origin/lowcode-Txx` 同步；
+3. `git status` 干净，且与远端的任务分支同步；
 4. 没有修改 `docs/lowcode-engine-demo/` 下 `reports/` 以外的任何文件，也没有改 `scripts/`、`orca.yaml`。
 
 ## 7. 返工

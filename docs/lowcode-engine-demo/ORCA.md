@@ -51,7 +51,7 @@ T01 开始前，只有「Jest（未找到本模块测试）」一项失败是正
 ## 二、派发单个任务（W1 用这种方式）
 
 1. 在 Orca 新建工作区（Create Worktree）：
-   - 名称：`lowcode-T01`（分支名会跟着用这个）；
+   - 名称：`lowcode-T01`。Orca 可能把分支名自动改成 `ydds123/lowcode-T01`，这没关系，协议只要求分支名以 `lowcode-T01` 结尾；
    - **Branch from**：`origin/feat/lowcode-engine`。**不要用默认的 `origin/master`**；
    - Agent：你的 DeepSeek agent。
 2. 等 setup 跑完（装依赖，首次几分钟）。agent 会在 setup 完成后才启动，同时会多开一个 `dev-server` 标签页。
@@ -92,5 +92,6 @@ Claude 审查后会给你下面三种消息之一：
 | agent 想改 `contracts/`、`scripts/`、其他任务的文件 | 拒绝，让它把需求写进报告「待 Claude 确认」 |
 | agent 要装规格没点名的依赖 | 拒绝 |
 | 协调者合并时报冲突 | 它会停下并列出冲突文件。把列表贴给 Claude |
+| setup 终端第一行不是 `[lowcode-setup] 工作区：…`，也没有 `dev-server` 标签页 | 说明 Orca 没执行仓库的 `orca.yaml`（可能需要在仓库设置里允许 setup 脚本）。依赖装好就不影响任务，开发服务器由 agent 按 WORKER.md 第 5 节自行启动 |
 | 两个 dev server 端口冲突 | 正常情况会自动顺延。用 `orca ports --json` 查各工作区实际端口 |
 | 编排命令报 `runtime_unavailable` | Orca 正忙或在重启，等几秒再试 |

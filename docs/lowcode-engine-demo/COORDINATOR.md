@@ -26,7 +26,7 @@
    ```
    你是低代码引擎 demo 任务 Txx 的执行者（worker）。
    严格按仓库中 docs/lowcode-engine-demo/WORKER.md 执行，任务规格为 docs/lowcode-engine-demo/tasks/<规格文件>。
-   你的工作区名和分支名都是 lowcode-Txx。只做 Txx，完成后按 WORKER.md 第 6 节发 worker_done。
+   你的工作区名是 lowcode-Txx，分支名以 lowcode-Txx 结尾。只做 Txx，完成后按 WORKER.md 第 6 节发 worker_done。
    ```
    然后创建 Task。有依赖的用 `--deps` 传 JSON 数组：
    ```
@@ -41,13 +41,13 @@
    - 启动后**结束本轮**，不要轮询，Orca 会在 worker 报告、提问或停止时唤醒你。
 4. 被唤醒后：
    - **`question`**：答案能从任务规格、README、WORKER.md 直接得出时，用 `orca orchestration reply` 回答；否则原样转述给用户，由用户问 Claude 后再回复。**不要替 Claude 做产品决定。**
-   - **`worker_done`**：记下 outcome、分支名、报告路径。若有新的就绪 Task（`task-list --ready`），启动它。
+   - **`worker_done`**：记下 outcome、实际分支名（可能带账号前缀，以报告里写的为准）、报告路径。若有新的就绪 Task（`task-list --ready`），启动它。
    - **`escalation`**：按指南处理；拿不准时告诉用户，不要自行重试。
 5. 本波全部结束后，向用户汇报一张表：任务、outcome、分支、报告路径、报告里的「待 Claude 确认」条数。然后提醒用户把汇报转给 Claude 审查。
 
 ## 2. 转发返工
 
-用户会给你一条返工消息，含 Txx 和审查文件 `reviews/Txx-rN.md`（已提交在 `lowcode-Txx` 分支上）。
+用户会给你一条返工消息，含 Txx 和审查文件 `reviews/Txx-rN.md`（已提交在该任务分支上）。
 
 把下面这段写进临时文件，用 `orca orchestration send --to dispatch:<该任务的 dispatch id> --subject "Txx 返工 rN" --body-file <文件>` 发给原 worker，然后结束本轮：
 
@@ -64,7 +64,7 @@
 1. 合并：
    ```
    git fetch origin
-   git merge --no-ff origin/lowcode-Txx -m "merge(lowcode): Txx <名称>"
+   git merge --no-ff origin/<合并消息里给出的分支名> -m "merge(lowcode): Txx <名称>"
    ```
    - 出现冲突 → `git merge --abort`，停下来把冲突文件列表告诉用户，**不要**自己解决冲突。
 2. 合并完一个就运行一次 `node scripts/lowcode/verify.mjs --full`：
