@@ -10,7 +10,8 @@
  * 退出码：0 = 全部通过；1 = 有检查失败。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 
 const FULL = process.argv.includes('--full');
 const SCOPES = ['src/pages/lowcode-engine/', 'docs/lowcode-engine-demo/contracts/'];
@@ -20,12 +21,26 @@ const npx = isWin ? 'npx.cmd' : 'npx';
 
 const results = [];
 
+// 每个工作区用自己的临时目录（.temp/ 已在 .gitignore 中）。
+// Windows 上多个工作区同时跑 Jest 时，esbuild 在系统 %TEMP% 下的临时文件会互相占用，
+// 删除时报 Access is denied，导致整批测试「Test suite failed to run」。
+const LOCAL_TMP = join(process.cwd(), '.temp', 'lowcode-tmp');
+mkdirSync(LOCAL_TMP, { recursive: true });
+
 function exec(cmd, args) {
   const r = spawnSync(cmd, args, {
     encoding: 'utf-8',
     shell: isWin,
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, FORCE_COLOR: '0', CI: 'true', LOWCODE_BUNDLER: 'webpack' },
+    env: {
+      ...process.env,
+      FORCE_COLOR: '0',
+      CI: 'true',
+      LOWCODE_BUNDLER: 'webpack',
+      TEMP: LOCAL_TMP,
+      TMP: LOCAL_TMP,
+      TMPDIR: LOCAL_TMP,
+    },
   });
   return { code: r.status ?? 1, out: `${r.stdout ?? ''}${r.stderr ?? ''}` };
 }
