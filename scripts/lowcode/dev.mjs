@@ -22,6 +22,7 @@ async function main() {
     cwd,
     stdio: 'inherit',
     shell: process.platform === 'win32',
+    env: { ...process.env, LOWCODE_BUNDLER: 'webpack' },
   });
   child.on('exit', (code) => process.exit(code ?? 0));
 }
