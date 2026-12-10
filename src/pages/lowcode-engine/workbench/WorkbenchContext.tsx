@@ -42,6 +42,16 @@ export interface WorkbenchContextValue {
    * 页签内的局部「确定」也调用它（T04、T07 使用）。
    */
   saveDraft(): Promise<SaveDraftResult | null>;
+  /**
+   * 局部「确定」用：把 mutator 应用到当前草稿的副本上并保存。
+   * 成功：snapshot 与 savedSnapshot 都更新为服务端返回的草稿，返回结果。
+   * 失败：snapshot 保持不变（继续使用上次的配置），按 saveDraft 的同样规则处理
+   *      VALIDATION / CONFLICT / TIMEOUT；FAILED 时若提供 failureMessage 则用它生成提示文案。返回 null。
+   */
+  saveWith(
+    mutator: (draft: ConfigSnapshot) => void,
+    options?: { failureMessage?: (reason: string) => string },
+  ): Promise<SaveDraftResult | null>;
   /** 最近一次保存校验返回的问题，供各页签在对应字段处标红 */
   issues: ValidationIssue[];
   /** 切换到指定页签（校验失败定位时用） */
@@ -210,6 +220,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
       error: ServiceError,
       ledgerId: string | null,
       baseDraftRev: number,
+      failureMessage?: (reason: string) => string,
     ): Promise<SaveDraftResult | null> => {
       switch (error.code) {
         case 'VALIDATION': {
@@ -233,7 +244,11 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
           return null;
         }
         case 'FAILED': {
-          message.error(`草稿保存失败：${error.message}。请修正后重新保存`);
+          message.error(
+            failureMessage
+              ? failureMessage(error.message)
+              : `草稿保存失败：${error.message}。请修正后重新保存`,
+          );
           return null;
         }
         case 'TIMEOUT': {
@@ -254,32 +269,54 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     [loadLatest, message, modal, verifyTimeoutSave],
   );
 
-  const saveDraft = useCallback(async (): Promise<SaveDraftResult | null> => {
-    if (savingRef.current) {
-      return null;
-    }
-    savingRef.current = true;
-    const ledgerId = ledgerRef.current?.id ?? null;
-    const baseDraftRev = draftRevRef.current;
-    try {
-      try {
-        const result = await ledgerService.saveDraft({
-          ledgerId,
-          snapshot: snapshotRef.current,
-          baseDraftRev,
-        });
-        return applySavedResult(result);
-      } catch (error) {
-        return await handleSaveError(
-          error as ServiceError,
-          ledgerId,
-          baseDraftRev,
-        );
+  /** saveDraft 与 saveWith 共用的保存流程：同一套防重复提交与错误处理。 */
+  const runSave = useCallback(
+    async (
+      target: ConfigSnapshot,
+      options?: { failureMessage?: (reason: string) => string },
+    ): Promise<SaveDraftResult | null> => {
+      if (savingRef.current) {
+        return null;
       }
-    } finally {
-      savingRef.current = false;
-    }
-  }, [applySavedResult, handleSaveError]);
+      savingRef.current = true;
+      const ledgerId = ledgerRef.current?.id ?? null;
+      const baseDraftRev = draftRevRef.current;
+      try {
+        try {
+          const result = await ledgerService.saveDraft({
+            ledgerId,
+            snapshot: target,
+            baseDraftRev,
+          });
+          return applySavedResult(result);
+        } catch (error) {
+          return await handleSaveError(
+            error as ServiceError,
+            ledgerId,
+            baseDraftRev,
+            options?.failureMessage,
+          );
+        }
+      } finally {
+        savingRef.current = false;
+      }
+    },
+    [applySavedResult, handleSaveError],
+  );
+
+  const saveDraft = useCallback(() => runSave(snapshotRef.current), [runSave]);
+
+  const saveWith = useCallback(
+    (
+      mutator: (draft: ConfigSnapshot) => void,
+      options?: { failureMessage?: (reason: string) => string },
+    ) => {
+      const draft = deepClone(snapshotRef.current);
+      mutator(draft);
+      return runSave(draft, options);
+    },
+    [runSave],
+  );
 
   const dirty = useMemo(
     () => JSON.stringify(snapshot) !== JSON.stringify(savedSnapshot),
@@ -296,6 +333,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     tableReady: props.ledger !== null && props.ledger.tableStatus === 'ready',
     updateSnapshot,
     saveDraft,
+    saveWith,
     issues,
     gotoTab: props.gotoTab,
   };

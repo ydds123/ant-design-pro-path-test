@@ -26,6 +26,6 @@ export function validateDraftForSave(
   return [
     ...validateMenuForSave(input),
     ...validateFormForSave(input),
-    ...validateListForSave(),
+    ...validateListForSave(input),
   ];
 }
