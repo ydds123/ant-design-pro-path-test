@@ -285,8 +285,7 @@ function SourceOptionsControl({ spec, value, onChange }: FilterControlProps) {
         multiple
         treeCheckable
         treeCheckStrictly
-        showSearch
-        treeNodeFilterProp="title"
+        showSearch={{ treeNodeFilterProp: 'title' }}
         treeDefaultExpandAll
         style={{ width: '100%' }}
         placeholder={request.loading ? '正在加载…' : placeholderText(spec)}
@@ -300,8 +299,7 @@ function SourceOptionsControl({ spec, value, onChange }: FilterControlProps) {
   return (
     <Select
       mode="multiple"
-      showSearch
-      optionFilterProp="label"
+      showSearch={{ optionFilterProp: 'label' }}
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
       value={ids}
@@ -339,8 +337,7 @@ function CategoryOptionsControl({
       multiple
       treeCheckable
       treeCheckStrictly
-      showSearch
-      treeNodeFilterProp="title"
+      showSearch={{ treeNodeFilterProp: 'title' }}
       treeDefaultExpandAll
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
@@ -384,8 +381,7 @@ function DeptControl({ spec, value, onChange }: FilterControlProps) {
         multiple
         treeCheckable
         treeCheckStrictly
-        showSearch
-        treeNodeFilterProp="title"
+        showSearch={{ treeNodeFilterProp: 'title' }}
         treeDefaultExpandAll
         style={{ width: '100%' }}
         placeholder={request.loading ? '正在加载…' : placeholderText(spec)}
@@ -451,8 +447,7 @@ function UserControl({ spec, value, onChange }: FilterControlProps) {
         multiple
         treeCheckable
         treeCheckStrictly
-        showSearch
-        treeNodeFilterProp="title"
+        showSearch={{ treeNodeFilterProp: 'title' }}
         treeDefaultExpandAll
         style={{ width: '100%' }}
         placeholder={

@@ -13,6 +13,7 @@ import type { ListColumn } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { useWorkbench } from '../WorkbenchContext';
+import CategoryPreview from './CategoryPreview';
 
 const EMPTY_TEXT = '当前分类下暂无数据，请调整筛选条件或切换其他分类';
 const NO_COLUMN_FILTER_TEXT = '请先配置列表数据，再设置筛选条件';
@@ -37,10 +38,14 @@ interface PreviewRow {
 
 interface ListPreviewProps {
   onOpenSettings(): void;
+  onOpenCategorySettings(): void;
 }
 
-/** 画布预览（PRD 3.4「确定后回到画布预览」）：筛选区 + 列表区，不展示业务数据。 */
-export default function ListPreview({ onOpenSettings }: ListPreviewProps) {
+/** 画布预览（PRD 3.4「确定后回到画布预览」）：左侧分类树，右侧筛选区 + 列表区，不展示业务数据。 */
+export default function ListPreview({
+  onOpenSettings,
+  onOpenCategorySettings,
+}: ListPreviewProps) {
   const { snapshot } = useWorkbench();
   const { list, form } = snapshot;
   const [filters, setFilters] = useState<
@@ -138,68 +143,81 @@ export default function ListPreview({ onOpenSettings }: ListPreviewProps) {
   };
 
   return (
-    <div>
-      <Alert
-        type="info"
-        showIcon
-        title="预览不展示业务数据"
-        style={{ marginBottom: 16 }}
-      />
-      <Card title="筛选查询" style={{ marginBottom: 16 }}>
-        {renderFilterBody()}
-      </Card>
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
       <Card
-        title="列表数据"
+        title="分类树"
+        style={{ flex: '0 0 260px', width: 260 }}
         extra={
-          <Button icon={<SettingOutlined />} onClick={onOpenSettings}>
+          <Button icon={<SettingOutlined />} onClick={onOpenCategorySettings}>
             设置
           </Button>
         }
       >
-        {list.columns.length === 0 ? (
-          <Empty description={NO_COLUMN_DESC} />
-        ) : (
-          <>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              {enabledToolbarOps.map((op) =>
-                op.key === 'add' ? (
-                  <Button key={op.key} type="primary" icon={<PlusOutlined />}>
-                    新增
-                  </Button>
-                ) : (
-                  <Button key={op.key}>表单批量操作</Button>
-                ),
-              )}
-            </div>
-            <Table<PreviewRow>
-              rowKey="key"
-              size="small"
-              dataSource={[]}
-              columns={tableColumns}
-              pagination={false}
-              scroll={{ x: scrollWidth }}
-              locale={{ emptyText: EMPTY_TEXT }}
-            />
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginTop: 16,
-              }}
-            >
-              <span>共 0 条</span>
-              <Pagination
-                total={0}
-                pageSize={list.pageSize}
-                disabled
-                showSizeChanger
-                pageSizeOptions={[10, 20, 50, 100]}
-              />
-            </div>
-          </>
-        )}
+        <CategoryPreview />
       </Card>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <Alert
+          type="info"
+          showIcon
+          title="预览不展示业务数据"
+          style={{ marginBottom: 16 }}
+        />
+        <Card title="筛选查询" style={{ marginBottom: 16 }}>
+          {renderFilterBody()}
+        </Card>
+        <Card
+          title="列表数据"
+          extra={
+            <Button icon={<SettingOutlined />} onClick={onOpenSettings}>
+              设置
+            </Button>
+          }
+        >
+          {list.columns.length === 0 ? (
+            <Empty description={NO_COLUMN_DESC} />
+          ) : (
+            <>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                {enabledToolbarOps.map((op) =>
+                  op.key === 'add' ? (
+                    <Button key={op.key} type="primary" icon={<PlusOutlined />}>
+                      新增
+                    </Button>
+                  ) : (
+                    <Button key={op.key}>表单批量操作</Button>
+                  ),
+                )}
+              </div>
+              <Table<PreviewRow>
+                rowKey="key"
+                size="small"
+                dataSource={[]}
+                columns={tableColumns}
+                pagination={false}
+                scroll={{ x: scrollWidth }}
+                locale={{ emptyText: EMPTY_TEXT }}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: 16,
+                }}
+              >
+                <span>共 0 条</span>
+                <Pagination
+                  total={0}
+                  pageSize={list.pageSize}
+                  disabled
+                  showSizeChanger
+                  pageSizeOptions={[10, 20, 50, 100]}
+                />
+              </div>
+            </>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

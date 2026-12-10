@@ -1,0 +1,661 @@
+import { QuestionCircleOutlined } from '@ant-design/icons';
+import { Alert, Button, Drawer, Radio, Select, Switch, Tooltip } from 'antd';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deepClone } from '../../engine/clone';
+import {
+  applyCategoryConfig,
+  type CategoryAvailability,
+  categoryAvailability,
+  effectiveCountScope,
+} from '../../engine/rules/category';
+import { ledgerService } from '../../engine/service';
+import type { CategoryConfig, ID } from '../../engine/types';
+import { useServiceRequest } from '../../shared/useServiceRequest';
+import { useWorkbench } from '../WorkbenchContext';
+
+const LOAD_FAILED = '加载失败，请重新加载';
+const CUSTOM_TOOLTIP = '表单中没有已启用的分类树组件';
+const SELECTOR_TOOLTIP = '表单中没有已启用的单选选择器';
+const NO_SOURCE_TEXT = '请先在表单中添加分类树组件或单选选择器';
+const CUSTOM_LOCK_HINT = '选择本来源后，该组件的「必填」锁定为开启';
+const DEPTH_HINT = '设置分类的最大层级，选择「不限」表示不限制';
+const FLAT_COUNT_TOOLTIP = '平铺分类只统计对应分类数据';
+const HIDE_TREE_HINT = '关闭分类树只隐藏展示，保留来源配置、字段和记录归属';
+const FIELD_REQUIRED_TEXT = '请选择引用字段';
+
+const LABEL_STYLE = { fontSize: 14, fontWeight: 600, marginBottom: 8 };
+const SECTION_STYLE = { marginBottom: 20 };
+const HINT_STYLE = { color: '#8c8c8c', fontSize: 12 };
+
+type CategorySource = 'custom' | 'selector';
+
+interface CategoryDraft extends Omit<CategoryConfig, 'source'> {
+  source: CategorySource | null;
+}
+
+interface SelectorOption {
+  value: ID;
+  label: string;
+  hierarchical: boolean;
+}
+
+const DEPTH_OPTIONS: Array<{
+  value: CategoryConfig['maxDepth'];
+  label: string;
+}> = [
+  { value: 'unlimited', label: '不限' },
+  { value: 2, label: '2 层' },
+  { value: 3, label: '3 层' },
+  { value: 4, label: '4 层' },
+  { value: 5, label: '5 层' },
+];
+
+const DEFAULT_CATEGORY: CategoryConfig = {
+  source: 'custom',
+  fieldId: null,
+  structure: 'tree',
+  maxDepth: 'unlimited',
+  duplicateRule: 'forbidSameLevel',
+  countScope: 'selfAndChildren',
+  showTree: true,
+  showCount: true,
+};
+
+interface SourceCardProps {
+  selected: boolean;
+  disabled: boolean;
+  title: string;
+  description: string;
+  tooltip: string;
+  onSelect(): void;
+}
+
+function SourceCard({
+  selected,
+  disabled,
+  title,
+  description,
+  tooltip,
+  onSelect,
+}: SourceCardProps) {
+  const card = (
+    <div
+      onClick={disabled ? undefined : onSelect}
+      style={{
+        flex: 1,
+        minWidth: 0,
+        border: selected ? '1px solid #1677ff' : '1px solid #d9d9d9',
+        background: selected ? '#e6f4ff' : '#fff',
+        borderRadius: 8,
+        padding: '10px 12px',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      <Radio checked={selected} disabled={disabled} onChange={() => onSelect()}>
+        {title}
+      </Radio>
+      <div style={{ ...HINT_STYLE, marginTop: 4, paddingLeft: 24 }}>
+        {description}
+      </div>
+    </div>
+  );
+  if (!disabled) {
+    return card;
+  }
+  return (
+    <Tooltip title={tooltip}>
+      <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>{card}</div>
+    </Tooltip>
+  );
+}
+
+function RadioOption({
+  value,
+  title,
+  description,
+  disabled,
+  tooltip,
+}: {
+  value: string;
+  title: string;
+  description: string;
+  disabled?: boolean;
+  tooltip?: string;
+}) {
+  const radio = (
+    <Radio value={value} disabled={disabled}>
+      <span style={{ fontSize: 14 }}>{title}</span>
+      <div style={{ ...HINT_STYLE, marginTop: 2 }}>{description}</div>
+    </Radio>
+  );
+  if (!disabled || !tooltip) {
+    return <div style={{ marginBottom: 12 }}>{radio}</div>;
+  }
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <Tooltip title={tooltip}>
+        <span style={{ display: 'inline-block', cursor: 'not-allowed' }}>
+          {radio}
+        </span>
+      </Tooltip>
+    </div>
+  );
+}
+
+interface CategorySettingsDrawerProps {
+  open: boolean;
+  onClose(): void;
+}
+
+/** 「分类树配置」抽屉（PRD 3.4「设置分类树展示」、5.5，原型 rId151 右侧）。 */
+export default function CategorySettingsDrawer({
+  open,
+  onClose,
+}: CategorySettingsDrawerProps) {
+  const { snapshot, saveWith } = useWorkbench();
+  const request = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
+  const [local, setLocal] = useState<CategoryDraft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const initRef = useRef(false);
+  const customInitRef = useRef(false);
+  const savedSelectorRef = useRef<ID | null>(null);
+
+  const availability: CategoryAvailability = useMemo(
+    () => categoryAvailability(snapshot.form, request.data ?? []),
+    [snapshot.form, request.data],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      initRef.current = false;
+      customInitRef.current = false;
+      savedSelectorRef.current = null;
+      setLocal(null);
+      setSaving(false);
+      setFieldError(null);
+      return;
+    }
+    request.reload();
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || initRef.current || request.loading || request.error) {
+      return;
+    }
+    initRef.current = true;
+    const current = snapshot.list.category;
+    savedSelectorRef.current =
+      current?.source === 'selector' ? current.fieldId : null;
+
+    let source: CategorySource | null = null;
+    let fieldId: ID | null = null;
+    if (current) {
+      source = current.source;
+      fieldId = current.fieldId;
+    } else if (availability.customFieldId) {
+      source = 'custom';
+      fieldId = availability.customFieldId;
+    } else if (availability.selectorCandidates.length > 0) {
+      source = 'selector';
+      fieldId = null;
+    }
+
+    const base = current ?? DEFAULT_CATEGORY;
+    const candidate =
+      source === 'selector'
+        ? availability.selectorCandidates.find(
+            (item) => item.fieldId === fieldId,
+          )
+        : undefined;
+    const hierarchical =
+      source === 'custom'
+        ? base.structure === 'tree'
+        : (candidate?.hierarchical ?? false);
+
+    setLocal({
+      ...deepClone(base),
+      source,
+      fieldId,
+      countScope: effectiveCountScope(base, hierarchical),
+    });
+    customInitRef.current = current?.source === 'custom';
+  }, [
+    open,
+    request.loading,
+    request.error,
+    request.data,
+    availability,
+    snapshot,
+  ]);
+
+  const handleCancel = useCallback(() => {
+    setLocal(null);
+    setFieldError(null);
+    onClose();
+  }, [onClose]);
+
+  const patch = (next: Partial<CategoryDraft>) => {
+    setLocal((previous) => (previous ? { ...previous, ...next } : previous));
+  };
+
+  const handleSelectCustom = () => {
+    if (!availability.customFieldId) {
+      return;
+    }
+    setFieldError(null);
+    setLocal((previous) => {
+      if (!previous) {
+        return previous;
+      }
+      if (!customInitRef.current) {
+        customInitRef.current = true;
+        return {
+          ...previous,
+          source: 'custom',
+          fieldId: availability.customFieldId,
+          structure: 'tree',
+          maxDepth: 'unlimited',
+          duplicateRule: 'forbidSameLevel',
+          countScope: 'selfAndChildren',
+        };
+      }
+      return {
+        ...previous,
+        source: 'custom',
+        fieldId: availability.customFieldId,
+      };
+    });
+  };
+
+  const handleSelectSelector = () => {
+    if (availability.selectorCandidates.length === 0) {
+      return;
+    }
+    setFieldError(null);
+    setLocal((previous) => {
+      if (!previous) {
+        return previous;
+      }
+      const fieldId = savedSelectorRef.current;
+      const candidate = fieldId
+        ? availability.selectorCandidates.find(
+            (item) => item.fieldId === fieldId,
+          )
+        : undefined;
+      const countScope = fieldId
+        ? candidate?.hierarchical
+          ? 'selfAndChildren'
+          : 'self'
+        : previous.countScope;
+      return { ...previous, source: 'selector', fieldId, countScope };
+    });
+  };
+
+  const handleChangeField = (fieldId: ID) => {
+    setFieldError(null);
+    setLocal((previous) => {
+      if (!previous) {
+        return previous;
+      }
+      const candidate = availability.selectorCandidates.find(
+        (item) => item.fieldId === fieldId,
+      );
+      const hierarchical = candidate?.hierarchical ?? false;
+      const countScope = hierarchical
+        ? previous.fieldId
+          ? previous.countScope
+          : 'selfAndChildren'
+        : 'self';
+      return { ...previous, fieldId, countScope };
+    });
+  };
+
+  const selectorCandidate =
+    local?.source === 'selector' && local.fieldId
+      ? availability.selectorCandidates.find(
+          (item) => item.fieldId === local.fieldId,
+        )
+      : undefined;
+  const hierarchical =
+    local?.source === 'custom'
+      ? local.structure === 'tree'
+      : (selectorCandidate?.hierarchical ?? false);
+  const displayCountScope = hierarchyScope(local, hierarchical);
+
+  const canConfirm =
+    !!local &&
+    local.source !== null &&
+    !saving &&
+    !request.loading &&
+    !request.error &&
+    (availability.customFieldId !== null ||
+      availability.selectorCandidates.length > 0);
+
+  const handleOk = async () => {
+    if (!local || !canConfirm || local.source === null) {
+      return;
+    }
+    if (local.source === 'selector' && !local.fieldId) {
+      setFieldError(FIELD_REQUIRED_TEXT);
+      return;
+    }
+    setFieldError(null);
+    const next: CategoryConfig = {
+      source: local.source,
+      fieldId: local.fieldId,
+      structure: local.structure,
+      maxDepth: local.maxDepth,
+      duplicateRule: local.duplicateRule,
+      countScope: hierarchyScope(local, hierarchical),
+      showTree: local.showTree,
+      showCount: local.showCount,
+    };
+    setSaving(true);
+    const result = await saveWith(
+      (draft) => {
+        applyCategoryConfig(draft, next);
+      },
+      {
+        failureMessage: (reason) => `列表配置未保存：${reason}。请修正后重试`,
+      },
+    );
+    setSaving(false);
+    if (result) {
+      onClose();
+    }
+  };
+
+  const customFieldName =
+    local?.source === 'custom' && local.fieldId
+      ? snapshot.form.fields[local.fieldId]?.name
+      : undefined;
+
+  const renderBody = () => {
+    if (request.loading) {
+      return <div style={HINT_STYLE}>正在加载…</div>;
+    }
+    if (request.error) {
+      return (
+        <Alert
+          type="error"
+          showIcon
+          title={LOAD_FAILED}
+          action={
+            <Button size="small" onClick={request.reload}>
+              重新加载
+            </Button>
+          }
+        />
+      );
+    }
+    if (!local) {
+      return null;
+    }
+
+    return (
+      <div>
+        <div style={SECTION_STYLE}>
+          <div style={LABEL_STYLE}>数据来源</div>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <SourceCard
+              selected={local.source === 'custom'}
+              disabled={!availability.customFieldId}
+              title="自定义新增分类"
+              description="在本页面自行维护分类"
+              tooltip={CUSTOM_TOOLTIP}
+              onSelect={handleSelectCustom}
+            />
+            <SourceCard
+              selected={local.source === 'selector'}
+              disabled={availability.selectorCandidates.length === 0}
+              title="引用表单选择器"
+              description="引用已有表单的分类数据"
+              tooltip={SELECTOR_TOOLTIP}
+              onSelect={handleSelectSelector}
+            />
+          </div>
+          {!availability.customFieldId &&
+          availability.selectorCandidates.length === 0 ? (
+            <div style={{ ...HINT_STYLE, marginTop: 8 }}>{NO_SOURCE_TEXT}</div>
+          ) : null}
+
+          {local.source === 'custom' ? (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 14 }}>
+                关联组件：{customFieldName ?? '—'}
+              </div>
+              <div style={{ ...HINT_STYLE, marginTop: 4 }}>
+                {CUSTOM_LOCK_HINT}
+              </div>
+            </div>
+          ) : null}
+
+          {local.source === 'selector' ? (
+            <div style={{ marginTop: 12 }}>
+              <div style={{ marginBottom: 8 }}>
+                <span style={{ color: '#ff4d4f', marginRight: 4 }}>*</span>
+                引用字段
+              </div>
+              <Select<ID, SelectorOption>
+                style={{ width: '100%' }}
+                value={local.fieldId ?? undefined}
+                placeholder="请选择引用字段"
+                showSearch={{ optionFilterProp: 'label' }}
+                status={fieldError ? 'error' : undefined}
+                options={availability.selectorCandidates.map((item) => ({
+                  value: item.fieldId,
+                  label: item.name,
+                  hierarchical: item.hierarchical,
+                }))}
+                optionRender={(option) => (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                    }}
+                  >
+                    <span>{option.data.label}</span>
+                    <span style={{ color: '#8c8c8c' }}>
+                      {option.data.hierarchical ? '分级' : '平铺'}
+                    </span>
+                  </div>
+                )}
+                notFoundContent={
+                  availability.selectorCandidates.length === 0
+                    ? '暂无可选项'
+                    : '未找到匹配选项'
+                }
+                onChange={(value) => handleChangeField(value)}
+              />
+              {fieldError ? (
+                <div style={{ color: '#ff4d4f', fontSize: 12 }}>
+                  {fieldError}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
+        {local.source === 'custom' ? (
+          <>
+            <div style={SECTION_STYLE}>
+              <div style={LABEL_STYLE}>分类结构</div>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginBottom: 12,
+                }}
+              >
+                <span>是否层级分类</span>
+                <Tooltip title="关闭为平铺分类，只有一层">
+                  <QuestionCircleOutlined style={{ color: '#8c8c8c' }} />
+                </Tooltip>
+                <Switch
+                  checked={local.structure === 'tree'}
+                  onChange={(checked) => {
+                    patch({
+                      structure: checked ? 'tree' : 'flat',
+                      countScope: checked ? local.countScope : 'self',
+                    });
+                  }}
+                />
+              </div>
+              {local.structure === 'tree' ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}
+                >
+                  <span style={{ whiteSpace: 'nowrap' }}>层级深度</span>
+                  <Select<CategoryConfig['maxDepth']>
+                    style={{ width: 120 }}
+                    value={local.maxDepth}
+                    options={DEPTH_OPTIONS}
+                    onChange={(value) => patch({ maxDepth: value })}
+                  />
+                  <span style={HINT_STYLE}>{DEPTH_HINT}</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div style={SECTION_STYLE}>
+              <div style={LABEL_STYLE}>分类重复规则</div>
+              <Radio.Group
+                value={local.duplicateRule}
+                onChange={(event) => {
+                  patch({
+                    duplicateRule: event.target.value as
+                      | 'forbidSameLevel'
+                      | 'allow',
+                  });
+                }}
+              >
+                <RadioOption
+                  value="forbidSameLevel"
+                  title="同级不允许重复"
+                  description="同一父级下分类名称不可重复"
+                />
+                <RadioOption
+                  value="allow"
+                  title="完全允许重复"
+                  description="分类名称可在任意层级重复"
+                />
+              </Radio.Group>
+            </div>
+          </>
+        ) : null}
+
+        <div style={SECTION_STYLE}>
+          <div style={LABEL_STYLE}>分类统计规则</div>
+          <Radio.Group
+            value={displayCountScope}
+            onChange={(event) => {
+              patch({
+                countScope: event.target.value as 'self' | 'selfAndChildren',
+              });
+            }}
+          >
+            <RadioOption
+              value="self"
+              title="对应分类数据"
+              description="仅统计归属于该分类的直接数据，不包含子分类"
+            />
+            <RadioOption
+              value="selfAndChildren"
+              title="对应分类数据及子数据"
+              description="统计该分类及其所有子分类的数据（含多级子分类）"
+              disabled={!hierarchical}
+              tooltip={FLAT_COUNT_TOOLTIP}
+            />
+          </Radio.Group>
+        </div>
+
+        <div style={SECTION_STYLE}>
+          <div style={LABEL_STYLE}>显示设置</div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 12,
+            }}
+          >
+            <span>显示分类树</span>
+            <Switch
+              checked={local.showTree}
+              onChange={(checked) => patch({ showTree: checked })}
+            />
+          </div>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              marginBottom: 12,
+            }}
+          >
+            <span>显示统计</span>
+            <Switch
+              checked={local.showCount}
+              onChange={(checked) => patch({ showCount: checked })}
+            />
+          </div>
+          <div style={HINT_STYLE}>{HIDE_TREE_HINT}</div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <Drawer
+      open={open}
+      size={560}
+      title="分类树配置"
+      destroyOnHidden
+      onClose={() => {
+        if (!saving) {
+          handleCancel();
+        }
+      }}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button disabled={saving} onClick={handleCancel}>
+            取消
+          </Button>
+          <Button
+            type="primary"
+            loading={saving}
+            disabled={!canConfirm}
+            onClick={() => {
+              void handleOk();
+            }}
+          >
+            {saving ? '保存中…' : '确定'}
+          </Button>
+        </div>
+      }
+    >
+      {renderBody()}
+    </Drawer>
+  );
+}
+
+function hierarchyScope(
+  local: CategoryDraft | null,
+  hierarchical: boolean,
+): 'self' | 'selfAndChildren' {
+  if (!local || !hierarchical) {
+    return 'self';
+  }
+  return local.countScope;
+}

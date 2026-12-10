@@ -265,8 +265,7 @@ export default function MenuConfigTab({
                 : '请选择 APP 上级菜单'
           }
           notFoundContent="暂无可选项"
-          showSearch
-          treeNodeFilterProp="title"
+          showSearch={{ treeNodeFilterProp: 'title' }}
           allowClear
           onChange={(next: string | undefined) => {
             if (terminal === 'web') {
