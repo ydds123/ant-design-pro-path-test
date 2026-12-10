@@ -3,15 +3,17 @@ import type { ReactNode } from 'react';
 import { SYSTEM_FIELDS } from '../../engine/constants';
 import { GROUP_NAME_MAX } from '../../engine/rules/draftValidation.form';
 import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
-import type { FormConfig, ID } from '../../engine/types';
-import FieldPropertiesSlot from './FieldPropertiesSlot';
+import type { ConfigSnapshot, FormConfig, ID } from '../../engine/types';
+import FieldProperties, { type FieldMutator } from './properties';
 
 export interface PropertyPanelProps {
   form: FormConfig;
+  snapshot: ConfigSnapshot;
   selected: { kind: 'group' | 'field'; id: ID } | null;
-  /** 保存校验命中当前选中对象时的错误文案。 */
+  /** 保存校验命中当前选中对象时的错误文案（分组名称使用）。 */
   issueMessage?: string;
   onRenameGroup: (groupId: ID, name: string) => void;
+  onUpdateField: (fieldId: ID, mutator: FieldMutator) => void;
 }
 
 const ERROR_STYLE = { color: '#ff4d4f', fontSize: 12, marginTop: 4 };
@@ -21,12 +23,14 @@ const LABEL_STYLE = {
   marginBottom: 6,
 };
 
-/** 右栏属性面板外壳：分组名称编辑 + 字段只读摘要（PRD 3.3，字段属性由 T05 实现）。 */
+/** 右栏属性面板外壳：分组名称编辑与字段属性（PRD 3.3）。 */
 export default function PropertyPanel({
   form,
+  snapshot,
   selected,
   issueMessage,
   onRenameGroup,
+  onUpdateField,
 }: PropertyPanelProps) {
   let content: ReactNode = (
     <div style={{ color: 'rgba(0,0,0,0.35)', fontSize: 13 }}>
@@ -107,9 +111,27 @@ export default function PropertyPanel({
               ，原字段、类型及绑定只读
             </div>
           ) : null}
-          <div style={{ marginTop: 12 }}>
-            <FieldPropertiesSlot field={field} />
-          </div>
+          {field.pendingDelete ? (
+            <div
+              style={{
+                marginTop: 12,
+                color: 'rgba(0,0,0,0.45)',
+                fontSize: 13,
+                lineHeight: '20px',
+              }}
+            >
+              该字段已标记删除，发布后清除。撤销删除后可继续编辑
+            </div>
+          ) : (
+            <div style={{ marginTop: 12 }}>
+              <FieldProperties
+                field={field}
+                form={form}
+                snapshot={snapshot}
+                onUpdateField={onUpdateField}
+              />
+            </div>
+          )}
         </div>
       );
     }
@@ -132,7 +154,7 @@ export default function PropertyPanel({
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: '4px 14px 14px' }}>
         {content}
-        {issueMessage ? (
+        {selected?.kind === 'group' && issueMessage ? (
           <div style={{ ...ERROR_STYLE, marginTop: 12 }}>{issueMessage}</div>
         ) : null}
       </div>
