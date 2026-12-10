@@ -4,7 +4,6 @@ import {
   Input,
   InputNumber,
   Select,
-  Space,
   TreeSelect,
 } from 'antd';
 import type { Dayjs } from 'dayjs';
@@ -136,20 +135,21 @@ function NumberRangeControl({ spec, value, onChange }: FilterControlProps) {
     onChange?.({ kind: 'numberRange', min, max });
   };
   return (
-    <Space.Compact style={{ width: '100%' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <InputNumber
-        style={{ width: '50%' }}
+        style={{ flex: 1 }}
         placeholder={placeholderText(spec, 0)}
         value={range?.min}
         onChange={(next) => emit(toNumber(next), range?.max)}
       />
+      <span>至</span>
       <InputNumber
-        style={{ width: '50%' }}
+        style={{ flex: 1 }}
         placeholder={placeholderText(spec, 1)}
         value={range?.max}
         onChange={(next) => emit(range?.min, toNumber(next))}
       />
-    </Space.Compact>
+    </div>
   );
 }
 
