@@ -30,3 +30,7 @@
 - T10：`resolveCategoryNodes` 丢弃孤儿节点；正式列表的分类侧栏复用 `rules/category.ts` 的 `countCategories`、`matchCategory`。
 - T09：组合 `validateFormFieldsForPublish`（T05）、`validateCategoryForPublish`、`categoryTightening`（T08）、`findDepthConflicts`、`findDuplicateConflicts`（T05）。
 - 画布在三栏布局下偏窄，50% 字段的标题会折行，T06 做桌面预览时一并看。
+
+## 合并结果（补记）
+
+DeepSeek 已在本机完成合并和推送，集成分支最新为 `adb1c71`：`79248b0` 合并 T05 → `adb1c71` 合并 T08，都没有冲突。两次 `verify --full` 通过，最终 27 个套件、143 个用例，生产构建通过。冒烟 a–f 全部通过，其中 d、e 验证了「分类树组件必填锁定」的跨任务联动。`npx antd lint` 弃用项清零。T05、T08 工作区已移除，远程分支保留。
