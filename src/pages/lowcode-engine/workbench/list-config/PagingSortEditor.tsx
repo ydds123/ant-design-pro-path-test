@@ -1,0 +1,115 @@
+import { Checkbox, Col, Radio, Row, Select, Typography } from 'antd';
+import {
+  fieldName,
+  refKey,
+  sortCandidates,
+} from '../../engine/rules/listColumns';
+import type { FormConfig, ListConfig } from '../../engine/types';
+
+const PAGE_SIZE_OPTIONS = [10, 20, 50, 100].map((value) => ({
+  value,
+  label: `${value} 条/页`,
+}));
+
+const HINT_STYLE = { color: '#8c8c8c', fontSize: 12, marginTop: 4 };
+const LABEL_STYLE = {
+  color: '#595959',
+  fontSize: 12,
+  marginBottom: 4,
+};
+
+interface PagingSortEditorProps {
+  list: ListConfig;
+  form: FormConfig;
+  onChange(next: ListConfig): void;
+}
+
+/** 「数据与列表」页签下半部分：分页与排序（PRD 3.4）。 */
+export default function PagingSortEditor({
+  list,
+  form,
+  onChange,
+}: PagingSortEditorProps) {
+  const candidates = sortCandidates(list, form);
+
+  return (
+    <div>
+      <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 8 }}>
+        分页与排序
+      </div>
+      <Row gutter={24}>
+        <Col span={12} style={{ marginBottom: 16 }}>
+          <div style={LABEL_STYLE}>每页条数</div>
+          <Select
+            style={{ width: '100%' }}
+            value={list.pageSize}
+            options={PAGE_SIZE_OPTIONS}
+            onChange={(value: ListConfig['pageSize']) => {
+              onChange({ ...list, pageSize: value });
+            }}
+          />
+          <div style={HINT_STYLE}>默认 50 条</div>
+        </Col>
+        <Col span={12} style={{ marginBottom: 16 }}>
+          <div style={LABEL_STYLE}>固定表头</div>
+          <Typography.Text type="secondary">
+            表格数据区纵向滚动时表头固定
+          </Typography.Text>
+        </Col>
+        <Col span={12} style={{ marginBottom: 16 }}>
+          <div style={LABEL_STYLE}>固定首列</div>
+          <Checkbox
+            checked={list.fixFirstColumn}
+            onChange={(event) => {
+              onChange({ ...list, fixFirstColumn: event.target.checked });
+            }}
+          >
+            首列
+          </Checkbox>
+        </Col>
+        <Col span={12} style={{ marginBottom: 16 }}>
+          <div style={LABEL_STYLE}>默认排序字段</div>
+          <Select
+            style={{ width: '100%' }}
+            value={refKey(list.defaultSort.ref)}
+            options={candidates.map((ref) => ({
+              value: refKey(ref),
+              label: fieldName(ref, form),
+            }))}
+            onChange={(value: string) => {
+              const ref = candidates.find(
+                (candidate) => refKey(candidate) === value,
+              );
+              if (ref) {
+                onChange({
+                  ...list,
+                  defaultSort: { ...list.defaultSort, ref },
+                });
+              }
+            }}
+          />
+        </Col>
+        <Col span={12} style={{ marginBottom: 16 }}>
+          <div style={LABEL_STYLE}>排序方式</div>
+          <Radio.Group
+            optionType="button"
+            value={list.defaultSort.order}
+            options={[
+              { label: '降序', value: 'desc' },
+              { label: '升序', value: 'asc' },
+            ]}
+            onChange={(event) => {
+              onChange({
+                ...list,
+                defaultSort: {
+                  ...list.defaultSort,
+                  order: event.target.value as 'desc' | 'asc',
+                },
+              });
+            }}
+          />
+        </Col>
+      </Row>
+    </div>
+  );
+}

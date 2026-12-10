@@ -2,6 +2,7 @@ import { deepClone } from '../clone';
 import { provisionColumns } from '../rules/columns';
 import { createEmptySnapshot } from '../rules/draftDefaults';
 import { validateDraftForSave } from '../rules/draftValidation';
+import { collectListWarnings } from '../rules/draftValidation.list';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
@@ -191,7 +192,14 @@ export const workbenchService: Pick<
       if (!savedLedger) {
         throw new ServiceError('FAILED', '草稿保存失败，请重试');
       }
-      return { ledger: savedLedger, tableCreated, warnings: [] };
+      const warnings = collectListWarnings({
+        snapshot: finalSnapshot,
+        ledgerId,
+        menus: state.platform.menus,
+        ledgers: state.ledgers,
+        icons: state.platform.icons,
+      });
+      return { ledger: savedLedger, tableCreated, warnings };
     });
   },
 

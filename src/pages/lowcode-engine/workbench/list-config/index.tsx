@@ -1,6 +1,14 @@
-import TabPlaceholder from '../TabPlaceholder';
+import { useState } from 'react';
+import ListPreview from './ListPreview';
+import ListSettingsDrawer from './ListSettingsDrawer';
 
-/** 页面与列表配置页签（PRD 3.4）由 T07 实现。 */
+/** 页面与列表配置页签（PRD 3.4）：画布预览 + 列表数据配置抽屉。 */
 export default function ListConfigTab() {
-  return <TabPlaceholder task="T07" />;
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <ListPreview onOpenSettings={() => setOpen(true)} />
+      <ListSettingsDrawer open={open} onClose={() => setOpen(false)} />
+    </>
+  );
 }

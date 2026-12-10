@@ -1,0 +1,510 @@
+import {
+  Button,
+  DatePicker,
+  Input,
+  InputNumber,
+  Select,
+  Space,
+  TreeSelect,
+} from 'antd';
+import type { Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
+import type { ReactNode } from 'react';
+import { ledgerService } from '../../engine/service';
+import type { FilterValue } from '../../engine/serviceContract';
+import type {
+  Dept,
+  FormConfig,
+  ID,
+  OptionItem,
+  OptionSource,
+  User,
+} from '../../engine/types';
+import { useServiceRequest } from '../useServiceRequest';
+import type { FilterSpec } from './filterSpec';
+
+export interface FilterControlProps {
+  spec: FilterSpec;
+  value?: FilterValue;
+  onChange?: (value: FilterValue | undefined) => void;
+  form?: FormConfig;
+}
+
+interface TreeOption {
+  value: string;
+  title: string;
+  disabled?: boolean;
+  children?: TreeOption[];
+}
+
+const NOT_FOUND = '未找到匹配选项';
+
+function placeholderText(spec: FilterSpec, index = 0): string {
+  return typeof spec.placeholder === 'string'
+    ? spec.placeholder
+    : (spec.placeholder[index] ?? '');
+}
+
+/** TreeSelect 的树形多选在严格模式下可能回传 `{ value }`，统一取 id。 */
+function toIds(value: unknown): string[] {
+  if (typeof value === 'string') {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => toIds(item));
+  }
+  if (value && typeof value === 'object') {
+    const inner = (value as Record<string, unknown>).value;
+    return typeof inner === 'string' ? [inner] : [];
+  }
+  return [];
+}
+
+function emitIds(
+  ids: string[],
+  onChange: FilterControlProps['onChange'],
+): void {
+  if (ids.length === 0) {
+    onChange?.(undefined);
+    return;
+  }
+  onChange?.({ kind: 'options', ids });
+}
+
+function CandidateError({ reload }: { reload: () => void }): ReactNode {
+  return (
+    <div style={{ marginTop: 4 }}>
+      <div style={{ color: '#ff4d4f', fontSize: 12 }}>候选加载失败</div>
+      <Button type="link" size="small" style={{ padding: 0 }} onClick={reload}>
+        重新加载
+      </Button>
+    </div>
+  );
+}
+
+/** 单行文本框：精确匹配（记录 ID）或包含匹配。 */
+function TextControl({
+  spec,
+  value,
+  onChange,
+  exact,
+}: FilterControlProps & { exact: boolean }) {
+  const current = exact
+    ? value?.kind === 'exact'
+      ? value.value
+      : ''
+    : value?.kind === 'text'
+      ? value.keyword
+      : '';
+  return (
+    <Input
+      allowClear
+      placeholder={placeholderText(spec)}
+      value={current}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (next === '') {
+          onChange?.(undefined);
+          return;
+        }
+        onChange?.(
+          exact
+            ? { kind: 'exact', value: next }
+            : { kind: 'text', keyword: next },
+        );
+      }}
+    />
+  );
+}
+
+function toNumber(value: number | string | null): number | undefined {
+  if (value === null || value === '') {
+    return undefined;
+  }
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isNaN(parsed) ? undefined : parsed;
+}
+
+/** 数值范围：两个输入框，0 是有效值。 */
+function NumberRangeControl({ spec, value, onChange }: FilterControlProps) {
+  const range = value?.kind === 'numberRange' ? value : undefined;
+  const emit = (min: number | undefined, max: number | undefined) => {
+    if (min === undefined && max === undefined) {
+      onChange?.(undefined);
+      return;
+    }
+    onChange?.({ kind: 'numberRange', min, max });
+  };
+  return (
+    <Space.Compact style={{ width: '100%' }}>
+      <InputNumber
+        style={{ width: '50%' }}
+        placeholder={placeholderText(spec, 0)}
+        value={range?.min}
+        onChange={(next) => emit(toNumber(next), range?.max)}
+      />
+      <InputNumber
+        style={{ width: '50%' }}
+        placeholder={placeholderText(spec, 1)}
+        value={range?.max}
+        onChange={(next) => emit(range?.min, toNumber(next))}
+      />
+    </Space.Compact>
+  );
+}
+
+function toDayjs(value: string | undefined): Dayjs | null {
+  if (!value) {
+    return null;
+  }
+  const parsed = dayjs(value);
+  return parsed.isValid() ? parsed : null;
+}
+
+/** 日期或日期时间范围；允许只填一端（PRD 2.7「可单填」）。 */
+function DateRangeControl({
+  spec,
+  value,
+  onChange,
+  byDate,
+}: FilterControlProps & { byDate: boolean }) {
+  const range = value?.kind === 'dateRange' ? value : undefined;
+  const start = toDayjs(range?.start);
+  const end = toDayjs(range?.end);
+  return (
+    <DatePicker.RangePicker
+      style={{ width: '100%' }}
+      placeholder={[placeholderText(spec, 0), placeholderText(spec, 1)]}
+      showTime={byDate ? false : { format: 'HH:mm' }}
+      allowEmpty={[true, true]}
+      value={start || end ? [start, end] : null}
+      onChange={(dates) => {
+        const nextStart = dates?.[0];
+        const nextEnd = dates?.[1];
+        if (!nextStart && !nextEnd) {
+          onChange?.(undefined);
+          return;
+        }
+        onChange?.({
+          kind: 'dateRange',
+          start: nextStart
+            ? byDate
+              ? nextStart.format('YYYY-MM-DD 00:00:00')
+              : nextStart.format('YYYY-MM-DD HH:mm:00')
+            : undefined,
+          end: nextEnd
+            ? byDate
+              ? nextEnd.format('YYYY-MM-DD 23:59:59')
+              : nextEnd.format('YYYY-MM-DD HH:mm:59')
+            : undefined,
+        });
+      }}
+    />
+  );
+}
+
+/** 状态：本期没有枚举值，候选为空。 */
+function EnumControl({ spec, value, onChange }: FilterControlProps) {
+  const ids = value?.kind === 'options' ? value.ids : [];
+  return (
+    <Select
+      mode="multiple"
+      style={{ width: '100%' }}
+      placeholder={placeholderText(spec)}
+      value={ids}
+      options={[]}
+      notFoundContent="暂无可选项"
+      onChange={(next: string[]) => emitIds(next, onChange)}
+    />
+  );
+}
+
+function optionItems(items: OptionItem[]): OptionItem[] {
+  return items
+    .filter((item) => item.enabled)
+    .slice()
+    .sort((left, right) => left.order - right.order);
+}
+
+function buildOptionTree(items: OptionItem[]): TreeOption[] {
+  const children = new Map<string | null, OptionItem[]>();
+  for (const item of items) {
+    const list = children.get(item.parentId) ?? [];
+    list.push(item);
+    children.set(item.parentId, list);
+  }
+  const build = (parentId: string | null): TreeOption[] =>
+    (children.get(parentId) ?? []).map((item) => {
+      const nodes = build(item.id);
+      return {
+        value: item.id,
+        title: item.label,
+        disabled: !item.selectable,
+        children: nodes.length > 0 ? nodes : undefined,
+      };
+    });
+  return build(null);
+}
+
+/** 选择器来源：有层级用树，无层级用可搜索多选；只列启用项并保留原顺序。 */
+function SourceOptionsControl({ spec, value, onChange }: FilterControlProps) {
+  const request = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
+  const sources = request.data ?? [];
+  const source = sources.find((item) => item.id === spec.sourceId);
+  const enabled = source ? optionItems(source.items) : [];
+  const ids = value?.kind === 'options' ? value.ids : [];
+
+  if (request.error) {
+    return (
+      <div>
+        <Input disabled placeholder={placeholderText(spec)} />
+        <CandidateError reload={request.reload} />
+      </div>
+    );
+  }
+  if (!source) {
+    return (
+      <Select
+        mode="multiple"
+        style={{ width: '100%' }}
+        placeholder="暂无可选项"
+        value={ids}
+        options={[]}
+        loading={request.loading}
+        notFoundContent="暂无可选项"
+        onChange={(next: string[]) => emitIds(next, onChange)}
+      />
+    );
+  }
+  if (source.hierarchical) {
+    return (
+      <TreeSelect
+        multiple
+        treeCheckable
+        treeCheckStrictly
+        showSearch
+        treeNodeFilterProp="title"
+        treeDefaultExpandAll
+        style={{ width: '100%' }}
+        placeholder={request.loading ? '正在加载…' : placeholderText(spec)}
+        treeData={buildOptionTree(enabled)}
+        value={ids}
+        notFoundContent={NOT_FOUND}
+        onChange={(next) => emitIds(toIds(next), onChange)}
+      />
+    );
+  }
+  return (
+    <Select
+      mode="multiple"
+      showSearch
+      optionFilterProp="label"
+      style={{ width: '100%' }}
+      placeholder={placeholderText(spec)}
+      value={ids}
+      options={enabled.map((item) => ({ value: item.id, label: item.label }))}
+      loading={request.loading}
+      notFoundContent={NOT_FOUND}
+      onChange={(next: string[]) => emitIds(next, onChange)}
+    />
+  );
+}
+
+/** 分类树字段：节点取自表单字段配置。 */
+function CategoryOptionsControl({
+  spec,
+  value,
+  onChange,
+  form,
+}: FilterControlProps) {
+  const ids = value?.kind === 'options' ? value.ids : [];
+  const field = spec.fieldId ? form?.fields[spec.fieldId] : undefined;
+  const nodes = field?.type === 'categoryTree' ? field.nodes : [];
+  const items: OptionItem[] = nodes
+    .slice()
+    .sort((left, right) => left.order - right.order)
+    .map((node) => ({
+      id: node.id,
+      label: node.label,
+      parentId: node.parentId,
+      order: node.order,
+      enabled: true,
+      selectable: true,
+    }));
+  return (
+    <TreeSelect
+      multiple
+      treeCheckable
+      treeCheckStrictly
+      showSearch
+      treeNodeFilterProp="title"
+      treeDefaultExpandAll
+      style={{ width: '100%' }}
+      placeholder={placeholderText(spec)}
+      treeData={buildOptionTree(items)}
+      value={ids}
+      notFoundContent={NOT_FOUND}
+      onChange={(next) => emitIds(toIds(next), onChange)}
+    />
+  );
+}
+
+/** 部门树：选上级不包含下级。 */
+function buildDeptTree(depts: Dept[]): TreeOption[] {
+  const children = new Map<string | null, Dept[]>();
+  for (const dept of depts) {
+    const list = children.get(dept.parentId) ?? [];
+    list.push(dept);
+    children.set(dept.parentId, list);
+  }
+  const build = (parentId: string | null): TreeOption[] =>
+    (children.get(parentId) ?? [])
+      .slice()
+      .sort((left, right) => left.order - right.order)
+      .map((dept) => {
+        const nodes = build(dept.id);
+        return {
+          value: dept.id,
+          title: dept.name,
+          children: nodes.length > 0 ? nodes : undefined,
+        };
+      });
+  return build(null);
+}
+
+function DeptControl({ spec, value, onChange }: FilterControlProps) {
+  const request = useServiceRequest(() => ledgerService.listDepts(), []);
+  const ids = value?.kind === 'options' ? value.ids : [];
+  return (
+    <div>
+      <TreeSelect
+        multiple
+        treeCheckable
+        treeCheckStrictly
+        showSearch
+        treeNodeFilterProp="title"
+        treeDefaultExpandAll
+        style={{ width: '100%' }}
+        placeholder={request.loading ? '正在加载…' : placeholderText(spec)}
+        treeData={buildDeptTree(request.data ?? [])}
+        value={ids}
+        notFoundContent={NOT_FOUND}
+        onChange={(next) => emitIds(toIds(next), onChange)}
+      />
+      {request.error ? <CandidateError reload={request.reload} /> : null}
+    </div>
+  );
+}
+
+/** 人员树：部门节点不可选，人员显示「姓名（部门）」。 */
+function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
+  const deptChildren = new Map<string | null, Dept[]>();
+  for (const dept of depts) {
+    const list = deptChildren.get(dept.parentId) ?? [];
+    list.push(dept);
+    deptChildren.set(dept.parentId, list);
+  }
+  const usersOf = new Map<ID, User[]>();
+  for (const user of users) {
+    const list = usersOf.get(user.deptId) ?? [];
+    list.push(user);
+    usersOf.set(user.deptId, list);
+  }
+  const build = (parentId: string | null): TreeOption[] => {
+    const deptNodes = (deptChildren.get(parentId) ?? [])
+      .slice()
+      .sort((left, right) => left.order - right.order)
+      .map((dept) => {
+        const people = (usersOf.get(dept.id) ?? []).map((user) => ({
+          value: user.id,
+          title: `${user.name}（${dept.name}）`,
+        }));
+        return {
+          value: `dept:${dept.id}`,
+          title: dept.name,
+          disabled: true,
+          children: [...build(dept.id), ...people],
+        };
+      });
+    const loose = (parentId === null ? [] : (usersOf.get(parentId) ?? [])).map(
+      (user) => ({
+        value: user.id,
+        title: user.name,
+      }),
+    );
+    return [...deptNodes, ...loose];
+  };
+  return build(null);
+}
+
+function UserControl({ spec, value, onChange }: FilterControlProps) {
+  const users = useServiceRequest(() => ledgerService.listUsers(), []);
+  const depts = useServiceRequest(() => ledgerService.listDepts(), []);
+  const ids = value?.kind === 'options' ? value.ids : [];
+  const error = users.error ?? depts.error;
+  return (
+    <div>
+      <TreeSelect
+        multiple
+        treeCheckable
+        treeCheckStrictly
+        showSearch
+        treeNodeFilterProp="title"
+        treeDefaultExpandAll
+        style={{ width: '100%' }}
+        placeholder={
+          users.loading || depts.loading ? '正在加载…' : placeholderText(spec)
+        }
+        treeData={buildUserTree(depts.data ?? [], users.data ?? [])}
+        value={ids}
+        notFoundContent={NOT_FOUND}
+        onChange={(next) => emitIds(toIds(next), onChange)}
+      />
+      {error ? (
+        <CandidateError
+          reload={() => {
+            if (users.error) {
+              users.reload();
+            }
+            if (depts.error) {
+              depts.reload();
+            }
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** 按筛选规格渲染控件；无筛选控件时返回 null。 */
+export function FilterControl(props: FilterControlProps) {
+  switch (props.spec.kind) {
+    case 'exactText':
+      return <TextControl {...props} exact />;
+    case 'containsText':
+      return <TextControl {...props} exact={false} />;
+    case 'numberRange':
+      return <NumberRangeControl {...props} />;
+    case 'dateRange':
+      return <DateRangeControl {...props} byDate />;
+    case 'dateTimeRange':
+      return <DateRangeControl {...props} byDate={false} />;
+    case 'enum':
+      return <EnumControl {...props} />;
+    case 'options':
+      return props.spec.fieldId ? (
+        <CategoryOptionsControl {...props} />
+      ) : (
+        <SourceOptionsControl {...props} />
+      );
+    case 'user':
+      return <UserControl {...props} />;
+    case 'dept':
+      return <DeptControl {...props} />;
+    default:
+      return null;
+  }
+}
