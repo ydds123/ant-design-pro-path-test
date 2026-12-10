@@ -31,6 +31,7 @@ git status --short
 3. `docs/lowcode-engine-demo/contracts/types.ts`、`contracts/service.ts`；
 4. 你的任务规格 `docs/lowcode-engine-demo/tasks/Txx-*.md`，全文阅读；
 5. 规格「先读」中点名的 PRD 章节（`docs/lowcode-engine-demo/prd/`）。按章节标题搜索定位，不要通读整份 PRD。
+6. 需要时查本机 `E:\HSE` 下 `welleyao-hse` 开头的现有系统项目（只读），规则见 `AGENTS.md`「参考现有系统代码」一节。
 
 规格提到的原型图在 `prd/images/`。你能看图就对照着看；看不了也没关系，规格里已经用文字写清了布局。**原型与文字冲突时，以文字规格为准。**
 
