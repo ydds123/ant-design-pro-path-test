@@ -12,6 +12,7 @@ import type {
   OptionSource,
 } from '../types';
 import { canvasFieldIds } from './canvasOps';
+import { validateConditionalDefaultsForPublish } from './conditionalDefaults';
 import { validateSerialNoConfig } from './serialNo';
 import {
   checkNumberValue,
@@ -34,7 +35,8 @@ export type FieldPropKey =
   | 'accept'
   | 'map'
   | 'sourceId'
-  | 'defaultOptionIds';
+  | 'defaultOptionIds'
+  | 'conditionalDefaults';
 
 export type FieldPropMessages = Partial<Record<FieldPropKey, string>>;
 
@@ -234,6 +236,25 @@ export function validateFieldForPublish(
         )
       ) {
         messages.defaultOptionIds = '默认选项已失效，请重新选择';
+      }
+      const conditionalMessages = validateConditionalDefaultsForPublish(
+        field,
+        form,
+        optionSources,
+      );
+      if (conditionalMessages.length > 0) {
+        messages.conditionalDefaults = conditionalMessages.join('；');
+      }
+      break;
+    }
+    case 'categoryTree': {
+      const conditionalMessages = validateConditionalDefaultsForPublish(
+        field,
+        form,
+        optionSources,
+      );
+      if (conditionalMessages.length > 0) {
+        messages.conditionalDefaults = conditionalMessages.join('；');
       }
       break;
     }

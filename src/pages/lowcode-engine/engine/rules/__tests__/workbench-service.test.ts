@@ -44,7 +44,7 @@ describe('工作台 service（PRD 2.3、3.2）', () => {
     expect(data.ledger).toBeNull();
     expect(data.draftRev).toBe(0);
     expect(data.snapshot.menu.webParentId).toBe('w-permit');
-    expect(getState().ledgers).toHaveLength(2);
+    expect(getState().ledgers).toHaveLength(3);
   });
 
   it('6.2 编辑已发布且无草稿的 L1：snapshot 为当前正式版（V2）', async () => {
@@ -85,7 +85,7 @@ describe('工作台 service（PRD 2.3、3.2）', () => {
         message: '请选择 Web 上级菜单后再保存草稿。',
       },
     ]);
-    expect(getState().ledgers).toHaveLength(2);
+    expect(getState().ledgers).toHaveLength(3);
   });
 
   it('6.5 新增勾选 APP 且两端上级都未选：两条 issue', async () => {
@@ -108,7 +108,7 @@ describe('工作台 service（PRD 2.3、3.2）', () => {
     );
   });
 
-  it('6.6 + 6.7 首次保存分配 LDG0003 且不建表，补图标后再保存建表', async () => {
+  it('6.6 + 6.7 首次保存分配 LDG0004 且不建表，补图标后再保存建表', async () => {
     const first = await ledgerService.saveDraft({
       ledgerId: null,
       snapshot: snapshotWith('w-equip-mgr', (snapshot) => {
@@ -116,7 +116,7 @@ describe('工作台 service（PRD 2.3、3.2）', () => {
       }),
       baseDraftRev: 0,
     });
-    expect(first.ledger.code).toBe('LDG0003');
+    expect(first.ledger.code).toBe('LDG0004');
     expect(first.ledger.draftRev).toBe(1);
     expect(first.ledger.tableStatus).toBe('none');
     expect(first.tableCreated).toBe('none');
@@ -131,7 +131,7 @@ describe('工作台 service（PRD 2.3、3.2）', () => {
     expect(second.tableCreated).toBe('created');
     expect(second.ledger.tableStatus).toBe('ready');
     expect(second.ledger.draftRev).toBe(2);
-    expect(second.ledger.tableName).toBe('lc_ldg0003');
+    expect(second.ledger.tableName).toBe('lc_ldg0004');
   });
 
   it('6.8 建表失败仍保存草稿，重试建表后变为 ready', async () => {

@@ -15,6 +15,7 @@ import {
   PropItem,
   type UpdateField,
 } from './CommonProps';
+import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
 import SourcePickerModal, {
   optionSourceKindLabel,
   optionSourceModeLabel,
@@ -252,6 +253,13 @@ export default function SelectProps({
       <PropItem label="默认选项" warning={publishMessages.defaultOptionIds}>
         {defaultControl}
       </PropItem>
+
+      <ConditionalDefaultsEditor
+        field={field}
+        form={form}
+        optionSources={sources}
+        onUpdateField={onUpdateField}
+      />
 
       <SourcePickerModal
         open={pickerOpen}
