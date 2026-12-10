@@ -21,6 +21,7 @@ import {
   countChars,
   normalizeMultiLine,
   normalizeSingleLine,
+  numberRangeText,
 } from './valueRules';
 
 export type FormMode = 'create' | 'edit' | 'view';
@@ -377,7 +378,14 @@ function numberMessage(
     return undefined;
   }
   const error = checkNumberValue(value, field);
-  return error ? `${field.name}${error.message}` : undefined;
+  if (!error) {
+    return undefined;
+  }
+  const range = numberRangeText(field);
+  const precision = field.allowDecimal
+    ? `${range}，最多 2 位小数`
+    : `${range} 的整数`;
+  return `${field.name}须为${precision}，请修改后再保存`;
 }
 
 function textMessage(
@@ -447,15 +455,15 @@ function attachmentMessage(
     return undefined;
   }
   if (value.length > field.maxCount) {
-    return `${field.name}最多上传 ${field.maxCount} 个文件`;
+    return `最多可上传 ${field.maxCount} 个文件，请减少后再提交`;
   }
   for (const file of value) {
     const ext = file.ext.toUpperCase();
     if (!field.accept.map((item) => item.toUpperCase()).includes(ext)) {
-      return `${file.fileName}的格式不支持`;
+      return '不支持该文件格式，请选择支持的文件';
     }
     if (file.size > ATTACHMENT_MAX_BYTES) {
-      return `${file.fileName}超过 20 MB`;
+      return '文件超过单件大小限制，请重新选择';
     }
   }
   return undefined;

@@ -1,0 +1,165 @@
+import { Input, Spin } from 'antd';
+import { useMemo, useState } from 'react';
+import {
+  buildCategoryTree,
+  type CategoryTreeItem,
+  type ResolvedCategory,
+} from '../../engine/rules/category';
+import type { CategoryCount } from '../../engine/serviceContract';
+
+export interface CategorySiderProps {
+  resolved: ResolvedCategory | null;
+  selected: string;
+  counts: CategoryCount[];
+  loading: boolean;
+  showCount: boolean;
+  onSelect: (key: string) => void;
+}
+
+interface FlatNode {
+  key: string;
+  label: string;
+  depth: number;
+}
+
+function filterTree(
+  items: CategoryTreeItem[],
+  keyword: string,
+): CategoryTreeItem[] {
+  if (keyword.length === 0) {
+    return items;
+  }
+  const result: CategoryTreeItem[] = [];
+  for (const item of items) {
+    if (item.label.includes(keyword)) {
+      result.push(item);
+      continue;
+    }
+    const children = filterTree(item.children, keyword);
+    if (children.length > 0) {
+      result.push({ ...item, children });
+    }
+  }
+  return result;
+}
+
+function flatten(items: CategoryTreeItem[], depth = 0): FlatNode[] {
+  const result: FlatNode[] = [];
+  for (const item of items) {
+    result.push({ key: item.id, label: item.label, depth });
+    result.push(...flatten(item.children, depth + 1));
+  }
+  return result;
+}
+
+/**
+ * 分类侧栏（PRD 5.5）：宽 240，「全部」在最上、「未分类」在最下，节点按来源顺序；
+ * 显示计数时先显示加载状态，实际为 0 才显示 0。
+ */
+export default function CategorySider({
+  resolved,
+  selected,
+  counts,
+  loading,
+  showCount,
+  onSelect,
+}: CategorySiderProps) {
+  const [keyword, setKeyword] = useState('');
+  const countsByKey = useMemo(
+    () => new Map(counts.map((item) => [item.key, item.count])),
+    [counts],
+  );
+  const tree = useMemo(
+    () =>
+      resolved
+        ? filterTree(buildCategoryTree(resolved.nodes), keyword.trim())
+        : [],
+    [resolved, keyword],
+  );
+  const nodes = useMemo(() => flatten(tree), [tree]);
+
+  const countText = (key: string) =>
+    showCount && !loading ? String(countsByKey.get(key) ?? 0) : null;
+
+  const row = (key: string, label: string, depth: number) => {
+    const active = selected === key;
+    return (
+      <button
+        key={key}
+        type="button"
+        onClick={() => onSelect(key)}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          width: '100%',
+          border: 'none',
+          font: 'inherit',
+          textAlign: 'left',
+          padding: `6px 8px 6px ${8 + depth * 16}px`,
+          borderRadius: 6,
+          cursor: 'pointer',
+          background: active ? '#e6f4ff' : undefined,
+          color: active ? '#1677ff' : undefined,
+          lineHeight: '20px',
+        }}
+      >
+        <span
+          title={label}
+          style={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {label}
+        </span>
+        {loading && showCount && key === 'all' ? (
+          <Spin size="small" />
+        ) : countText(key) !== null ? (
+          <span
+            style={{
+              color: 'rgba(0,0,0,0.45)',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {countText(key)}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
+
+  return (
+    <div
+      style={{
+        width: 240,
+        flex: '0 0 240px',
+        border: '1px solid #f0f0f0',
+        borderRadius: 8,
+        padding: 12,
+        marginInlineEnd: 16,
+        alignSelf: 'flex-start',
+      }}
+    >
+      <Input
+        allowClear
+        placeholder="请输入分类名称"
+        value={keyword}
+        onChange={(event) => setKeyword(event.target.value)}
+        style={{ marginBottom: 8 }}
+      />
+      <div style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}>
+        {row('all', '全部', 0)}
+        {nodes.length === 0 && keyword.trim().length > 0 ? (
+          <div style={{ color: 'rgba(0,0,0,0.45)', padding: '8px' }}>
+            未找到匹配分类
+          </div>
+        ) : null}
+        {nodes.map((node) => row(node.key, node.label, node.depth + 1))}
+        {row('uncategorized', '未分类', 0)}
+      </div>
+    </div>
+  );
+}

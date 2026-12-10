@@ -11,6 +11,7 @@ import type {
   IconOption,
   ID,
   LedgerFunction,
+  LedgerRecord,
   ListColumn,
   OptionSource,
   PlatformMenu,
@@ -29,6 +30,7 @@ import {
 } from './draftValidation.list';
 import { validateFormFieldsForPublish } from './fieldProps';
 import { fieldName, LIST_COLUMN_MAX, refKey } from './listColumns';
+import { validatePublishCompat } from './publishCompat';
 
 export interface PublishValidationInput {
   ledger: LedgerFunction;
@@ -36,6 +38,8 @@ export interface PublishValidationInput {
   snapshot: ConfigSnapshot;
   /** 当前正式版快照，首发为 null */
   published: ConfigSnapshot | null;
+  /** 本台账记录，供改版兼容检查（T10） */
+  records?: LedgerRecord[];
   menus: PlatformMenu[];
   ledgers: LedgerFunction[];
   icons: IconOption[];
@@ -256,6 +260,15 @@ export function validateForPublish(
     ...validateCategoryForPublish(input.snapshot, input.optionSources),
   );
   issues.push(...categoryConflictIssues(input));
+
+  // 8. 字段改版兼容（PRD 5.1、VR-06）。
+  issues.push(
+    ...validatePublishCompat(
+      input.snapshot,
+      input.published,
+      input.records ?? [],
+    ),
+  );
 
   return issues;
 }

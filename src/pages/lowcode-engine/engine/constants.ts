@@ -89,12 +89,14 @@ export const SYSTEM_FIELDS: SystemFieldMeta[] = [
 ];
 
 /**
- * 演示面板失败注入下拉的选项：契约里的全部方法名 + 两个伪操作。
+ * 演示面板失败注入下拉的选项：契约里的全部方法名 + 伪操作。
  * 类型强制覆盖 LedgerService 的每个方法，漏一个键就编译失败。
  */
 export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   createTable: string;
   createColumn: string;
+  assignSerialNo: string;
+  initDetailRows: string;
 } = {
   // 平台底座
   getCurrentUser: '获取当前用户',
@@ -139,4 +141,6 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   // 伪操作
   createTable: '建表',
   createColumn: '建列',
+  assignSerialNo: '单据取号',
+  initDetailRows: '明细初始化',
 };
