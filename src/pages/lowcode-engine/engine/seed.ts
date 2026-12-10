@@ -1204,7 +1204,7 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
       ref: { kind: 'system', key: 'version' },
       width: 160,
       filterable: false,
-      appStyle: 'hidden',
+      appStyle: 'subtitle',
     },
   );
   return columns;
