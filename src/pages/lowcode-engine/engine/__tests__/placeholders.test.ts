@@ -7,7 +7,9 @@ describe('占位领域', () => {
   });
 
   it('其他未实现领域同样抛 NOT_IMPLEMENTED', async () => {
-    await expect(ledgerService.preparePublish('L1')).rejects.toMatchObject({
+    await expect(
+      ledgerService.getRuntimeMeta('LDG0001', 'web'),
+    ).rejects.toMatchObject({
       code: 'NOT_IMPLEMENTED',
     });
     await expect(
