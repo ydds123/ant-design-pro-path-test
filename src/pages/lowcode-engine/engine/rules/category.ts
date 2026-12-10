@@ -206,7 +206,37 @@ export function applyCategoryConfig(
   draft.list.category = next ? deepClone(next) : null;
 }
 
-/** 解析来源；来源失效时返回 null。 */
+/**
+ * 自定义节点只保留祖先链完整的项：parentId 指向不存在的节点（或成环）视为孤儿丢弃。
+ * 与 buildCategoryTree 的展示规则一致，避免计数与查询出现不可见节点。
+ */
+function pruneOrphanNodes(
+  nodes: ResolvedCategoryNode[],
+): ResolvedCategoryNode[] {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const usable = (node: ResolvedCategoryNode): boolean => {
+    const seen = new Set<ID>([node.id]);
+    let parentId = node.parentId;
+    while (parentId !== null) {
+      if (seen.has(parentId)) {
+        return false;
+      }
+      seen.add(parentId);
+      const parent = byId.get(parentId);
+      if (!parent) {
+        return false;
+      }
+      parentId = parent.parentId;
+    }
+    return true;
+  };
+  return nodes.filter(usable);
+}
+
+/**
+ * 解析来源；来源失效时返回 null。
+ * 自定义来源同样丢弃 parentId 指向不存在节点的孤儿节点。
+ */
 export function resolveCategoryNodes(
   snapshot: ConfigSnapshot,
   optionSources: OptionSource[],
@@ -228,12 +258,14 @@ export function resolveCategoryNodes(
       sourceKey: field.id,
       fieldId: field.id,
       hierarchical: config.structure === 'tree',
-      nodes: field.nodes.map((node) => ({
-        id: node.id,
-        label: node.label,
-        parentId: node.parentId,
-        order: node.order,
-      })),
+      nodes: pruneOrphanNodes(
+        field.nodes.map((node) => ({
+          id: node.id,
+          label: node.label,
+          parentId: node.parentId,
+          order: node.order,
+        })),
+      ),
     };
   }
 

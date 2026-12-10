@@ -115,6 +115,7 @@ function validateForPublishSafely(
     ledger,
     snapshot,
     published: currentSnapshotOf(ledger),
+    records: state.records.filter((record) => record.ledgerId === ledger.id),
     menus: state.platform.menus,
     ledgers: state.ledgers,
     icons: state.platform.icons,

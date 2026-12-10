@@ -388,7 +388,9 @@ describe('4. validateFormValues', () => {
       { mode: 'create', optionSources: seedOptionSources() },
     );
     expect(errors['fld-name']).toBe('名称最多 5 个字符');
-    expect(errors['fld-count']).toBe('巡检次数整数部分最多 2 位');
+    expect(errors['fld-count']).toBe(
+      '巡检次数须为\u221299 至 99 的整数，请修改后再保存',
+    );
     expect(errors['fld-type']).toBe('设备类型最多选择 3 项');
     expect(errors['fld-status']).toBe('设备状态的选项已失效，请重新选择');
   });
@@ -433,9 +435,9 @@ describe('4. validateFormValues', () => {
       },
       { mode: 'create', optionSources: seedOptionSources() },
     );
-    expect(errors['fld-ext']).toBe('照片.png的格式不支持');
-    expect(errors['fld-size']).toBe('big.pdf超过 20 MB');
-    expect(errors['fld-count']).toBe('附件最多上传 1 个文件');
+    expect(errors['fld-ext']).toBe('不支持该文件格式，请选择支持的文件');
+    expect(errors['fld-size']).toBe('文件超过单件大小限制，请重新选择');
+    expect(errors['fld-count']).toBe('最多可上传 1 个文件，请减少后再提交');
   });
 
   it('停用字段即使必填也不报；系统字段、单据编号不报', () => {
