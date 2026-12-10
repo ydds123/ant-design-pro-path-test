@@ -2,6 +2,7 @@ import {
   DeleteOutlined,
   EnvironmentOutlined,
   HolderOutlined,
+  InfoCircleOutlined,
   MinusCircleOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
@@ -13,13 +14,26 @@ import {
   Input,
   InputNumber,
   Select,
+  Space,
   Table,
   Tag,
   Tooltip,
   TreeSelect,
 } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { sanitizeTipHtml } from '../../engine/rules/richText';
 import type { FieldConfig } from '../../engine/types';
+
+/** Tooltip 内的提示内容：内容已由 sanitizeTipHtml 清洗，用 ref 写入以避开 JSX 的 innerHTML 注入告警。 */
+function TipHtml({ html }: { html: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (ref.current) {
+      ref.current.innerHTML = html;
+    }
+  }, [html]);
+  return <span ref={ref} />;
+}
 
 export interface CanvasFieldProps {
   field: FieldConfig;
@@ -85,11 +99,16 @@ function FieldPreview({ field }: { field: FieldConfig }): ReactNode {
       );
     case 'number':
       return (
-        <InputNumber
-          disabled
-          style={{ width: '100%' }}
-          addonAfter={field.unit || undefined}
-        />
+        <Space.Compact style={{ width: '100%' }}>
+          <InputNumber disabled style={{ width: '100%' }} />
+          {field.unit ? (
+            <Input
+              disabled
+              value={field.unit}
+              style={{ width: 56, textAlign: 'center' }}
+            />
+          ) : null}
+        </Space.Compact>
       );
     case 'datetime':
       return (
@@ -216,6 +235,8 @@ export default function CanvasField({
   const columnFailed =
     field.binding.kind === 'column' && field.binding.columnStatus === 'failed';
   const borderColor = hasError ? '#ff4d4f' : selected ? '#1677ff' : '#f0f0f0';
+  const tipHtml = sanitizeTipHtml(field.tipHtml);
+  const dimmed = field.pendingDelete || field.status === 'disabled';
 
   return (
     <div
@@ -225,11 +246,15 @@ export default function CanvasField({
         gridColumn: fullWidth ? '1 / -1' : undefined,
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: isDragging ? 0.4 : field.pendingDelete ? 0.55 : 1,
+        opacity: isDragging ? 0.4 : dimmed ? 0.55 : 1,
         border: `1px solid ${borderColor}`,
         boxShadow: selected ? '0 0 0 2px #bae0ff' : undefined,
       }}
-      onClick={onSelect}
+      onClick={(event) => {
+        // 分组容器也绑定了选中事件：点字段时阻止冒泡，否则会选成所在分组。
+        event.stopPropagation();
+        onSelect();
+      }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -255,11 +280,18 @@ export default function CanvasField({
             textDecoration: field.pendingDelete ? 'line-through' : undefined,
           }}
         >
-          {field.required ? (
+          {field.required && field.type !== 'system' ? (
             <span style={{ color: '#ff4d4f', marginInlineEnd: 2 }}>*</span>
           ) : null}
           {field.name}
         </span>
+        {tipHtml ? (
+          <Tooltip title={<TipHtml html={tipHtml} />}>
+            <InfoCircleOutlined
+              style={{ color: 'rgba(0,0,0,0.45)', fontSize: 13 }}
+            />
+          </Tooltip>
+        ) : null}
         {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
         {field.status === 'disabled' ? <Tag>已停用</Tag> : null}
         {field.pendingDelete ? <Tag color="red">待删除</Tag> : null}

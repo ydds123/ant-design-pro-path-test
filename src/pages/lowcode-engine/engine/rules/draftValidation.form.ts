@@ -1,6 +1,7 @@
 import type { ValidationIssue } from '../serviceContract';
 import type { ConfigSnapshot, FieldConfig, ID, SystemFieldKey } from '../types';
 import { canvasFieldIds } from './canvasOps';
+import { validateFieldForSave } from './fieldProps';
 
 /** PRD 3.3：分组名称 1–32 字符。 */
 export const GROUP_NAME_MAX = 32;
@@ -118,6 +119,22 @@ export function validateFormForSave(
         target: field.id,
         message: '字段须放入分组',
       });
+    }
+  }
+
+  // 字段属性（PRD 3.3、5.2）：未标记删除、且未移出画布的系统字段逐个校验。
+  for (const field of Object.values(form.fields)) {
+    if (field.pendingDelete) {
+      continue;
+    }
+    if (field.type === 'system' && field.removedFromCanvas) {
+      continue;
+    }
+    const messages = validateFieldForSave(field);
+    for (const message of Object.values(messages)) {
+      if (message) {
+        issues.push({ tab: 'form', target: field.id, message });
+      }
     }
   }
 

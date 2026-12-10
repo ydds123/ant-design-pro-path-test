@@ -22,6 +22,7 @@ import {
   removeSystemField,
   undoDeleteCustomField,
 } from '../../engine/rules/canvasOps';
+import { validateFormForSave } from '../../engine/rules/draftValidation.form';
 import {
   createField,
   createFieldId,
@@ -121,9 +122,22 @@ export default function FormDesignerTab() {
     () => issues.filter((issue) => issue.tab === 'form'),
     [issues],
   );
+  // 画布标红实时跟随属性校验，不必等保存草稿。
+  const liveIssues = useMemo(
+    () => [
+      ...validateFormForSave({
+        snapshot,
+        ledgerId: ledger?.id ?? null,
+        menus: [],
+        ledgers: [],
+      }),
+      ...formIssues,
+    ],
+    [snapshot, ledger, formIssues],
+  );
   const errorIds = useMemo(
-    () => new Set(formIssues.map((issue) => issue.target)),
-    [formIssues],
+    () => new Set(liveIssues.map((issue) => issue.target)),
+    [liveIssues],
   );
   const selectedIssue = selected
     ? formIssues.find((issue) => issue.target === selected.id)?.message
@@ -352,8 +366,17 @@ export default function FormDesignerTab() {
         <div style={{ width: 320, flex: '0 0 320px', height: '100%' }}>
           <PropertyPanel
             form={form}
+            snapshot={snapshot}
             selected={selected}
             issueMessage={selectedIssue}
+            onUpdateField={(fieldId, mutator) => {
+              updateSnapshot((draft) => {
+                const field = draft.form.fields[fieldId];
+                if (field) {
+                  mutator(field);
+                }
+              });
+            }}
             onRenameGroup={(groupId, name) => {
               updateSnapshot((draft) => {
                 const group = draft.form.canvas.find(
