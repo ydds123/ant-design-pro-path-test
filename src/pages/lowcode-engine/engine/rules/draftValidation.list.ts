@@ -1,5 +1,9 @@
 import type { ValidationIssue } from '../serviceContract';
 import type { FormConfig, ListConfig } from '../types';
+import {
+  CATEGORY_FIELD_REQUIRED_MESSAGE,
+  categoryFormIssues,
+} from './category';
 import type { DraftValidationInput } from './draftValidation';
 import { isColumnSourceValid, LIST_COLUMN_MAX, refKey } from './listColumns';
 
@@ -27,6 +31,14 @@ export function validateListForSave(
         message: COLUMN_WIDTH_MESSAGE,
       });
     }
+  }
+  const category = input.snapshot.list.category;
+  if (category && !category.fieldId) {
+    issues.push({
+      tab: 'list',
+      target: 'list.category',
+      message: CATEGORY_FIELD_REQUIRED_MESSAGE,
+    });
   }
   return issues;
 }
@@ -75,6 +87,8 @@ export function collectListWarnings(
       message: APP_TITLE_MESSAGE,
     });
   }
+
+  warnings.push(...categoryFormIssues(input.snapshot));
 
   return warnings;
 }
