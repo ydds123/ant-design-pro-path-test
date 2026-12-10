@@ -1,23 +1,4 @@
-import {
-  AlertOutlined,
-  AppstoreOutlined,
-  AuditOutlined,
-  BuildOutlined,
-  DashboardOutlined,
-  DatabaseOutlined,
-  DesktopOutlined,
-  EnvironmentOutlined,
-  ExperimentOutlined,
-  FileTextOutlined,
-  FireOutlined,
-  MobileOutlined,
-  ProfileOutlined,
-  SafetyCertificateOutlined,
-  ScheduleOutlined,
-  SettingOutlined,
-  TeamOutlined,
-  ToolOutlined,
-} from '@ant-design/icons';
+import { DesktopOutlined, MobileOutlined } from '@ant-design/icons';
 import {
   Button,
   Card,
@@ -47,27 +28,9 @@ import type {
   PlatformMenu,
   Terminal,
 } from '../../engine/types';
+import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
-
-const ICON_NODES: Record<string, ReactNode> = {
-  AppstoreOutlined: <AppstoreOutlined />,
-  ToolOutlined: <ToolOutlined />,
-  SafetyCertificateOutlined: <SafetyCertificateOutlined />,
-  AlertOutlined: <AlertOutlined />,
-  FileTextOutlined: <FileTextOutlined />,
-  DatabaseOutlined: <DatabaseOutlined />,
-  SettingOutlined: <SettingOutlined />,
-  TeamOutlined: <TeamOutlined />,
-  ScheduleOutlined: <ScheduleOutlined />,
-  EnvironmentOutlined: <EnvironmentOutlined />,
-  FireOutlined: <FireOutlined />,
-  ExperimentOutlined: <ExperimentOutlined />,
-  DashboardOutlined: <DashboardOutlined />,
-  ProfileOutlined: <ProfileOutlined />,
-  BuildOutlined: <BuildOutlined />,
-  AuditOutlined: <AuditOutlined />,
-};
 
 interface MenuTreeNode {
   value: string;
@@ -134,7 +97,7 @@ function iconOptions(
     value: icon.key,
     label: (
       <Space size={4}>
-        {ICON_NODES[icon.key] ?? null}
+        <MenuIcon iconKey={icon.key} />
         {icon.name}
       </Space>
     ),

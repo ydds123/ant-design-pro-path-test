@@ -1,0 +1,325 @@
+import {
+  DeleteOutlined,
+  EnvironmentOutlined,
+  HolderOutlined,
+  MinusCircleOutlined,
+  UndoOutlined,
+} from '@ant-design/icons';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import {
+  Button,
+  DatePicker,
+  Input,
+  InputNumber,
+  Select,
+  Table,
+  Tag,
+  Tooltip,
+  TreeSelect,
+} from 'antd';
+import { type ReactNode, useState } from 'react';
+import type { FieldConfig } from '../../engine/types';
+
+export interface CanvasFieldProps {
+  field: FieldConfig;
+  selected: boolean;
+  hasError: boolean;
+  /** widthRatio=100 时占满整行。 */
+  fullWidth?: boolean;
+  /** @dnd-kit 的 sortable id 与 data，由画布决定（组内字段 / 独立组件）。 */
+  sortableId: string;
+  sortableData: Record<string, unknown>;
+  onSelect: () => void;
+  /** 自定义字段：删除或撤销删除（pendingDelete 时）。 */
+  onToggleDelete: () => void;
+  /** 系统默认字段：移出画布。 */
+  onRemove: () => void;
+}
+
+const CARD_STYLE = {
+  position: 'relative' as const,
+  padding: 10,
+  borderRadius: 8,
+  background: '#fff',
+  minWidth: 0,
+  cursor: 'pointer',
+};
+
+/** 字段的只读外观：让配置人员看出业务端的控件样子（PRD 3.3）。 */
+function FieldPreview({ field }: { field: FieldConfig }): ReactNode {
+  switch (field.type) {
+    case 'system':
+      return <Input disabled placeholder="系统自动生成" />;
+    case 'text':
+      return (
+        <Input
+          disabled
+          placeholder={`请输入${field.name}`}
+          suffix={
+            <span style={{ color: 'rgba(0,0,0,0.25)', fontSize: 12 }}>
+              0/{field.maxLength}
+            </span>
+          }
+        />
+      );
+    case 'textarea':
+      return (
+        <div>
+          <Input.TextArea
+            disabled
+            rows={2}
+            placeholder={`请输入${field.name}`}
+          />
+          <div
+            style={{
+              textAlign: 'right',
+              color: 'rgba(0,0,0,0.25)',
+              fontSize: 12,
+              marginTop: 2,
+            }}
+          >
+            0/{field.maxLength}
+          </div>
+        </div>
+      );
+    case 'number':
+      return (
+        <InputNumber
+          disabled
+          style={{ width: '100%' }}
+          addonAfter={field.unit || undefined}
+        />
+      );
+    case 'datetime':
+      return (
+        <DatePicker
+          disabled
+          style={{ width: '100%' }}
+          format={
+            field.format === 'datetime' ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD'
+          }
+        />
+      );
+    case 'serialNo':
+      return <Input disabled value="自动生成" />;
+    case 'select':
+      return (
+        <Select
+          disabled
+          style={{ width: '100%' }}
+          placeholder={`请选择${field.name}`}
+          options={[]}
+        />
+      );
+    case 'categoryTree':
+      return (
+        <TreeSelect
+          disabled
+          style={{ width: '100%' }}
+          placeholder={`请选择${field.name}`}
+        />
+      );
+    case 'attachment':
+      return (
+        <div
+          style={{
+            border: '1px dashed #d9d9d9',
+            borderRadius: 6,
+            padding: '18px 12px',
+            textAlign: 'center',
+            color: 'rgba(0,0,0,0.45)',
+            fontSize: 13,
+            background: '#fafafa',
+          }}
+        >
+          点击上传 或 拖拽文件到此处
+        </div>
+      );
+    case 'richText':
+      return (
+        <div
+          style={{
+            height: 80,
+            borderRadius: 6,
+            background: '#fafafa',
+            border: '1px solid #f0f0f0',
+            color: 'rgba(0,0,0,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          富文本
+        </div>
+      );
+    case 'customTable':
+      return (
+        <Table
+          size="small"
+          pagination={false}
+          rowKey="id"
+          dataSource={[]}
+          columns={field.columns.map((column) => ({
+            title: column.name,
+            dataIndex: column.id,
+          }))}
+          locale={{ emptyText: '暂无表头，请在属性面板配置' }}
+        />
+      );
+    case 'map':
+      return (
+        <div
+          style={{
+            height: 120,
+            borderRadius: 6,
+            background: '#fafafa',
+            border: '1px solid #f0f0f0',
+            color: 'rgba(0,0,0,0.45)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+          }}
+        >
+          <EnvironmentOutlined style={{ fontSize: 20 }} />
+          地图
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+
+/** 画布上的单个字段卡片：只读外观 + 选中/待删除/建列失败状态（PRD 3.3）。 */
+export default function CanvasField({
+  field,
+  selected,
+  hasError,
+  fullWidth,
+  sortableId,
+  sortableData,
+  onSelect,
+  onToggleDelete,
+  onRemove,
+}: CanvasFieldProps) {
+  const [hovered, setHovered] = useState(false);
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: sortableId, data: sortableData });
+
+  const columnFailed =
+    field.binding.kind === 'column' && field.binding.columnStatus === 'failed';
+  const borderColor = hasError ? '#ff4d4f' : selected ? '#1677ff' : '#f0f0f0';
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{
+        ...CARD_STYLE,
+        gridColumn: fullWidth ? '1 / -1' : undefined,
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.4 : field.pendingDelete ? 0.55 : 1,
+        border: `1px solid ${borderColor}`,
+        boxShadow: selected ? '0 0 0 2px #bae0ff' : undefined,
+      }}
+      onClick={onSelect}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span
+          {...attributes}
+          {...listeners}
+          style={{
+            display: 'inline-flex',
+            color: 'rgba(0,0,0,0.35)',
+            cursor: 'grab',
+            opacity: hovered ? 1 : 0,
+            transition: 'opacity 0.15s',
+            touchAction: 'none',
+          }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <HolderOutlined />
+        </span>
+        <span
+          style={{
+            fontWeight: 500,
+            textDecoration: field.pendingDelete ? 'line-through' : undefined,
+          }}
+        >
+          {field.required ? (
+            <span style={{ color: '#ff4d4f', marginInlineEnd: 2 }}>*</span>
+          ) : null}
+          {field.name}
+        </span>
+        {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
+        {field.status === 'disabled' ? <Tag>已停用</Tag> : null}
+        {field.pendingDelete ? <Tag color="red">待删除</Tag> : null}
+        {columnFailed ? (
+          <Tooltip title="字段尚未建列，请重新保存该字段">
+            <Tag color="orange">建列失败</Tag>
+          </Tooltip>
+        ) : null}
+        <span
+          style={{
+            marginInlineStart: 'auto',
+            display: 'inline-flex',
+            gap: 2,
+            opacity: hovered || selected ? 1 : 0,
+            transition: 'opacity 0.15s',
+          }}
+        >
+          {field.type === 'system' ? (
+            <Tooltip title="移出">
+              <Button
+                type="text"
+                size="small"
+                icon={<MinusCircleOutlined />}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onRemove();
+                }}
+              />
+            </Tooltip>
+          ) : field.pendingDelete ? (
+            <Tooltip title="撤销删除">
+              <Button
+                type="text"
+                size="small"
+                icon={<UndoOutlined />}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleDelete();
+                }}
+              />
+            </Tooltip>
+          ) : (
+            <Tooltip title="删除">
+              <Button
+                type="text"
+                size="small"
+                danger
+                icon={<DeleteOutlined />}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onToggleDelete();
+                }}
+              />
+            </Tooltip>
+          )}
+        </span>
+      </div>
+      <div style={{ marginTop: 8 }}>
+        <FieldPreview field={field} />
+      </div>
+    </div>
+  );
+}

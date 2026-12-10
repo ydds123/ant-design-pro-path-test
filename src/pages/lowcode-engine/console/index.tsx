@@ -1,62 +1,28 @@
 import {
-  AlertOutlined,
-  AppstoreOutlined,
-  AuditOutlined,
-  BuildOutlined,
   CodeOutlined,
-  DashboardOutlined,
-  DatabaseOutlined,
   DesktopOutlined,
   EditOutlined,
-  EnvironmentOutlined,
-  ExperimentOutlined,
-  FileTextOutlined,
-  FireOutlined,
   MobileOutlined,
   PlusOutlined,
-  ProfileOutlined,
   ReloadOutlined,
-  SafetyCertificateOutlined,
-  ScheduleOutlined,
-  SettingOutlined,
-  TeamOutlined,
-  ToolOutlined,
 } from '@ant-design/icons';
 import { PageContainer, type ProColumns } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
 import { App, Button, Card, Result, Space, Tag } from 'antd';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CommonTable } from '@/components';
-import { hasActiveQuery, mergeConsolePerms } from '../engine/rules/consoleTree';
 import type { ConsolePerms } from '../engine/rules/consoleTree';
+import { hasActiveQuery, mergeConsolePerms } from '../engine/rules/consoleTree';
 import { ledgerService } from '../engine/service';
-import { ServiceError } from '../engine/serviceContract';
 import type { ConsoleQuery, ConsoleRow } from '../engine/serviceContract';
+import { ServiceError } from '../engine/serviceContract';
+import { MenuIcon } from '../shared/MenuIcon';
 import { useServiceRequest } from '../shared/useServiceRequest';
 import ConsoleQueryBar, {
-  DEFAULT_QUERY,
   type ConsoleQueryFormValues,
+  DEFAULT_QUERY,
 } from './ConsoleQueryBar';
 import VersionNotesModal from './VersionNotesModal';
-
-const MENU_ICONS: Record<string, ReactNode> = {
-  AppstoreOutlined: <AppstoreOutlined />,
-  ToolOutlined: <ToolOutlined />,
-  SafetyCertificateOutlined: <SafetyCertificateOutlined />,
-  AlertOutlined: <AlertOutlined />,
-  FileTextOutlined: <FileTextOutlined />,
-  DatabaseOutlined: <DatabaseOutlined />,
-  SettingOutlined: <SettingOutlined />,
-  TeamOutlined: <TeamOutlined />,
-  ScheduleOutlined: <ScheduleOutlined />,
-  EnvironmentOutlined: <EnvironmentOutlined />,
-  FireOutlined: <FireOutlined />,
-  ExperimentOutlined: <ExperimentOutlined />,
-  DashboardOutlined: <DashboardOutlined />,
-  ProfileOutlined: <ProfileOutlined />,
-  BuildOutlined: <BuildOutlined />,
-  AuditOutlined: <AuditOutlined />,
-};
 
 const OP_LABELS: Record<ConsoleRow['ops'][number], string> = {
   add: '新增',
@@ -158,10 +124,13 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     if (!tree.data) {
       return;
     }
+    const hasChildren = (row: ConsoleRow) =>
+      Boolean(row.children && row.children.length > 0);
     setExpandedKeys(
       hasActiveQuery(submitted)
         ? collectExpandKeys(tree.data)
-        : tree.data.map((row) => row.key),
+        : // 首次加载与「重置」后默认展开全部一级节点（有下级的根节点）。
+          tree.data.filter(hasChildren).map((row) => row.key),
     );
   }, [tree.data, submitted]);
 
@@ -240,10 +209,13 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
       width: 260,
       render: (_, row) => {
         const iconKey = row.menuId ? iconByMenuId.get(row.menuId) : undefined;
-        const icon = iconKey ? MENU_ICONS[iconKey] : undefined;
         return (
           <span>
-            {icon ? <span style={{ marginInlineEnd: 6 }}>{icon}</span> : null}
+            {iconKey ? (
+              <span style={{ marginInlineEnd: 6 }}>
+                <MenuIcon iconKey={iconKey} />
+              </span>
+            ) : null}
             {row.name}
           </span>
         );

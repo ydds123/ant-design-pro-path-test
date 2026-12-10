@@ -25,7 +25,7 @@ export function validateDraftForSave(
 ): ValidationIssue[] {
   return [
     ...validateMenuForSave(input),
-    ...validateFormForSave(),
+    ...validateFormForSave(input),
     ...validateListForSave(),
   ];
 }
