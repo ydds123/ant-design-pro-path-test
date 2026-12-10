@@ -9,6 +9,8 @@ import { useServiceRequest } from '../shared/useServiceRequest';
 import FormDesignerTab from './form-designer';
 import ListConfigTab from './list-config';
 import MenuConfigTab from './menu/MenuConfigTab';
+import PublishIssues from './publish/PublishIssues';
+import PublishModal from './publish/PublishModal';
 import {
   useWorkbench,
   WorkbenchProvider,
@@ -215,6 +217,7 @@ function WorkbenchView({
   const { mode, ledger, dirty, tableReady, saveDraft } = useWorkbench();
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [publishLedgerId, setPublishLedgerId] = useState<ID | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const pendingRef = useRef<NavTransition | null>(null);
@@ -244,6 +247,24 @@ function WorkbenchView({
     try {
       const result = await saveDraft();
       return result !== null;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  /** 发布前先保存未提交改动；保存成功后才打开确认框（PRD 3.5）。 */
+  const handlePublish = async () => {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const result = await saveDraft();
+      if (result) {
+        setPublishLedgerId(result.ledger.id);
+      }
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -303,15 +324,20 @@ function WorkbenchView({
           <Button
             key="publish"
             type="primary"
-            onClick={() => message.info('发布由 T09 实现')}
+            disabled={saving}
+            loading={saving}
+            onClick={() => {
+              void handlePublish();
+            }}
           >
-            发布
+            {saving ? '保存中…' : '发布'}
           </Button>,
         ]}
         tabList={TAB_LIST}
         tabActiveKey={tab}
         onTabChange={(key) => gotoTab(key as WorkbenchTab)}
       >
+        <PublishIssues />
         {ledger?.tableStatus === 'failed' ? (
           <Alert
             type="warning"
@@ -354,6 +380,13 @@ function WorkbenchView({
           )}
         </div>
       </PageContainer>
+
+      {publishLedgerId ? (
+        <PublishModal
+          ledgerId={publishLedgerId}
+          onClose={() => setPublishLedgerId(null)}
+        />
+      ) : null}
 
       <Modal
         open={leaveOpen}

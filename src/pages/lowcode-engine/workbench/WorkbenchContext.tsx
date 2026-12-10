@@ -56,6 +56,10 @@ export interface WorkbenchContextValue {
   issues: ValidationIssue[];
   /** 切换到指定页签（校验失败定位时用） */
   gotoTab(tab: WorkbenchTab): void;
+  /** 发布校验失败时使用：设置 issues（各页签据此标红），并切到第一条问题所在页签 */
+  reportIssues(issues: ValidationIssue[]): void;
+  /** 重新载入最新草稿或正式配置（保存冲突的「载入最新草稿」复用同一实现） */
+  reloadLatest(): Promise<void>;
 }
 
 const WorkbenchContext = createContext<WorkbenchContextValue | null>(null);
@@ -323,6 +327,14 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     [snapshot, savedSnapshot],
   );
 
+  const reportIssues = useCallback((next: ValidationIssue[]) => {
+    setIssues(next);
+    const first = next.find((issue) => issue.tab);
+    if (first?.tab) {
+      latest.current.gotoTab(first.tab);
+    }
+  }, []);
+
   const value: WorkbenchContextValue = {
     mode: props.mode,
     ledger: props.ledger,
@@ -336,6 +348,8 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     saveWith,
     issues,
     gotoTab: props.gotoTab,
+    reportIssues,
+    reloadLatest: loadLatest,
   };
 
   return (
