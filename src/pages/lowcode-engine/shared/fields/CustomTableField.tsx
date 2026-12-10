@@ -1,4 +1,15 @@
-import { Table } from 'antd';
+import { useNavigate, useParams } from '@umijs/max';
+import { Button, Table } from 'antd';
+import { useState } from 'react';
+import { ledgerService } from '../../engine/service';
+import type { RuntimeMeta } from '../../engine/serviceContract';
+import type {
+  CustomTableField as CustomTableFieldConfig,
+  DetailRow,
+  LedgerRecord,
+} from '../../engine/types';
+import DetailTableDrawer from '../detail/DetailTableDrawer';
+import { useServiceRequest } from '../useServiceRequest';
 import type { FieldEditProps, FieldViewProps } from './registry';
 
 const HINT_COLOR = 'rgba(0,0,0,0.45)';
@@ -11,14 +22,7 @@ function Hint({ children }: { children: string }) {
   );
 }
 
-/** 自定义表格：新增展示模板与预置行，明细读写归 T15（PRD 3.3、5.6）。 */
-export default function CustomTableField({ field, mode }: FieldEditProps) {
-  if (field.type !== 'customTable') {
-    return null;
-  }
-  if (mode !== 'create') {
-    return <Hint>明细请在详情中查看</Hint>;
-  }
+function TemplateTable({ field }: { field: CustomTableFieldConfig }) {
   const columns = field.columns
     .filter((column) => !column.removed)
     .map((column) => ({
@@ -34,22 +38,99 @@ export default function CustomTableField({ field, mode }: FieldEditProps) {
     ...row,
   }));
   return (
-    <div>
-      <Table
-        size="small"
-        pagination={false}
-        columns={columns}
-        dataSource={dataSource}
-        scroll={{ x: 'max-content' }}
+    <Table
+      size="small"
+      pagination={false}
+      columns={columns}
+      dataSource={dataSource}
+      scroll={{ x: 'max-content' }}
+    />
+  );
+}
+
+interface DetailEntryProps {
+  field: CustomTableFieldConfig;
+  record: LedgerRecord;
+}
+
+/** 编辑／详情里的明细入口：显示行数并打开明细抽屉（PRD 5.6）。 */
+function DetailEntry({ field, record }: DetailEntryProps) {
+  const navigate = useNavigate();
+  const { code } = useParams<{ code?: string }>();
+  const [open, setOpen] = useState(false);
+
+  const metaReq = useServiceRequest<RuntimeMeta | null>(
+    () =>
+      code ? ledgerService.getRuntimeMeta(code, 'web') : Promise.resolve(null),
+    [code, record.id],
+  );
+  const rowsReq = useServiceRequest<DetailRow[]>(
+    () => ledgerService.listDetailRows(record.id, field.id),
+    [record.id, field.id],
+  );
+
+  const canEdit = metaReq.data?.allowedOps.includes('edit') ?? false;
+
+  let count = <span style={{ color: HINT_COLOR }}>正在加载明细…</span>;
+  if (!rowsReq.loading || rowsReq.data) {
+    count = rowsReq.error ? (
+      <span style={{ color: '#ff4d4f' }}>
+        明细加载失败，请重新加载{' '}
+        <Button type="link" size="small" onClick={rowsReq.reload}>
+          重新加载
+        </Button>
+      </span>
+    ) : (
+      <span style={{ color: HINT_COLOR }}>
+        {(rowsReq.data ?? []).length} 行明细
+      </span>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+      {count}
+      <Button size="small" onClick={() => setOpen(true)}>
+        查看明细
+      </Button>
+      <DetailTableDrawer
+        open={open}
+        field={field}
+        recordId={record.id}
+        canEdit={canEdit}
+        onClose={() => setOpen(false)}
+        onSaved={() => rowsReq.reload()}
+        onMasterDeleted={() => {
+          navigate(
+            code ? `/lowcode-engine/ledger/${code}` : '/lowcode-engine/console',
+          );
+        }}
       />
-      <Hint>保存记录后按模板生成明细，可在详情中维护</Hint>
     </div>
   );
 }
 
-export function CustomTableFieldView({ field }: FieldViewProps) {
+/** 自定义表格：新增展示模板与预置行，编辑／详情可打开明细（PRD 3.3、5.6）。 */
+export default function CustomTableField({
+  field,
+  mode,
+  record,
+}: FieldEditProps) {
   if (field.type !== 'customTable') {
     return null;
   }
-  return <Hint>明细请在详情中查看</Hint>;
+  if (mode === 'create' || !record) {
+    return <TemplateTable field={field} />;
+  }
+  return <DetailEntry field={field} record={record} />;
+}
+
+export function CustomTableFieldView({ field, record }: FieldViewProps) {
+  if (field.type !== 'customTable') {
+    return null;
+  }
+  if (!record) {
+    return <TemplateTable field={field} />;
+  }
+  return <DetailEntry field={field} record={record} />;
 }
