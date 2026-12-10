@@ -193,6 +193,19 @@ P0 = W1～W7，做完即可演示 1.5 全流程；P1 = W8～W9；P2 = W10～W11�
 
 用户侧的具体操作见 `ORCA.md`。这里只写机制。
 
+### 8.0 分工（用户确认）
+
+| | Claude | DeepSeek（在用户本机的 Orca 中运行） |
+|---|---|---|
+| 负责 | 读 PRD、写任务规格、与用户确认决策；读代码 diff、看截图和日志做审查；维护规划文档（README、规格、审查意见） | 写代码；装依赖、跑校验、起开发服务器、浏览器走查；排查环境问题、复现 bug；合并分支并在本机验证后推送；清理工作区与进程 |
+| 环境 | 云端沙盒：没有项目依赖，不是 Windows，与实际运行环境不一致 | 用户的 Windows 电脑：与 demo 实际运行环境一致 |
+
+三条规则：
+
+1. **凡是要「跑起来」才能知道的事，都交给 DeepSeek。** Claude 不在沙盒里装依赖、跑代码、复现问题；需要运行时证据时，写成精确的命令和检查清单交给 DeepSeek，要求贴原始输出和截图。
+2. **独立验证由另一个 DeepSeek 会话完成**（协调者或新工作区，不是写代码的那个 worker），避免执行者给自己打分。
+3. **合并由 DeepSeek 完成**：Claude 审查通过后给出合并指令 → DeepSeek 在本机合并 → `verify --full` → 冒烟检查 → 通过才推送集成分支（见 COORDINATOR.md 第 3 节）。Claude 只直接提交文档类改动（规格、审查意见、README）。
+
 ### 8.1 分支模型
 
 ```
@@ -203,7 +216,7 @@ master                    仓库主干（其他需求也在用，本 demo 不直
    └─ …
 ```
 
-- 任务分支只由该任务的 worker 提交；合并只在 Claude 审查通过后进行，用 `--no-ff --no-edit`。
+- 任务分支只由该任务的 worker 提交；合并只在 Claude 审查通过后、由 DeepSeek 在本机进行，用 `--no-ff --no-edit`，校验通过才推送。
 - 提交信息遵守仓库 commitlint：`feat(lowcode): <中文摘要>（Txx）`，任务号放末尾。
 - 开发服务器一律用 `node scripts/lowcode/dev.mjs`（设置 `LOWCODE_BUNDLER=webpack`）。仓库默认的 utoopack 在本机不稳定，见 `reports/T00.md`；`master` 的默认行为不变。
 - demo 全部完成后，从 `feat/lowcode-engine` 向 `master` 开一个 PR（可用 Orca 的 PR 功能生成说明）。
@@ -219,13 +232,14 @@ master                    仓库主干（其他需求也在用，本 demo 不直
 Claude 写本波 tasks/*.md ─► 用户在集成分支提交规划更新
         │
         ▼
-协调者（Orca 编排，或用户手动）为每个任务建工作区 lowcode-Txx，派发 WORKER.md 流程
+用户手动为每个任务新建工作区 lowcode-Txx（Branch from 选 origin/feat/lowcode-engine），各发一条 worker 指令；
+任务数 ≥3 的波次可改用协调者编排（注意编排的 new-child 工作区曾从 master 拉出，见 reviews/W2-review.md）
         │
         ▼
 各 worker 并行：实现 → verify --full → 浏览器走查 + 截图 → 报告 → 推送 → worker_done
         │
         ▼
-Claude 拉取各任务分支审查 ──┬─ 通过 → 合并到集成分支 → 下一波
+Claude 拉取各任务分支审查 ──┬─ 通过 → 合并指令 → DeepSeek 本机合并、verify --full、冒烟检查 → 推送集成分支 → 下一波
                            └─ 不通过 → reviews/Txx-rN.md → 发回原 worker 返工
 ```
 
