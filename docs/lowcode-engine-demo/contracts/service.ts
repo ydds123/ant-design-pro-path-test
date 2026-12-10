@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v1，由 Claude 维护）
+ * 低代码引擎 demo · 假后端接口契约（v1.1，由 Claude 维护；v1.1 新增 listRoles、updateRole）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -193,6 +193,20 @@ export interface LedgerService {
   demoSetFaults(faults: FaultRule[]): Promise<void>;
   /** 模拟另一位配置人员把某台账草稿保存了一次（draftRev+1） */
   demoBumpDraft(ledgerId: ID): Promise<void>;
+
+  // ---- 角色授权【T20】（契约 v1.1 新增，模拟平台「角色管理」）----
+  listRoles(): Promise<Role[]>;
+  /**
+   * 保存一个角色的授权。需要当前用户为「权限管理员」角色（id 为 r-admin），否则 FORBIDDEN。
+   * menuIds、buttonPermKeys 整体替换；不存在的菜单 id 或 permKey 丢弃。
+   */
+  updateRole(input: {
+    roleId: ID;
+    menuIds: ID[];
+    buttonPermKeys: string[];
+    dataScope: Role['dataScope'];
+    consolePerms: Role['consolePerms'];
+  }): Promise<Role>;
 
   // ---- 控制台【T02】----
   listConsoleTree(query: ConsoleQuery): Promise<ConsoleRow[]>;

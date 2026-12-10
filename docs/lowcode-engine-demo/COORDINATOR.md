@@ -78,3 +78,45 @@
 - 改业务代码；
 - 向 `master` 合并或开 PR；
 - 使用 `--force` 推送。
+
+## 4. 自动推进（2026-12-09 起，W5～W9）
+
+用户发出「自动推进」指令后，你按下面的循环把剩余波次一口气做完，中途**不需要**等 Claude 审查和用户转达。Claude 在合并后从 git 读报告做审查，发现问题会另开修复任务。
+
+### 4.1 波次与任务
+
+| 波次 | 任务（工作区名 → 规格文件 → 报告文件） |
+|---|---|
+| W5 | lowcode-T06 → tasks/T06-表单渲染器与桌面预览.md → reports/T06.md；lowcode-T09 → tasks/T09-发布.md → reports/T09.md |
+| W6 | lowcode-T10 → tasks/T10-Web台账与改版兼容.md → reports/T10.md |
+| W7 | lowcode-T12 → tasks/T12-T14-录入规则.md → reports/T12.md；lowcode-T13 → tasks/T13-唯一性与重复清理.md → reports/T13.md；lowcode-T15 → tasks/T15-自定义表格明细.md → reports/T15.md；lowcode-T17 → tasks/T17-富文本地图附件完善.md → reports/T17.md |
+| W8 | lowcode-T16 → tasks/T16-批量操作.md → reports/T16.md；lowcode-T20 → tasks/T20-权限与异常全覆盖.md → reports/T20.md |
+| W9 | lowcode-T18 → tasks/T18-T19-APP台账与扫码预览.md → reports/T18.md |
+
+合并顺序：同一波内按表中顺序。
+
+### 4.2 每一波的循环
+
+1. **派发**：在集成分支工作区 `git pull --ff-only`，然后对本波每个任务执行
+   ```
+   orca worktree create --repo id:<repoId> --name <工作区名> --no-parent --base-branch origin/feat/lowcode-engine --setup run --agent dsh --json --prompt "你是低代码引擎 demo 任务 <任务> 的执行者（worker）。严格按仓库中 docs/lowcode-engine-demo/WORKER.md 执行，任务规格为 docs/lowcode-engine-demo/<规格文件>。你的工作区名是 <工作区名>，分支名以 <工作区名> 结尾，报告写 docs/lowcode-engine-demo/<报告文件>。收尾前按 src/pages/lowcode-engine/AGENTS.md 运行 npx antd lint，完成后按 WORKER.md 写报告并推送。"
+   ```
+   确认每个工作区 HEAD 等于集成分支最新提交。
+2. **等待**：worker 不会通知你，用 git 轮询。每 5 分钟执行一次 `git fetch origin`，检查本波每个分支 `origin/ydds123/<工作区名>` 是否已包含报告文件（`git cat-file -e origin/ydds123/<工作区名>:docs/lowcode-engine-demo/<报告文件>`）。全部存在才进入下一步。如果你的终端不能长时间运行，就每次轮询不超过 10 分钟，结束后再开始下一轮。某个分支超过 3 小时没有报告，去它的工作区看状态，卡住就停下来汇报。
+3. **读报告**：逐份看「完成情况」。有任何 ❌ 未做，或报告里的 verify 没有通过 → 停下来汇报，不要合并这一波。「待 Claude 确认」的条目不阻塞，照常合并。
+4. **合并**：按 4.1 的顺序，每个分支 `git merge --no-ff --no-edit origin/ydds123/<工作区名>`，合并后若 `package.json` 有变化先 `npm install`，再 `node scripts/lowcode/verify.mjs --full`。冲突 → `git merge --abort` 并停下来汇报；verify 失败 → `git reset --merge ORIG_HEAD` 并停下来汇报。**不要自己解决冲突或改代码。**
+5. **冒烟**：启动开发服务器，admin / ant.design 登录，先用演示面板重置演示数据，按 4.3 执行本波冒烟，并检查浏览器控制台无运行时异常、`npx antd lint src/pages/lowcode-engine --format json` 的 deprecated 为 0（`[React Intl] Missing message` 不计）。任一项不通过 → 不推送，停下来汇报现象和截图。截图放本机临时目录，不提交。
+6. **推送**：`git fetch origin`，确认远端集成分支没有你以外的新提交后 `git push`（不要 `--force`）。远端有 Claude 的新提交（只会是 docs）时，先 `git pull --no-rebase --no-edit` 再推送（**不要 rebase**，会拆掉合并提交），然后重跑一次 `verify --full`。
+7. **记录**：在 `docs/lowcode-engine-demo/progress.md` 末尾追加本波一节（没有这个文件就新建）：合并提交号、每次 verify 的套件数和用例数、冒烟逐项结果、antd lint 结果、各报告「待 Claude 确认」的条数。提交信息 `docs(lowcode): W<n> 合并记录`，推送。
+8. **清理**：停掉本波开发服务器和工作区里的进程，`orca worktree rm` 移除本波工作区，远程分支保留。
+9. 进入下一波。W9 完成后向用户汇报一张总表（波次、合并提交、用例数、冒烟结论），然后结束。
+
+停下来汇报时，说明停在哪一波哪一步、原因、已经完成到哪里；用户转给 Claude 处理后，会给你继续的指令。
+
+### 4.3 各波冒烟清单
+
+- **W5**：T06 规格 7.2 第 1、2、4 条；T09 规格 7.2 第 1、2、3、4 条。
+- **W6**：T10 规格 9.2 第 1、4、5、8、9 条，以及 9.3 的 1.5 全流程走查（全部 4 步）。
+- **W7**：T12 规格 6.2 第 2、3、4 条；T13 规格 6.2 第 3、4 条；T15 规格 6.2 第 1、2、3 条；T17 规格 5.2 第 1、3 条。
+- **W8**：T16 规格 7.2 第 1、2 条；T20 规格第 3 节授权页在赵六身份下保存一次授权，并按第 4.2 节做一次功能停用与恢复。
+- **W9**：T18 规格 9.2 第 1、2、3、6、9 条。最后再从 Web 端走一遍 T10 规格 9.3 的第 2 步，确认 Web 端没有被 APP 改动影响。
