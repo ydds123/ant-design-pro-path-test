@@ -6,17 +6,18 @@ describe('占位领域', () => {
     __resetStoreForTest();
   });
 
-  it('尚未实现的明细批改抛 NOT_IMPLEMENTED', async () => {
+  it('明细批改已实现：主记录不存在时抛 NOT_FOUND', async () => {
     await expect(
       ledgerService.batchUpdateDetailRows({
-        recordId: '10001',
+        recordId: '99999',
         fieldId: 'fld-l1-note',
         rowIds: [],
         cells: {},
         terminal: 'web',
       }),
     ).rejects.toMatchObject({
-      code: 'NOT_IMPLEMENTED',
+      code: 'NOT_FOUND',
+      message: '主记录已删除，无法保存明细',
     });
   });
 });

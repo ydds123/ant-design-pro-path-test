@@ -15,6 +15,7 @@ import {
   Tooltip,
 } from 'antd';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { effectiveBatchFields } from '../../engine/rules/batch';
 import { resolveCategoryNodes } from '../../engine/rules/category';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
@@ -25,11 +26,12 @@ import { fieldName, refKey } from '../../engine/rules/listColumns';
 import { ledgerService } from '../../engine/service';
 import type { FilterValue, ServiceError } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
-import type { FieldConfig, LedgerRecord } from '../../engine/types';
+import type { FieldConfig, ID, LedgerRecord } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import BatchEditModal from './BatchEditModal';
 import CategorySider from './CategorySider';
 import { loadListState, saveListState } from './listState';
 import RecordFormDrawer, { type RecordFormMode } from './RecordFormDrawer';
@@ -81,6 +83,9 @@ export default function LedgerPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<RecordFormMode>('create');
   const [editing, setEditing] = useState<LedgerRecord | null>(null);
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ID[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
   // 演示身份切换后，入口、数据范围与操作权限都要重新读取。
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
 
@@ -215,6 +220,22 @@ export default function LedgerPage() {
     [usersReq.data, deptsReq.data, meta?.ledger.currentVersion],
   );
 
+  // 运行端有效批量字段（PRD 5.7）：无有效字段时隐藏入口。
+  const batchFields = useMemo(
+    () =>
+      snapshot ? effectiveBatchFields(snapshot.form, snapshot.list, 'web') : [],
+    [snapshot],
+  );
+  const allowedOpKeys = meta?.allowedOps ?? [];
+  const canBatch =
+    allowedOpKeys.includes('batchEdit') &&
+    allowedOpKeys.includes('edit') &&
+    batchFields.length > 0;
+
+  const clearSelection = () => {
+    setSelectedIds([]);
+  };
+
   const validateFilters = (): boolean => {
     const errors: Record<string, string> = {};
     for (const entry of filterEntries) {
@@ -257,6 +278,7 @@ export default function LedgerPage() {
     }
     setAppliedFilters({ ...formFilters });
     setPage(1);
+    clearSelection();
   };
 
   const handleReset = () => {
@@ -264,6 +286,7 @@ export default function LedgerPage() {
     setFormFilters({});
     setAppliedFilters({});
     setPage(1);
+    clearSelection();
   };
 
   const openCreate = () => {
@@ -310,6 +333,14 @@ export default function LedgerPage() {
         }
       },
     });
+  };
+
+  const openBatchEdit = () => {
+    if (selectedIds.length === 0) {
+      message.warning('请先选择记录');
+      return;
+    }
+    setBatchOpen(true);
   };
 
   const columns: TableColumnsType<LedgerRecord> = [];
@@ -479,10 +510,12 @@ export default function LedgerPage() {
       if (nextPageSize !== pageSize) {
         setPageSize(nextPageSize);
         setPage(1);
+        clearSelection();
         return;
       }
       if (pagination.current && pagination.current !== page) {
         setPage(pagination.current);
+        clearSelection();
       }
     }
   };
@@ -529,6 +562,7 @@ export default function LedgerPage() {
             onSelect={(key) => {
               setCategory(key);
               setPage(1);
+              clearSelection();
             }}
           />
         ) : null}
@@ -599,11 +633,54 @@ export default function LedgerPage() {
           ) : null}
 
           <Card size="small">
-            <div style={{ marginBottom: 12 }}>
-              {(meta.allowedOps ?? []).includes('add') ? (
+            <div
+              style={{
+                marginBottom: 12,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
+              {!batchMode && allowedOpKeys.includes('add') ? (
                 <Button type="primary" onClick={openCreate}>
                   新增
                 </Button>
+              ) : null}
+              {!batchMode && canBatch ? (
+                <Button
+                  onClick={() => {
+                    setBatchMode(true);
+                    setSelectedIds([]);
+                  }}
+                >
+                  表单批量操作
+                </Button>
+              ) : null}
+              {batchMode ? (
+                <>
+                  <span>{`已选 ${selectedIds.length} 条`}</span>
+                  <Button
+                    onClick={() =>
+                      setSelectedIds(
+                        (queryReq.data?.rows ?? []).map((row) => row.id),
+                      )
+                    }
+                  >
+                    全选本页
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setBatchMode(false);
+                      setSelectedIds([]);
+                    }}
+                  >
+                    取消批量
+                  </Button>
+                  <Button type="primary" onClick={openBatchEdit}>
+                    批量修改
+                  </Button>
+                </>
               ) : null}
             </div>
             {queryReq.error ? (
@@ -623,9 +700,18 @@ export default function LedgerPage() {
               rowKey="id"
               columns={columns}
               dataSource={queryReq.data?.rows ?? []}
+              rowSelection={
+                batchMode
+                  ? {
+                      selectedRowKeys: selectedIds,
+                      onChange: (keys) =>
+                        setSelectedIds(keys.map((key) => String(key))),
+                    }
+                  : undefined
+              }
               loading={
                 queryReq.loading
-                  ? { spinning: true, tip: '正在加载台账…' }
+                  ? { spinning: true, description: '正在加载台账…' }
                   : false
               }
               onChange={handleTableChange}
@@ -661,6 +747,22 @@ export default function LedgerPage() {
         onMetaUpdated={() => metaReq.reload()}
         onRefresh={() => {
           metaReq.reload();
+          refresh();
+        }}
+      />
+      <BatchEditModal
+        open={batchOpen}
+        ledgerId={meta.ledger.id}
+        form={snapshot.form}
+        list={snapshot.list}
+        recordIds={selectedIds}
+        optionSources={optionSources}
+        ctx={displayCtx}
+        onCancel={() => setBatchOpen(false)}
+        onDone={() => {
+          setBatchOpen(false);
+          setBatchMode(false);
+          setSelectedIds([]);
           refresh();
         }}
       />
