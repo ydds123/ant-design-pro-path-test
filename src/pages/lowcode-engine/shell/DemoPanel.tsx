@@ -1,4 +1,5 @@
 import { DownloadOutlined, ExperimentOutlined } from '@ant-design/icons';
+import { useNavigate } from '@umijs/max';
 import {
   App,
   Button,
@@ -28,6 +29,7 @@ const FAULT_MODES: Array<{ value: FaultRule['mode']; label: string }> = [
 
 export default function DemoPanel() {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [op, setOp] = useState<string>('listVisibleMenus');
   const [mode, setMode] = useState<FaultRule['mode']>('fail');
@@ -169,6 +171,16 @@ export default function DemoPanel() {
           options={userOptions}
           onChange={switchUser}
         />
+        <Button
+          block
+          style={{ marginTop: 12 }}
+          onClick={() => {
+            setOpen(false);
+            navigate('/lowcode-engine/roles');
+          }}
+        >
+          角色授权
+        </Button>
         <Divider />
 
         <Typography.Title level={5}>失败注入</Typography.Title>

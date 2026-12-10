@@ -151,6 +151,11 @@ export default [
         component: './lowcode-engine/dedupe',
         hideInMenu: true,
       },
+      {
+        path: '/lowcode-engine/roles',
+        component: './lowcode-engine/roles',
+        hideInMenu: true,
+      },
     ],
   },
   // ==================== 平台功能 ====================
