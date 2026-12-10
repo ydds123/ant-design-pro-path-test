@@ -86,7 +86,7 @@ export default function ListSettingsDrawer({
   return (
     <Drawer
       open={open}
-      width={760}
+      size={760}
       title="列表数据配置"
       onClose={() => {
         if (!saving) {

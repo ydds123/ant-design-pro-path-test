@@ -359,7 +359,7 @@ function WorkbenchView({
         open={leaveOpen}
         title="离开工作台"
         closable={false}
-        maskClosable={false}
+        mask={{ closable: false }}
         footer={[
           <Button
             key="continue"
