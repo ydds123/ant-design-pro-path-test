@@ -40,3 +40,14 @@
 
 - T05（字段属性面板）直接在 T04 的选中态和 `fieldFactory` 初始值上扩展，不重写画布。
 - T10（业务端列表）复用 T07 的 `shared/filters/filterSpec.ts` 和 `FilterControl.tsx`。
+
+## 合并结果（补记）
+
+DeepSeek 已在本机完成合并、校验和推送，集成分支最新为 `f1a8388`：
+
+- `8a47475` 合并 T04 → `f537c9f` 合并 T07（冲突按上文解决）→ `6d5561d` 种子修复 → `f1a8388` 替换 antd 弃用属性。
+- `verify --full` 三次全部通过，最终 19 个套件、96 个用例，生产构建通过。冒烟 a–e 通过。
+- 冒烟 f（控制台无报错）的判定：无运行时异常即通过。`[React Intl] Missing message: menu.…` 是仓库原有的问题，不计入。本轮代码里的两条 antd 弃用告警（Drawer `width`、Modal `maskClosable`）已在 `f1a8388` 修复。
+- `npx antd lint src/pages/lowcode-engine` 剩 7 条弃用项，分给 W4 处理：`form-designer/CanvasField.tsx` 的 `addonAfter` 由 T05 修复；`shared/filters/FilterControl.tsx` 的 5 条和 `menu/MenuConfigTab.tsx` 的 1 条由 T08 修复。
+- 从 W4 起，冒烟标准改为：无运行时异常，本任务改动的文件没有 antd 弃用告警，原有的 i18n 报错不计入。
+- T04、T07 工作区已移除，远程分支保留。

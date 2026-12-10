@@ -25,6 +25,7 @@
   - 筛选区用内联控件 +「查询 / 重置」；
   - 类型用字符串字面量联合，不用 `enum`。
 - antd 为 v6。写组件前用 `npx antd info <组件> --format json` 查 API，不凭记忆。
+- 收尾前运行 `npx antd lint src/pages/lowcode-engine --format json`：本任务改动或新建的文件不得有 deprecated 项，并在报告里贴出输出摘要。
 - 每个读取都要有三态：加载中 / 空 / 失败可重试。统一用 `shared/useServiceRequest.ts`。
 - 提交类按钮在提交中禁用，并显示「保存中…」「发布中…」「删除中…」或「处理中…」（PRD 2.5）。
 - 时间一律用 `engine/time.ts` 和 `shared/format.ts`，业务时区为 Asia/Shanghai。
