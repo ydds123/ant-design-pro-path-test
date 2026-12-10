@@ -40,6 +40,7 @@ import Canvas, {
 } from './Canvas';
 import ComponentLibrary, { type LibraryDragData } from './ComponentLibrary';
 import PropertyPanel from './PropertyPanel';
+import DesktopPreview from './preview/DesktopPreview';
 
 type DesignerDragData =
   | LibraryDragData
@@ -102,6 +103,7 @@ export default function FormDesignerTab() {
   const { message } = App.useApp();
   const [selected, setSelected] = useState<Selected>(null);
   const [dragging, setDragging] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   const form = snapshot.form;
   const sensors = useSensors(
@@ -334,7 +336,7 @@ export default function FormDesignerTab() {
               <Button
                 size="small"
                 icon={<DesktopOutlined />}
-                onClick={() => message.info('桌面预览由 T06 实现')}
+                onClick={() => setPreviewOpen(true)}
               >
                 桌面预览
               </Button>
@@ -390,6 +392,9 @@ export default function FormDesignerTab() {
           />
         </div>
       </div>
+      {previewOpen ? (
+        <DesktopPreview onClose={() => setPreviewOpen(false)} />
+      ) : null}
     </DndContext>
   );
 }
