@@ -42,7 +42,10 @@ export const consoleService: Pick<
     return run('listPublishHistory', () => {
       const ledger = getState().ledgers.find((item) => item.id === ledgerId);
       if (!ledger) {
-        throw new ServiceError('NOT_FOUND', '台账不存在');
+        throw new ServiceError(
+          'NOT_FOUND',
+          '该台账已删除，请返回控制台重新选择',
+        );
       }
       return [...ledger.versions].sort((left, right) => {
         if (left.publishedAt !== right.publishedAt) {
