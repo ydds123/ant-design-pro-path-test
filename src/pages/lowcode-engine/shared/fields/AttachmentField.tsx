@@ -1,10 +1,22 @@
 import { UploadOutlined } from '@ant-design/icons';
-import { Button, Upload, type UploadFile } from 'antd';
+import { Button, message, Space, Upload } from 'antd';
 import { useRef } from 'react';
+import { ATTACHMENT_MAX_BYTES } from '../../engine/constants';
 import { isAttachmentArray } from '../../engine/rules/formValues';
-import type { AttachmentValue } from '../../engine/types';
+import type {
+  AttachmentField as AttachmentFieldConfig,
+  AttachmentValue,
+} from '../../engine/types';
 import { DASH } from '../format';
 import type { FieldEditProps, FieldViewProps } from './registry';
+
+/**
+ * 本次会话内选择的文件内容（attachmentId → object URL）。
+ * 不进状态、不持久化：刷新或他人上传的附件只保留文件信息（PRD 3.3、5.1）。
+ */
+const SESSION_FILE_URLS = new Map<string, string>();
+
+const MISSING_CONTENT_HINT = '演示环境未保存文件内容，仅保留文件信息';
 
 function randomHex4(): string {
   return Math.floor(Math.random() * 0x10000)
@@ -21,7 +33,13 @@ function extOf(fileName: string): string {
   return index >= 0 ? fileName.slice(index + 1).toUpperCase() : '';
 }
 
-function toAttachment(file: { name: string; size: number }): AttachmentValue {
+/**
+ * 由本地文件生成附件值。每次选择都生成新 id，同名文件因此可以并存（PRD 3.3）。
+ */
+export function createAttachmentValue(file: {
+  name: string;
+  size: number;
+}): AttachmentValue {
   return {
     id: createAttachmentId(),
     fileName: file.name,
@@ -30,15 +48,83 @@ function toAttachment(file: { name: string; size: number }): AttachmentValue {
   };
 }
 
-function toUploadFiles(items: AttachmentValue[]): UploadFile[] {
-  return items.map((item) => ({
-    uid: item.id,
-    name: item.fileName,
-    status: 'done' as const,
-  }));
+function rememberFileContent(id: string, file: File): void {
+  const current = SESSION_FILE_URLS.get(id);
+  if (current) {
+    URL.revokeObjectURL(current);
+  }
+  SESSION_FILE_URLS.set(id, URL.createObjectURL(file));
 }
 
-/** 附件上传：本地模拟，beforeUpload 返回 false 不真正上传（PRD 3.3、附录 D）。 */
+function forgetFileContent(id: string): void {
+  const current = SESSION_FILE_URLS.get(id);
+  if (current) {
+    URL.revokeObjectURL(current);
+    SESSION_FILE_URLS.delete(id);
+  }
+}
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+  if (bytes >= 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${bytes} B`;
+}
+
+type AttachmentProblem = 'format' | 'size';
+
+/** 不符合当前配置的附件：格式不在支持清单或超过单件大小（PRD 4.1 录入异常）。 */
+function attachmentProblem(
+  field: AttachmentFieldConfig,
+  item: AttachmentValue,
+): AttachmentProblem | null {
+  const accepted = field.accept.map((ext) => ext.toUpperCase());
+  if (!accepted.includes(item.ext.toUpperCase())) {
+    return 'format';
+  }
+  if (item.size > ATTACHMENT_MAX_BYTES) {
+    return 'size';
+  }
+  return null;
+}
+
+function problemMessage(problem: AttachmentProblem): string {
+  return problem === 'format'
+    ? '不支持该文件格式，请选择支持的文件'
+    : '文件超过单件大小限制，请重新选择';
+}
+
+function openFileContent(id: string): void {
+  const url = SESSION_FILE_URLS.get(id);
+  if (!url) {
+    message.info(MISSING_CONTENT_HINT);
+    return;
+  }
+  // 演示环境没有真实文件存储，本会话内的文件用 object URL 直接打开（PRD 3.3）。
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+function downloadFileContent(id: string, fileName: string): void {
+  const url = SESSION_FILE_URLS.get(id);
+  if (!url) {
+    message.info(MISSING_CONTENT_HINT);
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+/**
+ * 附件上传：本地模拟，beforeUpload 返回 false 不真正上传（PRD 3.3、附录 D）。
+ * 支持移除、重选替换、同名并存；不合格文件照常列出并标红，由用户处理。
+ */
 export default function AttachmentField({
   field,
   value,
@@ -52,33 +138,125 @@ export default function AttachmentField({
   if (field.type !== 'attachment') {
     return null;
   }
+  const config: AttachmentFieldConfig = field;
+  const accept = config.accept.map((ext) => `.${ext.toLowerCase()}`).join(',');
   const emit = (next: AttachmentValue[]) => {
     latest.current = next;
     onChange(next);
   };
+  const addFile = (file: File) => {
+    const item = createAttachmentValue(file);
+    rememberFileContent(item.id, file);
+    emit([...latest.current, item]);
+  };
+  const removeItem = (id: string) => {
+    forgetFileContent(id);
+    emit(latest.current.filter((item) => item.id !== id));
+  };
+  const replaceItem = (id: string, file: File) => {
+    const index = latest.current.findIndex((item) => item.id === id);
+    if (index < 0) {
+      return;
+    }
+    forgetFileContent(id);
+    const replacement = createAttachmentValue(file);
+    rememberFileContent(replacement.id, file);
+    const next = latest.current.slice();
+    next[index] = replacement;
+    emit(next);
+  };
+  const overLimit = items.length > config.maxCount;
+
   return (
     <div>
       <Upload
         multiple
-        accept={field.accept.map((ext) => `.${ext.toLowerCase()}`).join(',')}
+        accept={accept.length > 0 ? accept : undefined}
         disabled={disabled}
-        fileList={toUploadFiles(items)}
-        showUploadList={{ showPreviewIcon: false, showDownloadIcon: false }}
+        fileList={[]}
+        showUploadList={false}
         beforeUpload={(file) => {
-          emit([...latest.current, toAttachment(file)]);
+          addFile(file);
           return false;
-        }}
-        onRemove={(file) => {
-          emit(latest.current.filter((item) => item.id !== file.uid));
         }}
       >
         <Button icon={<UploadOutlined />} disabled={disabled}>
           上传文件
         </Button>
       </Upload>
+      {items.length > 0 ? (
+        <div style={{ marginTop: 8 }}>
+          {items.map((item) => {
+            const problem = attachmentProblem(config, item);
+            const hasContent = SESSION_FILE_URLS.has(item.id);
+            return (
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '2px 0',
+                }}
+              >
+                {hasContent ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ padding: 0, height: 'auto' }}
+                    onClick={() => openFileContent(item.id)}
+                  >
+                    {item.fileName}
+                  </Button>
+                ) : (
+                  <span>{item.fileName}</span>
+                )}
+                <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+                  {formatSize(item.size)}
+                </span>
+                {problem ? (
+                  <span style={{ color: '#ff4d4f', fontSize: 12 }}>
+                    {problemMessage(problem)}
+                  </span>
+                ) : null}
+                <span style={{ flex: 1 }} />
+                {disabled ? null : (
+                  <Space size={4}>
+                    <Upload
+                      accept={accept.length > 0 ? accept : undefined}
+                      showUploadList={false}
+                      beforeUpload={(file) => {
+                        replaceItem(item.id, file);
+                        return false;
+                      }}
+                    >
+                      <Button type="link" size="small">
+                        重选
+                      </Button>
+                    </Upload>
+                    <Button
+                      type="link"
+                      size="small"
+                      danger
+                      onClick={() => removeItem(item.id)}
+                    >
+                      移除
+                    </Button>
+                  </Space>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      {overLimit ? (
+        <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+          最多可上传 {config.maxCount} 个文件，请减少后再提交
+        </div>
+      ) : null}
       <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, marginTop: 4 }}>
-        支持 {field.accept.join('、')}，单个不超过 20 MB，最多 {field.maxCount}{' '}
-        个
+        支持 {config.accept.join('、')}，单个不超过 20 MB，最多{' '}
+        {config.maxCount} 个
       </div>
     </div>
   );
@@ -95,7 +273,28 @@ export function AttachmentFieldView({ field, value }: FieldViewProps) {
   return (
     <div>
       {items.map((item) => (
-        <div key={item.id}>{item.fileName}</div>
+        <div
+          key={item.id}
+          style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+        >
+          <span>{item.fileName}</span>
+          <Button
+            type="link"
+            size="small"
+            style={{ padding: 0, height: 'auto' }}
+            onClick={() => openFileContent(item.id)}
+          >
+            预览
+          </Button>
+          <Button
+            type="link"
+            size="small"
+            style={{ padding: 0, height: 'auto' }}
+            onClick={() => downloadFileContent(item.id, item.fileName)}
+          >
+            下载
+          </Button>
+        </div>
       ))}
     </div>
   );
