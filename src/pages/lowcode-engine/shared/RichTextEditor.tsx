@@ -3,23 +3,37 @@ import {
   ClearOutlined,
   ItalicOutlined,
   OrderedListOutlined,
+  PictureOutlined,
   UnderlineOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
-import { Button, Tooltip } from 'antd';
+import { Button, message, Tooltip } from 'antd';
 import {
+  type ChangeEvent,
   type ClipboardEvent,
   type ReactNode,
   useEffect,
   useRef,
   useState,
 } from 'react';
-import { isRichTextEmpty, sanitizeTipHtml } from '../engine/rules/richText';
+import {
+  isRichTextEmpty,
+  sanitizeRichTextValue,
+  sanitizeTipHtml,
+} from '../engine/rules/richText';
+
+/** 富文本字段值的插图上限（自拟，PRD 未给具体值）。 */
+const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 
 export interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  /**
+   * 允许插入本地图片（PRD 3.3「支持文字和图片」）。
+   * 提示内容不传此属性（T05），行为与图片无关。
+   */
+  allowImage?: boolean;
 }
 
 interface ToolbarAction {
@@ -58,16 +72,31 @@ const TOOLBAR: ToolbarAction[] = [
   },
 ];
 
+/** 图片按容器宽度缩放：清洗后的值只保留 src，宽度约束放在 DOM 上。 */
+function fitImages(editor: HTMLDivElement | null): void {
+  if (!editor) {
+    return;
+  }
+  for (const image of Array.from(editor.querySelectorAll('img'))) {
+    image.style.maxWidth = '100%';
+    image.style.height = 'auto';
+  }
+}
+
 /**
- * 提示内容的富文本编辑器（PRD 3.3）：工具栏用 document.execCommand，
+ * 富文本编辑器（PRD 3.3）：工具栏用 document.execCommand，
  * 下方 contentEditable 区域；粘贴只保留纯文本，输出前做 HTML 清洗。
+ * allowImage 为 true 时可插入本地图片（提示内容保持关闭）。
  */
 export default function RichTextEditor({
   value,
   onChange,
   placeholder,
+  allowImage = false,
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
   const emittedRef = useRef<string | null>(null);
   const [focused, setFocused] = useState(false);
 
@@ -79,6 +108,7 @@ export default function RichTextEditor({
     }
     emittedRef.current = value;
     editor.innerHTML = value;
+    fitImages(editor);
   }, [value]);
 
   const emit = (html: string) => {
@@ -91,7 +121,9 @@ export default function RichTextEditor({
     if (!editor) {
       return '';
     }
-    const cleaned = sanitizeTipHtml(editor.innerHTML);
+    const cleaned = allowImage
+      ? sanitizeRichTextValue(editor.innerHTML)
+      : sanitizeTipHtml(editor.innerHTML);
     return isRichTextEmpty(cleaned) ? '' : cleaned;
   };
 
@@ -110,6 +142,55 @@ export default function RichTextEditor({
     const text = event.clipboardData.getData('text/plain');
     document.execCommand('insertText', false, text);
     emit(readEditor());
+  };
+
+  const openImagePicker = () => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    const range =
+      selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+    savedRangeRef.current =
+      range && editor?.contains(range.commonAncestorContainer)
+        ? range.cloneRange()
+        : null;
+    fileInputRef.current?.click();
+  };
+
+  const insertImage = (src: string) => {
+    const editor = editorRef.current;
+    if (!editor) {
+      return;
+    }
+    editor.focus();
+    const selection = window.getSelection();
+    if (selection && savedRangeRef.current) {
+      selection.removeAllRanges();
+      selection.addRange(savedRangeRef.current);
+    }
+    savedRangeRef.current = null;
+    document.execCommand('insertHTML', false, `<img src="${src}">`);
+    fitImages(editor);
+    emit(readEditor());
+  };
+
+  const handleImageSelected = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    if (file.size > IMAGE_MAX_BYTES) {
+      message.error('图片不能超过 2 MB');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const src = typeof reader.result === 'string' ? reader.result : '';
+      if (src.length > 0) {
+        insertImage(src);
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const empty = isRichTextEmpty(value);
@@ -137,7 +218,28 @@ export default function RichTextEditor({
             />
           </Tooltip>
         ))}
+        {allowImage ? (
+          <Tooltip title="插入图片">
+            <Button
+              type="text"
+              size="small"
+              icon={<PictureOutlined />}
+              aria-label="插入图片"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={openImagePicker}
+            />
+          </Tooltip>
+        ) : null}
       </div>
+      {allowImage ? (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg"
+          style={{ display: 'none' }}
+          onChange={handleImageSelected}
+        />
+      ) : null}
       <div style={{ position: 'relative' }}>
         {empty ? (
           <div
