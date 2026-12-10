@@ -1,6 +1,369 @@
-import TaskPlaceholder from '../shell/TaskPlaceholder';
+import { PageContainer } from '@ant-design/pro-components';
+import { useParams } from '@umijs/max';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Input,
+  Result,
+  Space,
+  Spin,
+  Table,
+  type TableColumnsType,
+  Tag,
+  Tooltip,
+} from 'antd';
+import { type Key, type ReactNode, useEffect, useMemo, useState } from 'react';
+import type { DisplayCtx } from '../engine/rules/fieldDisplay';
+import {
+  formatFieldValue,
+  formatSystemValue,
+} from '../engine/rules/fieldDisplay';
+import { fieldName, refKey } from '../engine/rules/listColumns';
+import { dedupeColumns } from '../engine/rules/uniqueness';
+import { ledgerService } from '../engine/service';
+import type { DuplicateGroup, ServiceError } from '../engine/serviceContract';
+import { useDemoState } from '../engine/store';
+import type { ID, LedgerRecord, PublishedVersion } from '../engine/types';
+import { DASH } from '../shared/format';
+import { useServiceRequest } from '../shared/useServiceRequest';
 
-/** 处理重复数据（PRD 5.3）由 T13 实现。 */
+const TITLE = '处理重复数据';
+const FORBIDDEN_MESSAGE = '当前无权清理所选记录，请刷新并核对授权';
+const OUT_OF_SCOPE_MESSAGE =
+  '存在您权限范围外的重复记录，请联系拥有全部数据权限的台账配置人员处理。';
+const EMPTY_MESSAGE = '当前没有可处理的重复记录';
+const LOAD_FAILED = '重复清单加载失败，请重新查询';
+const PURGE_FAILED = '删除失败，请核对后重试';
+const STILL_DUPLICATED = '仍有重复记录，请继续清理或稍后处理';
+const CLEANED = '重复记录已清理完毕';
+
+/** 文本超过 20 字显示前 20 字加「…」，悬浮显示全文（与 Web 正式列表一致）。 */
+function LongText({ text }: { text: string }) {
+  const chars = Array.from(text);
+  if (chars.length <= 20) {
+    return <>{text === DASH ? DASH : text}</>;
+  }
+  return (
+    <Tooltip title={text}>
+      <span>{`${chars.slice(0, 20).join('')}…`}</span>
+    </Tooltip>
+  );
+}
+
+/** 处理重复数据（PRD 5.3，原型 rId208）。 */
 export default function DedupePage() {
-  return <TaskPlaceholder task="T13" title="处理重复数据" />;
+  const { ledgerId = '', fieldId = '' } = useParams<{
+    ledgerId: string;
+    fieldId: string;
+  }>();
+  const { message, modal } = App.useApp();
+  // 演示身份切换后，清理权限与重复清单都要按新身份重新读取。
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
+
+  const [keywordInput, setKeywordInput] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [selected, setSelected] = useState<ID[]>([]);
+  const [deleting, setDeleting] = useState(false);
+
+  const userReq = useServiceRequest(
+    () => ledgerService.getCurrentUser(),
+    [currentUserId],
+  );
+  const historyReq = useServiceRequest(
+    () => ledgerService.listPublishHistory(ledgerId),
+    [ledgerId, currentUserId],
+  );
+  const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
+  const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
+
+  const canDedupe =
+    userReq.data?.roles.some((role) => role.consolePerms.dedupe) ?? false;
+
+  const groupsReq = useServiceRequest(
+    () =>
+      canDedupe
+        ? ledgerService.listDuplicateGroups(ledgerId, fieldId, keyword)
+        : Promise.resolve<DuplicateGroup[]>([]),
+    [canDedupe, ledgerId, fieldId, keyword],
+  );
+
+  const latestVersion = useMemo(() => {
+    let latest: PublishedVersion | undefined;
+    for (const version of historyReq.data ?? []) {
+      if (!latest || version.version > latest.version) {
+        latest = version;
+      }
+    }
+    return latest;
+  }, [historyReq.data]);
+
+  const snapshot = latestVersion?.snapshot;
+  const ledgerName = snapshot?.menu.name ?? DASH;
+  const dedupeFieldName = snapshot?.form.fields[fieldId]?.name ?? DASH;
+  const groups = useMemo(
+    () => (groupsReq.data ?? []).filter((group) => group.records.length >= 2),
+    [groupsReq.data],
+  );
+  const hasOutOfScope = (groupsReq.data ?? []).some(
+    (group) => group.hasOutOfScope,
+  );
+
+  // 重新检查后，勾选只保留仍在清单里的记录。
+  useEffect(() => {
+    if (!groupsReq.data) {
+      return;
+    }
+    const alive = new Set(
+      groupsReq.data.flatMap((group) =>
+        group.records.map((record) => record.id),
+      ),
+    );
+    setSelected((previous) => previous.filter((id) => alive.has(id)));
+  }, [groupsReq.data]);
+
+  const displayCtx: DisplayCtx = useMemo(
+    () => ({
+      users: usersReq.data ?? [],
+      depts: deptsReq.data ?? [],
+      currentVersion: latestVersion?.version ?? 0,
+    }),
+    [usersReq.data, deptsReq.data, latestVersion],
+  );
+
+  const columns: TableColumnsType<LedgerRecord> = useMemo(() => {
+    if (!snapshot) {
+      return [];
+    }
+    return dedupeColumns(snapshot, fieldId).map((column) => {
+      const key = refKey(column.ref);
+      const title = fieldName(column.ref, snapshot.form);
+      if (column.ref.kind === 'system') {
+        const systemKey = column.ref.key;
+        return {
+          key,
+          title,
+          width: column.width,
+          render: (_value: unknown, record: LedgerRecord) => {
+            const text = formatSystemValue(systemKey, record, displayCtx);
+            if (systemKey === 'version') {
+              if (
+                record.sys.version === null ||
+                record.sys.version === undefined
+              ) {
+                return text;
+              }
+              return (
+                <Tag
+                  color={
+                    record.sys.version === displayCtx.currentVersion
+                      ? 'blue'
+                      : undefined
+                  }
+                >
+                  {text}
+                </Tag>
+              );
+            }
+            return <LongText text={text} />;
+          },
+        };
+      }
+      const field = snapshot.form.fields[column.ref.fieldId];
+      return {
+        key,
+        title,
+        width: column.width,
+        render: (_value: unknown, record: LedgerRecord): ReactNode => {
+          if (!field) {
+            return DASH;
+          }
+          return (
+            <LongText
+              text={formatFieldValue(
+                field,
+                record.values[field.id],
+                displayCtx,
+              )}
+            />
+          );
+        },
+      };
+    });
+  }, [snapshot, fieldId, displayCtx]);
+
+  const applyKeyword = () => {
+    setKeyword(keywordInput.trim());
+  };
+
+  const toggleGroup = (group: DuplicateGroup, keys: Key[]) => {
+    const ids = keys.map((key) => String(key));
+    const groupIds = new Set(group.records.map((record) => record.id));
+    setSelected((previous) => [
+      ...previous.filter((id) => !groupIds.has(id)),
+      ...ids,
+    ]);
+  };
+
+  const handlePurge = () => {
+    modal.confirm({
+      title: '永久删除',
+      content: `确定永久删除已选的 ${selected.length} 条重复主记录？明细将一并删除，不可恢复。`,
+      okText: '永久删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        setDeleting(true);
+        try {
+          await ledgerService.purgeDuplicateRecords(ledgerId, selected);
+          setSelected([]);
+          const next = await ledgerService.listDuplicateGroups(
+            ledgerId,
+            fieldId,
+            keyword,
+          );
+          groupsReq.reload();
+          if (next.some((group) => group.records.length >= 2)) {
+            message.warning(STILL_DUPLICATED);
+          } else {
+            message.success(CLEANED);
+          }
+        } catch (failure) {
+          const error = failure as ServiceError;
+          message.error(error.message || PURGE_FAILED);
+        } finally {
+          setDeleting(false);
+        }
+      },
+    });
+  };
+
+  if (userReq.error) {
+    return (
+      <PageContainer title={TITLE}>
+        <Result
+          status="error"
+          title={userReq.error.message}
+          extra={<Button onClick={() => userReq.reload()}>重新加载</Button>}
+        />
+      </PageContainer>
+    );
+  }
+  if (userReq.loading) {
+    return <PageContainer title={TITLE} loading />;
+  }
+  if (!canDedupe) {
+    return (
+      <PageContainer title={TITLE}>
+        <Result status="403" title={FORBIDDEN_MESSAGE} />
+      </PageContainer>
+    );
+  }
+  if (historyReq.loading) {
+    return <PageContainer title={TITLE} loading />;
+  }
+  if (historyReq.error) {
+    return (
+      <PageContainer title={TITLE}>
+        <Result
+          status="error"
+          title={historyReq.error.message}
+          extra={<Button onClick={() => historyReq.reload()}>重新加载</Button>}
+        />
+      </PageContainer>
+    );
+  }
+
+  const totalWidth = columns.reduce(
+    (sum, column) =>
+      sum + (typeof column.width === 'number' ? column.width : 160),
+    0,
+  );
+
+  return (
+    <PageContainer
+      title={TITLE}
+      subTitle={`${ledgerName} · ${dedupeFieldName}`}
+    >
+      <Card size="small" style={{ marginBottom: 16 }}>
+        <Space wrap>
+          <Input
+            style={{ width: 280 }}
+            placeholder="请输入关键词"
+            value={keywordInput}
+            onChange={(event) => setKeywordInput(event.target.value)}
+            onPressEnter={applyKeyword}
+          />
+          <Button type="primary" onClick={applyKeyword}>
+            检查
+          </Button>
+        </Space>
+      </Card>
+
+      {groupsReq.error ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={LOAD_FAILED}
+          action={
+            <Button size="small" onClick={() => groupsReq.reload()}>
+              重新查询
+            </Button>
+          }
+        />
+      ) : null}
+
+      {hasOutOfScope ? (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title={OUT_OF_SCOPE_MESSAGE}
+        />
+      ) : null}
+
+      <Spin spinning={groupsReq.loading}>
+        {groups.length === 0 ? (
+          <Card size="small">{EMPTY_MESSAGE}</Card>
+        ) : (
+          groups.map((group) => (
+            <Card
+              key={`${group.value}-${group.records[0]?.id ?? ''}`}
+              size="small"
+              style={{ marginBottom: 16 }}
+              title={`重复值：${group.value}　共 ${group.records.length} 条`}
+            >
+              <Table<LedgerRecord>
+                rowKey="id"
+                size="small"
+                columns={columns}
+                dataSource={group.records}
+                pagination={false}
+                scroll={{ x: Math.max(totalWidth, 640) }}
+                rowSelection={{
+                  selectedRowKeys: group.records
+                    .filter((record) => selected.includes(record.id))
+                    .map((record) => record.id),
+                  onChange: (keys) => toggleGroup(group, keys),
+                }}
+              />
+            </Card>
+          ))
+        )}
+      </Spin>
+
+      <div style={{ marginTop: 8 }}>
+        <Button
+          danger
+          type="primary"
+          disabled={selected.length === 0 || deleting}
+          onClick={handlePurge}
+        >
+          {deleting ? '处理中…' : '永久删除'}
+        </Button>
+      </div>
+    </PageContainer>
+  );
 }
