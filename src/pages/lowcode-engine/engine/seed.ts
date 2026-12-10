@@ -20,6 +20,7 @@ import type {
 
 const L1_ID = 'L1';
 const L2_ID = 'L2';
+const L3_ID = 'L3';
 
 const FIELD = {
   name: 'fld-l1-name',
@@ -41,6 +42,24 @@ const COLUMN = {
 
 const L2_FIELD = { item: 'fld-l2-item' } as const;
 const L2_COLUMN = { item: 'f_8c2e41_1764901200000' } as const;
+
+const L3_FIELD = {
+  desc: 'fld-l3-desc',
+  registrar: 'fld-l3-registrar',
+  registerDate: 'fld-l3-register-date',
+  rectifyMode: 'fld-l3-rectify-mode',
+  rectifier: 'fld-l3-rectifier',
+  rectifyDate: 'fld-l3-rectify-date',
+} as const;
+
+const L3_COLUMN = {
+  desc: 'f_a13c74_1765400400000',
+  registrar: 'f_6b2f90_1765400460000',
+  registerDate: 'f_2e7d15_1765400520000',
+  rectifyMode: 'f_9c4a38_1765400580000',
+  rectifier: 'f_0d81be_1765400640000',
+  rectifyDate: 'f_5f27c6_1765400700000',
+} as const;
 
 // ============================================================
 // 菜单
@@ -1364,6 +1383,227 @@ function l2Draft(): ConfigSnapshot {
   };
 }
 
+function l3Draft(): ConfigSnapshot {
+  return {
+    menu: {
+      name: '隐患登记',
+      status: 'normal',
+      supportApp: false,
+      webParentId: 'w-hazard',
+      appParentId: null,
+      webIcon: 'AlertOutlined',
+      appIcon: null,
+    },
+    form: {
+      canvas: [
+        {
+          kind: 'group',
+          id: 'grp-l3-basic',
+          name: '基本信息',
+          fieldIds: [
+            L3_FIELD.desc,
+            L3_FIELD.registrar,
+            L3_FIELD.registerDate,
+            L3_FIELD.rectifyMode,
+            L3_FIELD.rectifier,
+            L3_FIELD.rectifyDate,
+          ],
+        },
+      ],
+      fields: {
+        [L3_FIELD.desc]: {
+          id: L3_FIELD.desc,
+          type: 'text',
+          name: '隐患描述',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: true,
+          widthRatio: 100,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:30:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.desc,
+            columnStatus: 'ready',
+          },
+          maxLength: 32,
+          defaultValue: '',
+          unique: false,
+        },
+        [L3_FIELD.registrar]: {
+          id: L3_FIELD.registrar,
+          type: 'text',
+          name: '登记人',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: true,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:31:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.registrar,
+            columnStatus: 'ready',
+          },
+          maxLength: 32,
+          defaultValue: '',
+          unique: false,
+        },
+        [L3_FIELD.registerDate]: {
+          id: L3_FIELD.registerDate,
+          type: 'datetime',
+          name: '登记日期',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: true,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:32:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.registerDate,
+            columnStatus: 'ready',
+          },
+          format: 'date',
+          logic: 'normal',
+          refFieldId: null,
+          defaultValue: null,
+        },
+        [L3_FIELD.rectifyMode]: {
+          id: L3_FIELD.rectifyMode,
+          type: 'select',
+          name: '整改方式',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: false,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:33:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.rectifyMode,
+            columnStatus: 'ready',
+          },
+          sourceId: 'src-rectify',
+          defaultOptionIds: [],
+          conditionalDefaults: [
+            {
+              id: 'cdr-l3-now',
+              triggerOptionId: 'oi-rc-now',
+              assignments: [
+                {
+                  targetFieldId: L3_FIELD.rectifier,
+                  sourceRef: {
+                    kind: 'field',
+                    fieldId: L3_FIELD.registrar,
+                  },
+                },
+                {
+                  targetFieldId: L3_FIELD.rectifyDate,
+                  sourceRef: {
+                    kind: 'field',
+                    fieldId: L3_FIELD.registerDate,
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        [L3_FIELD.rectifier]: {
+          id: L3_FIELD.rectifier,
+          type: 'text',
+          name: '整改人',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: false,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:34:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.rectifier,
+            columnStatus: 'ready',
+          },
+          maxLength: 32,
+          defaultValue: '',
+          unique: false,
+        },
+        [L3_FIELD.rectifyDate]: {
+          id: L3_FIELD.rectifyDate,
+          type: 'datetime',
+          name: '整改日期',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: false,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:35:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.rectifyDate,
+            columnStatus: 'ready',
+          },
+          format: 'date',
+          logic: 'after',
+          refFieldId: L3_FIELD.registerDate,
+          defaultValue: null,
+        },
+      },
+    },
+    list: {
+      columns: [
+        {
+          ref: { kind: 'field', fieldId: L3_FIELD.desc },
+          width: 200,
+          filterable: true,
+          appStyle: 'title',
+        },
+        {
+          ref: { kind: 'field', fieldId: L3_FIELD.rectifyMode },
+          width: 160,
+          filterable: true,
+          appStyle: 'hidden',
+        },
+        {
+          ref: { kind: 'field', fieldId: L3_FIELD.rectifier },
+          width: 160,
+          filterable: true,
+          appStyle: 'hidden',
+        },
+        {
+          ref: { kind: 'system', key: 'updateTime' },
+          width: 160,
+          filterable: true,
+          appStyle: 'hidden',
+        },
+      ],
+      pageSize: 50,
+      fixFirstColumn: true,
+      defaultSort: {
+        ref: { kind: 'system', key: 'updateTime' },
+        order: 'desc',
+      },
+      toolbarOps: [
+        { key: 'add', enabled: true },
+        { key: 'batchEdit', enabled: false },
+      ],
+      rowOps: [
+        { key: 'view', enabled: true },
+        { key: 'edit', enabled: true },
+        { key: 'delete', enabled: true },
+      ],
+      batchWhitelist: { web: [], app: [] },
+      category: null,
+    },
+  };
+}
+
 function ledgers(): LedgerFunction[] {
   return [
     {
@@ -1401,6 +1641,21 @@ function ledgers(): LedgerFunction[] {
       draft: l2Draft(),
       draftRev: 3,
       draftSavedAt: '2026-12-05 14:20:00',
+      draftSavedBy: 'u-zhangsan',
+      currentVersion: 0,
+      versions: [],
+      registeredMenuIds: {},
+      registeredButtons: {},
+    },
+    {
+      id: L3_ID,
+      code: 'LDG0003',
+      createdAt: '2026-12-08 09:25:00',
+      tableStatus: 'ready',
+      tableName: 'ldg_ldg0003',
+      draft: l3Draft(),
+      draftRev: 2,
+      draftSavedAt: '2026-12-08 09:40:00',
       draftSavedBy: 'u-zhangsan',
       currentVersion: 0,
       versions: [],
@@ -1734,7 +1989,7 @@ export function createSeedState(): DemoState {
     records: records(),
     detailRows: [],
     serialCounters: {},
-    sequences: { recordId: 10025, ledgerCode: 2, generic: 0 },
+    sequences: { recordId: 10025, ledgerCode: 3, generic: 0 },
     demo: {
       currentUserId: 'u-zhangsan',
       latencyMs: [300, 600],

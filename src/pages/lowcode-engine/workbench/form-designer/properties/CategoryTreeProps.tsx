@@ -4,14 +4,17 @@ import {
   findDepthConflicts,
   findDuplicateConflicts,
 } from '../../../engine/rules/categoryNodes';
+import { ledgerService } from '../../../engine/service';
 import type {
   CategoryNode,
   CategoryTreeField,
   ConfigSnapshot,
   ID,
 } from '../../../engine/types';
+import { useServiceRequest } from '../../../shared/useServiceRequest';
 import CategoryNodesEditor from './CategoryNodesEditor';
 import { PropItem, type UpdateField } from './CommonProps';
+import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
 
 export interface CategoryTreePropsProps {
   field: CategoryTreeField;
@@ -74,6 +77,11 @@ export default function CategoryTreeProps({
   snapshot,
   onUpdateField,
 }: CategoryTreePropsProps) {
+  const request = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
+  const optionSources = request.data ?? [];
   const constraints = categoryConstraintsFor(snapshot, field.id);
   const depthConflicts = findDepthConflicts(field.nodes, constraints);
   const duplicateConflicts = findDuplicateConflicts(field.nodes);
@@ -135,6 +143,13 @@ export default function CategoryTreeProps({
           }}
         />
       </PropItem>
+
+      <ConditionalDefaultsEditor
+        field={field}
+        form={snapshot.form}
+        optionSources={optionSources}
+        onUpdateField={onUpdateField}
+      />
     </>
   );
 }

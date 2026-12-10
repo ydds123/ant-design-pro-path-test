@@ -1,6 +1,7 @@
 import type { ValidationIssue } from '../serviceContract';
 import type { ConfigSnapshot, FieldConfig, ID, SystemFieldKey } from '../types';
 import { canvasFieldIds } from './canvasOps';
+import { validateConditionalDefaultsForSave } from './conditionalDefaults';
 import { validateFieldForSave } from './fieldProps';
 
 /** PRD 3.3：分组名称 1–32 字符。 */
@@ -137,6 +138,9 @@ export function validateFormForSave(
       }
     }
   }
+
+  // 条件默认（PRD 5.4）：同一条件重复写同一目标、规则形成循环。
+  issues.push(...validateConditionalDefaultsForSave(input.snapshot.form));
 
   return issues;
 }

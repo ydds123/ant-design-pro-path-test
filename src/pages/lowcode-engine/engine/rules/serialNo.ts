@@ -2,6 +2,7 @@
  * 单据编号（PRD 5.2）：拼接预览与配置校验。
  * 正式取号由 T12 复用本文件的 formatSerialNo。
  */
+import type { ID, SerialNoField } from '../types';
 import { normalizeSingleLine } from './valueRules';
 
 export type SerialVar = 'Y' | 'M' | 'D' | 'SEQ';
@@ -22,6 +23,36 @@ export interface SerialNoDate {
   year: number;
   month: number;
   day: number;
+}
+
+/**
+ * 所选日期变量组成的周期片段（PRD 5.2）：按 年 → 月 → 日 顺序拼接。
+ * ['Y','M','D'] → '20261124'；['M'] → '11'；['Y'] → '2026'；无日期变量 → ''。
+ */
+export function serialPeriod(
+  vars: SerialNoField['vars'],
+  date: SerialNoDate,
+): string {
+  const parts: string[] = [];
+  if (vars.includes('Y')) {
+    parts.push(String(date.year));
+  }
+  if (vars.includes('M')) {
+    parts.push(pad(date.month, 2));
+  }
+  if (vars.includes('D')) {
+    parts.push(pad(date.day, 2));
+  }
+  return parts.join('');
+}
+
+/** 单据编号计数键，存在 DemoState.serialCounters。 */
+export function serialCounterKey(
+  ledgerId: ID,
+  fieldId: ID,
+  period: string,
+): string {
+  return `${ledgerId}:${fieldId}:${period}`;
 }
 
 function pad(value: number, length: number): string {

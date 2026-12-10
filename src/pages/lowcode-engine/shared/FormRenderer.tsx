@@ -1,4 +1,5 @@
 import { Col, Row } from 'antd';
+import { applyConditionalDefaults } from '../engine/rules/conditionalDefaults';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import {
   type FormMode,
@@ -12,9 +13,12 @@ import type {
   ID,
   LedgerRecord,
   OptionSource,
+  SystemFieldKey,
 } from '../engine/types';
 import { FIELD_REGISTRY } from './fields/registry';
 import TipIcon from './TipIcon';
+
+type SysValues = Partial<Record<SystemFieldKey, FieldValue>>;
 
 export interface FormRendererProps {
   form: FormConfig;
@@ -26,6 +30,31 @@ export interface FormRendererProps {
   record: LedgerRecord | null;
   optionSources: OptionSource[];
   ctx: DisplayCtx;
+  /** 条件默认的来源系统字段值；不传时按记录（编辑）或空对象（新增）推导。 */
+  sysValues?: SysValues;
+}
+
+/** 从记录与显示上下文推导条件默认可用的系统字段值（PRD 5.4）。 */
+function recordSysValues(
+  record: LedgerRecord | null,
+  ctx: DisplayCtx,
+): SysValues {
+  if (!record) {
+    return {};
+  }
+  const userName = (id: ID) =>
+    ctx.users.find((user) => user.id === id)?.name ?? id;
+  const deptName = (id: ID) =>
+    ctx.depts.find((dept) => dept.id === id)?.name ?? id;
+  return {
+    createBy: userName(record.sys.createBy),
+    updateBy: userName(record.sys.updateBy),
+    createDept: deptName(record.sys.createDeptId),
+    updateDept: deptName(record.sys.updateDeptId),
+    businessNo: record.sys.businessNo,
+    createTime: record.sys.createTime,
+    updateTime: record.sys.updateTime,
+  };
 }
 
 interface FieldBlockProps {
@@ -96,8 +125,44 @@ export default function FormRenderer({
   record,
   optionSources,
   ctx,
+  sysValues,
 }: FormRendererProps) {
   const layout = visibleFormLayout(form);
+
+  /**
+   * 选择器/分类树改选后执行条件默认（PRD 5.4）：
+   * 先把本次改选合并进当前值，再计算赋值，对每个被赋值的目标逐个通知父组件。
+   */
+  const handleFieldChange = (fieldId: ID, value: FieldValue) => {
+    if (!onChange) {
+      return;
+    }
+    onChange(fieldId, value);
+    const field = form.fields[fieldId];
+    if (
+      !field ||
+      (field.type !== 'select' && field.type !== 'categoryTree') ||
+      field.conditionalDefaults.length === 0
+    ) {
+      return;
+    }
+    const current = { ...values, [fieldId]: value };
+    const next = applyConditionalDefaults(
+      form,
+      current,
+      fieldId,
+      sysValues ?? recordSysValues(record, ctx),
+    );
+    for (const targetId of Object.keys(next)) {
+      if (
+        targetId !== fieldId &&
+        JSON.stringify(next[targetId]) !== JSON.stringify(current[targetId])
+      ) {
+        onChange(targetId, next[targetId]);
+      }
+    }
+  };
+
   return (
     <div>
       {layout.map((item) => {
@@ -117,7 +182,7 @@ export default function FormRenderer({
                 mode={mode}
                 value={values[item.field.id]}
                 error={errors?.[item.field.id]}
-                onChange={onChange}
+                onChange={handleFieldChange}
                 record={record}
                 optionSources={optionSources}
                 ctx={ctx}
@@ -156,7 +221,7 @@ export default function FormRenderer({
                     mode={mode}
                     value={values[field.id]}
                     error={errors?.[field.id]}
-                    onChange={onChange}
+                    onChange={handleFieldChange}
                     record={record}
                     optionSources={optionSources}
                     ctx={ctx}

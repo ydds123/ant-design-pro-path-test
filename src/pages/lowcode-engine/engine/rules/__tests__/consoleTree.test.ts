@@ -1,6 +1,6 @@
-import type { ConsoleRow } from '../../serviceContract';
 import { ledgerService } from '../../service';
-import { getState, updateState, __resetStoreForTest } from '../../store';
+import type { ConsoleRow } from '../../serviceContract';
+import { __resetStoreForTest, getState, updateState } from '../../store';
 import type { ConfigSnapshot, LedgerFunction } from '../../types';
 
 function flatten(rows: ConsoleRow[]): ConsoleRow[] {
@@ -101,16 +101,16 @@ describe('控制台树表规则（PRD 3.1）', () => {
       state.ledgers.push(
         {
           ...clone(base),
-          id: 'L3',
-          code: 'LDG0003',
+          id: 'L4',
+          code: 'LDG0004',
           createdAt: '2026-12-06 09:00:00',
           draftSavedAt: '2026-12-06 09:20:00',
           draft: draftSnapshot(base, '后建草稿', 'w-inspect'),
         },
         {
           ...clone(base),
-          id: 'L4',
-          code: 'LDG0004',
+          id: 'L5',
+          code: 'LDG0005',
           createdAt: '2026-12-05 08:00:00',
           draftSavedAt: '2026-12-05 08:20:00',
           draft: draftSnapshot(base, '先建草稿', 'w-inspect'),

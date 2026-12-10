@@ -3,9 +3,11 @@
  * 可见布局、新增初始值、保存前规范化与录入校验，配置端预览与运行端共用。
  */
 import { ATTACHMENT_MAX_BYTES } from '../constants';
+import { nowStr } from '../time';
 import type {
   AttachmentValue,
   CategoryNode,
+  DateTimeStr,
   FieldConfig,
   FieldValue,
   FormConfig,
@@ -15,6 +17,7 @@ import type {
   OptionRef,
   OptionSource,
 } from '../types';
+import { checkDateCompare } from './dateCompare';
 import { isRichTextEmpty } from './richText';
 import {
   checkNumberValue,
@@ -514,7 +517,12 @@ function fieldError(
 export function validateFormValues(
   form: FormConfig,
   values: FormValues,
-  ctx: { mode: 'create' | 'edit'; optionSources: OptionSource[] },
+  ctx: {
+    mode: 'create' | 'edit';
+    optionSources: OptionSource[];
+    /** 业务时区当前时间；不传时取系统时间（PRD 5.4 VR-02）。 */
+    now?: DateTimeStr;
+  },
 ): Record<ID, string> {
   const errors: Record<ID, string> = {};
   for (const field of visibleEditableFields(form)) {
@@ -524,6 +532,13 @@ export function validateFormValues(
     const message = fieldError(field, values[field.id], ctx.optionSources);
     if (message) {
       errors[field.id] = message;
+    }
+  }
+  // 日期比较（PRD 5.4 VR-01、VR-02）：已有错误的字段不覆盖。
+  const dateErrors = checkDateCompare(form, values, ctx.now ?? nowStr());
+  for (const [fieldId, message] of Object.entries(dateErrors)) {
+    if (!errors[fieldId]) {
+      errors[fieldId] = message;
     }
   }
   return errors;
