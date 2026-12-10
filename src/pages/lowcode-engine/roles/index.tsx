@@ -26,6 +26,7 @@ import {
   grantTree,
 } from '../engine/rules/roleGrants';
 import { ledgerService } from '../engine/service';
+import { useDemoState } from '../engine/store';
 import type { Role } from '../engine/types';
 import { useServiceRequest } from '../shared/useServiceRequest';
 
@@ -79,6 +80,8 @@ function toDataNode(node: GrantTreeNode): DataNode {
 /** 角色授权页（PRD 2.4，模拟平台「角色管理」）。 */
 export default function RolesPage() {
   const { message } = App.useApp();
+  // 与 runtime/web/LedgerPage 一致：只把演示身份当变化信号，数据仍全部走 service。
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const request = useServiceRequest(async () => {
     const [current, roles, webMenus, appMenus] = await Promise.all([
       ledgerService.getCurrentUser(),
@@ -87,7 +90,7 @@ export default function RolesPage() {
       ledgerService.listMenus('app'),
     ]);
     return { current, roles, webMenus, appMenus };
-  }, []);
+  }, [currentUserId]);
 
   const [roles, setRoles] = useState<Role[]>([]);
   const [selectedId, setSelectedId] = useState<string>();

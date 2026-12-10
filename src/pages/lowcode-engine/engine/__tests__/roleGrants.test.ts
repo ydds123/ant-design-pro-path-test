@@ -1,3 +1,4 @@
+import { deepClone } from '../clone';
 import { allowedOps, canSeeRecord } from '../rules/dataScope';
 import { ledgerService } from '../service';
 import { __resetStoreForTest, getState } from '../store';
@@ -174,5 +175,93 @@ describe('角色授权 service（契约 v1.1）', () => {
     expect(allowedOps(next, next.ledgers[0], 'web')).toEqual(
       expect.arrayContaining(['view']),
     );
+  });
+
+  it('撤销删除授权后，李四直接调用 deleteRecord 返回 FORBIDDEN', async () => {
+    await ledgerService.demoSwitchUser('u-lisi');
+    const record = getState().records.find((item) => item.ledgerId === 'L1');
+    if (!record) {
+      throw new Error('缺少种子记录');
+    }
+
+    await updateAsAdmin('r-biz-all', {
+      buttonPermKeys: roleOf('r-biz-all').buttonPermKeys.filter(
+        (key) => key !== 'ledger:LDG0001:delete',
+      ),
+    });
+    await ledgerService.demoSwitchUser('u-lisi');
+
+    await expect(
+      ledgerService.deleteRecord('L1', record.id),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: '当前无权执行此操作，请返回并刷新列表',
+    });
+  });
+
+  it('关闭并重新启用操作后发布，已撤销的编辑授权不恢复（含 autoGrant 角色）', async () => {
+    await updateAsAdmin('r-biz-all', {
+      buttonPermKeys: roleOf('r-biz-all').buttonPermKeys.filter(
+        (key) => key !== 'ledger:LDG0001:edit',
+      ),
+    });
+    await updateAsAdmin('r-config', {
+      buttonPermKeys: roleOf('r-config').buttonPermKeys.filter(
+        (key) => key !== 'ledger:LDG0001:edit',
+      ),
+    });
+
+    await ledgerService.demoSwitchUser('u-zhangsan');
+    const first = await ledgerService.openWorkbench({
+      mode: 'edit',
+      ledgerId: 'L1',
+    });
+    const disabled = deepClone(first.snapshot);
+    disabled.list.rowOps = disabled.list.rowOps.map((item) =>
+      item.key === 'edit' ? { ...item, enabled: false } : item,
+    );
+    const saved = await ledgerService.saveDraft({
+      ledgerId: 'L1',
+      snapshot: disabled,
+      baseDraftRev: first.draftRev,
+    });
+    await ledgerService.publish({
+      ledgerId: 'L1',
+      baseDraftRev: saved.ledger.draftRev,
+      note: '',
+    });
+
+    const second = await ledgerService.openWorkbench({
+      mode: 'edit',
+      ledgerId: 'L1',
+    });
+    const enabled = deepClone(second.snapshot);
+    enabled.list.rowOps = enabled.list.rowOps.map((item) =>
+      item.key === 'edit' ? { ...item, enabled: true } : item,
+    );
+    const savedAgain = await ledgerService.saveDraft({
+      ledgerId: 'L1',
+      snapshot: enabled,
+      baseDraftRev: second.draftRev,
+    });
+    await ledgerService.publish({
+      ledgerId: 'L1',
+      baseDraftRev: savedAgain.ledger.draftRev,
+      note: '',
+    });
+
+    // 重新启用后按钮权限项复用（permKey 不变），但授权按角色当前保留的开放
+    const button = getState().platform.menus.find(
+      (item) => item.permKey === 'ledger:LDG0001:edit',
+    );
+    expect(button?.status).toBe('normal');
+
+    await ledgerService.demoSwitchUser('u-lisi');
+    const lisi = await ledgerService.getRuntimeMeta('LDG0001', 'web');
+    expect(lisi.allowedOps).not.toContain('edit');
+
+    await ledgerService.demoSwitchUser('u-zhangsan');
+    const zhangsan = await ledgerService.getRuntimeMeta('LDG0001', 'web');
+    expect(zhangsan.allowedOps).not.toContain('edit');
   });
 });
