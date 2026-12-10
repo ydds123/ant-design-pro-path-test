@@ -5,6 +5,7 @@ import {
   resolveCategoryNodes,
 } from '../rules/category';
 import { allowedOps, canEnterLedger, canSeeRecord } from '../rules/dataScope';
+import { rowsFromTemplate } from '../rules/detailTable';
 import {
   type FormValues,
   isEditableField,
@@ -18,8 +19,14 @@ import { runSaveRules } from '../rules/recordSave';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
-import type { FieldConfig, FormConfig, ID, LedgerRecord } from '../types';
-import { run } from './core';
+import type {
+  CustomTableField,
+  FieldConfig,
+  FormConfig,
+  ID,
+  LedgerRecord,
+} from '../types';
+import { checkFault, run } from './core';
 
 const FORBIDDEN_WRITE = '当前无权执行此操作，请返回并刷新列表';
 const FORBIDDEN_META = '当前无权访问该台账';
@@ -47,6 +54,20 @@ function editableFields(form: FormConfig) {
     const candidates = item.kind === 'group' ? item.fields : [item.field];
     for (const field of candidates) {
       if (isEditableField(field)) {
+        fields.push(field);
+      }
+    }
+  }
+  return fields;
+}
+
+/** 正式版表单中可见的自定义表格字段，按画布顺序（PRD 5.6）。 */
+function visibleCustomTableFields(form: FormConfig): CustomTableField[] {
+  const fields: CustomTableField[] = [];
+  for (const item of visibleFormLayout(form)) {
+    const candidates = item.kind === 'group' ? item.fields : [item.field];
+    for (const field of candidates) {
+      if (field.type === 'customTable') {
         fields.push(field);
       }
     }
@@ -376,6 +397,15 @@ export const runtimeService: Pick<
         return saved;
       }
 
+      try {
+        checkFault('initDetailRows');
+      } catch {
+        throw new ServiceError(
+          'FAILED',
+          '明细初始化失败，本条记录未创建，请重新保存。',
+        );
+      }
+
       updateState((draft) => {
         const id = String(draft.sequences.recordId + 1);
         draft.sequences.recordId += 1;
@@ -400,6 +430,14 @@ export const runtimeService: Pick<
           draft.serialCounters[key] = value;
         }
         draft.records.push(record);
+        // 新增时按正式版模板初始化明细；行 id 直接递增 generic 序列（T10 第 4 节）。
+        const rowIdGen = () => {
+          draft.sequences.generic += 1;
+          return `detail-${draft.sequences.generic}`;
+        };
+        for (const field of visibleCustomTableFields(form)) {
+          draft.detailRows.push(...rowsFromTemplate(field, id, now, rowIdGen));
+        }
         saved = record;
       });
       if (!saved) {

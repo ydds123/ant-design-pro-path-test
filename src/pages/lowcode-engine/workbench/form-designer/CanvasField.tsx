@@ -172,20 +172,27 @@ function FieldPreview({ field }: { field: FieldConfig }): ReactNode {
           富文本
         </div>
       );
-    case 'customTable':
+    case 'customTable': {
+      const columns = field.columns
+        .filter((column) => !column.removed)
+        .map((column) => ({
+          title: column.name,
+          dataIndex: column.id,
+        }));
       return (
         <Table
           size="small"
           pagination={false}
-          rowKey="id"
-          dataSource={[]}
-          columns={field.columns.map((column) => ({
-            title: column.name,
-            dataIndex: column.id,
+          rowKey="key"
+          dataSource={field.presetRows.map((row, index) => ({
+            key: `preset-${index}`,
+            ...row,
           }))}
+          columns={columns}
           locale={{ emptyText: '暂无表头，请在属性面板配置' }}
         />
       );
+    }
     case 'map':
       return (
         <div

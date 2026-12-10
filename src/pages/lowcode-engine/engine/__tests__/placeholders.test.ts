@@ -6,9 +6,15 @@ describe('占位领域', () => {
     __resetStoreForTest();
   });
 
-  it('尚未实现的明细领域抛 NOT_IMPLEMENTED', async () => {
+  it('尚未实现的明细批改抛 NOT_IMPLEMENTED', async () => {
     await expect(
-      ledgerService.listDetailRows('10001', 'fld-l1-note'),
+      ledgerService.batchUpdateDetailRows({
+        recordId: '10001',
+        fieldId: 'fld-l1-note',
+        rowIds: [],
+        cells: {},
+        terminal: 'web',
+      }),
     ).rejects.toMatchObject({
       code: 'NOT_IMPLEMENTED',
     });
