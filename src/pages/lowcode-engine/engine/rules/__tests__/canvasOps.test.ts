@@ -5,6 +5,7 @@ import type {
   FormConfig,
 } from '../../types';
 import {
+  addFieldByClick,
   addSystemField,
   deleteCustomField,
   insertField,
@@ -14,6 +15,7 @@ import {
   normalizeCanvas,
   removeGroup,
   removeSystemField,
+  resolveClickTarget,
   undoDeleteCustomField,
 } from '../canvasOps';
 import { createField, createSystemField } from '../fieldFactory';
@@ -342,5 +344,121 @@ describe('画布操作纯函数（PRD 3.3）', () => {
     });
     // 幂等：再次归一无变化。
     expect(normalizeCanvas(next)).toEqual(next);
+  });
+
+  describe('点击添加（R2-A 重点第 2 条）', () => {
+    it('空画布点击添加：自动新建「基本信息」并放入，返回 createdGroup', () => {
+      const text = field('text', 'fld-click', '单行文本');
+      const result = addFieldByClick(emptyForm(), text, null);
+      expect(result.createdGroup).toBe(true);
+      expect(result.componentStandalone).toBe(false);
+      expect(result.form.canvas).toHaveLength(1);
+      const node = result.form.canvas[0];
+      expect(node.kind).toBe('group');
+      if (node.kind === 'group') {
+        expect(node.name).toBe('基本信息');
+        expect(node.fieldIds).toEqual(['fld-click']);
+      }
+    });
+
+    it('选中分组时追加到该分组末尾（不是最后一个分组）', () => {
+      const text = field('text', 'fld-click', '单行文本');
+      const form = withFields([group('g1', ['fld-a']), group('g2')], []);
+      const target = resolveClickTarget(form, { kind: 'group', id: 'g1' });
+      expect(target).toEqual({ groupId: 'g1', index: 1 });
+      const result = addFieldByClick(form, text, {
+        kind: 'group',
+        id: 'g1',
+      });
+      expect(result.form.canvas[0]).toMatchObject({
+        fieldIds: ['fld-a', 'fld-click'],
+      });
+      expect(result.form.canvas[1]).toMatchObject({ fieldIds: [] });
+      expect(result.createdGroup).toBe(false);
+    });
+
+    it('选中组内字段时追加到该字段所在分组末尾', () => {
+      const text = field('text', 'fld-click', '单行文本');
+      const form = withFields(
+        [group('g1', ['fld-a']), group('g2', ['fld-b'])],
+        [],
+      );
+      const result = addFieldByClick(form, text, {
+        kind: 'field',
+        id: 'fld-a',
+      });
+      expect(result.form.canvas[0]).toMatchObject({
+        fieldIds: ['fld-a', 'fld-click'],
+      });
+      expect(result.form.canvas[1]).toMatchObject({ fieldIds: ['fld-b'] });
+    });
+
+    it('没有选中对象时追加到最后一个分组', () => {
+      const text = field('text', 'fld-click', '单行文本');
+      const form = withFields([group('g1'), group('g2', ['fld-b'])], []);
+      const result = addFieldByClick(form, text, null);
+      expect(result.form.canvas[1]).toMatchObject({
+        fieldIds: ['fld-b', 'fld-click'],
+      });
+    });
+
+    it('选中字段是独立组件时按最后一个分组落点', () => {
+      const text = field('text', 'fld-click', '单行文本');
+      const table = field('customTable', 'fld-table', '自定义表格');
+      const form = withFields(
+        [group('g1'), { kind: 'standalone', fieldId: 'fld-table' }],
+        [table],
+      );
+      const result = addFieldByClick(form, text, {
+        kind: 'field',
+        id: 'fld-table',
+      });
+      expect(result.form.canvas[0]).toMatchObject({
+        fieldIds: ['fld-click'],
+      });
+    });
+
+    it('自定义表格点击添加作为独立节点放到最后', () => {
+      const table = field('customTable', 'fld-table', '自定义表格');
+      const form = withFields([group('g1', ['fld-a'])], []);
+      const result = addFieldByClick(form, table, {
+        kind: 'group',
+        id: 'g1',
+      });
+      expect(result.componentStandalone).toBe(false);
+      expect(result.form.canvas.map((node) => node.kind)).toEqual([
+        'group',
+        'standalone',
+      ]);
+      expect(result.form.canvas[1]).toEqual({
+        kind: 'standalone',
+        fieldId: 'fld-table',
+      });
+      // 独立组件不进入分组。
+      expect(result.form.canvas[0]).toMatchObject({ fieldIds: ['fld-a'] });
+    });
+
+    it('落点上方没有分组时在落点位置新建「基本信息」，不再 unshift 到顶部', () => {
+      const text = field('text', 'fld-click', '单行文本');
+      const form = withFields([group('g1'), group('g2')], []);
+      const result = insertField(form, text, { canvasIndex: 0 });
+      expect(result.createdGroup).toBe(true);
+      const first = result.form.canvas[0];
+      expect(first.kind).toBe('group');
+      if (first.kind === 'group') {
+        expect(first.name).toBe('基本信息');
+        expect(first.fieldIds).toEqual(['fld-click']);
+      }
+      expect(result.form.canvas.map((node) => node.kind)).toEqual([
+        'group',
+        'group',
+        'group',
+      ]);
+      expect(
+        result.form.canvas
+          .slice(1)
+          .map((node) => (node.kind === 'group' ? node.id : '')),
+      ).toEqual(['g1', 'g2']);
+    });
   });
 });

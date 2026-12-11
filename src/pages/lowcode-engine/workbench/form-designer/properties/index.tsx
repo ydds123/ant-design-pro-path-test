@@ -1,13 +1,18 @@
-import { Form } from 'antd';
+import { Collapse, Form } from 'antd';
+import { useMemo } from 'react';
+import { ledgerService } from '../../../engine/service';
 import type {
   ConfigSnapshot,
   FieldConfig,
   FormConfig,
   ID,
+  OptionSource,
 } from '../../../engine/types';
+import { useServiceRequest } from '../../../shared/useServiceRequest';
 import AttachmentProps from './AttachmentProps';
 import CategoryTreeProps from './CategoryTreeProps';
 import CommonProps, { type FieldMutator, SectionTitle } from './CommonProps';
+import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
 import DateTimeProps from './DateTimeProps';
 import MapProps from './MapProps';
 import NoteProps from './NoteProps';
@@ -76,17 +81,81 @@ function AdvancedProps({
   }
 }
 
-/** 选中字段后的属性编辑：基础属性区 + 按类型的高级属性区（PRD 3.3）。 */
+/** 高级属性默认折叠的字段类型（R2-A 重点第 6 条）。 */
+const ADVANCED_COLLAPSED_TYPES = new Set<FieldConfig['type']>([
+  'select',
+  'customTable',
+]);
+
+/** 选中字段后的属性编辑：基础属性常开 + 高级属性 / 条件默认折叠段（PRD 3.3）。 */
 export default function FieldProperties(props: FieldPropertiesProps) {
-  const { field } = props;
+  const { field, form, onUpdateField } = props;
+  const needsConditional =
+    field.type === 'select' || field.type === 'categoryTree';
+  const sourcesRequest = useServiceRequest<OptionSource[]>(
+    () =>
+      needsConditional
+        ? ledgerService.listOptionSources()
+        : Promise.resolve<OptionSource[]>([]),
+    [needsConditional],
+  );
+  const conditionalCount = useMemo(() => {
+    if (field.type === 'select' || field.type === 'categoryTree') {
+      return field.conditionalDefaults.length;
+    }
+    return 0;
+  }, [field]);
+
   return (
     <Form layout="vertical" component="div" style={{ marginTop: 4 }}>
       <SectionTitle>基础属性</SectionTitle>
-      <CommonProps field={field} onUpdateField={props.onUpdateField} />
+      <CommonProps field={field} onUpdateField={onUpdateField} />
       {field.type === 'system' ? null : (
         <>
-          <SectionTitle>高级属性</SectionTitle>
-          <AdvancedProps {...props} />
+          <Collapse
+            ghost
+            size="small"
+            defaultActiveKey={
+              ADVANCED_COLLAPSED_TYPES.has(field.type) ? [] : ['advanced']
+            }
+            items={[
+              {
+                key: 'advanced',
+                label: '高级属性',
+                children: (
+                  <div style={{ paddingTop: 4 }}>
+                    <AdvancedProps {...props} />
+                  </div>
+                ),
+              },
+            ]}
+          />
+          {needsConditional ? (
+            <Collapse
+              ghost
+              size="small"
+              defaultActiveKey={[]}
+              items={[
+                {
+                  key: 'conditional',
+                  label: `条件默认（${conditionalCount}）`,
+                  children: (
+                    <div style={{ paddingTop: 4 }}>
+                      {field.type === 'select' ||
+                      field.type === 'categoryTree' ? (
+                        <ConditionalDefaultsEditor
+                          field={field}
+                          form={form}
+                          optionSources={sourcesRequest.data ?? []}
+                          onUpdateField={onUpdateField}
+                        />
+                      ) : null}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          ) : null}
         </>
       )}
     </Form>

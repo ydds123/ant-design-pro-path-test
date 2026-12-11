@@ -93,29 +93,40 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
   return (
     <Modal
       open
-      width={1000}
+      width="min(1000px, 92vw)"
       title={`桌面预览 · ${menuName}`}
       onCancel={onClose}
-      footer={[
-        <Button
-          key="reset"
-          disabled={loading || failed || empty}
-          onClick={handleReset}
+      footer={
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
         >
-          重置
-        </Button>,
-        <Button
-          key="submit"
-          type="primary"
-          disabled={loading || failed || empty}
-          onClick={handleSubmit}
-        >
-          模拟提交
-        </Button>,
-        <Button key="close" onClick={onClose}>
-          关闭
-        </Button>,
-      ]}
+          <Button key="close" onClick={onClose}>
+            关闭
+          </Button>
+          <span style={{ display: 'inline-flex', gap: 8 }}>
+            <Button
+              key="reset"
+              disabled={loading || failed || empty}
+              onClick={handleReset}
+            >
+              重置
+            </Button>
+            <Button
+              key="submit"
+              type="primary"
+              disabled={loading || failed || empty}
+              onClick={handleSubmit}
+            >
+              模拟提交
+            </Button>
+          </span>
+        </div>
+      }
     >
       <Alert
         type="info"

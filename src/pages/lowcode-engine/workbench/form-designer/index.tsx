@@ -1,26 +1,38 @@
-import { DesktopOutlined } from '@ant-design/icons';
+import {
+  AppstoreOutlined,
+  DesktopOutlined,
+  HolderOutlined,
+  SettingOutlined,
+} from '@ant-design/icons';
 import {
   type CollisionDetection,
   DndContext,
   type DragEndEvent,
+  DragOverlay,
+  type DragStartEvent,
+  KeyboardSensor,
   PointerSensor,
   pointerWithin,
   rectIntersection,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import { App, Button, Card } from 'antd';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
+import { App, Button, Card, Tooltip } from 'antd';
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  addFieldByClick,
   addSystemField,
   deleteCustomField,
   insertField,
   insertGroup,
+  locateField,
   moveField,
   moveGroup,
   normalizeCanvas,
   removeGroup,
   removeSystemField,
+  resolveClickTarget,
   undoDeleteCustomField,
 } from '../../engine/rules/canvasOps';
 import { validateFormForSave } from '../../engine/rules/draftValidation.form';
@@ -32,6 +44,7 @@ import {
 } from '../../engine/rules/fieldFactory';
 import { nowStr } from '../../engine/time';
 import type { FormConfig, ID } from '../../engine/types';
+import { LAYOUT, useDesignerLayout, useFillHeight } from '../layout';
 import { useWorkbench } from '../WorkbenchContext';
 import Canvas, {
   type CanvasDropData,
@@ -39,10 +52,15 @@ import Canvas, {
   type GroupDragData,
   type StandaloneDragData,
 } from './Canvas';
-import ComponentLibrary, { type LibraryDragData } from './ComponentLibrary';
+import ComponentLibrary, {
+  type LibraryDragData,
+  type LibraryDragItem,
+  libraryItemLabel,
+} from './ComponentLibrary';
 import PropertyPanel from './PropertyPanel';
 import DesktopPreview from './preview/DesktopPreview';
 import MobilePreviewCard from './preview/MobilePreviewCard';
+import './designer.css';
 
 type DesignerDragData =
   | LibraryDragData
@@ -53,19 +71,18 @@ type DesignerDragData =
 type Selected = { kind: 'group'; id: ID } | { kind: 'field'; id: ID } | null;
 
 /** 落点 → 画布插入位置；分组标题与分组容器都落到该分组内。 */
-function targetOf(drop: CanvasDropData | undefined) {
-  if (!drop) {
-    return undefined;
-  }
+function targetOf(drop: CanvasDropData, after: boolean) {
   switch (drop.source) {
     case 'field':
+      return { groupId: drop.groupId, index: drop.index + (after ? 1 : 0) };
     case 'group-container':
       return { groupId: drop.groupId, index: drop.index };
     case 'group':
       return { groupId: drop.groupId, index: 0 };
     case 'canvas-gap':
-    case 'standalone':
       return { canvasIndex: drop.canvasIndex };
+    case 'standalone':
+      return { canvasIndex: drop.canvasIndex + (after ? 1 : 0) };
     default:
       return undefined;
   }
@@ -77,21 +94,35 @@ function groupCanvasIndex(form: FormConfig, groupId: ID): number {
   );
 }
 
+/** 拖入新分组时的画布落点（考虑指针在目标的前半 / 后半）。 */
 function canvasIndexUnderDrop(
   form: FormConfig,
-  drop: CanvasDropData | undefined,
+  drop: CanvasDropData,
+  after: boolean,
 ): number {
-  if (!drop) {
-    return form.canvas.length;
-  }
   if (drop.source === 'canvas-gap') {
     return drop.canvasIndex;
   }
   if (drop.source === 'standalone') {
-    return drop.canvasIndex;
+    return drop.canvasIndex + (after ? 1 : 0);
   }
   const index = groupCanvasIndex(form, drop.groupId);
-  return index >= 0 ? index + 1 : form.canvas.length;
+  if (index < 0) {
+    return form.canvas.length;
+  }
+  return index + (after ? 1 : 0);
+}
+
+/** 指针落在目标卡片中心线下方时插到其后（F-07）。 */
+function droppedAfter(event: DragEndEvent): boolean {
+  const translated = event.active.rect.current.translated;
+  const overRect = event.over?.rect;
+  if (!translated || !overRect) {
+    return false;
+  }
+  return (
+    translated.top + translated.height / 2 > overRect.top + overRect.height / 2
+  );
 }
 
 const COLLISION: CollisionDetection = (args) => {
@@ -116,6 +147,113 @@ function isComponentDrag(
   return false;
 }
 
+function dragLabel(
+  form: FormConfig,
+  data: DesignerDragData | undefined,
+): string {
+  if (!data) {
+    return '组件';
+  }
+  switch (data.source) {
+    case 'library':
+      return libraryItemLabel(data.item);
+    case 'group': {
+      const group = form.canvas.find(
+        (node) => node.kind === 'group' && node.id === data.groupId,
+      );
+      return group && group.kind === 'group' ? group.name : '分组';
+    }
+    default:
+      return form.fields[data.fieldId]?.name ?? '字段';
+  }
+}
+
+/** 收起的左右栏：44px 图标条，点图标展开（R2-A 重点第 1 条）。 */
+function CollapsedRail({
+  side,
+  onExpand,
+  triggerRef,
+}: {
+  side: 'left' | 'right';
+  onExpand: () => void;
+  triggerRef: RefObject<HTMLButtonElement | null>;
+}) {
+  const label = side === 'left' ? '展开组件库' : '展开字段属性';
+  return (
+    <section
+      className="lc-rail"
+      aria-label={side === 'left' ? '组件库（已收起）' : '字段属性（已收起）'}
+      style={
+        side === 'right'
+          ? {
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              width: LAYOUT.rail,
+              zIndex: 5,
+              boxShadow: '-2px 0 8px rgba(0,0,0,0.06)',
+            }
+          : { width: LAYOUT.rail, flex: `0 0 ${LAYOUT.rail}px` }
+      }
+    >
+      <Tooltip title={label} placement={side === 'left' ? 'right' : 'left'}>
+        <Button
+          ref={triggerRef}
+          type="text"
+          icon={side === 'left' ? <AppstoreOutlined /> : <SettingOutlined />}
+          aria-label={label}
+          onClick={onExpand}
+        />
+      </Tooltip>
+      <span
+        aria-hidden
+        style={{
+          writingMode: 'vertical-rl',
+          fontSize: 12,
+          color: 'rgba(0,0,0,0.45)',
+          letterSpacing: 2,
+        }}
+      >
+        {side === 'left' ? '组件库' : '字段属性'}
+      </span>
+    </section>
+  );
+}
+
+/** 拖拽中的缩略浮层：200×44 图标 + 名称 + 阴影（F-07、布局方案 4.3）。 */
+function DragThumbnail({ label }: { label: string }) {
+  return (
+    <div
+      style={{
+        width: 200,
+        height: 44,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 8,
+        padding: '0 12px',
+        border: '1px solid #1677ff',
+        borderRadius: 8,
+        background: '#fff',
+        boxShadow: '0 6px 16px rgba(0,0,0,0.16)',
+        fontSize: 13,
+        fontWeight: 500,
+      }}
+    >
+      <HolderOutlined style={{ color: '#1677ff' }} />
+      <span
+        style={{
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
 /** 「表单与字段配置」页签：组件库、画布、拖拽与字段属性面板（PRD 3.3）。 */
 export default function FormDesignerTab() {
   const { snapshot, updateSnapshot, issues, ledger, dirty } = useWorkbench();
@@ -124,8 +262,18 @@ export default function FormDesignerTab() {
   const [dragging, setDragging] = useState(false);
   const [draggingComponent, setDraggingComponent] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [activeDrag, setActiveDrag] = useState<{ label: string } | null>(null);
+  const [focusToken, setFocusToken] = useState(0);
+
+  const layout = useDesignerLayout();
+  const fill = useFillHeight<HTMLDivElement>();
+  const leftTriggerRef = useRef<HTMLButtonElement>(null);
+  const rightTriggerRef = useRef<HTMLButtonElement>(null);
 
   const form = snapshot.form;
+  const rightOverlayOpen = layout.rightOverlayOpen;
+  const rightInline = !layout.narrow && !layout.rightCollapsed;
+  const rightRailVisible = !rightInline && !rightOverlayOpen;
 
   // 载入草稿时归一一次：旧数据里混进分组的自定义表格移出为独立节点（PRD 3.3）。
   const normalizedRef = useRef(false);
@@ -142,19 +290,14 @@ export default function FormDesignerTab() {
       draft.form = normalized;
     });
   }, [form, updateSnapshot]);
+
+  // 键盘拖放：PointerSensor 之外注册 KeyboardSensor（R2-A 重点第 3 条）。
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
-
-  const publishedFieldIds = useMemo<ID[]>(() => {
-    if (!ledger) {
-      return [];
-    }
-    const version = ledger.versions.find(
-      (item) => item.version === ledger.currentVersion,
-    );
-    return version ? Object.keys(version.snapshot.form.fields) : [];
-  }, [ledger]);
 
   const formIssues = useMemo(
     () => issues.filter((issue) => issue.tab === 'form'),
@@ -177,11 +320,12 @@ export default function FormDesignerTab() {
     () => new Set(liveIssues.map((issue) => issue.target)),
     [liveIssues],
   );
+  // 选中对象的第一条校验原因：画布红框与属性面板共用（F-16）。
   const selectedIssue = selected
-    ? formIssues.find((issue) => issue.target === selected.id)?.message
+    ? liveIssues.find((issue) => issue.target === selected.id)?.message
     : undefined;
 
-  // 保存校验失败时选中第一个出错对象，便于在属性面板看到原因。
+  // 保存校验失败时选中第一个出错对象，并把它滚动到可视区域（F-17）。
   useEffect(() => {
     const first = issues.find((issue) => issue.tab === 'form');
     if (!first) {
@@ -196,13 +340,51 @@ export default function FormDesignerTab() {
     } else if (form.fields[first.target]) {
       setSelected({ kind: 'field', id: first.target });
     }
-  }, [issues]);
+  }, [issues, form.canvas, form.fields]);
+
+  // 切换选中对象时把画布卡片滚到可视区域。
+  useEffect(() => {
+    if (!selected) {
+      return;
+    }
+    const id =
+      selected.kind === 'field'
+        ? `canvas-field-${selected.id}`
+        : `canvas-group-${selected.id}`;
+    document.getElementById(id)?.scrollIntoView({ block: 'nearest' });
+  }, [selected]);
+
+  // 新增字段后聚焦属性面板的字段名称（F-21）。
+  useEffect(() => {
+    if (focusToken === 0) {
+      return;
+    }
+    document.getElementById('lc-field-name-input')?.focus();
+  }, [focusToken]);
+
+  // 覆盖层 Esc 关闭，焦点回到触发按钮（布局方案 4.2）。
+  useEffect(() => {
+    if (!rightOverlayOpen) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        layout.closeRightOverlay();
+        window.requestAnimationFrame(() => rightTriggerRef.current?.focus());
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rightOverlayOpen, layout]);
 
   const applyForm = (next: FormConfig) => {
     updateSnapshot((draft) => {
       draft.form = next;
     });
   };
+
+  const focusNewField = () => setFocusToken((token) => token + 1);
 
   const handleRemoveGroup = (groupId: ID) => {
     const result = removeGroup(form, groupId);
@@ -216,20 +398,21 @@ export default function FormDesignerTab() {
     }
   };
 
+  /** 删除 / 撤销删除：统一先标记待删除，发布后清除（PRD 5.1，可撤销 —— F-18）。 */
   const handleToggleDelete = (fieldId: ID) => {
     const field = form.fields[fieldId];
     if (!field) {
       return;
     }
+    if (field.type === 'system') {
+      handleRemoveSystem(fieldId);
+      return;
+    }
     const next = field.pendingDelete
       ? undoDeleteCustomField(form, fieldId)
-      : deleteCustomField(form, fieldId, publishedFieldIds);
+      : deleteCustomField(form, fieldId, [fieldId]);
     applyForm(next);
-    if (next.fields[fieldId]) {
-      setSelected({ kind: 'field', id: fieldId });
-    } else {
-      setSelected(null);
-    }
+    setSelected({ kind: 'field', id: fieldId });
   };
 
   const handleRemoveSystem = (fieldId: ID) => {
@@ -237,14 +420,117 @@ export default function FormDesignerTab() {
     setSelected(null);
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    setDragging(false);
-    setDraggingComponent(false);
-    const drag = event.active.data.current as DesignerDragData | undefined;
-    if (!drag) {
+  /** 点击组件库卡片：追加到当前分组末尾并选中、聚焦名称（R2-A 重点第 2 条）。 */
+  const handleAddFromLibrary = (item: LibraryDragItem) => {
+    if (item.itemType === 'group') {
+      const groupId = createGroupId(
+        form.canvas
+          .filter((node) => node.kind === 'group')
+          .map((node) => node.id),
+      );
+      applyForm(
+        insertGroup(form, form.canvas.length, { id: groupId, name: '新分组' }),
+      );
+      setSelected({ kind: 'group', id: groupId });
       return;
     }
+    if (item.itemType === 'system') {
+      const key = item.systemKey;
+      if (!key) {
+        return;
+      }
+      const existing = Object.values(form.fields).find(
+        (field) => field.type === 'system' && field.systemKey === key,
+      );
+      const id = existing?.id ?? createFieldId(Object.keys(form.fields));
+      applyForm(
+        addSystemField(form, key, resolveClickTarget(form, selected), {
+          id,
+          now: nowStr(),
+        }),
+      );
+      setSelected({ kind: 'field', id });
+      focusNewField();
+      return;
+    }
+    const fieldType = item.fieldType;
+    if (!fieldType) {
+      return;
+    }
+    const id = createFieldId(Object.keys(form.fields));
+    const name = defaultFieldName(
+      fieldType,
+      Object.values(form.fields).map((field) => field.name),
+    );
+    const placed = addFieldByClick(
+      form,
+      createField(fieldType, { id, name, now: nowStr() }),
+      selected,
+    );
+    applyForm(placed.form);
+    if (placed.componentStandalone) {
+      message.info('组件需独立放置，已放在分组下方');
+    }
+    if (placed.createdGroup) {
+      message.info('已自动创建「基本信息」分组');
+    }
+    setSelected({ kind: 'field', id });
+    focusNewField();
+  };
+
+  /** 键盘调序：Ctrl/⌘ + ↑/↓。 */
+  const handleReorder = (fieldId: ID, offset: -1 | 1) => {
+    const at = locateField(form, fieldId);
+    if (!at) {
+      return;
+    }
+    if ('groupId' in at) {
+      const group = form.canvas.find(
+        (node) => node.kind === 'group' && node.id === at.groupId,
+      );
+      if (!group || group.kind !== 'group') {
+        return;
+      }
+      const target = at.index + (offset > 0 ? 2 : -1);
+      if (target < 0 || target > group.fieldIds.length) {
+        return;
+      }
+      applyForm(
+        moveField(form, fieldId, { groupId: at.groupId, index: target }).form,
+      );
+      setSelected({ kind: 'field', id: fieldId });
+      return;
+    }
+    const target = at.canvasIndex + offset;
+    if (target < 0 || target >= form.canvas.length) {
+      return;
+    }
+    applyForm(moveField(form, fieldId, { canvasIndex: target }).form);
+    setSelected({ kind: 'field', id: fieldId });
+  };
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const data = event.active.data.current as DesignerDragData | undefined;
+    setDragging(true);
+    setDraggingComponent(isComponentDrag(form, data));
+    setActiveDrag({ label: dragLabel(form, data) });
+  };
+
+  const endDrag = () => {
+    setDragging(false);
+    setDraggingComponent(false);
+    setActiveDrag(null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    endDrag();
+    const drag = event.active.data.current as DesignerDragData | undefined;
     const drop = event.over?.data.current as CanvasDropData | undefined;
+    // 拖到画布外（属性面板、页面空白）松手 = 取消，不新增（F-08）。
+    if (!drag || !drop) {
+      return;
+    }
+    const after = droppedAfter(event);
 
     if (drag.source === 'library') {
       const item = drag.item;
@@ -255,7 +541,7 @@ export default function FormDesignerTab() {
             .map((node) => node.id),
         );
         applyForm(
-          insertGroup(form, canvasIndexUnderDrop(form, drop), {
+          insertGroup(form, canvasIndexUnderDrop(form, drop, after), {
             id: groupId,
             name: '新分组',
           }),
@@ -272,19 +558,21 @@ export default function FormDesignerTab() {
           (field) => field.type === 'system' && field.systemKey === key,
         );
         const id = existing?.id ?? createFieldId(Object.keys(form.fields));
-        applyForm(
-          addSystemField(
-            form,
-            key,
-            targetOf(drop) ?? { canvasIndex: form.canvas.length },
-            { id, now: nowStr() },
-          ),
-        );
+        const target = targetOf(drop, after);
+        if (!target) {
+          return;
+        }
+        applyForm(addSystemField(form, key, target, { id, now: nowStr() }));
         setSelected({ kind: 'field', id });
+        focusNewField();
         return;
       }
       const fieldType = item.fieldType;
       if (!fieldType) {
+        return;
+      }
+      const target = targetOf(drop, after);
+      if (!target) {
         return;
       }
       const id = createFieldId(Object.keys(form.fields));
@@ -292,39 +580,31 @@ export default function FormDesignerTab() {
         fieldType,
         Object.values(form.fields).map((field) => field.name),
       );
-      const field = createField(fieldType, { id, name, now: nowStr() });
       const placed = insertField(
         form,
-        field,
-        targetOf(drop) ?? { canvasIndex: form.canvas.length },
+        createField(fieldType, { id, name, now: nowStr() }),
+        target,
       );
       applyForm(placed.form);
       if (placed.componentStandalone) {
         message.info('组件需独立放置，已放在分组下方');
       }
+      if (placed.createdGroup) {
+        message.info('已自动创建「基本信息」分组');
+      }
       setSelected({ kind: 'field', id });
+      focusNewField();
       return;
     }
 
     if (drag.source === 'group') {
-      let toIndex: number | undefined;
-      if (drop?.source === 'canvas-gap' || drop?.source === 'group') {
-        toIndex = drop.canvasIndex;
-      } else if (
-        drop?.source === 'field' ||
-        drop?.source === 'group-container'
-      ) {
-        const index = groupCanvasIndex(form, drop.groupId);
-        toIndex = index >= 0 ? index : undefined;
-      }
-      if (toIndex === undefined) {
-        return;
-      }
-      applyForm(moveGroup(form, drag.groupId, toIndex));
+      applyForm(
+        moveGroup(form, drag.groupId, canvasIndexUnderDrop(form, drop, after)),
+      );
       return;
     }
 
-    const target = targetOf(drop);
+    const target = targetOf(drop, after);
     if (!target) {
       return;
     }
@@ -336,111 +616,232 @@ export default function FormDesignerTab() {
     setSelected({ kind: 'field', id: drag.fieldId });
   };
 
+  const panel = (overlay: boolean) => (
+    <PropertyPanel
+      form={form}
+      snapshot={snapshot}
+      selected={selected}
+      issueMessage={selectedIssue}
+      overlay={overlay}
+      onClose={
+        overlay
+          ? () => {
+              layout.closeRightOverlay();
+              window.requestAnimationFrame(() =>
+                rightTriggerRef.current?.focus(),
+              );
+            }
+          : undefined
+      }
+      onRemoveGroup={handleRemoveGroup}
+      onToggleDelete={handleToggleDelete}
+      onUpdateField={(fieldId, mutator) => {
+        updateSnapshot((draft) => {
+          const field = draft.form.fields[fieldId];
+          if (field) {
+            mutator(field);
+          }
+        });
+      }}
+      onRenameGroup={(groupId, name) => {
+        updateSnapshot((draft) => {
+          const group = draft.form.canvas.find(
+            (node) => node.kind === 'group' && node.id === groupId,
+          );
+          if (group && group.kind === 'group') {
+            group.name = name;
+          }
+        });
+      }}
+    />
+  );
+
   return (
     <DndContext
       sensors={sensors}
       collisionDetection={COLLISION}
-      onDragStart={(event) => {
-        setDragging(true);
-        setDraggingComponent(
-          isComponentDrag(
-            form,
-            event.active.data.current as DesignerDragData | undefined,
-          ),
-        );
+      accessibility={{
+        screenReaderInstructions: {
+          draggable:
+            '按空格键拾起，使用方向键移动，按空格键放下，按 Esc 取消。',
+        },
+        announcements: {
+          onDragStart: ({ active }) =>
+            `已拾起「${dragLabel(
+              form,
+              active.data.current as DesignerDragData | undefined,
+            )}」，使用方向键移动，按空格键放下，按 Esc 取消。`,
+          onDragOver: ({ active, over }) =>
+            over
+              ? `「${dragLabel(
+                  form,
+                  active.data.current as DesignerDragData | undefined,
+                )}」已移动到目标位置。`
+              : '当前不在可放置区域。',
+          onDragEnd: ({ active, over }) =>
+            over
+              ? `已放下「${dragLabel(
+                  form,
+                  active.data.current as DesignerDragData | undefined,
+                )}」。`
+              : '已取消放置。',
+          onDragCancel: ({ active }) =>
+            `已取消拖动「${dragLabel(
+              form,
+              active.data.current as DesignerDragData | undefined,
+            )}」。`,
+        },
       }}
+      onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => {
-        setDragging(false);
-        setDraggingComponent(false);
-      }}
+      onDragCancel={endDrag}
     >
       <div
+        ref={fill.ref}
         style={{
+          position: 'relative',
           display: 'flex',
-          gap: 16,
-          height: 'calc(100vh - 260px)',
-          minHeight: 520,
+          flexDirection: 'column',
+          flex: 1,
+          minHeight: 0,
+          height: fill.height,
         }}
       >
-        <div style={{ width: 240, flex: '0 0 240px', height: '100%' }}>
-          <ComponentLibrary form={form} />
-        </div>
-        <div style={{ flex: 1, minWidth: 0, height: '100%' }}>
-          <Card
-            styles={{
-              body: {
-                padding: 0,
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-              },
-            }}
-            style={{ height: '100%' }}
-          >
-            <div
+        <a className="lc-skip-link" href="#lc-canvas">
+          跳到画布
+        </a>
+        <div
+          style={{
+            display: 'flex',
+            flex: 1,
+            minHeight: 0,
+            gap: LAYOUT.gap,
+          }}
+        >
+          {layout.leftCollapsed ? (
+            <CollapsedRail
+              side="left"
+              triggerRef={leftTriggerRef}
+              onExpand={() => {
+                layout.toggleLeft();
+                window.requestAnimationFrame(() =>
+                  leftTriggerRef.current?.focus(),
+                );
+              }}
+            />
+          ) : (
+            <section
+              aria-label="字段组件库"
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 12px',
-                borderBottom: '1px solid #f0f0f0',
+                width: LAYOUT.left,
+                flex: `0 0 ${LAYOUT.left}px`,
+                minHeight: 0,
               }}
             >
-              <Button
-                size="small"
-                icon={<DesktopOutlined />}
-                onClick={() => setPreviewOpen(true)}
+              <ComponentLibrary
+                form={form}
+                onAdd={handleAddFromLibrary}
+                onCollapse={() => layout.toggleLeft()}
+              />
+            </section>
+          )}
+
+          <section
+            aria-label="表单画布"
+            style={{ flex: 1, minWidth: 0, minHeight: 0 }}
+          >
+            <Card
+              styles={{
+                body: {
+                  padding: 0,
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                },
+              }}
+              style={{ height: '100%' }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 12px',
+                  borderBottom: '1px solid #f0f0f0',
+                }}
               >
-                桌面预览
-              </Button>
-              <MobilePreviewCard ledgerId={ledger?.id ?? null} dirty={dirty} />
-            </div>
-            <Canvas
-              form={form}
-              selected={selected}
-              errorIds={errorIds}
-              dragging={dragging}
-              draggingComponent={draggingComponent}
-              onSelectGroup={(groupId) =>
-                setSelected({ kind: 'group', id: groupId })
-              }
-              onSelectField={(fieldId) =>
-                setSelected({ kind: 'field', id: fieldId })
-              }
-              onRemoveGroup={handleRemoveGroup}
-              onToggleDelete={handleToggleDelete}
-              onRemoveSystem={handleRemoveSystem}
-            />
-          </Card>
+                <Button
+                  size="small"
+                  icon={<DesktopOutlined />}
+                  onClick={() => setPreviewOpen(true)}
+                >
+                  桌面预览
+                </Button>
+                <MobilePreviewCard
+                  ledgerId={ledger?.id ?? null}
+                  dirty={dirty}
+                />
+              </div>
+              <Canvas
+                form={form}
+                selected={selected}
+                errorIds={errorIds}
+                dragging={dragging}
+                draggingComponent={draggingComponent}
+                rightInset={rightRailVisible ? LAYOUT.rail : 0}
+                onSelectGroup={(groupId) =>
+                  setSelected({ kind: 'group', id: groupId })
+                }
+                onSelectField={(fieldId) =>
+                  setSelected({ kind: 'field', id: fieldId })
+                }
+                onRemoveGroup={handleRemoveGroup}
+                onToggleDelete={handleToggleDelete}
+                onRemoveSystem={handleRemoveSystem}
+                onReorderField={handleReorder}
+              />
+            </Card>
+          </section>
+
+          {rightInline ? (
+            <section
+              aria-label="字段属性"
+              style={{
+                width: LAYOUT.right,
+                flex: `0 0 ${LAYOUT.right}px`,
+                minHeight: 0,
+              }}
+            >
+              {panel(false)}
+            </section>
+          ) : null}
         </div>
-        <div style={{ width: 320, flex: '0 0 320px', height: '100%' }}>
-          <PropertyPanel
-            form={form}
-            snapshot={snapshot}
-            selected={selected}
-            issueMessage={selectedIssue}
-            onUpdateField={(fieldId, mutator) => {
-              updateSnapshot((draft) => {
-                const field = draft.form.fields[fieldId];
-                if (field) {
-                  mutator(field);
-                }
-              });
-            }}
-            onRenameGroup={(groupId, name) => {
-              updateSnapshot((draft) => {
-                const group = draft.form.canvas.find(
-                  (node) => node.kind === 'group' && node.id === groupId,
-                );
-                if (group && group.kind === 'group') {
-                  group.name = name;
-                }
-              });
-            }}
+
+        {rightRailVisible ? (
+          <CollapsedRail
+            side="right"
+            triggerRef={rightTriggerRef}
+            onExpand={() => layout.toggleRight()}
           />
-        </div>
+        ) : null}
+
+        {rightOverlayOpen ? (
+          <div
+            className="lc-overlay-panel"
+            role="dialog"
+            aria-modal="false"
+            aria-label="字段属性"
+            style={{ width: LAYOUT.rightOverlay }}
+          >
+            {panel(true)}
+          </div>
+        ) : null}
       </div>
+
+      <DragOverlay dropAnimation={null}>
+        {activeDrag ? <DragThumbnail label={activeDrag.label} /> : null}
+      </DragOverlay>
+
       {previewOpen ? (
         <DesktopPreview onClose={() => setPreviewOpen(false)} />
       ) : null}

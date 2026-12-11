@@ -26,7 +26,12 @@ import {
   Tooltip,
   TreeSelect,
 } from 'antd';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+} from 'react';
 import { sanitizeRichTextValue } from '../../engine/rules/richText';
 import type { FieldConfig } from '../../engine/types';
 
@@ -65,6 +70,8 @@ export interface CanvasFieldProps {
   field: FieldConfig;
   selected: boolean;
   hasError: boolean;
+  /** 画布是否处于拖动中：用于显示插入指示线。 */
+  dragging?: boolean;
   /** widthRatio=100 时占满整行。 */
   fullWidth?: boolean;
   /** @dnd-kit 的 sortable id 与 data，由画布决定（组内字段 / 独立组件）。 */
@@ -75,11 +82,13 @@ export interface CanvasFieldProps {
   onToggleDelete: () => void;
   /** 系统默认字段：移出画布。 */
   onRemove: () => void;
+  /** 键盘调序：Ctrl/⌘ + ↑/↓（布局方案 4.3）。 */
+  onReorder?: (offset: -1 | 1) => void;
 }
 
 const CARD_STYLE = {
   position: 'relative' as const,
-  padding: 10,
+  padding: 8,
   borderRadius: 8,
   background: '#fff',
   minWidth: 0,
@@ -287,14 +296,15 @@ export default function CanvasField({
   field,
   selected,
   hasError,
+  dragging = false,
   fullWidth,
   sortableId,
   sortableData,
   onSelect,
   onToggleDelete,
   onRemove,
+  onReorder,
 }: CanvasFieldProps) {
-  const [hovered, setHovered] = useState(false);
   const {
     attributes,
     listeners,
@@ -302,6 +312,7 @@ export default function CanvasField({
     transform,
     transition,
     isDragging,
+    isOver,
   } = useSortable({ id: sortableId, data: sortableData });
 
   const columnFailed =
@@ -310,9 +321,25 @@ export default function CanvasField({
   const tipHtml = sanitizeRichTextValue(field.tipHtml);
   const dimmed = field.pendingDelete || field.status === 'disabled';
 
+  const cardKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      (event.ctrlKey || event.metaKey)
+    ) {
+      event.preventDefault();
+      onReorder?.(event.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+    if (event.key === 'Delete') {
+      event.preventDefault();
+      onToggleDelete();
+    }
+  };
+
   return (
     <div
       ref={setNodeRef}
+      className={`lc-field-card${selected ? ' lc-selected' : ''}`}
       style={{
         ...CARD_STYLE,
         gridColumn: fullWidth ? '1 / -1' : undefined,
@@ -320,43 +347,51 @@ export default function CanvasField({
         transition,
         opacity: isDragging ? 0.4 : dimmed ? 0.55 : 1,
         border: `1px solid ${borderColor}`,
-        boxShadow: selected ? '0 0 0 2px #bae0ff' : undefined,
+        boxShadow: selected
+          ? 'inset 3px 0 0 #1677ff, 0 0 0 2px rgba(22,119,255,0.2), 0 2px 8px rgba(0,0,0,0.08)'
+          : undefined,
       }}
       onClick={(event) => {
         // 分组容器也绑定了选中事件：点字段时阻止冒泡，否则会选成所在分组。
         event.stopPropagation();
         onSelect();
       }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span
+        <button
+          type="button"
           {...attributes}
           {...listeners}
+          className="lc-drag-handle"
+          aria-label={`拖动字段：${field.name}`}
           style={{
-            display: 'inline-flex',
-            color: 'rgba(0,0,0,0.35)',
-            cursor: 'grab',
-            opacity: hovered ? 1 : 0,
-            transition: 'opacity 0.15s',
-            touchAction: 'none',
+            background: 'transparent',
+            border: 'none',
+            padding: 0,
           }}
           onClick={(event) => event.stopPropagation()}
         >
           <HolderOutlined />
-        </span>
-        <span
+        </button>
+        <button
+          type="button"
+          className="lc-field-select lc-focusable"
+          aria-label={`选中字段：${field.name}`}
+          aria-pressed={selected}
           style={{
-            fontWeight: 500,
             textDecoration: field.pendingDelete ? 'line-through' : undefined,
           }}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect();
+          }}
+          onKeyDown={cardKeyDown}
         >
           {field.required && field.type !== 'system' ? (
             <span style={{ color: '#ff4d4f', marginInlineEnd: 2 }}>*</span>
           ) : null}
           {field.name}
-        </span>
+        </button>
         {tipHtml ? (
           <Tooltip title={<TipHtml html={tipHtml} />}>
             <InfoCircleOutlined
@@ -372,14 +407,10 @@ export default function CanvasField({
             <Tag color="orange">建列失败</Tag>
           </Tooltip>
         ) : null}
+        {hasError ? <Tag color="red">校验未通过</Tag> : null}
         <span
-          style={{
-            marginInlineStart: 'auto',
-            display: 'inline-flex',
-            gap: 2,
-            opacity: hovered || selected ? 1 : 0,
-            transition: 'opacity 0.15s',
-          }}
+          className="lc-hover-actions"
+          style={{ marginInlineStart: 'auto' }}
         >
           {field.type === 'system' ? (
             <Tooltip title="移出">
@@ -387,6 +418,7 @@ export default function CanvasField({
                 type="text"
                 size="small"
                 icon={<MinusCircleOutlined />}
+                aria-label={`移出字段：${field.name}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   onRemove();
@@ -399,6 +431,7 @@ export default function CanvasField({
                 type="text"
                 size="small"
                 icon={<UndoOutlined />}
+                aria-label={`撤销删除：${field.name}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   onToggleDelete();
@@ -412,6 +445,7 @@ export default function CanvasField({
                 size="small"
                 danger
                 icon={<DeleteOutlined />}
+                aria-label={`删除字段：${field.name}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   onToggleDelete();
@@ -424,6 +458,7 @@ export default function CanvasField({
       <div style={{ marginTop: 8 }}>
         <FieldPreview field={field} />
       </div>
+      {isOver && dragging ? <span className="lc-insert-line" /> : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Modal, Select } from 'antd';
+import { App, Button, Modal, Select } from 'antd';
 import { useState } from 'react';
 import {
   type ConditionalDefaultsField,
@@ -17,12 +17,7 @@ import type {
   ID,
   OptionSource,
 } from '../../../engine/types';
-import {
-  ERROR_STYLE,
-  HINT_STYLE,
-  PropItem,
-  type UpdateField,
-} from './CommonProps';
+import { ERROR_STYLE, HINT_STYLE, type UpdateField } from './CommonProps';
 
 export interface ConditionalDefaultsEditorProps {
   field: ConditionalDefaultsField;
@@ -110,6 +105,7 @@ export default function ConditionalDefaultsEditor({
   optionSources,
   onUpdateField,
 }: ConditionalDefaultsEditorProps) {
+  const { modal } = App.useApp();
   const [draft, setDraft] = useState<DraftRule | null>(null);
   const [draftErrors, setDraftErrors] = useState<string[]>([]);
 
@@ -153,12 +149,21 @@ export default function ConditionalDefaultsEditor({
   };
 
   const removeRule = (ruleId: ID) => {
-    onUpdateField(field.id, (target) => {
-      if (target.type === 'select' || target.type === 'categoryTree') {
-        target.conditionalDefaults = target.conditionalDefaults.filter(
-          (item) => item.id !== ruleId,
-        );
-      }
+    modal.confirm({
+      title: '删除条件默认',
+      content: '删除后该触发选项的赋值规则不再生效，是否继续？',
+      okText: '删除',
+      okButtonProps: { danger: true },
+      cancelText: '取消',
+      onOk: () => {
+        onUpdateField(field.id, (target) => {
+          if (target.type === 'select' || target.type === 'categoryTree') {
+            target.conditionalDefaults = target.conditionalDefaults.filter(
+              (item) => item.id !== ruleId,
+            );
+          }
+        });
+      },
     });
   };
 
@@ -385,7 +390,7 @@ export default function ConditionalDefaultsEditor({
   };
 
   return (
-    <PropItem label="条件默认">
+    <div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {disabledReason ? <div style={HINT_STYLE}>{disabledReason}</div> : null}
         {!disabledReason && rules.length === 0 ? (
@@ -448,6 +453,6 @@ export default function ConditionalDefaultsEditor({
         </div>
       </div>
       {renderDraft()}
-    </PropItem>
+    </div>
   );
 }

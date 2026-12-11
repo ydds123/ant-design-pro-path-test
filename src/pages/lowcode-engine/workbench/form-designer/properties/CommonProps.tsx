@@ -1,5 +1,11 @@
 import { Form, Input, Radio, Switch } from 'antd';
-import type { CSSProperties, ReactNode } from 'react';
+import {
+  type CSSProperties,
+  cloneElement,
+  isValidElement,
+  type ReactNode,
+  useId,
+} from 'react';
 import {
   FIELD_NAME_MAX,
   validateFieldForSave,
@@ -35,6 +41,9 @@ export const HINT_STYLE: CSSProperties = {
   lineHeight: '18px',
 };
 
+/** 属性面板「字段名称」输入框 id：新增字段后页面据此聚焦（R2-A 重点第 2 条）。 */
+export const FIELD_NAME_INPUT_ID = 'lc-field-name-input';
+
 export type FieldMutator = (field: FieldConfig) => void;
 export type UpdateField = (fieldId: ID, mutator: FieldMutator) => void;
 
@@ -42,10 +51,15 @@ export function SectionTitle({ children }: { children: ReactNode }) {
   return (
     <div
       style={{
-        fontSize: 13,
-        fontWeight: 600,
+        position: 'sticky',
+        top: -12,
+        zIndex: 2,
+        paddingTop: 4,
         paddingBottom: 6,
         marginBottom: 10,
+        background: '#fff',
+        fontSize: 13,
+        fontWeight: 600,
         borderBottom: '1px solid #f0f0f0',
       }}
     >
@@ -56,6 +70,8 @@ export function SectionTitle({ children }: { children: ReactNode }) {
 
 export interface PropItemProps {
   label: string;
+  /** 关联控件 id，让读屏与点击标签能定位到输入控件。 */
+  htmlFor?: string;
   /** 必填属性在标签前显示红色 * */
   required?: boolean;
   error?: string;
@@ -67,15 +83,27 @@ export interface PropItemProps {
 
 export function PropItem({
   label,
+  htmlFor,
   required,
   error,
   warning,
   hint,
   children,
 }: PropItemProps) {
+  // 未显式指定时给首个控件补一个 id，让 Form.Item 的 label 能关联到它（R2 通用说明裁定）。
+  const generatedId = `lc-prop-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const controlId = htmlFor ?? generatedId;
+  const control = isValidElement<{ id?: string }>(children)
+    ? cloneElement(children, { id: children.props.id ?? controlId })
+    : children;
   return (
-    <Form.Item label={label} required={required} style={{ marginBottom: 12 }}>
-      {children}
+    <Form.Item
+      label={label}
+      htmlFor={controlId}
+      required={required}
+      style={{ marginBottom: 12 }}
+    >
+      {control}
       {hint ? <div style={HINT_STYLE}>{hint}</div> : null}
       {error ? <div style={ERROR_STYLE}>{error}</div> : null}
       {warning ? (
@@ -103,8 +131,14 @@ export default function CommonProps({
 
   return (
     <>
-      <PropItem label="字段名称" required error={messages.name}>
+      <PropItem
+        label="字段名称"
+        htmlFor={FIELD_NAME_INPUT_ID}
+        required
+        error={messages.name}
+      >
         <Input
+          id={FIELD_NAME_INPUT_ID}
           value={field.name}
           placeholder="请输入字段名称"
           suffix={
