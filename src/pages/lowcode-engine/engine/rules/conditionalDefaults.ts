@@ -12,16 +12,12 @@ import type {
   FieldValue,
   FormConfig,
   ID,
-  OptionSource,
   SelectField,
   SystemFieldKey,
 } from '../types';
 import { canvasFieldIds } from './canvasOps';
-import {
-  type FormValues,
-  isVisibleField,
-  validOptionItems,
-} from './formValues';
+import { type FormValues, isVisibleField } from './formValues';
+import { type SelectSourceCtx, selectCandidates } from './selectSource';
 
 export type ConditionalDefaultsField = SelectField | CategoryTreeField;
 
@@ -293,18 +289,14 @@ export function validateConditionalDefaultsForSave(
 function isTriggerOptionValid(
   field: ConditionalDefaultsField,
   optionId: ID,
-  optionSources: OptionSource[],
+  selectCtx: SelectSourceCtx,
 ): boolean {
   if (field.type === 'categoryTree') {
     return field.nodes.some((node) => node.id === optionId);
   }
-  const source = field.sourceId
-    ? optionSources.find((item) => item.id === field.sourceId)
-    : undefined;
-  if (!source) {
-    return false;
-  }
-  return validOptionItems(source).some((item) => item.id === optionId);
+  return selectCandidates(field, selectCtx).items.some(
+    (item) => item.id === optionId,
+  );
 }
 
 /**
@@ -314,12 +306,12 @@ function isTriggerOptionValid(
 export function validateConditionalDefaultsForPublish(
   field: ConditionalDefaultsField,
   form: FormConfig,
-  optionSources: OptionSource[],
+  selectCtx: SelectSourceCtx,
 ): string[] {
   const messages: string[] = [];
   const targets = targetCandidates(form, field.id);
   for (const rule of field.conditionalDefaults) {
-    if (!isTriggerOptionValid(field, rule.triggerOptionId, optionSources)) {
+    if (!isTriggerOptionValid(field, rule.triggerOptionId, selectCtx)) {
       messages.push('触发选项已失效，请重新选择或移除该规则');
     }
     for (const assignment of rule.assignments) {

@@ -71,9 +71,15 @@ function buildForm(): FormConfig {
     'f-select': {
       ...baseField('f-select', '所属区域'),
       type: 'select',
+      sourceType: 'dict',
       sourceId: 'src-area',
+      customOptions: [],
+      personRange: null,
+      deptRange: null,
+      selectMode: 'single',
       defaultOptionIds: [],
       conditionalDefaults: [],
+      logicRules: [],
     },
     'f-category': {
       ...baseField('f-category', '分类'),
@@ -186,7 +192,7 @@ describe('字段 → 筛选控件规格（PRD 2.7）', () => {
       kind: 'options',
       label: '所属区域',
       placeholder: '请选择所属区域',
-      sourceId: 'src-area',
+      fieldId: 'f-select',
     });
     expect(
       filterSpecOf({ kind: 'field', fieldId: 'f-category' }, form),

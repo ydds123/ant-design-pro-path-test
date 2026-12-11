@@ -32,8 +32,10 @@ import {
   useEffect,
   useRef,
 } from 'react';
+import { logicControllers } from '../../engine/rules/logicRules';
 import { sanitizeRichTextValue } from '../../engine/rules/richText';
 import type { FieldConfig } from '../../engine/types';
+import { useWorkbench } from '../WorkbenchContext';
 
 /** 提示气泡最大宽度（R1-A 第 4 条，自拟值）。 */
 const TIP_BUBBLE_MAX_WIDTH = 360;
@@ -315,11 +317,17 @@ export default function CanvasField({
     isOver,
   } = useSortable({ id: sortableId, data: sortableData });
 
+  const { snapshot } = useWorkbench();
   const columnFailed =
     field.binding.kind === 'column' && field.binding.columnStatus === 'failed';
   const borderColor = hasError ? '#ff4d4f' : selected ? '#1677ff' : '#f0f0f0';
   const tipHtml = sanitizeRichTextValue(field.tipHtml);
   const dimmed = field.pendingDelete || field.status === 'disabled';
+  // 被逻辑表单指向的字段：卡片上显示「条件显示」，悬浮说明由谁的第几条规则控制。
+  const controllers = logicControllers(snapshot.form, field.id);
+  const controllerTip = controllers
+    .map((item) => `由「${item.ownerName}」第 ${item.ruleIndex} 条逻辑控制`)
+    .join('；');
 
   const cardKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (
@@ -400,6 +408,11 @@ export default function CanvasField({
           </Tooltip>
         ) : null}
         {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
+        {controllers.length > 0 ? (
+          <Tooltip title={controllerTip}>
+            <Tag color="cyan">条件显示</Tag>
+          </Tooltip>
+        ) : null}
         {field.status === 'disabled' ? <Tag>已停用</Tag> : null}
         {field.pendingDelete ? <Tag color="red">待删除</Tag> : null}
         {columnFailed ? (

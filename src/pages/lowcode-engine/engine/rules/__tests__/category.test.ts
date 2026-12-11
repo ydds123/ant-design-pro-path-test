@@ -29,6 +29,7 @@ import {
   collectListWarnings,
   validateListForSave,
 } from '../draftValidation.list';
+import { emptySelectSourceCtx } from '../selectSource';
 
 const L1_AREA = 'fld-l1-area';
 const L1_CYCLE = 'fld-l1-cycle';
@@ -45,6 +46,10 @@ function l1Snapshot(): ConfigSnapshot {
 
 function sources(): OptionSource[] {
   return deepClone(createSeedState().platform.optionSources);
+}
+
+function ctx(list: OptionSource[] = sources()) {
+  return emptySelectSourceCtx(list);
 }
 
 function l1Records(): LedgerRecord[] {
@@ -114,21 +119,21 @@ function inputOf(snapshot: ConfigSnapshot): DraftValidationInput {
 describe('分类来源与解析（PRD 5.5）', () => {
   it('1. categoryAvailability：L1 无分类树组件，单选选择器按画布顺序；来源改多选后不再出现', () => {
     const snapshot = l1Snapshot();
-    const availability = categoryAvailability(snapshot.form, sources());
+    const availability = categoryAvailability(snapshot.form, ctx());
     expect(availability.customFieldId).toBeNull();
     expect(availability.selectorCandidates).toEqual([
       { fieldId: L1_AREA, name: '所属区域', hierarchical: true },
       { fieldId: L1_CYCLE, name: '巡检周期', hierarchical: false },
     ]);
 
-    const multiple = sources();
-    const areaSource = multiple.find((item) => item.id === 'src-area');
-    if (!areaSource) {
-      throw new Error('种子缺少所属区域来源');
+    const multipleSnapshot = l1Snapshot();
+    const areaField = multipleSnapshot.form.fields[L1_AREA];
+    if (areaField?.type !== 'select') {
+      throw new Error('L1 缺少所属区域选择器');
     }
-    areaSource.selectMode = 'multiple';
+    areaField.selectMode = 'multiple';
     expect(
-      categoryAvailability(snapshot.form, multiple).selectorCandidates.map(
+      categoryAvailability(multipleSnapshot.form, ctx()).selectorCandidates.map(
         (candidate) => candidate.fieldId,
       ),
     ).toEqual([L1_CYCLE]);
@@ -300,15 +305,15 @@ describe('分类配置应用与发布校验（PRD 5.5「配置」、2.3）', () 
       validateCategoryForPublish(l1Snapshot(), disabledSource)[0].message,
     ).toBe(CATEGORY_SOURCE_INVALID_MESSAGE);
 
-    const multiple = sources();
-    const multipleArea = multiple.find((item) => item.id === 'src-area');
-    if (!multipleArea) {
-      throw new Error('种子缺少所属区域来源');
+    const multipleSnapshot = l1Snapshot();
+    const multipleArea = multipleSnapshot.form.fields[L1_AREA];
+    if (multipleArea?.type !== 'select') {
+      throw new Error('L1 缺少所属区域选择器');
     }
     multipleArea.selectMode = 'multiple';
-    expect(validateCategoryForPublish(l1Snapshot(), multiple)[0].message).toBe(
-      CATEGORY_SELECT_MULTIPLE_MESSAGE,
-    );
+    expect(
+      validateCategoryForPublish(multipleSnapshot, sources())[0].message,
+    ).toBe(CATEGORY_SELECT_MULTIPLE_MESSAGE);
 
     const customSnapshot = l1Snapshot();
     const field = addCategoryTree(customSnapshot);

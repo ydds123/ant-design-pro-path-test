@@ -1,4 +1,5 @@
 import type {
+  BusinessSourceType,
   ConfigSnapshot,
   DemoState,
   Dept,
@@ -7,6 +8,7 @@ import type {
   LedgerFunction,
   LedgerRecord,
   ListColumn,
+  OptionItem,
   OptionSource,
   PlatformMenu,
   PublishedVersion,
@@ -47,18 +49,22 @@ const L3_FIELD = {
   desc: 'fld-l3-desc',
   registrar: 'fld-l3-registrar',
   registerDate: 'fld-l3-register-date',
+  level: 'fld-l3-hazard-level',
   rectifyMode: 'fld-l3-rectify-mode',
   rectifier: 'fld-l3-rectifier',
   rectifyDate: 'fld-l3-rectify-date',
+  superviseUnit: 'fld-l3-supervise-unit',
 } as const;
 
 const L3_COLUMN = {
   desc: 'f_a13c74_1765400400000',
   registrar: 'f_6b2f90_1765400460000',
   registerDate: 'f_2e7d15_1765400520000',
+  level: 'f_2c9e57_1765500000000',
   rectifyMode: 'f_9c4a38_1765400580000',
   rectifier: 'f_0d81be_1765400640000',
   rectifyDate: 'f_5f27c6_1765400700000',
+  superviseUnit: 'f_7b14d8_1765500060000',
 } as const;
 
 // ============================================================
@@ -885,6 +891,114 @@ function optionSources(): OptionSource[] {
 }
 
 // ============================================================
+// 13 种业务来源的候选数据（契约 v1.2：platform.businessData）
+// ============================================================
+
+/** 平铺候选：id 前缀 + 名称，按 10、20… 排序。 */
+function flatBusinessItems(prefix: string, labels: string[]): OptionItem[] {
+  return labels.map((label, index) => ({
+    id: `${prefix}-${index + 1}`,
+    label,
+    parentId: null,
+    order: (index + 1) * 10,
+    enabled: true,
+    selectable: true,
+  }));
+}
+
+/** 区域：复制种子字典「所属区域」的树，id 加 area- 前缀区分。 */
+function areaBusinessItems(): OptionItem[] {
+  const source = optionSources().find((item) => item.id === 'src-area');
+  return (source?.items ?? []).map((item) => ({
+    ...item,
+    id: `area-${item.id}`,
+    parentId: item.parentId === null ? null : `area-${item.parentId}`,
+  }));
+}
+
+function businessData(): Record<BusinessSourceType, OptionItem[]> {
+  return {
+    analysisObject: flatBusinessItems('bd-analysis-object', [
+      '储罐区',
+      '压缩机房',
+      '装卸站台',
+      '循环水站',
+      '中控室',
+    ]),
+    analysisUnit: flatBusinessItems('bd-analysis-unit', [
+      'LNG储罐 T-101',
+      '压缩机 K-201',
+      '装车泵 P-301',
+      '换热器 E-401',
+      '消防泵房 XF-01',
+    ]),
+    measure: flatBusinessItems('bd-measure', [
+      '双人巡检',
+      '在线监测',
+      '定期校验',
+      '隔离上锁',
+      '防爆检测',
+      '视频监控',
+    ]),
+    area: areaBusinessItems(),
+    workPermit: flatBusinessItems('bd-work-permit', [
+      '2026-12-001 动火作业票',
+      '2026-12-002 受限空间作业票',
+      '2026-12-003 高处作业票',
+      '2026-12-004 临时用电作业票',
+    ]),
+    contractorPerson: flatBusinessItems('bd-contractor-person', [
+      '陈建国（宁波安达工程有限公司）',
+      '王海涛（宁波安达工程有限公司）',
+      '刘海峰（江苏恒泰防腐工程有限公司）',
+      '周文斌（上海华谊检修有限公司）',
+    ]),
+    mixPerson: flatBusinessItems('bd-mix-person', [
+      '员工 - 李四',
+      '员工 - 王五',
+      '承包商 - 陈建国',
+      '承包商 - 刘海峰',
+    ]),
+    contractorCompany: flatBusinessItems('bd-contractor-company', [
+      '宁波安达工程有限公司',
+      '江苏恒泰防腐工程有限公司',
+      '上海华谊检修有限公司',
+    ]),
+    empCert: flatBusinessItems('bd-emp-cert', [
+      '张三 - 高压电工作业证',
+      '李四 - 低压电工作业证',
+      '王五 - 高处作业证',
+      '赵六 - 焊接与热切割作业证',
+    ]),
+    contractorCert: flatBusinessItems('bd-contractor-cert', [
+      '陈建国 - 高处作业证',
+      '王海涛 - 动火作业证',
+      '刘海峰 - 有限空间作业证',
+    ]),
+    mixCert: flatBusinessItems('bd-mix-cert', [
+      '张三 - 高压电工作业证',
+      '王五 - 高处作业证',
+      '陈建国 - 高处作业证',
+      '刘海峰 - 有限空间作业证',
+    ]),
+    deptOrCompany: flatBusinessItems('bd-dept-or-company', [
+      '设备部',
+      '生产部',
+      '安环部',
+      '动力车间',
+      '宁波安达工程有限公司',
+    ]),
+    mobileCamera: flatBusinessItems('bd-mobile-camera', [
+      '移动布控球 01',
+      '移动布控球 02',
+      '移动布控球 03',
+      '临时检修区布控球',
+      '罐区出入口布控球',
+    ]),
+  };
+}
+
+// ============================================================
 // 组织与角色
 // ============================================================
 
@@ -1110,9 +1224,15 @@ function l1Fields(withNote: boolean): Record<string, FieldConfig> {
       tipHtml: '',
       createdAt: '2026-11-10 09:11:00',
       binding: { kind: 'column', column: COLUMN.area, columnStatus: 'ready' },
+      sourceType: 'dict',
       sourceId: 'src-area',
+      customOptions: [],
+      personRange: null,
+      deptRange: null,
+      selectMode: 'single',
       defaultOptionIds: [],
       conditionalDefaults: [],
+      logicRules: [],
     },
     [FIELD.cycle]: {
       id: FIELD.cycle,
@@ -1126,9 +1246,15 @@ function l1Fields(withNote: boolean): Record<string, FieldConfig> {
       tipHtml: '',
       createdAt: '2026-11-10 09:12:00',
       binding: { kind: 'column', column: COLUMN.cycle, columnStatus: 'ready' },
+      sourceType: 'dict',
       sourceId: 'src-cycle',
+      customOptions: [],
+      personRange: null,
+      deptRange: null,
+      selectMode: 'single',
       defaultOptionIds: [],
       conditionalDefaults: [],
+      logicRules: [],
     },
     [FIELD.start]: {
       id: FIELD.start,
@@ -1404,9 +1530,11 @@ function l3Draft(): ConfigSnapshot {
             L3_FIELD.desc,
             L3_FIELD.registrar,
             L3_FIELD.registerDate,
+            L3_FIELD.level,
             L3_FIELD.rectifyMode,
             L3_FIELD.rectifier,
             L3_FIELD.rectifyDate,
+            L3_FIELD.superviseUnit,
           ],
         },
       ],
@@ -1472,6 +1600,46 @@ function l3Draft(): ConfigSnapshot {
           refFieldId: null,
           defaultValue: null,
         },
+        [L3_FIELD.level]: {
+          id: L3_FIELD.level,
+          type: 'select',
+          name: '隐患等级',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: true,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:32:30',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.level,
+            columnStatus: 'ready',
+          },
+          sourceType: 'custom',
+          sourceId: null,
+          customOptions: [
+            {
+              id: 'co-l3-general',
+              label: '一般隐患',
+              order: 10,
+              enabled: true,
+            },
+            { id: 'co-l3-major', label: '重大隐患', order: 20, enabled: true },
+          ],
+          personRange: null,
+          deptRange: null,
+          selectMode: 'single',
+          defaultOptionIds: [],
+          conditionalDefaults: [],
+          logicRules: [
+            {
+              id: 'lr-l3-major',
+              triggerOptionIds: ['co-l3-major'],
+              targetFieldIds: [L3_FIELD.superviseUnit],
+            },
+          ],
+        },
         [L3_FIELD.rectifyMode]: {
           id: L3_FIELD.rectifyMode,
           type: 'select',
@@ -1488,7 +1656,12 @@ function l3Draft(): ConfigSnapshot {
             column: L3_COLUMN.rectifyMode,
             columnStatus: 'ready',
           },
+          sourceType: 'dict',
           sourceId: 'src-rectify',
+          customOptions: [],
+          personRange: null,
+          deptRange: null,
+          selectMode: 'single',
           defaultOptionIds: [],
           conditionalDefaults: [
             {
@@ -1512,6 +1685,7 @@ function l3Draft(): ConfigSnapshot {
               ],
             },
           ],
+          logicRules: [],
         },
         [L3_FIELD.rectifier]: {
           id: L3_FIELD.rectifier,
@@ -1553,6 +1727,26 @@ function l3Draft(): ConfigSnapshot {
           logic: 'after',
           refFieldId: L3_FIELD.registerDate,
           defaultValue: null,
+        },
+        [L3_FIELD.superviseUnit]: {
+          id: L3_FIELD.superviseUnit,
+          type: 'text',
+          name: '挂牌督办单位',
+          status: 'enabled',
+          pendingDelete: false,
+          removedFromCanvas: false,
+          required: true,
+          widthRatio: 50,
+          tipHtml: '',
+          createdAt: '2026-12-08 09:36:00',
+          binding: {
+            kind: 'column',
+            column: L3_COLUMN.superviseUnit,
+            columnStatus: 'ready',
+          },
+          maxLength: 32,
+          defaultValue: '',
+          unique: false,
         },
       },
     },
@@ -1976,11 +2170,12 @@ function modifyTime(createdAt: string, index: number): string {
 
 export function createSeedState(): DemoState {
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),
       optionSources: optionSources(),
+      businessData: businessData(),
       depts: depts(),
       users: users(),
       roles: roles(),

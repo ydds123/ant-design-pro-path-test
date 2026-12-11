@@ -119,9 +119,15 @@ export function createField(
         ...base,
         type: 'select',
         binding: columnBinding(),
+        sourceType: null,
         sourceId: null,
+        customOptions: [],
+        personRange: null,
+        deptRange: null,
+        selectMode: 'single',
         defaultOptionIds: [],
         conditionalDefaults: [],
+        logicRules: [],
       };
     case 'categoryTree':
       return {
@@ -244,4 +250,19 @@ export function createGroupId(
     }
   }
   return `grp-${now + 100}-${random4()}`;
+}
+
+/** 自定义选项 ID：`co-<13 位时间戳>-<4 位随机>`，同字段内唯一。 */
+export function createCustomOptionId(
+  existingIds: Iterable<ID> = [],
+  now: number = Date.now(),
+): ID {
+  const taken = new Set(existingIds);
+  for (let offset = 0; offset < 100; offset += 1) {
+    const candidate = `co-${now + offset}-${random4()}`;
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `co-${now + 100}-${random4()}`;
 }

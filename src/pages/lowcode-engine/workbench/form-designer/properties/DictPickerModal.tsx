@@ -1,35 +1,31 @@
-import { Button, Input, Modal, Radio } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Input, Modal, Radio, Tag } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
 import { ledgerService } from '../../../engine/service';
 import type { ID, OptionSource } from '../../../engine/types';
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { HINT_STYLE } from './CommonProps';
 
-export interface SourcePickerModalProps {
+export interface DictPickerModalProps {
   open: boolean;
   currentSourceId: ID | null;
   onCancel: () => void;
   onConfirm: (sourceId: ID) => void;
 }
 
-export function optionSourceKindLabel(source: OptionSource): string {
-  return source.kind === 'dict' ? '数据字典' : '票据配置选择器';
+function dictSummary(source: OptionSource): string {
+  return `${source.hierarchical ? '分级' : '平铺'} · ${source.items.length} 个选项`;
 }
 
-export function optionSourceModeLabel(source: OptionSource): string {
-  if (source.selectMode === 'single') {
-    return '单选';
-  }
-  return source.maxCount ? `多选，最多 ${source.maxCount} 项` : '多选';
-}
-
-/** 选择选项来源弹窗（PRD 3.3）：只列启用的来源，保留服务端顺序。 */
-export default function SourcePickerModal({
+/**
+ * 选择数据字典（契约 v1.2：「数据字典」来源的可选范围）。
+ * 复用原「选择选项来源」弹窗的结构，只列可用的有效字典。
+ */
+export default function DictPickerModal({
   open,
   currentSourceId,
   onCancel,
   onConfirm,
-}: SourcePickerModalProps) {
+}: DictPickerModalProps) {
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<ID | null>(currentSourceId);
   const request = useServiceRequest(
@@ -44,13 +40,14 @@ export default function SourcePickerModal({
     }
   }, [open, currentSourceId]);
 
-  const enabledSources = (request.data ?? []).filter(
-    (source) => source.enabled,
+  const enabledDicts = useMemo(
+    () => (request.data ?? []).filter((source) => source.enabled),
+    [request.data],
   );
   const trimmed = keyword.trim();
-  const visibleSources = trimmed
-    ? enabledSources.filter((source) => source.name.includes(trimmed))
-    : enabledSources;
+  const visibleDicts = trimmed
+    ? enabledDicts.filter((source) => source.name.includes(trimmed))
+    : enabledDicts;
 
   let body = null;
   if (request.loading) {
@@ -81,12 +78,12 @@ export default function SourcePickerModal({
       <div>
         <Input.Search
           allowClear
-          placeholder="请输入来源名称"
+          placeholder="请输入字典名称"
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           style={{ marginBottom: 8 }}
         />
-        {visibleSources.length === 0 ? (
+        {visibleDicts.length === 0 ? (
           <div
             style={{
               padding: '24px 0',
@@ -94,7 +91,7 @@ export default function SourcePickerModal({
               color: 'rgba(0,0,0,0.45)',
             }}
           >
-            {enabledSources.length === 0 ? '暂无可选项' : '未找到匹配选项'}
+            {enabledDicts.length === 0 ? '暂无可选项' : '未找到匹配选项'}
           </div>
         ) : (
           <Radio.Group
@@ -103,7 +100,7 @@ export default function SourcePickerModal({
             style={{ width: '100%' }}
           >
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {visibleSources.map((source) => (
+              {visibleDicts.map((source) => (
                 <Radio
                   key={source.id}
                   value={source.id}
@@ -117,12 +114,11 @@ export default function SourcePickerModal({
                 >
                   <span style={{ display: 'block' }}>
                     <span style={{ fontSize: 13 }}>{source.name}</span>
+                    <Tag style={{ marginInlineStart: 6 }}>数据字典</Tag>
                     <span
                       style={{ ...HINT_STYLE, display: 'block', marginTop: 2 }}
                     >
-                      {optionSourceKindLabel(source)} ·{' '}
-                      {optionSourceModeLabel(source)} ·{' '}
-                      {source.hierarchical ? '分级' : '平铺'}
+                      {dictSummary(source)}
                     </span>
                   </span>
                 </Radio>
@@ -137,7 +133,7 @@ export default function SourcePickerModal({
   return (
     <Modal
       open={open}
-      title="选择选项来源"
+      title="选择字典"
       okText="确定"
       cancelText="取消"
       onCancel={onCancel}

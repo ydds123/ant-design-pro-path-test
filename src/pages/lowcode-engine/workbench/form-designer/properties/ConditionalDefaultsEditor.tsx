@@ -8,7 +8,10 @@ import {
   targetCandidates,
   validateConditionalDefaultsForSave,
 } from '../../../engine/rules/conditionalDefaults';
-import { validOptionItems } from '../../../engine/rules/formValues';
+import {
+  emptySelectSourceCtx,
+  selectCandidates,
+} from '../../../engine/rules/selectSource';
 import type {
   CategoryNode,
   ConditionalDefaultRule,
@@ -70,16 +73,13 @@ function triggerOptionsOf(
   if (field.type === 'categoryTree') {
     return flattenNodes(field.nodes);
   }
-  const source = field.sourceId
-    ? optionSources.find((item) => item.id === field.sourceId)
-    : undefined;
-  if (!source) {
-    return [];
-  }
-  return validOptionItems(source).map((item) => ({
-    value: item.id,
-    label: item.label,
-  }));
+  // 条件默认只对「自定义选项」「数据字典」开放，只需选项来源。
+  return selectCandidates(field, emptySelectSourceCtx(optionSources)).items.map(
+    (item) => ({
+      value: item.id,
+      label: item.label,
+    }),
+  );
 }
 
 function refValue(ref: FieldRef): string {
@@ -114,7 +114,7 @@ export default function ConditionalDefaultsEditor({
   const rules = field.conditionalDefaults;
 
   let disabledReason: string | undefined;
-  if (field.type === 'select' && !field.sourceId) {
+  if (field.type === 'select' && field.sourceType === null) {
     disabledReason = '请先选择选项来源';
   } else if (field.type === 'categoryTree' && field.nodes.length === 0) {
     disabledReason = '请先添加分类';

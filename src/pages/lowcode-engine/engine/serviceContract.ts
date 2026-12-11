@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v1，由 Claude 维护）
+ * 低代码引擎 demo · 假后端接口契约（v1.2，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -8,6 +8,7 @@
  *   占位抛 ServiceError('NOT_IMPLEMENTED')。
  */
 import type {
+  BusinessSourceType,
   ConfigSnapshot,
   DateTimeStr,
   Dept,
@@ -19,6 +20,7 @@ import type {
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
+  OptionItem,
   OptionSource,
   PlatformMenu,
   PublishedVersion,
@@ -182,6 +184,8 @@ export interface LedgerService {
   listMenus(terminal: Terminal): Promise<PlatformMenu[]>;
   listIcons(terminal: Terminal): Promise<IconOption[]>;
   listOptionSources(): Promise<OptionSource[]>;
+  /** v1.2：13 种业务来源的候选数据，一次全部返回 */
+  listBusinessData(): Promise<Record<BusinessSourceType, OptionItem[]>>;
   listDepts(): Promise<Dept[]>;
   listUsers(): Promise<User[]>;
   /** 当前用户可见的 Web/APP 侧栏菜单（按角色授权、排除按钮和停用） */

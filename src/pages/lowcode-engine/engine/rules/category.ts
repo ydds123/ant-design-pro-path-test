@@ -7,7 +7,14 @@ import type {
   ID,
   LedgerRecord,
   OptionSource,
+  SelectField,
 } from '../types';
+import {
+  emptySelectSourceCtx,
+  type SelectSourceCtx,
+  selectCandidates,
+  selectSourceKey,
+} from './selectSource';
 
 /** 分类数据来源未选择（PRD 5.5「请选择分类数据来源」）。 */
 export const CATEGORY_FIELD_REQUIRED_MESSAGE = '请选择分类数据来源';
@@ -90,41 +97,47 @@ function fieldUsable(form: FormConfig, fieldId: ID): boolean {
 }
 
 /** 引用来源的选项：只保留 enabled 且祖先全部 enabled 的项。 */
-function optionSourceNodes(source: OptionSource): ResolvedCategoryNode[] {
-  const byId = new Map(source.items.map((item) => [item.id, item]));
-  const valid = (itemId: ID): boolean => {
-    const item = byId.get(itemId);
-    if (!item?.enabled) {
-      return false;
+function referencedCategoryNodes(
+  field: SelectField,
+  ctx: SelectSourceCtx,
+): ResolvedCategoryNode[] {
+  const { items } = selectCandidates(field, ctx);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const usable = new Map<ID, ResolvedCategoryNode>();
+  for (const item of items) {
+    if (!item.enabled || !item.selectable) {
+      continue;
     }
-    const seen = new Set<ID>([itemId]);
+    // 分组节点（人员/部门的部门节点）不可选，但树展示需要保留其祖先链。
     let parentId = item.parentId;
-    while (parentId !== null) {
-      if (seen.has(parentId)) {
-        return false;
-      }
+    const seen = new Set<ID>([item.id]);
+    while (parentId !== null && !seen.has(parentId)) {
       seen.add(parentId);
       const parent = byId.get(parentId);
       if (!parent?.enabled) {
-        return false;
+        break;
       }
+      usable.set(parent.id, {
+        id: parent.id,
+        label: parent.label,
+        parentId: parent.parentId,
+        order: parent.order,
+      });
       parentId = parent.parentId;
     }
-    return true;
-  };
-  return source.items
-    .filter((item) => valid(item.id))
-    .map((item) => ({
+    usable.set(item.id, {
       id: item.id,
       label: item.label,
       parentId: item.parentId,
       order: item.order,
-    }));
+    });
+  }
+  return [...usable.values()];
 }
 
 export function categoryAvailability(
   form: FormConfig,
-  optionSources: OptionSource[],
+  ctx: SelectSourceCtx,
 ): CategoryAvailability {
   let customFieldId: ID | null = null;
   const selectorCandidates: SelectorCandidate[] = [];
@@ -145,20 +158,16 @@ export function categoryAvailability(
       }
       continue;
     }
-    if (field.type !== 'select' || !field.sourceId) {
+    if (field.type !== 'select') {
       continue;
     }
-    const source = optionSources.find((item) => item.id === field.sourceId);
-    if (!source?.enabled) {
-      continue;
-    }
-    if (source.selectMode !== 'single') {
+    if (field.sourceType === null || field.selectMode !== 'single') {
       continue;
     }
     selectorCandidates.push({
       fieldId: field.id,
       name: field.name,
-      hierarchical: source.hierarchical,
+      hierarchical: selectCandidates(field, ctx).hierarchical,
     });
   }
 
@@ -236,10 +245,12 @@ function pruneOrphanNodes(
 /**
  * 解析来源；来源失效时返回 null。
  * 自定义来源同样丢弃 parentId 指向不存在节点的孤儿节点。
+ * 只传 optionSources 时只能解析自定义选项与数据字典来源。
  */
 export function resolveCategoryNodes(
   snapshot: ConfigSnapshot,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): ResolvedCategory | null {
   const config = snapshot.list.category;
   if (!config?.fieldId) {
@@ -269,18 +280,19 @@ export function resolveCategoryNodes(
     };
   }
 
-  if (field.type !== 'select' || !field.sourceId) {
+  if (field.type !== 'select' || field.selectMode !== 'single') {
     return null;
   }
-  const source = optionSources.find((item) => item.id === field.sourceId);
-  if (!source?.enabled) {
+  const sourceKey = selectSourceKey(field);
+  if (sourceKey === null) {
     return null;
   }
+  const ctx = selectCtx ?? emptySelectSourceCtx(optionSources);
   return {
-    sourceKey: source.id,
+    sourceKey,
     fieldId: field.id,
-    hierarchical: source.hierarchical,
-    nodes: optionSourceNodes(source),
+    hierarchical: selectCandidates(field, ctx).hierarchical,
+    nodes: pruneOrphanNodes(referencedCategoryNodes(field, ctx)),
   };
 }
 
@@ -468,6 +480,7 @@ export function categoryFormIssues(
 export function validateCategoryForPublish(
   snapshot: ConfigSnapshot,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): ValidationIssue[] {
   const config = snapshot.list.category;
   if (!config) {
@@ -487,14 +500,19 @@ export function validateCategoryForPublish(
     if (!field || field.type !== 'select') {
       return [issue(CATEGORY_SOURCE_INVALID_MESSAGE)];
     }
-    const source = field.sourceId
-      ? optionSources.find((item) => item.id === field.sourceId)
-      : undefined;
-    if (!source?.enabled) {
+    if (field.sourceType === null || selectSourceKey(field) === null) {
       return [issue(CATEGORY_SOURCE_INVALID_MESSAGE)];
     }
-    if (source.selectMode !== 'single') {
+    if (field.selectMode !== 'single') {
       return [issue(CATEGORY_SELECT_MULTIPLE_MESSAGE)];
+    }
+    if (field.sourceType === 'dict') {
+      const source = selectCtx
+        ? selectCtx.optionSources.find((item) => item.id === field.sourceId)
+        : optionSources.find((item) => item.id === field.sourceId);
+      if (!source?.enabled) {
+        return [issue(CATEGORY_SOURCE_INVALID_MESSAGE)];
+      }
     }
   }
 

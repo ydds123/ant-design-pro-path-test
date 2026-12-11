@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v1，由 Claude 维护）
+ * 低代码引擎 demo · 数据契约（v1.2，由 Claude 维护；v1.2 重构选择器：17 种来源、字段级选择方式、逻辑表单）
  *
  * 规则：
  * 1. 本文件是全部任务共用的唯一类型来源。T01 原样复制到
@@ -61,19 +61,72 @@ export interface IconOption {
   order: number;
 }
 
-/** 数据字典或票据配置选择器（选择器组件的「选项来源」） */
+/**
+ * 数据字典（选择器来源类型为「数据字典」时选用）。
+ * v1.2：选择器的选择方式改为在字段上配置，selectMode、maxCount 不再使用（保留只为兼容旧种子，读取时忽略）；
+ * kind 不再区分，全部视为数据字典。
+ */
 export interface OptionSource {
   id: ID;
   name: string;
+  /** @deprecated v1.2 起全部视为数据字典 */
   kind: 'dict' | 'ticketSelector';
-  /** 来源本身的选择方式，选择器组件沿用 */
+  /** @deprecated v1.2 起选择方式在字段上配置 */
   selectMode: 'single' | 'multiple';
-  /** 多选时的数量上限，undefined 表示不限 */
+  /** @deprecated v1.2 起不设数量上限 */
   maxCount?: number;
-  /** 来源是否有层级 */
+  /** 字典是否有层级 */
   hierarchical: boolean;
   enabled: boolean;
   items: OptionItem[];
+}
+
+/**
+ * 选择器的 17 种选项来源类型（对齐现有平台「票据配置 → 表单设计」的 sys_option_source）。
+ * custom 自定义选项；dict 数据字典；employee 企业员工；dept 企业部门；analysisObject 分析对象；
+ * analysisUnit 分析单元；measure 管控措施；area 区域；workPermit 作业票；contractorPerson 承包商人员；
+ * mixPerson 部门员工或承包商员工；contractorCompany 承包商公司；empCert 内部员工作业证；
+ * contractorCert 承包商员工作业证；mixCert 内部员工作业证或承包商员工作业证；
+ * deptOrCompany 部门或者承包商；mobileCamera 移动式摄像头。
+ */
+export type SelectSourceType =
+  | 'custom'
+  | 'dict'
+  | 'employee'
+  | 'dept'
+  | 'analysisObject'
+  | 'analysisUnit'
+  | 'measure'
+  | 'area'
+  | 'workPermit'
+  | 'contractorPerson'
+  | 'mixPerson'
+  | 'contractorCompany'
+  | 'empCert'
+  | 'contractorCert'
+  | 'mixCert'
+  | 'deptOrCompany'
+  | 'mobileCamera';
+
+/** 除 custom、dict、employee、dept 以外的 13 种：候选取 demo 业务数据（DemoState.platform.businessData） */
+export type BusinessSourceType = Exclude<
+  SelectSourceType,
+  'custom' | 'dict' | 'employee' | 'dept'
+>;
+
+/** 自定义选项：在字段内维护 */
+export interface CustomOption {
+  id: ID;
+  label: string;
+  order: number;
+  enabled: boolean;
+}
+
+/** 逻辑表单规则：值命中 triggerOptionIds 时显示 targetFieldIds（多选须全部选中才算命中；规则之间为「或」） */
+export interface LogicRule {
+  id: ID;
+  triggerOptionIds: ID[];
+  targetFieldIds: ID[];
 }
 
 export interface OptionItem {
@@ -310,9 +363,24 @@ export interface ConditionalDefaultRule {
 
 export interface SelectField extends FieldBase {
   type: 'select';
+  /** 选项来源类型；新拖入时为 null */
+  sourceType: SelectSourceType | null;
+  /** sourceType='dict' 时为数据字典 id（OptionSource.id），其他类型为 null */
   sourceId: ID | null;
+  /** sourceType='custom' 时的选项；新选「自定义选项」时预置一条「自定义1」 */
+  customOptions: CustomOption[];
+  /** sourceType='employee' 时的人员范围；null 或两个数组都为空表示不限 */
+  personRange: { deptIds: ID[]; roleIds: ID[] } | null;
+  /** sourceType='dept' 时的部门范围；null 或空数组表示不限 */
+  deptRange: { deptIds: ID[] } | null;
+  /** 选择方式在字段上配置；sourceType='area' 时只能 single；不设数量上限 */
+  selectMode: 'single' | 'multiple';
+  /** 仅 custom、dict、analysisObject、analysisUnit、measure 可配 */
   defaultOptionIds: ID[];
+  /** 仅 custom、dict 可配 */
   conditionalDefaults: ConditionalDefaultRule[];
+  /** 逻辑表单，仅 custom、dict 可配 */
+  logicRules: LogicRule[];
 }
 
 export interface CategoryNode {
@@ -436,7 +504,11 @@ export interface ListConfig {
 
 /** 选择类值：保存名称快照，来源停用或切换后仍能回显历史名称（5.8） */
 export interface OptionRef {
-  sourceId: ID; // 选择器来源 id；分类树组件用字段 id
+  /**
+   * 来源键：dict 为字典 id；custom 为 `custom:{fieldId}`；employee、dept 及 13 种业务来源为来源类型本身
+   * （如 'employee'、'area'）；分类树组件为字段 id。
+   */
+  sourceId: ID;
   id: ID;
   label: string;
 }
@@ -510,12 +582,14 @@ export interface FaultRule {
 }
 
 export interface DemoState {
-  /** 结构版本，结构不兼容时提示重置 */
-  schemaVersion: 1;
+  /** 结构版本，结构不兼容时提示重置。v1.2 起为 2 */
+  schemaVersion: 2;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
     optionSources: OptionSource[];
+    /** v1.2：13 种业务来源的候选数据（区域为层级数据） */
+    businessData: Record<BusinessSourceType, OptionItem[]>;
     depts: Dept[];
     users: User[];
     roles: Role[];

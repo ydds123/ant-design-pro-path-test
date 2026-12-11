@@ -67,7 +67,7 @@ function columnOfField(snapshot: ConfigSnapshot, fieldId: ID): ListColumn[] {
   );
 }
 
-/** 该字段是否被条件默认 / 日期比较引用（PRD 3.5「联动」）。 */
+/** 该字段是否被条件默认 / 逻辑表单 / 日期比较引用（PRD 3.5「联动」）。 */
 function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
   for (const field of Object.values(snapshot.form.fields)) {
     if (field.type === 'datetime' && field.refFieldId === fieldId) {
@@ -89,6 +89,17 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
           assignment.sourceRef.kind === 'field' &&
           assignment.sourceRef.fieldId === fieldId
         ) {
+          return true;
+        }
+      }
+    }
+    // 逻辑表单：源字段被删时规则一并失效，目标字段被删时规则被裁剪。
+    if (field.type === 'select') {
+      if (field.id === fieldId && field.logicRules.length > 0) {
+        return true;
+      }
+      for (const rule of field.logicRules) {
+        if (rule.targetFieldIds.includes(fieldId)) {
           return true;
         }
       }

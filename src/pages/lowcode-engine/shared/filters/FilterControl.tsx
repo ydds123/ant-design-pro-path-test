@@ -9,6 +9,11 @@ import {
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+  selectCandidates,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { FilterValue } from '../../engine/serviceContract';
 import type {
@@ -16,6 +21,7 @@ import type {
   FormConfig,
   ID,
   OptionItem,
+  SelectField,
   User,
 } from '../../engine/types';
 import { useServiceRequest } from '../useServiceRequest';
@@ -265,13 +271,6 @@ function EnumControl({
   );
 }
 
-function optionItems(items: OptionItem[]): OptionItem[] {
-  return items
-    .filter((item) => item.enabled)
-    .slice()
-    .sort((left, right) => left.order - right.order);
-}
-
 function buildOptionTree(items: OptionItem[]): TreeOption[] {
   const children = new Map<string | null, OptionItem[]>();
   for (const item of items) {
@@ -292,44 +291,76 @@ function buildOptionTree(items: OptionItem[]): TreeOption[] {
   return build(null);
 }
 
-/** 选择器来源：有层级用树，无层级用可搜索多选；只列启用项并保留原顺序。 */
-function SourceOptionsControl(props: FilterControlProps) {
-  const { spec, value, onChange, controlId, describedBy, invalid } = props;
-  const request = useServiceRequest(
+/** 选择器来源：按字段的选择方式多选；有层级用树，无层级用可搜索多选。 */
+function SelectOptionsControl({
+  spec,
+  field,
+  value,
+  onChange,
+  controlId,
+  describedBy,
+  invalid,
+}: FilterControlProps & { field: SelectField }) {
+  const sources = useServiceRequest(
     () => ledgerService.listOptionSources(),
     [],
   );
-  const sources = request.data ?? [];
-  const source = sources.find((item) => item.id === spec.sourceId);
-  const enabled = source ? optionItems(source.items) : [];
+  const business = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const users = useServiceRequest(() => ledgerService.listUsers(), []);
+  const depts = useServiceRequest(() => ledgerService.listDepts(), []);
+  const roles = useServiceRequest(() => ledgerService.listRoles(), []);
+  const loading =
+    sources.loading ||
+    business.loading ||
+    users.loading ||
+    depts.loading ||
+    roles.loading;
+  const error =
+    sources.error ??
+    business.error ??
+    users.error ??
+    depts.error ??
+    roles.error;
+  const selectCtx: SelectSourceCtx = {
+    optionSources: sources.data ?? [],
+    businessData: business.data ?? emptyBusinessData(),
+    users: users.data ?? [],
+    depts: depts.data ?? [],
+    roles: roles.data ?? [],
+  };
+  const { items, hierarchical } = selectCandidates(field, selectCtx);
   const ids = value?.kind === 'options' ? value.ids : [];
 
-  if (request.error) {
+  const reload = () => {
+    if (sources.error) {
+      sources.reload();
+    }
+    if (business.error) {
+      business.reload();
+    }
+    if (users.error) {
+      users.reload();
+    }
+    if (depts.error) {
+      depts.reload();
+    }
+    if (roles.error) {
+      roles.reload();
+    }
+  };
+
+  if (error) {
     return (
       <div>
         <Input disabled placeholder={placeholderText(spec)} />
-        <CandidateError reload={request.reload} />
+        <CandidateError reload={reload} />
       </div>
     );
   }
-  if (!source) {
-    return (
-      <Select
-        id={controlId}
-        aria-describedby={describedBy}
-        aria-invalid={invalid ? true : undefined}
-        mode="multiple"
-        style={{ width: '100%' }}
-        placeholder="暂无可选项"
-        value={ids}
-        options={[]}
-        loading={request.loading}
-        notFoundContent="暂无可选项"
-        onChange={(next: string[]) => emitIds(next, onChange)}
-      />
-    );
-  }
-  if (source.hierarchical) {
+  if (hierarchical) {
     return (
       <TreeSelect
         id={controlId}
@@ -341,8 +372,8 @@ function SourceOptionsControl(props: FilterControlProps) {
         showSearch={{ treeNodeFilterProp: 'title' }}
         treeDefaultExpandAll
         style={{ width: '100%' }}
-        placeholder={request.loading ? '正在加载…' : placeholderText(spec)}
-        treeData={buildOptionTree(enabled)}
+        placeholder={loading ? '正在加载…' : placeholderText(spec)}
+        treeData={buildOptionTree(items)}
         value={ids}
         notFoundContent={NOT_FOUND}
         onChange={(next) => emitIds(toIds(next), onChange)}
@@ -359,8 +390,8 @@ function SourceOptionsControl(props: FilterControlProps) {
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
       value={ids}
-      options={enabled.map((item) => ({ value: item.id, label: item.label }))}
-      loading={request.loading}
+      options={items.map((item) => ({ value: item.id, label: item.label }))}
+      loading={loading}
       notFoundContent={NOT_FOUND}
       onChange={(next: string[]) => emitIds(next, onChange)}
     />
@@ -571,12 +602,18 @@ export function FilterControl(props: FilterControlProps) {
       return <DateRangeControl {...props} byDate={false} />;
     case 'enum':
       return <EnumControl {...props} />;
-    case 'options':
-      return props.spec.fieldId ? (
-        <CategoryOptionsControl {...props} />
-      ) : (
-        <SourceOptionsControl {...props} />
-      );
+    case 'options': {
+      const field = props.spec.fieldId
+        ? props.form?.fields[props.spec.fieldId]
+        : undefined;
+      if (field?.type === 'select') {
+        return <SelectOptionsControl {...props} field={field} />;
+      }
+      if (field?.type === 'categoryTree') {
+        return <CategoryOptionsControl {...props} />;
+      }
+      return null;
+    }
     case 'user':
       return <UserControl {...props} />;
     case 'dept':

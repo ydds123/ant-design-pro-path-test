@@ -13,6 +13,14 @@ import type {
 } from '../types';
 import { canvasFieldIds } from './canvasOps';
 import { validateConditionalDefaultsForPublish } from './conditionalDefaults';
+import {
+  canHaveDefault,
+  canHaveRules,
+  emptySelectSourceCtx,
+  type SelectSourceCtx,
+  selectCandidates,
+  selectModeLocked,
+} from './selectSource';
 import { validateSerialNoConfig } from './serialNo';
 import {
   checkNumberValue,
@@ -34,14 +42,21 @@ export type FieldPropKey =
   | 'maxCount'
   | 'accept'
   | 'map'
+  | 'sourceType'
   | 'sourceId'
+  | 'selectMode'
+  | 'customOptions'
   | 'defaultOptionIds'
-  | 'conditionalDefaults';
+  | 'conditionalDefaults'
+  | 'logicRules';
 
 export type FieldPropMessages = Partial<Record<FieldPropKey, string>>;
 
 /** 字段名称 1–32 字符（PRD 3.3）。 */
 export const FIELD_NAME_MAX = 32;
+
+/** 自定义选项名称 1–32 字符（契约 v1.2）。 */
+export const CUSTOM_OPTION_NAME_MAX = 32;
 
 /** 单行文本字数上限 1–100，多行文本 1–2000。 */
 export const TEXT_MAX_LENGTH = 100;
@@ -66,6 +81,50 @@ function validateFieldName(field: FieldConfig): string | undefined {
   return undefined;
 }
 
+/** 自定义选项名称校验：非空、≤32 字、同字段内不重名（契约 v1.2）。 */
+function validateCustomOptions(field: FieldConfig): string | undefined {
+  if (field.type !== 'select' || field.customOptions.length === 0) {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  for (const option of field.customOptions) {
+    const label = normalizeSingleLine(option.label);
+    if (label.length === 0) {
+      return '请输入选项名称';
+    }
+    if (countChars(label) > CUSTOM_OPTION_NAME_MAX) {
+      return `选项名称最多 ${CUSTOM_OPTION_NAME_MAX} 个字符`;
+    }
+    if (seen.has(label)) {
+      return '选项名称不能重复';
+    }
+    seen.add(label);
+  }
+  return undefined;
+}
+
+/** 逻辑表单规则的字段级校验（第 3 节的第 1、2、4 条文案）。 */
+export function validateLogicRules(field: FieldConfig): string | undefined {
+  if (field.type !== 'select') {
+    return undefined;
+  }
+  const rules = field.logicRules;
+  if (rules.length === 0) {
+    return undefined;
+  }
+  for (const [index, rule] of rules.entries()) {
+    if (rule.triggerOptionIds.length === 0) {
+      return `第 ${index + 1} 条逻辑的"指定选项"不能为空`;
+    }
+  }
+  for (const [index, rule] of rules.entries()) {
+    if (rule.targetFieldIds.length === 0) {
+      return `第 ${index + 1} 条逻辑的"目标字段"不能为空`;
+    }
+  }
+  return undefined;
+}
+
 /** 保存错误：只看字段自身，不依赖外部数据。 */
 export function validateFieldForSave(field: FieldConfig): FieldPropMessages {
   const messages: FieldPropMessages = {};
@@ -75,6 +134,17 @@ export function validateFieldForSave(field: FieldConfig): FieldPropMessages {
   }
 
   switch (field.type) {
+    case 'select': {
+      const customError = validateCustomOptions(field);
+      if (customError) {
+        messages.customOptions = customError;
+      }
+      const logicError = validateLogicRules(field);
+      if (logicError) {
+        messages.logicRules = logicError;
+      }
+      break;
+    }
     case 'text': {
       if (!isIntegerInRange(field.maxLength, 1, TEXT_MAX_LENGTH)) {
         messages.maxLength = `请输入 1–${TEXT_MAX_LENGTH} 的整数`;
@@ -168,31 +238,6 @@ export function validateFieldForSave(field: FieldConfig): FieldPropMessages {
   return messages;
 }
 
-/** 选项是否仍可作为候选：自身有效、可选，且其全部上级都有效。 */
-function isOptionUsable(source: OptionSource, optionId: ID): boolean {
-  const item = source.items.find((option) => option.id === optionId);
-  if (!item) {
-    return false;
-  }
-  if (!item.enabled || !item.selectable) {
-    return false;
-  }
-  let parentId = item.parentId;
-  const guard = new Set<ID>();
-  while (parentId !== null && !guard.has(parentId)) {
-    guard.add(parentId);
-    const parent = source.items.find((option) => option.id === parentId);
-    if (!parent) {
-      return false;
-    }
-    if (!parent.enabled) {
-      return false;
-    }
-    parentId = parent.parentId;
-  }
-  return true;
-}
-
 /** 画布上可作参考字段的日期时间字段：未停用、未标记删除，排除自身，按画布顺序。 */
 export function dateRefCandidates(
   form: FormConfig,
@@ -214,36 +259,118 @@ export function dateRefCandidates(
   return result;
 }
 
-/** 发布提醒：必填属性未填，或引用已失效。需要表单（参考字段）和选项来源。 */
+/** 逻辑表单规则里指定的选项是否还作为当前来源的候选。 */
+function logicTriggerMissing(
+  field: FieldConfig,
+  selectCtx: SelectSourceCtx,
+): number | null {
+  if (field.type !== 'select') {
+    return null;
+  }
+  const validIds = new Set(
+    selectCandidates(field, selectCtx).items.map((item) => item.id),
+  );
+  for (const [index, rule] of field.logicRules.entries()) {
+    if (rule.triggerOptionIds.some((optionId) => !validIds.has(optionId))) {
+      return index + 1;
+    }
+  }
+  return null;
+}
+
+/** 逻辑表单目标字段是否仍可录入：画布上、启用、未待删除、非系统字段/单据编号、非本字段。 */
+function logicTargetMissing(
+  field: FieldConfig,
+  form: FormConfig,
+): string | undefined {
+  if (field.type !== 'select') {
+    return undefined;
+  }
+  for (const rule of field.logicRules) {
+    for (const targetId of rule.targetFieldIds) {
+      const target = form.fields[targetId];
+      const onCanvas = canvasFieldIds(form).includes(targetId);
+      const usable =
+        target &&
+        target.id !== field.id &&
+        target.status === 'enabled' &&
+        !target.pendingDelete &&
+        !target.removedFromCanvas &&
+        target.type !== 'system' &&
+        target.type !== 'serialNo' &&
+        onCanvas;
+      if (!usable) {
+        return `逻辑表单引用的${target?.name ?? targetId}已不可用，请重新选择或取消该规则`;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** 发布提醒：必填属性未填，或引用已失效。需要表单（参考字段）和选择器上下文。 */
 export function validateFieldForPublish(
   field: FieldConfig,
   form: FormConfig,
-  optionSources: OptionSource[],
+  selectCtx: SelectSourceCtx,
 ): FieldPropMessages {
   const messages: FieldPropMessages = {};
   switch (field.type) {
     case 'select': {
-      const source = field.sourceId
-        ? optionSources.find((item) => item.id === field.sourceId)
-        : undefined;
-      if (!field.sourceId) {
-        messages.sourceId = '请选择选项来源';
-      } else if (!source?.enabled) {
-        messages.sourceId = '选项来源已失效，请重新选择';
-      } else if (
-        field.defaultOptionIds.some(
-          (optionId) => !isOptionUsable(source, optionId),
-        )
-      ) {
-        messages.defaultOptionIds = '默认选项已失效，请重新选择';
+      if (field.sourceType === null) {
+        messages.sourceType = '请选择选项来源';
+      } else if (field.sourceType === 'dict') {
+        const source = field.sourceId
+          ? selectCtx.optionSources.find((item) => item.id === field.sourceId)
+          : undefined;
+        if (!field.sourceId) {
+          messages.sourceId = '请选择选项来源';
+        } else if (!source?.enabled) {
+          messages.sourceId = '选项来源已失效，请重新选择';
+        }
+      } else if (field.sourceType === 'custom') {
+        const enabledOptions = field.customOptions.filter(
+          (option) => option.enabled,
+        );
+        if (enabledOptions.length === 0) {
+          messages.customOptions = '请至少保留一个启用的选项';
+        }
       }
-      const conditionalMessages = validateConditionalDefaultsForPublish(
-        field,
-        form,
-        optionSources,
-      );
-      if (conditionalMessages.length > 0) {
-        messages.conditionalDefaults = conditionalMessages.join('；');
+      const locked = selectModeLocked(field.sourceType);
+      if (locked && field.selectMode !== locked) {
+        messages.selectMode = '区域只能单选';
+      }
+      if (
+        canHaveDefault(field.sourceType) &&
+        field.defaultOptionIds.length > 0
+      ) {
+        const validIds = new Set(
+          selectCandidates(field, selectCtx).items.map((item) => item.id),
+        );
+        if (
+          field.defaultOptionIds.some((optionId) => !validIds.has(optionId))
+        ) {
+          messages.defaultOptionIds = '默认选项已失效，请重新选择';
+        }
+      }
+      if (canHaveRules(field.sourceType)) {
+        const conditionalMessages = validateConditionalDefaultsForPublish(
+          field,
+          form,
+          selectCtx,
+        );
+        if (conditionalMessages.length > 0) {
+          messages.conditionalDefaults = conditionalMessages.join('；');
+        }
+        const missingTrigger = logicTriggerMissing(field, selectCtx);
+        if (missingTrigger !== null) {
+          messages.logicRules = `逻辑表单第 ${missingTrigger} 条的"指定选项"已失效，请重新选择`;
+        }
+      }
+      const missingTarget = logicTargetMissing(field, form);
+      if (missingTarget) {
+        messages.logicRules = messages.logicRules
+          ? `${messages.logicRules}；${missingTarget}`
+          : missingTarget;
       }
       break;
     }
@@ -251,7 +378,7 @@ export function validateFieldForPublish(
       const conditionalMessages = validateConditionalDefaultsForPublish(
         field,
         form,
-        optionSources,
+        selectCtx,
       );
       if (conditionalMessages.length > 0) {
         messages.conditionalDefaults = conditionalMessages.join('；');
@@ -298,19 +425,22 @@ export function validateFieldForPublish(
 /**
  * 供 T09：画布上未标记删除的字段逐个跑 validateFieldForPublish，
  * 每条结果转成 { tab: 'form', target: fieldId, message }。
+ * 发布流水线只传 optionSources 时，人员/部门/业务来源只做来源级校验。
  */
 export function validateFormFieldsForPublish(
   snapshot: ConfigSnapshot,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
+  const ctx = selectCtx ?? emptySelectSourceCtx(optionSources);
   const { form } = snapshot;
   for (const fieldId of canvasFieldIds(form)) {
     const field = form.fields[fieldId];
     if (!field || field.pendingDelete) {
       continue;
     }
-    const messages = validateFieldForPublish(field, form, optionSources);
+    const messages = validateFieldForPublish(field, form, ctx);
     for (const message of Object.values(messages)) {
       if (message) {
         issues.push({ tab: 'form', target: field.id, message });

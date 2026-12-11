@@ -13,12 +13,19 @@ import type {
   FormConfig,
   ID,
   MapValue,
-  OptionItem,
   OptionRef,
   OptionSource,
 } from '../types';
 import { checkDateCompare } from './dateCompare';
+import { hiddenByLogic } from './logicRules';
 import { isRichTextEmpty } from './richText';
+import {
+  emptySelectSourceCtx,
+  type SelectSourceCtx,
+  selectCandidates,
+  selectSourceKey,
+  selectSourceNeedsPlatformData,
+} from './selectSource';
 import {
   checkNumberValue,
   countChars,
@@ -26,6 +33,8 @@ import {
   normalizeSingleLine,
   numberRangeText,
 } from './valueRules';
+
+export { validOptionItems } from './selectSource';
 
 export type FormMode = 'create' | 'edit' | 'view';
 
@@ -98,53 +107,6 @@ function visibleEditableFields(form: FormConfig): FieldConfig[] {
   return fields;
 }
 
-function byOrder(left: OptionItem, right: OptionItem): number {
-  return left.order - right.order;
-}
-
-/**
- * 来源里当前有效、可选的选项：启用、可选中，且所有祖先都存在并启用。
- * 「按来源顺序」按 order 升序。
- */
-export function validOptionItems(source: OptionSource): OptionItem[] {
-  if (!source.enabled) {
-    return [];
-  }
-  const byId = new Map<ID, OptionItem>();
-  for (const item of source.items) {
-    byId.set(item.id, item);
-  }
-  const ancestorsEnabled = (item: OptionItem): boolean => {
-    const guard = new Set<ID>();
-    let parentId = item.parentId;
-    while (parentId !== null && !guard.has(parentId)) {
-      guard.add(parentId);
-      const parent = byId.get(parentId);
-      if (!parent?.enabled) {
-        return false;
-      }
-      parentId = parent.parentId;
-    }
-    return true;
-  };
-  return source.items
-    .filter((item) => item.enabled && item.selectable && ancestorsEnabled(item))
-    .slice()
-    .sort(byOrder);
-}
-
-/** 某个已存选项引用是否仍然有效（停用、不存在、来源已换都算失效，PRD 5.8）。 */
-function isOptionRefValid(
-  ref: OptionRef,
-  source: OptionSource | undefined,
-  expectedSourceId: ID,
-): boolean {
-  if (!source?.enabled || ref.sourceId !== expectedSourceId) {
-    return false;
-  }
-  return validOptionItems(source).some((item) => item.id === ref.id);
-}
-
 export function isOptionRefArray(
   value: FieldValue | undefined,
 ): value is OptionRef[] {
@@ -184,25 +146,6 @@ export function isMapValue(value: FieldValue | undefined): value is MapValue {
   );
 }
 
-function optionRefs(
-  source: OptionSource | undefined,
-  ids: ID[],
-  sourceId: ID,
-): OptionRef[] | null {
-  if (!source) {
-    return null;
-  }
-  const byId = new Map(validOptionItems(source).map((item) => [item.id, item]));
-  const refs: OptionRef[] = [];
-  for (const id of ids) {
-    const item = byId.get(id);
-    if (item) {
-      refs.push({ sourceId, id: item.id, label: item.label });
-    }
-  }
-  return refs.length > 0 ? refs : null;
-}
-
 function categoryNodesById(nodes: CategoryNode[]): Map<ID, CategoryNode> {
   return new Map(nodes.map((node) => [node.id, node]));
 }
@@ -223,56 +166,55 @@ function categoryRefs(
   return refs.length > 0 ? refs : null;
 }
 
+/** 单个字段的默认值（初值与逻辑表单隐藏后的回填共用）。 */
+export function fieldDefaultValue(
+  field: FieldConfig,
+  selectCtx: SelectSourceCtx,
+): FieldValue {
+  switch (field.type) {
+    case 'text':
+    case 'textarea':
+      return field.defaultValue === '' ? null : field.defaultValue;
+    case 'number':
+      return field.defaultValue;
+    case 'datetime':
+      return field.logic === 'normal' && field.defaultValue
+        ? field.defaultValue
+        : null;
+    case 'select': {
+      const sourceKey = selectSourceKey(field);
+      if (sourceKey === null || field.defaultOptionIds.length === 0) {
+        return null;
+      }
+      const byId = new Map(
+        selectCandidates(field, selectCtx).items.map((item) => [item.id, item]),
+      );
+      const refs: OptionRef[] = [];
+      for (const id of field.defaultOptionIds) {
+        const item = byId.get(id);
+        if (item) {
+          refs.push({ sourceId: sourceKey, id: item.id, label: item.label });
+        }
+      }
+      return refs.length > 0 ? refs : null;
+    }
+    case 'categoryTree':
+      return categoryRefs(field.id, field.nodes, field.defaultOptionIds);
+    default:
+      return null;
+  }
+}
+
 /** 新增表单的初始值，只包含可见、可录入的自定义字段（PRD 3.3「新增可带入默认值」）。 */
 export function initialValues(
   form: FormConfig,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): FormValues {
+  const ctx = selectCtx ?? emptySelectSourceCtx(optionSources);
   const values: FormValues = {};
-  const sourcesById = new Map(
-    optionSources.map((source) => [source.id, source]),
-  );
   for (const field of visibleEditableFields(form)) {
-    switch (field.type) {
-      case 'text':
-      case 'textarea':
-        values[field.id] =
-          field.defaultValue === '' ? null : field.defaultValue;
-        break;
-      case 'number':
-        values[field.id] = field.defaultValue;
-        break;
-      case 'datetime':
-        values[field.id] =
-          field.logic === 'normal' && field.defaultValue
-            ? field.defaultValue
-            : null;
-        break;
-      case 'select':
-        values[field.id] = field.sourceId
-          ? optionRefs(
-              sourcesById.get(field.sourceId),
-              field.defaultOptionIds,
-              field.sourceId,
-            )
-          : null;
-        break;
-      case 'categoryTree':
-        values[field.id] = categoryRefs(
-          field.id,
-          field.nodes,
-          field.defaultOptionIds,
-        );
-        break;
-      case 'attachment':
-      case 'richText':
-      case 'map':
-      case 'customTable':
-        values[field.id] = null;
-        break;
-      default:
-        break;
-    }
+    values[field.id] = fieldDefaultValue(field, ctx);
   }
   return values;
 }
@@ -414,7 +356,8 @@ function textMessage(
 function selectMessage(
   field: FieldConfig,
   value: FieldValue | undefined,
-  optionSources: OptionSource[],
+  selectCtx: SelectSourceCtx,
+  hasPlatformData: boolean,
 ): string | undefined {
   if (field.type !== 'select' && field.type !== 'categoryTree') {
     return undefined;
@@ -424,21 +367,18 @@ function selectMessage(
     return undefined;
   }
   if (field.type === 'select') {
-    const source = optionSources.find((item) => item.id === field.sourceId);
-    if (
-      source &&
-      source.selectMode === 'multiple' &&
-      source.maxCount !== undefined &&
-      refs.length > source.maxCount
-    ) {
-      return `${field.name}最多选择 ${source.maxCount} 项`;
-    }
-    if (!source || field.sourceId === null) {
+    const sourceKey = selectSourceKey(field);
+    if (sourceKey === null || refs.some((ref) => ref.sourceId !== sourceKey)) {
       return `${field.name}的选项已失效，请重新选择`;
     }
-    const valid = refs.every((ref) =>
-      isOptionRefValid(ref, source, field.sourceId ?? ''),
+    // 缺平台数据时（服务端校验未传）只校验来源键，不校验候选项成员。
+    if (!hasPlatformData && selectSourceNeedsPlatformData(field.sourceType)) {
+      return undefined;
+    }
+    const validIds = new Set(
+      selectCandidates(field, selectCtx).items.map((item) => item.id),
     );
+    const valid = refs.every((ref) => validIds.has(ref.id));
     return valid ? undefined : `${field.name}的选项已失效，请重新选择`;
   }
   const valid = refs.every((ref) => {
@@ -492,7 +432,8 @@ function mapMessage(
 function fieldError(
   field: FieldConfig,
   value: FieldValue | undefined,
-  optionSources: OptionSource[],
+  selectCtx: SelectSourceCtx,
+  hasPlatformData: boolean,
 ): string | undefined {
   if (field.required && requiredTextMissing(field, value)) {
     if (field.type === 'map' && field.enableArea && !field.enablePoint) {
@@ -503,41 +444,57 @@ function fieldError(
   return (
     numberMessage(field, value) ??
     textMessage(field, value) ??
-    selectMessage(field, value, optionSources) ??
+    selectMessage(field, value, selectCtx, hasPlatformData) ??
     attachmentMessage(field, value) ??
     mapMessage(field, value)
   );
 }
 
+/** validateFormValues 的上下文。 */
+export interface ValidateFormCtx {
+  mode: 'create' | 'edit';
+  optionSources: OptionSource[];
+  /**
+   * 完整的选择器上下文。缺省时只能校验自定义选项与数据字典来源：
+   * 人员/部门/13 种业务来源只校验来源键，不校验候选项成员。
+   */
+  selectCtx?: SelectSourceCtx;
+  /** 业务时区当前时间；不传时取系统时间（PRD 5.4 VR-02）。 */
+  now?: DateTimeStr;
+}
+
 /**
  * 录入校验：返回 fieldId → 第一条错误。只校验可见、可录入的字段；
  * 编辑旧记录也按当前配置完整校验所有可见可录入字段（PRD 5.1）。
+ * 被逻辑表单隐藏的字段跳过校验（PRD 3.3「不显示、不校验」）。
  * 自定义表格的明细校验归 T15，这里跳过。
  */
 export function validateFormValues(
   form: FormConfig,
   values: FormValues,
-  ctx: {
-    mode: 'create' | 'edit';
-    optionSources: OptionSource[];
-    /** 业务时区当前时间；不传时取系统时间（PRD 5.4 VR-02）。 */
-    now?: DateTimeStr;
-  },
+  ctx: ValidateFormCtx,
 ): Record<ID, string> {
   const errors: Record<ID, string> = {};
+  const selectCtx = ctx.selectCtx ?? emptySelectSourceCtx(ctx.optionSources);
+  const hidden = hiddenByLogic(form, values);
   for (const field of visibleEditableFields(form)) {
-    if (field.type === 'customTable') {
+    if (field.type === 'customTable' || hidden.has(field.id)) {
       continue;
     }
-    const message = fieldError(field, values[field.id], ctx.optionSources);
+    const message = fieldError(
+      field,
+      values[field.id],
+      selectCtx,
+      ctx.selectCtx !== undefined,
+    );
     if (message) {
       errors[field.id] = message;
     }
   }
-  // 日期比较（PRD 5.4 VR-01、VR-02）：已有错误的字段不覆盖。
+  // 日期比较（PRD 5.4 VR-01、VR-02）：已有错误或已隐藏的字段不覆盖。
   const dateErrors = checkDateCompare(form, values, ctx.now ?? nowStr());
   for (const [fieldId, message] of Object.entries(dateErrors)) {
-    if (!errors[fieldId]) {
+    if (!errors[fieldId] && !hidden.has(fieldId)) {
       errors[fieldId] = message;
     }
   }

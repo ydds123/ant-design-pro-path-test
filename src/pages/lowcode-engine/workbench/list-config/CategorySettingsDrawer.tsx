@@ -8,6 +8,10 @@ import {
   categoryAvailability,
   effectiveCountScope,
 } from '../../engine/rules/category';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { CategoryConfig, ID } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
@@ -158,6 +162,54 @@ export default function CategorySettingsDrawer({
     () => ledgerService.listOptionSources(),
     [],
   );
+  const businessRequest = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const usersRequest = useServiceRequest(() => ledgerService.listUsers(), []);
+  const deptsRequest = useServiceRequest(() => ledgerService.listDepts(), []);
+  const rolesRequest = useServiceRequest(() => ledgerService.listRoles(), []);
+  const loading =
+    request.loading ||
+    businessRequest.loading ||
+    usersRequest.loading ||
+    deptsRequest.loading ||
+    rolesRequest.loading;
+  const error =
+    request.error ??
+    businessRequest.error ??
+    usersRequest.error ??
+    deptsRequest.error ??
+    rolesRequest.error;
+  const selectCtx: SelectSourceCtx = useMemo(
+    () => ({
+      optionSources: request.data ?? [],
+      businessData: businessRequest.data ?? emptyBusinessData(),
+      users: usersRequest.data ?? [],
+      depts: deptsRequest.data ?? [],
+      roles: rolesRequest.data ?? [],
+    }),
+    [
+      request.data,
+      businessRequest.data,
+      usersRequest.data,
+      deptsRequest.data,
+      rolesRequest.data,
+    ],
+  );
+  const reloadAll = useCallback(() => {
+    request.reload();
+    businessRequest.reload();
+    usersRequest.reload();
+    deptsRequest.reload();
+    rolesRequest.reload();
+  }, [
+    request.reload,
+    businessRequest.reload,
+    usersRequest.reload,
+    deptsRequest.reload,
+    rolesRequest.reload,
+  ]);
   const [local, setLocal] = useState<CategoryDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -166,8 +218,8 @@ export default function CategorySettingsDrawer({
   const savedSelectorRef = useRef<ID | null>(null);
 
   const availability: CategoryAvailability = useMemo(
-    () => categoryAvailability(snapshot.form, request.data ?? []),
-    [snapshot.form, request.data],
+    () => categoryAvailability(snapshot.form, selectCtx),
+    [snapshot.form, selectCtx],
   );
 
   useEffect(() => {
@@ -181,10 +233,14 @@ export default function CategorySettingsDrawer({
       return;
     }
     request.reload();
+    businessRequest.reload();
+    usersRequest.reload();
+    deptsRequest.reload();
+    rolesRequest.reload();
   }, [open]);
 
   useEffect(() => {
-    if (!open || initRef.current || request.loading || request.error) {
+    if (!open || initRef.current || loading || error) {
       return;
     }
     initRef.current = true;
@@ -224,14 +280,7 @@ export default function CategorySettingsDrawer({
       countScope: effectiveCountScope(base, hierarchical),
     });
     customInitRef.current = current?.source === 'custom';
-  }, [
-    open,
-    request.loading,
-    request.error,
-    request.data,
-    availability,
-    snapshot,
-  ]);
+  }, [open, loading, error, request.data, availability, snapshot]);
 
   const handleCancel = useCallback(() => {
     setLocal(null);
@@ -331,8 +380,8 @@ export default function CategorySettingsDrawer({
     !!local &&
     local.source !== null &&
     !saving &&
-    !request.loading &&
-    !request.error &&
+    !loading &&
+    !error &&
     (availability.customFieldId !== null ||
       availability.selectorCandidates.length > 0);
 
@@ -376,17 +425,17 @@ export default function CategorySettingsDrawer({
       : undefined;
 
   const renderBody = () => {
-    if (request.loading) {
+    if (loading) {
       return <div style={HINT_STYLE}>正在加载…</div>;
     }
-    if (request.error) {
+    if (error) {
       return (
         <Alert
           type="error"
           showIcon
           title={LOAD_FAILED}
           action={
-            <Button size="small" onClick={request.reload}>
+            <Button size="small" onClick={reloadAll}>
               重新加载
             </Button>
           }
