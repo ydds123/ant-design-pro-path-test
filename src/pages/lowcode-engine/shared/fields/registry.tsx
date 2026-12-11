@@ -7,6 +7,7 @@ import type {
   FieldValue,
   LedgerRecord,
   OptionSource,
+  Terminal,
 } from '../../engine/types';
 import AttachmentField, { AttachmentFieldView } from './AttachmentField';
 import CategoryTreeField, { CategoryTreeFieldView } from './CategoryTreeField';
@@ -35,6 +36,8 @@ export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
   mode?: FormMode;
   record?: LedgerRecord | null;
   ctx?: DisplayCtx;
+  /** 运行端（T18）：app 时附件强制拍照只允许现场拍照。 */
+  terminal?: Terminal;
 }
 
 export interface FieldViewProps<F extends FieldConfig = FieldConfig> {

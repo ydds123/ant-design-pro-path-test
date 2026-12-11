@@ -1,0 +1,262 @@
+import { PageContainer } from '@ant-design/pro-components';
+import { useNavigate, useParams } from '@umijs/max';
+import { Alert, App, Button, Empty } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
+import {
+  type FormValues,
+  firstErrorFieldId,
+  initialValues,
+  normalizeFormValues,
+  validateFormValues,
+  visibleFormLayout,
+} from '../../engine/rules/formValues';
+import { ledgerService } from '../../engine/service';
+import { useDemoState } from '../../engine/store';
+import type { ID } from '../../engine/types';
+import FormRenderer from '../../shared/FormRenderer';
+import { useServiceRequest } from '../../shared/useServiceRequest';
+import PhoneFrame from './PhoneFrame';
+
+const PREVIEW_HINT = '预览模式 · 不保存数据';
+const LOAD_FAIL_TEXT = '加载失败，请重新加载';
+const SUBMIT_OK_TEXT = '模拟提交通过校验，未保存任何数据';
+
+function storageKey(ledgerId: string): string {
+  return `lowcode-app-preview:${ledgerId}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 试填值存 sessionStorage，刷新页面后仍在；读写都容错（PRD 3.3）。 */
+function readPreview(ledgerId: string): FormValues | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const raw = window.sessionStorage.getItem(storageKey(ledgerId));
+    if (!raw) {
+      return null;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? (parsed as FormValues) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePreview(ledgerId: string, values: FormValues): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.sessionStorage.setItem(storageKey(ledgerId), JSON.stringify(values));
+  } catch {
+    // 隐私模式或配额不足时忽略，试填仍可继续。
+  }
+}
+
+function clearPreview(ledgerId: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.sessionStorage.removeItem(storageKey(ledgerId));
+  } catch {
+    // 忽略存储不可用。
+  }
+}
+
+/**
+ * 扫码预览试填页（PRD 3.3「桌面预览与扫码预览」）：手机外框内显著标明预览用途，
+ * 试填与模拟提交只做前端校验，不调用任何写入类 service；试填值存 sessionStorage。
+ */
+export default function AppPreviewPage() {
+  const { ledgerId = '' } = useParams<{ ledgerId: string }>();
+  const navigate = useNavigate();
+  const { message } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
+
+  const dataReq = useServiceRequest(
+    () => ledgerService.openWorkbench({ mode: 'edit', ledgerId }),
+    [ledgerId, currentUserId],
+  );
+  const sourcesReq = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
+  const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
+  const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
+
+  const snapshot = dataReq.data?.snapshot;
+  const sources = sourcesReq.data;
+
+  const [values, setValues] = useState<FormValues | null>(null);
+  const [errors, setErrors] = useState<Record<ID, string>>({});
+
+  useEffect(() => {
+    if (!snapshot || !sources) {
+      return;
+    }
+    setValues(readPreview(ledgerId) ?? initialValues(snapshot.form, sources));
+  }, [snapshot, sources, ledgerId]);
+
+  useEffect(() => {
+    if (!values) {
+      return;
+    }
+    writePreview(ledgerId, values);
+  }, [values, ledgerId]);
+
+  const displayCtx: DisplayCtx = useMemo(
+    () => ({
+      users: usersReq.data ?? [],
+      depts: deptsReq.data ?? [],
+      currentVersion: dataReq.data?.ledger?.currentVersion ?? 0,
+    }),
+    [usersReq.data, deptsReq.data, dataReq.data?.ledger?.currentVersion],
+  );
+
+  const loading =
+    dataReq.loading ||
+    sourcesReq.loading ||
+    usersReq.loading ||
+    deptsReq.loading;
+  const failed = Boolean(
+    dataReq.error || sourcesReq.error || usersReq.error || deptsReq.error,
+  );
+
+  const reloadAll = () => {
+    dataReq.reload();
+    sourcesReq.reload();
+    usersReq.reload();
+    deptsReq.reload();
+  };
+
+  const handleReset = () => {
+    if (!snapshot || !sources) {
+      return;
+    }
+    clearPreview(ledgerId);
+    setValues(initialValues(snapshot.form, sources));
+    setErrors({});
+  };
+
+  const handleSubmit = () => {
+    if (!snapshot || !values) {
+      return;
+    }
+    const normalized = normalizeFormValues(snapshot.form, values, 'create');
+    const nextErrors = validateFormValues(snapshot.form, normalized, {
+      mode: 'create',
+      optionSources: sources ?? [],
+    });
+    setValues(normalized);
+    setErrors(nextErrors);
+    const first = firstErrorFieldId(snapshot.form, nextErrors);
+    if (first) {
+      document
+        .getElementById(`field-${first}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    message.success(SUBMIT_OK_TEXT);
+  };
+
+  const empty = snapshot
+    ? visibleFormLayout(snapshot.form).length === 0
+    : false;
+
+  return (
+    <PageContainer title="APP 模拟器">
+      <PhoneFrame
+        title={snapshot?.menu.name ?? '移动端预览'}
+        onBack={() => navigate('/lowcode-engine/app')}
+        footer={
+          <div
+            style={{
+              display: 'flex',
+              gap: 8,
+              padding: 12,
+              background: '#fff',
+              borderTop: '1px solid #f0f0f0',
+            }}
+          >
+            <Button
+              block
+              disabled={loading || failed || !snapshot}
+              onClick={handleReset}
+            >
+              重置
+            </Button>
+            <Button
+              block
+              type="primary"
+              disabled={loading || failed || empty || !snapshot}
+              onClick={handleSubmit}
+            >
+              模拟提交
+            </Button>
+          </div>
+        }
+      >
+        <div style={{ padding: 12 }}>
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title={PREVIEW_HINT}
+          />
+          {loading ? (
+            <div
+              style={{
+                padding: '48px 0',
+                textAlign: 'center',
+                color: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              正在加载…
+            </div>
+          ) : null}
+          {!loading && failed ? (
+            <Alert
+              type="error"
+              showIcon
+              title={LOAD_FAIL_TEXT}
+              action={
+                <Button size="small" onClick={reloadAll}>
+                  重新加载
+                </Button>
+              }
+            />
+          ) : null}
+          {!loading && !failed && snapshot && sources ? (
+            empty ? (
+              <Empty description="表单暂无字段" style={{ padding: '40px 0' }} />
+            ) : (
+              <FormRenderer
+                form={snapshot.form}
+                mode="create"
+                values={values ?? {}}
+                onChange={(fieldId, value) => {
+                  setValues((previous) => ({
+                    ...(previous ?? {}),
+                    [fieldId]: value,
+                  }));
+                }}
+                errors={errors}
+                record={null}
+                optionSources={sources}
+                ctx={displayCtx}
+                layout="app"
+                terminal="app"
+              />
+            )
+          ) : null}
+        </div>
+      </PhoneFrame>
+    </PageContainer>
+  );
+}

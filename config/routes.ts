@@ -156,6 +156,26 @@ export default [
         component: './lowcode-engine/roles',
         hideInMenu: true,
       },
+      {
+        path: '/lowcode-engine/app',
+        component: './lowcode-engine/runtime/app/AppHome',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/ledger/:code',
+        component: './lowcode-engine/runtime/app/AppLedgerPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/ledger/:code/record/:recordId',
+        component: './lowcode-engine/runtime/app/AppRecordDetail',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/preview/:ledgerId',
+        component: './lowcode-engine/runtime/app/AppPreviewPage',
+        hideInMenu: true,
+      },
     ],
   },
   // ==================== 平台功能 ====================
