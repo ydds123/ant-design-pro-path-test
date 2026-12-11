@@ -1,7 +1,7 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { Button, Result, Space } from 'antd';
-import { useMemo, useState } from 'react';
+import { App, Button, Result, Space, Tooltip } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { ledgerService } from '../../engine/service';
 import { useDemoState } from '../../engine/store';
@@ -11,6 +11,7 @@ import FormRenderer from '../../shared/FormRenderer';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import AppRecordForm from './AppRecordForm';
 import PhoneFrame from './PhoneFrame';
+import { TEXT_BUTTON_STYLE } from './touchTargets';
 
 /** 详情（PRD 4.2「查看与编辑」）：按正式表单分组只读展示，分组可折叠且默认展开。 */
 export default function AppRecordDetail() {
@@ -19,6 +20,7 @@ export default function AppRecordDetail() {
     recordId: string;
   }>();
   const navigate = useNavigate();
+  const { message } = App.useApp();
   const [editing, setEditing] = useState(false);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
 
@@ -53,6 +55,15 @@ export default function AppRecordDetail() {
   const back = () => navigate(`/lowcode-engine/app/ledger/${code}`);
   const title = meta?.version.snapshot.menu.name ?? '记录详情';
 
+  // A-10：记录已被删除时不再给必然失败的「重新加载」，提示后回到列表（PRD 2.5「记录已删除」）。
+  useEffect(() => {
+    if (recordReq.error?.code !== 'NOT_FOUND') {
+      return;
+    }
+    message.error('记录已删除');
+    navigate(`/lowcode-engine/app/ledger/${code}`, { replace: true });
+  }, [recordReq.error, message, navigate, code]);
+
   if (metaReq.error) {
     return (
       <PageContainer title="APP 模拟器">
@@ -60,7 +71,11 @@ export default function AppRecordDetail() {
           <Result
             status="warning"
             title={metaReq.error.message}
-            extra={<Button onClick={back}>返回</Button>}
+            extra={
+              <Button style={TEXT_BUTTON_STYLE} onClick={back}>
+                返回
+              </Button>
+            }
           />
         </PhoneFrame>
       </PageContainer>
@@ -85,6 +100,24 @@ export default function AppRecordDetail() {
     );
   }
 
+  if (recordReq.error?.code === 'NOT_FOUND') {
+    return (
+      <PageContainer title="APP 模拟器">
+        <PhoneFrame title={title} onBack={back}>
+          <div
+            style={{
+              padding: '64px 0',
+              textAlign: 'center',
+              color: 'rgba(0,0,0,0.45)',
+            }}
+          >
+            记录已删除，正在返回台账列表…
+          </div>
+        </PhoneFrame>
+      </PageContainer>
+    );
+  }
+
   if (recordReq.error || !recordReq.data) {
     return (
       <PageContainer title="APP 模拟器">
@@ -94,10 +127,16 @@ export default function AppRecordDetail() {
             title="记录加载失败，请重新加载"
             extra={
               <Space>
-                <Button type="primary" onClick={recordReq.reload}>
+                <Button
+                  type="primary"
+                  style={TEXT_BUTTON_STYLE}
+                  onClick={recordReq.reload}
+                >
                   重新加载
                 </Button>
-                <Button onClick={back}>返回</Button>
+                <Button style={TEXT_BUTTON_STYLE} onClick={back}>
+                  返回
+                </Button>
               </Space>
             }
           />
@@ -121,13 +160,15 @@ export default function AppRecordDetail() {
         onBack={back}
         extra={
           canEdit ? (
-            <Button
-              size="small"
-              type="primary"
-              onClick={() => setEditing(true)}
-            >
-              编辑
-            </Button>
+            <Tooltip title="编辑记录">
+              <Button
+                type="primary"
+                style={TEXT_BUTTON_STYLE}
+                onClick={() => setEditing(true)}
+              >
+                编辑
+              </Button>
+            </Tooltip>
           ) : null
         }
         overlay={

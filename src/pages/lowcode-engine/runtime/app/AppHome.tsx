@@ -1,7 +1,7 @@
 import { RightOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
-import { Alert, Button, Spin } from 'antd';
+import { Alert, Button, Empty, Spin, Tooltip } from 'antd';
 import { useMemo } from 'react';
 import { appHomeGroups } from '../../engine/rules/appCard';
 import { ledgerService } from '../../engine/service';
@@ -66,27 +66,35 @@ export default function AppHome() {
         />
       ) : null}
       {!loading && !error && groups.length === 0 ? (
-        <div
-          style={{
-            padding: '64px 0',
-            textAlign: 'center',
-            color: 'rgba(0,0,0,0.45)',
-          }}
-        >
-          {EMPTY_TEXT}
-        </div>
+        <Empty
+          description={EMPTY_TEXT}
+          style={{ padding: '40px 0' }}
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+        />
       ) : null}
       {!loading && !error
         ? groups.map((group) => (
             <div key={group.key ?? 'ungrouped'} style={{ marginBottom: 16 }}>
               <div
                 style={{
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 4,
                   marginBottom: 8,
-                  color: 'rgba(0,0,0,0.45)',
-                  fontSize: 13,
                 }}
               >
-                {group.name}
+                <span
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 500,
+                    color: 'rgba(0,0,0,0.85)',
+                  }}
+                >
+                  {group.name}
+                </span>
+                <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
+                  {`（${group.items.length}）`}
+                </span>
               </div>
               <div
                 style={{
@@ -95,50 +103,65 @@ export default function AppHome() {
                   overflow: 'hidden',
                 }}
               >
-                {group.items.map(({ menu, code }) => (
-                  <button
-                    key={menu.id}
-                    type="button"
-                    disabled={!code}
-                    onClick={() => {
-                      if (code) {
-                        navigate(`/lowcode-engine/app/ledger/${code}`);
-                      }
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      width: '100%',
-                      padding: '14px 12px',
-                      border: 'none',
-                      borderBottom: '1px solid #f5f5f5',
-                      background: '#fff',
-                      font: 'inherit',
-                      textAlign: 'left',
-                      cursor: code ? 'pointer' : 'not-allowed',
-                      color: code ? undefined : 'rgba(0,0,0,0.35)',
-                    }}
-                  >
-                    <span
+                {group.items.map(({ menu, code }) => {
+                  // A-08：置灰入口说明原因，避免用户点了没反应也不知道为什么。
+                  const entry = (
+                    <button
+                      type="button"
+                      disabled={!code}
+                      onClick={() => {
+                        if (code) {
+                          navigate(`/lowcode-engine/app/ledger/${code}`);
+                        }
+                      }}
                       style={{
-                        display: 'inline-flex',
+                        display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        width: 36,
-                        height: 36,
-                        borderRadius: 10,
-                        background: code ? '#e6f4ff' : '#f5f5f5',
-                        color: code ? '#1677ff' : 'rgba(0,0,0,0.35)',
-                        fontSize: 18,
+                        gap: 12,
+                        width: '100%',
+                        minHeight: 48,
+                        padding: '14px 12px',
+                        border: 'none',
+                        borderBottom: '1px solid #f5f5f5',
+                        background: '#fff',
+                        font: 'inherit',
+                        textAlign: 'left',
+                        cursor: code ? 'pointer' : 'not-allowed',
+                        color: code ? undefined : 'rgba(0,0,0,0.35)',
                       }}
                     >
-                      <MenuIcon iconKey={menu.icon} />
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0 }}>{menu.name}</span>
-                    <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
-                  </button>
-                ))}
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: 36,
+                          height: 36,
+                          borderRadius: 10,
+                          background: code ? '#e6f4ff' : '#f5f5f5',
+                          color: code ? '#1677ff' : 'rgba(0,0,0,0.35)',
+                          fontSize: 18,
+                        }}
+                      >
+                        <MenuIcon iconKey={menu.icon} />
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0 }}>{menu.name}</span>
+                      <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
+                    </button>
+                  );
+                  if (code) {
+                    return (
+                      <span key={menu.id} style={{ display: 'block' }}>
+                        {entry}
+                      </span>
+                    );
+                  }
+                  return (
+                    <Tooltip key={menu.id} title="暂无可用的台账页面">
+                      <span style={{ display: 'block' }}>{entry}</span>
+                    </Tooltip>
+                  );
+                })}
               </div>
             </div>
           ))
