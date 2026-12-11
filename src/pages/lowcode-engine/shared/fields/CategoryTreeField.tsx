@@ -59,6 +59,9 @@ export default function CategoryTreeField({
   onChange,
   error,
   disabled,
+  controlId,
+  describedBy,
+  invalid,
 }: FieldEditProps) {
   if (field.type !== 'categoryTree') {
     return null;
@@ -67,6 +70,10 @@ export default function CategoryTreeField({
   const current = refs[0];
   return (
     <TreeSelect
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      aria-required={field.required || undefined}
       style={{ width: '100%' }}
       placeholder={`请选择${field.name}`}
       treeData={buildTree(field.nodes)}

@@ -17,10 +17,12 @@ import type {
   FieldValue,
   FormConfig,
   ID,
+  LedgerRecord,
   ListConfig,
   OptionSource,
 } from '../../engine/types';
 import { FIELD_REGISTRY } from '../../shared/fields/registry';
+import { labelOfId, recordLabel } from '../../shared/recordLabel';
 
 type BatchStep = 'select' | 'confirm' | 'result';
 
@@ -33,6 +35,8 @@ export interface BatchEditModalProps {
   form: FormConfig;
   list: ListConfig;
   recordIds: ID[];
+  /** 所选记录（用于确认框与结果里显示业务编号或主标题）。 */
+  records: LedgerRecord[];
   optionSources: OptionSource[];
   ctx: DisplayCtx;
   onCancel(): void;
@@ -50,6 +54,7 @@ export default function BatchEditModal({
   form,
   list,
   recordIds,
+  records,
   optionSources,
   ctx,
   onCancel,
@@ -332,6 +337,17 @@ export default function BatchEditModal({
                 </li>
               ))}
           </ul>
+          {/* 逐条列出所选对象，便于核对作用范围（PRD 5.7、R-20）。 */}
+          <div style={{ marginTop: 16, fontSize: 13 }}>
+            所选对象：
+            <ul style={{ margin: '4px 0 0', paddingInlineStart: 20 }}>
+              {records.map((record) => (
+                <li key={record.id} style={{ marginBottom: 2 }}>
+                  {recordLabel(record, { form, list }, ctx)}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       ) : null}
 
@@ -345,7 +361,7 @@ export default function BatchEditModal({
               key={item.targetId}
               style={{ color: '#ff4d4f', fontSize: 13, marginBottom: 4 }}
             >
-              {`记录 ID：${item.targetId}：${item.message ?? ''}`}
+              {`${labelOfId(item.targetId, records, { form, list }, ctx)}：${item.message ?? ''}`}
             </div>
           ))}
         </div>

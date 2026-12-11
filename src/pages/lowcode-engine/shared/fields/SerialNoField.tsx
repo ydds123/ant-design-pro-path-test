@@ -11,15 +11,26 @@ export default function SerialNoField({
   mode,
   record,
   ctx,
+  controlId,
+  describedBy,
 }: FieldEditProps) {
   if (field.type !== 'serialNo') {
     return null;
   }
   if (mode === 'create' || !record) {
-    return <Input disabled placeholder="保存后自动生成" />;
+    return (
+      <Input
+        id={controlId}
+        aria-describedby={describedBy}
+        disabled
+        placeholder="保存后自动生成"
+      />
+    );
   }
   return (
     <Input
+      id={controlId}
+      aria-describedby={describedBy}
       disabled
       value={formatSystemValue('businessNo', record, ctx ?? EMPTY_CTX)}
     />

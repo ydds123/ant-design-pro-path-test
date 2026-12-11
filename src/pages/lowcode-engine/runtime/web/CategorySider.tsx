@@ -93,6 +93,10 @@ export default function CategorySider({
       <button
         key={key}
         type="button"
+        role="treeitem"
+        aria-level={depth + 1}
+        aria-selected={active}
+        aria-current={active ? 'true' : undefined}
         onClick={() => onSelect(key)}
         style={{
           display: 'flex',
@@ -121,7 +125,8 @@ export default function CategorySider({
         >
           {label}
         </span>
-        {loading && showCount && key === 'all' ? (
+        {loading && showCount ? (
+          // 加载中整列统一占位，避免只有「全部」有加载态（R-02）。
           <Spin size="small" />
         ) : countText(key) !== null ? (
           <span
@@ -151,6 +156,7 @@ export default function CategorySider({
     >
       <Input
         allowClear
+        aria-label="分类名称"
         placeholder="请输入分类名称"
         value={keyword}
         onChange={(event) => setKeyword(event.target.value)}
@@ -166,7 +172,11 @@ export default function CategorySider({
           </Button>
         </div>
       ) : null}
-      <div style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}>
+      <div
+        role="tree"
+        aria-label="分类"
+        style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}
+      >
         {row('all', '全部', 0)}
         {nodes.length === 0 && keyword.trim().length > 0 ? (
           <div style={{ color: 'rgba(0,0,0,0.45)', padding: '8px' }}>

@@ -79,6 +79,9 @@ export default function SelectField({
   error,
   optionSources,
   disabled,
+  controlId,
+  describedBy,
+  invalid,
 }: FieldEditProps) {
   if (field.type !== 'select') {
     return null;
@@ -92,6 +95,10 @@ export default function SelectField({
   const multiple = source?.selectMode === 'multiple';
   const maxCount = multiple ? source?.maxCount : undefined;
   const common = {
+    id: controlId,
+    'aria-describedby': describedBy,
+    'aria-invalid': invalid ? true : undefined,
+    'aria-required': field.required || undefined,
     style: { width: '100%' },
     placeholder: `请选择${field.name}`,
     disabled,

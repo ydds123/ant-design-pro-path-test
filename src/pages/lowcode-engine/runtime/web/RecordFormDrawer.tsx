@@ -1,5 +1,5 @@
 import { Alert, App, Button, Drawer, Space } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   type FormValues,
@@ -17,6 +17,11 @@ import type {
   OptionSource,
 } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
+import {
+  firstErrorFieldId,
+  revealField,
+  validationCountText,
+} from '../../shared/formErrors';
 
 export type RecordFormMode = 'create' | 'edit';
 
@@ -61,12 +66,15 @@ export default function RecordFormDrawer({
   onMetaUpdated,
   onRefresh,
 }: RecordFormDrawerProps) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<ID, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [configUpdated, setConfigUpdated] = useState(false);
+  // 打开时的初始值，用于关闭时判断是否有未保存输入（R-18）。
+  const [baseline, setBaseline] = useState('{}');
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -76,20 +84,55 @@ export default function RecordFormDrawer({
     setErrors({});
     setSubmitting(false);
     setConfigUpdated(false);
-    setValues(
-      record
-        ? { ...record.values }
-        : initialValues(meta.version.snapshot.form, optionSources),
-    );
+    const next = record
+      ? { ...record.values }
+      : initialValues(meta.version.snapshot.form, optionSources);
+    setValues(next);
+    setBaseline(JSON.stringify(next));
     // 只在打开抽屉或切换记录时重置；发布新版后保留用户已填的值。
   }, [open, mode, record?.id]);
 
   const snapshot = runtime.version.snapshot;
   const form = snapshot.form;
   const menuName = snapshot.menu.name;
+  const dirty = JSON.stringify(values) !== baseline;
 
   const handleChange = (fieldId: ID, value: FieldValue) => {
     setValues((previous) => ({ ...previous, [fieldId]: value }));
+  };
+
+  /** 校验失败后滚动／聚焦到第一个错误字段，并提示错误数量（R-16）。 */
+  const revealErrors = (next: Record<ID, string>) => {
+    const count = Object.values(next).filter(Boolean).length;
+    if (count === 0) {
+      return;
+    }
+    message.error(validationCountText(count));
+    const first = firstErrorFieldId(next);
+    if (!first) {
+      return;
+    }
+    // 等错误文案渲染完成后再定位。
+    setTimeout(() => {
+      revealField(bodyRef.current, first);
+    }, 0);
+  };
+
+  const requestClose = () => {
+    if (submitting) {
+      return;
+    }
+    if (!dirty) {
+      onCancel();
+      return;
+    }
+    modal.confirm({
+      title: '表单尚未保存，是否放弃本次输入？',
+      okText: '放弃',
+      cancelText: '继续编辑',
+      okButtonProps: { danger: true },
+      onOk: () => onCancel(),
+    });
   };
 
   const handleSave = async () => {
@@ -100,6 +143,7 @@ export default function RecordFormDrawer({
     });
     setErrors(localErrors);
     if (Object.keys(localErrors).length > 0) {
+      revealErrors(localErrors);
       return;
     }
     setSubmitting(true);
@@ -141,6 +185,7 @@ export default function RecordFormDrawer({
           }
         }
         setErrors(next);
+        revealErrors(next);
       } else if (
         error.code === 'CONFLICT' ||
         error.code === 'NOT_FOUND' ||
@@ -163,16 +208,21 @@ export default function RecordFormDrawer({
     }
   };
 
+  const errorCount = Object.values(errors).filter(Boolean).length;
+
   return (
     <Drawer
       open={open}
       size={800}
-      title={`${mode === 'create' ? '新增' : '编辑'}${menuName}`}
-      onClose={onCancel}
+      title={`${mode === 'create' ? '新增' : '编辑'}${menuName}记录`}
+      onClose={requestClose}
       mask={{ closable: false }}
+      // 提交中不允许关闭，避免用户误以为已取消（R-17）。
+      closable={!submitting}
+      keyboard={!submitting}
       footer={
         <Space style={{ float: 'right' }}>
-          <Button onClick={onCancel} disabled={submitting}>
+          <Button onClick={requestClose} disabled={submitting}>
             取消
           </Button>
           <Button type="primary" loading={submitting} onClick={handleSave}>
@@ -189,16 +239,26 @@ export default function RecordFormDrawer({
           title="台账配置已更新，已按新版表单重新显示，请核对后重新保存"
         />
       ) : null}
-      <FormRenderer
-        form={form}
-        mode={mode}
-        values={values}
-        onChange={handleChange}
-        errors={errors}
-        record={record}
-        optionSources={optionSources}
-        ctx={displayCtx}
-      />
+      {errorCount > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={validationCountText(errorCount)}
+        />
+      ) : null}
+      <div ref={bodyRef}>
+        <FormRenderer
+          form={form}
+          mode={mode}
+          values={values}
+          onChange={handleChange}
+          errors={errors}
+          record={record}
+          optionSources={optionSources}
+          ctx={displayCtx}
+        />
+      </div>
     </Drawer>
   );
 }

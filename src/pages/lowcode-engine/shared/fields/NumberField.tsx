@@ -9,6 +9,9 @@ export default function NumberField({
   onChange,
   error,
   disabled,
+  controlId,
+  describedBy,
+  invalid,
 }: FieldEditProps) {
   if (field.type !== 'number') {
     return null;
@@ -16,6 +19,10 @@ export default function NumberField({
   return (
     <Space.Compact style={{ width: '100%' }}>
       <InputNumber
+        id={controlId}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
+        aria-required={field.required || undefined}
         style={{ width: '100%' }}
         controls={false}
         placeholder={`请输入${field.name}`}

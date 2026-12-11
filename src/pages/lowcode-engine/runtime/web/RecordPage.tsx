@@ -6,6 +6,7 @@ import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
+import { useBackButtonLabel } from '../../shared/a11y';
 import FormRenderer from '../../shared/FormRenderer';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import RecordFormDrawer from './RecordFormDrawer';
@@ -41,21 +42,34 @@ function RecordDetail({ code, recordId, meta }: RecordDetailProps) {
   );
 
   const back = () => navigate(`/lowcode-engine/ledger/${code}`);
+  useBackButtonLabel('返回台账列表');
 
   if (recordReq.error) {
+    // 已删除记录给「返回列表」；其他失败才重试（PRD 4.1「维护时记录已被删除」、R-13）。
+    const notFound = recordReq.error.code === 'NOT_FOUND';
     return (
       <PageContainer title={`${snapshot.menu.name}详情`} onBack={back}>
         <Result
-          status="error"
-          title="记录加载失败，请重新加载"
-          subTitle={recordReq.error.message}
+          status={notFound ? 'info' : 'error'}
+          title={notFound ? '记录已删除' : '记录加载失败，请重新加载'}
+          subTitle={
+            notFound
+              ? '该记录已删除，已退出业务查询。'
+              : recordReq.error.message
+          }
           extra={
-            <Space>
-              <Button type="primary" onClick={recordReq.reload}>
-                重新加载
+            notFound ? (
+              <Button type="primary" onClick={back}>
+                返回列表
               </Button>
-              <Button onClick={back}>返回</Button>
-            </Space>
+            ) : (
+              <Space>
+                <Button onClick={back}>返回</Button>
+                <Button type="primary" onClick={recordReq.reload}>
+                  重新加载
+                </Button>
+              </Space>
+            )
           }
         />
       </PageContainer>
@@ -71,6 +85,9 @@ function RecordDetail({ code, recordId, meta }: RecordDetailProps) {
     );
   }
   const record = recordReq.data;
+  const optionFailed = Boolean(
+    sourcesReq.error || usersReq.error || deptsReq.error,
+  );
 
   return (
     <PageContainer
@@ -84,6 +101,29 @@ function RecordDetail({ code, recordId, meta }: RecordDetailProps) {
         ) : null
       }
     >
+      {optionFailed ? (
+        <Result
+          status="warning"
+          title="选项来源或人员、部门数据加载失败，部分字段显示可能不完整"
+          extra={
+            <Button
+              onClick={() => {
+                if (sourcesReq.error) {
+                  sourcesReq.reload();
+                }
+                if (usersReq.error) {
+                  usersReq.reload();
+                }
+                if (deptsReq.error) {
+                  deptsReq.reload();
+                }
+              }}
+            >
+              重新加载
+            </Button>
+          }
+        />
+      ) : null}
       <Card size="small">
         <FormRenderer
           form={snapshot.form}
@@ -124,6 +164,8 @@ export default function RecordPage() {
     () => ledgerService.getRuntimeMeta(code, 'web'),
     [code, currentUserId],
   );
+  // PageContainer 自带的返回按钮 aria-label 是英文 "back"，这里改成中文（R2-C 重点 3）。
+  useBackButtonLabel();
 
   if (metaReq.error) {
     const error = metaReq.error as ServiceError;
@@ -132,10 +174,16 @@ export default function RecordPage() {
         <Result
           status="error"
           title={error.message}
+          subTitle="请重新加载；若仍失败，请联系台账配置人员核对入口与授权。"
           extra={
-            <Button onClick={() => navigate('/lowcode-engine/console')}>
-              返回
-            </Button>
+            <Space>
+              <Button onClick={() => navigate('/lowcode-engine/console')}>
+                返回
+              </Button>
+              <Button type="primary" onClick={metaReq.reload}>
+                重新加载
+              </Button>
+            </Space>
           }
         />
       </PageContainer>

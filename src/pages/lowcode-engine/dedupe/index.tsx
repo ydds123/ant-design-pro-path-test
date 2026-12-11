@@ -5,6 +5,7 @@ import {
   App,
   Button,
   Card,
+  Empty,
   Input,
   Result,
   Space,
@@ -47,7 +48,20 @@ function LongText({ text }: { text: string }) {
   }
   return (
     <Tooltip title={text}>
-      <span>{`${chars.slice(0, 20).join('')}…`}</span>
+      {/* 与 Web 正式列表一致：截断文本用可聚焦的纯文本按钮，键盘可读全文。 */}
+      <button
+        type="button"
+        style={{
+          border: 'none',
+          background: 'none',
+          padding: 0,
+          font: 'inherit',
+          color: 'inherit',
+          cursor: 'help',
+        }}
+      >
+        {`${chars.slice(0, 20).join('')}…`}
+      </button>
     </Tooltip>
   );
 }
@@ -197,6 +211,11 @@ export default function DedupePage() {
     setKeyword(keywordInput.trim());
   };
 
+  const resetKeyword = () => {
+    setKeywordInput('');
+    setKeyword('');
+  };
+
   const toggleGroup = (group: DuplicateGroup, keys: Key[]) => {
     const ids = keys.map((key) => String(key));
     const groupIds = new Set(group.records.map((record) => record.id));
@@ -287,18 +306,39 @@ export default function DedupePage() {
       subTitle={`${ledgerName} · ${dedupeFieldName}`}
     >
       <Card size="small" style={{ marginBottom: 16 }}>
-        <Space wrap>
-          <Input
-            style={{ width: 280 }}
-            placeholder="请输入关键词"
-            value={keywordInput}
-            onChange={(event) => setKeywordInput(event.target.value)}
-            onPressEnter={applyKeyword}
-          />
-          <Button type="primary" onClick={applyKeyword}>
-            检查
-          </Button>
-        </Space>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyKeyword();
+          }}
+        >
+          <Space wrap>
+            <Input
+              style={{ width: 280 }}
+              aria-label="重复值关键词"
+              placeholder="请输入关键词"
+              value={keywordInput}
+              disabled={deleting}
+              onChange={(event) => setKeywordInput(event.target.value)}
+              onPressEnter={applyKeyword}
+            />
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={groupsReq.loading}
+              disabled={deleting}
+            >
+              检查
+            </Button>
+            <Button
+              htmlType="button"
+              onClick={resetKeyword}
+              disabled={deleting}
+            >
+              重置
+            </Button>
+          </Space>
+        </form>
       </Card>
 
       {groupsReq.error ? (
@@ -307,6 +347,7 @@ export default function DedupePage() {
           showIcon
           style={{ marginBottom: 12 }}
           title={LOAD_FAILED}
+          description={groupsReq.error.message}
           action={
             <Button size="small" onClick={() => groupsReq.reload()}>
               重新查询
@@ -325,8 +366,11 @@ export default function DedupePage() {
       ) : null}
 
       <Spin spinning={groupsReq.loading}>
-        {groups.length === 0 ? (
-          <Card size="small">{EMPTY_MESSAGE}</Card>
+        {/* 三态互斥：失败时只留失败态，不再显示空态（R2-C D-01）。 */}
+        {groupsReq.error ? null : groups.length === 0 ? (
+          <Card size="small">
+            <Empty description={EMPTY_MESSAGE} />
+          </Card>
         ) : (
           groups.map((group) => (
             <Card
@@ -347,6 +391,7 @@ export default function DedupePage() {
                     .filter((record) => selected.includes(record.id))
                     .map((record) => record.id),
                   onChange: (keys) => toggleGroup(group, keys),
+                  getCheckboxProps: () => ({ disabled: deleting }),
                 }}
               />
             </Card>
@@ -354,7 +399,23 @@ export default function DedupePage() {
         )}
       </Spin>
 
-      <div style={{ marginTop: 8 }}>
+      {/* 吸底操作条：破坏性操作的作用范围常显（R2-C D-03）。 */}
+      <div
+        style={{
+          position: 'sticky',
+          bottom: 0,
+          zIndex: 2,
+          marginTop: 8,
+          padding: '12px 0',
+          background: '#fff',
+          borderTop: '1px solid #f0f0f0',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 16,
+          flexWrap: 'wrap',
+        }}
+      >
+        <span>{`已选 ${selected.length} 条`}</span>
         <Button
           danger
           type="primary"
