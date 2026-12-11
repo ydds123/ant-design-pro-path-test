@@ -111,6 +111,9 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   demoReset: '重置演示数据',
   demoSetFaults: '设置失败注入',
   demoBumpDraft: '模拟他人保存草稿',
+  // 角色授权
+  listRoles: '读取角色',
+  updateRole: '保存角色授权',
   // 控制台
   listConsoleTree: '读取控制台树',
   listPublishHistory: '读取发布历史',
