@@ -1,3 +1,4 @@
+import { LoadingOutlined } from '@ant-design/icons';
 import {
   Alert,
   App,
@@ -259,8 +260,8 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
         <Button
           key="confirm"
           type="primary"
-          disabled={!preview || noteTooLong}
-          loading={submitting}
+          disabled={!preview || noteTooLong || submitting}
+          icon={submitting ? <LoadingOutlined spin /> : undefined}
           onClick={() => {
             void handleConfirm();
           }}

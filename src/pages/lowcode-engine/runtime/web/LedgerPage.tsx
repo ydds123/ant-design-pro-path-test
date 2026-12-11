@@ -558,6 +558,8 @@ export default function LedgerPage() {
             selected={category}
             counts={countsReq.data ?? []}
             loading={countsReq.loading}
+            error={countsReq.error}
+            onReload={countsReq.reload}
             showCount={categoryConfig.showCount}
             onSelect={(key) => {
               setCategory(key);

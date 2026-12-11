@@ -1,17 +1,20 @@
-import { Input, Spin } from 'antd';
-import { useMemo, useState } from 'react';
+import { Button, Input, Spin } from 'antd';
+import React, { useMemo, useState } from 'react';
 import {
   buildCategoryTree,
   type CategoryTreeItem,
   type ResolvedCategory,
 } from '../../engine/rules/category';
-import type { CategoryCount } from '../../engine/serviceContract';
+import type { CategoryCount, ServiceError } from '../../engine/serviceContract';
 
 export interface CategorySiderProps {
   resolved: ResolvedCategory | null;
   selected: string;
   counts: CategoryCount[];
   loading: boolean;
+  /** 计数读取失败（PRD 2.5：显示失败态与重试，不能把失败显示成 0）。 */
+  error?: ServiceError;
+  onReload?: () => void;
   showCount: boolean;
   onSelect: (key: string) => void;
 }
@@ -61,6 +64,8 @@ export default function CategorySider({
   selected,
   counts,
   loading,
+  error,
+  onReload,
   showCount,
   onSelect,
 }: CategorySiderProps) {
@@ -78,8 +83,9 @@ export default function CategorySider({
   );
   const nodes = useMemo(() => flatten(tree), [tree]);
 
+  // 读取失败或尚未完成时不显示计数，避免把「失败 / 加载中」显示成 0（PRD 2.5）。
   const countText = (key: string) =>
-    showCount && !loading ? String(countsByKey.get(key) ?? 0) : null;
+    showCount && !loading && !error ? String(countsByKey.get(key) ?? 0) : null;
 
   const row = (key: string, label: string, depth: number) => {
     const active = selected === key;
@@ -150,6 +156,16 @@ export default function CategorySider({
         onChange={(event) => setKeyword(event.target.value)}
         style={{ marginBottom: 8 }}
       />
+      {error ? (
+        <div style={{ marginBottom: 8 }} data-testid="category-counts-error">
+          <div style={{ color: '#ff4d4f', fontSize: 13 }}>
+            加载失败，请重新加载
+          </div>
+          <Button size="small" style={{ marginTop: 4 }} onClick={onReload}>
+            重新加载
+          </Button>
+        </div>
+      ) : null}
       <div style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}>
         {row('all', '全部', 0)}
         {nodes.length === 0 && keyword.trim().length > 0 ? (

@@ -1,3 +1,4 @@
+import { LoadingOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { history, useLocation } from '@umijs/max';
 import { Alert, App, Button, Modal, Result, Spin } from 'antd';
@@ -314,7 +315,7 @@ function WorkbenchView({
           <Button
             key="save-draft"
             disabled={saving}
-            loading={saving}
+            icon={saving ? <LoadingOutlined spin /> : undefined}
             onClick={() => {
               void runSave();
             }}
@@ -325,7 +326,7 @@ function WorkbenchView({
             key="publish"
             type="primary"
             disabled={saving}
-            loading={saving}
+            icon={saving ? <LoadingOutlined spin /> : undefined}
             onClick={() => {
               void handlePublish();
             }}
@@ -407,7 +408,7 @@ function WorkbenchView({
             key="save"
             type="primary"
             disabled={saving}
-            loading={saving}
+            icon={saving ? <LoadingOutlined spin /> : undefined}
             onClick={() => {
               void handleLeaveSave();
             }}
