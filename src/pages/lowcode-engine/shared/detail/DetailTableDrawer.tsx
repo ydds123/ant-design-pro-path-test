@@ -16,7 +16,7 @@ import {
   type TableProps,
 } from 'antd';
 import dayjs from 'dayjs';
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { validateDetailRows } from '../../engine/rules/detailTable';
 import { validOptionItems } from '../../engine/rules/formValues';
 import { ledgerService } from '../../engine/service';
@@ -32,15 +32,22 @@ import type {
   ID,
   OptionRef,
   OptionSource,
+  Terminal,
 } from '../../engine/types';
 import { DASH } from '../format';
 import { useServiceRequest } from '../useServiceRequest';
+
+/** APP 详情页内容区的 DOM id：APP 明细抽屉用它作为 getContainer（PRD 4.2）。 */
+export const APP_PHONE_CONTENT_ID = 'lowcode-app-phone-content';
 
 export interface DetailTableDrawerProps {
   open: boolean;
   field: CustomTableField;
   recordId: ID;
-  canEdit: boolean;
+  /** 由调用方按当前端（Web/APP）的 allowedOps 判断后传入（PRD 4.2、5.6）。 */
+  allowEdit: boolean;
+  /** 运行端，默认 web；app 时抽屉渲染在手机外框内容区内。 */
+  terminal?: Terminal;
   onClose(): void;
   /** 主记录已删除：详情页用它返回列表（PRD 5.6 异常）。 */
   onMasterDeleted?(): void;
@@ -185,6 +192,7 @@ interface DetailBatchModalProps {
   columns: DetailColumn[];
   rowIds: ID[];
   optionSources: OptionSource[];
+  terminal: Terminal;
   onCancel(): void;
   onDone(): void;
 }
@@ -197,6 +205,7 @@ function DetailBatchModal({
   columns,
   rowIds,
   optionSources,
+  terminal,
   onCancel,
   onDone,
 }: DetailBatchModalProps) {
@@ -210,7 +219,10 @@ function DetailBatchModal({
   const [results, setResults] = useState<BatchResultItem[]>([]);
 
   const batchColumns = columns.filter(
-    (column) => column.batchEditable && !column.removed,
+    (column) =>
+      column.batchEditable &&
+      !column.removed &&
+      (terminal !== 'app' || column.editable),
   );
 
   useEffect(() => {
@@ -320,7 +332,7 @@ function DetailBatchModal({
         fieldId,
         rowIds: targetIds,
         cells: submitValues,
-        terminal: 'web',
+        terminal,
       });
       mergeResults(targetIds, items);
     } catch (failure) {
@@ -508,7 +520,8 @@ export default function DetailTableDrawer({
   open,
   field,
   recordId,
-  canEdit,
+  allowEdit,
+  terminal = 'web',
   onClose,
   onMasterDeleted,
   onSaved,
@@ -520,6 +533,17 @@ export default function DetailTableDrawer({
   const [saving, setSaving] = useState(false);
   const [selectedRowIds, setSelectedRowIds] = useState<ID[]>([]);
   const [batchOpen, setBatchOpen] = useState(false);
+
+  const isApp = terminal === 'app';
+  // APP 端打开抽屉前先把外框内容区滚到顶部，抽屉才能完整覆盖手机屏幕。
+  useEffect(() => {
+    if (!open || !isApp) {
+      return;
+    }
+    document
+      .getElementById(APP_PHONE_CONTENT_ID)
+      ?.scrollIntoView?.({ block: 'start' });
+  }, [open, isApp]);
 
   const sourcesReq = useServiceRequest<OptionSource[]>(
     () => (open ? ledgerService.listOptionSources() : Promise.resolve([])),
@@ -544,8 +568,10 @@ export default function DetailTableDrawer({
   }, [open, rowsReq.data]);
 
   const visibleColumns = field.columns.filter((column) => !column.removed);
-  const batchColumns = visibleColumns.filter((column) => column.batchEditable);
-  const hasBatch = canEdit && batchColumns.length > 0;
+  const batchColumns = visibleColumns.filter(
+    (column) => column.batchEditable && (!isApp || column.editable),
+  );
+  const hasBatch = allowEdit && batchColumns.length > 0;
   const dirty = JSON.stringify(rows) !== baseline;
 
   const updateCell = (rowId: ID, columnId: ID, value: unknown) => {
@@ -630,7 +656,7 @@ export default function DetailTableDrawer({
       render: (_value: unknown, row: DetailRow) => {
         const errorKey = `${row.id}:${column.id}`;
         const error = errors[errorKey];
-        const editable = canEdit && column.editable;
+        const editable = allowEdit && column.editable;
         return (
           <div>
             {editable ? (
@@ -655,7 +681,7 @@ export default function DetailTableDrawer({
     }),
   );
 
-  if (canEdit) {
+  if (allowEdit) {
     tableColumns.push({
       title: '操作',
       key: 'ops',
@@ -685,7 +711,13 @@ export default function DetailTableDrawer({
   return (
     <Drawer
       open={open}
-      size={900}
+      size={isApp ? '100%' : 900}
+      getContainer={
+        isApp
+          ? () => document.getElementById(APP_PHONE_CONTENT_ID) ?? document.body
+          : undefined
+      }
+      rootStyle={isApp ? { position: 'absolute' } : undefined}
       title={`${field.name}明细`}
       onClose={requestClose}
       mask={{ closable: false }}
@@ -698,7 +730,7 @@ export default function DetailTableDrawer({
           }}
         >
           <Space>
-            {canEdit ? (
+            {allowEdit ? (
               <Button
                 onClick={() => {
                   setRows((previous) => [
@@ -726,7 +758,7 @@ export default function DetailTableDrawer({
             <Button onClick={requestClose} disabled={saving}>
               取消
             </Button>
-            {canEdit ? (
+            {allowEdit ? (
               <Button
                 type="primary"
                 loading={saving}
@@ -795,6 +827,7 @@ export default function DetailTableDrawer({
         columns={field.columns}
         rowIds={selectedRowIds}
         optionSources={sourcesReq.data ?? []}
+        terminal={terminal}
         onCancel={() => setBatchOpen(false)}
         onDone={() => {
           setBatchOpen(false);

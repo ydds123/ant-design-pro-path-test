@@ -6,6 +6,7 @@ import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { ledgerService } from '../../engine/service';
 import { useDemoState } from '../../engine/store';
 import type { LedgerRecord } from '../../engine/types';
+import { APP_PHONE_CONTENT_ID } from '../../shared/detail/DetailTableDrawer';
 import FormRenderer from '../../shared/FormRenderer';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import AppRecordForm from './AppRecordForm';
@@ -148,17 +149,22 @@ export default function AppRecordDetail() {
           ) : null
         }
       >
-        <div style={{ padding: 12 }}>
-          <FormRenderer
-            form={meta.version.snapshot.form}
-            mode="view"
-            values={record.values}
-            record={record}
-            optionSources={sourcesReq.data ?? []}
-            ctx={displayCtx}
-            layout="app"
-            terminal="app"
-          />
+        <div
+          id={APP_PHONE_CONTENT_ID}
+          style={{ position: 'relative', height: '100%' }}
+        >
+          <div style={{ padding: 12 }}>
+            <FormRenderer
+              form={meta.version.snapshot.form}
+              mode="view"
+              values={record.values}
+              record={record}
+              optionSources={sourcesReq.data ?? []}
+              ctx={displayCtx}
+              layout="app"
+              terminal="app"
+            />
+          </div>
         </div>
       </PhoneFrame>
     </PageContainer>

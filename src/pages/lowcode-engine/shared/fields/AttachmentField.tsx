@@ -1,6 +1,6 @@
 import { CameraOutlined, UploadOutlined } from '@ant-design/icons';
-import { Button, message, Space, Upload } from 'antd';
-import { useRef } from 'react';
+import { Button, Image, Modal, message, Space, Upload } from 'antd';
+import React, { useRef, useState } from 'react';
 import { ATTACHMENT_MAX_BYTES } from '../../engine/constants';
 import { isAttachmentArray } from '../../engine/rules/formValues';
 import type {
@@ -17,6 +17,10 @@ import type { FieldEditProps, FieldViewProps } from './registry';
 const SESSION_FILE_URLS = new Map<string, string>();
 
 const MISSING_CONTENT_HINT = '演示环境未保存文件内容，仅保留文件信息';
+
+/** 只读预览：图片用 antd Image 的预览，PDF 用弹窗内 iframe（参考现有系统 FileOffice）。 */
+const IMAGE_EXTS = ['PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP', 'SVG'];
+const UNSUPPORTED_PREVIEW_HINT = '该格式不支持在线预览，请下载后查看';
 
 /** APP 端强制拍照时只接受图片（PRD 4.2「新增」）。 */
 const PHOTO_ONLY_HINT = '仅支持拍照上传图片';
@@ -288,6 +292,15 @@ export default function AttachmentField({
 }
 
 export function AttachmentFieldView({ field, value }: FieldViewProps) {
+  const [imagePreview, setImagePreview] = useState<{
+    fileName: string;
+    url: string;
+  } | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<{
+    fileName: string;
+    url: string;
+  } | null>(null);
+
   if (field.type !== 'attachment') {
     return null;
   }
@@ -295,6 +308,23 @@ export function AttachmentFieldView({ field, value }: FieldViewProps) {
   if (items.length === 0) {
     return <span>{DASH}</span>;
   }
+  const preview = (item: AttachmentValue) => {
+    const url = SESSION_FILE_URLS.get(item.id);
+    if (!url) {
+      message.info(MISSING_CONTENT_HINT);
+      return;
+    }
+    const ext = item.ext.toUpperCase();
+    if (IMAGE_EXTS.includes(ext)) {
+      setImagePreview({ fileName: item.fileName, url });
+      return;
+    }
+    if (ext === 'PDF') {
+      setPdfPreview({ fileName: item.fileName, url });
+      return;
+    }
+    message.info(UNSUPPORTED_PREVIEW_HINT);
+  };
   return (
     <div>
       {items.map((item) => (
@@ -307,7 +337,7 @@ export function AttachmentFieldView({ field, value }: FieldViewProps) {
             type="link"
             size="small"
             style={{ padding: 0, height: 'auto' }}
-            onClick={() => openFileContent(item.id)}
+            onClick={() => preview(item)}
           >
             预览
           </Button>
@@ -321,6 +351,37 @@ export function AttachmentFieldView({ field, value }: FieldViewProps) {
           </Button>
         </div>
       ))}
+      {imagePreview ? (
+        <Image
+          src={imagePreview.url}
+          alt={imagePreview.fileName}
+          style={{ display: 'none' }}
+          preview={{
+            open: true,
+            onOpenChange: (next: boolean) => {
+              if (!next) {
+                setImagePreview(null);
+              }
+            },
+          }}
+        />
+      ) : null}
+      <Modal
+        open={Boolean(pdfPreview)}
+        title={pdfPreview?.fileName}
+        footer={null}
+        width={800}
+        destroyOnHidden
+        onCancel={() => setPdfPreview(null)}
+      >
+        {pdfPreview ? (
+          <iframe
+            title={pdfPreview.fileName}
+            src={pdfPreview.url}
+            style={{ width: '100%', height: '70vh', border: 0 }}
+          />
+        ) : null}
+      </Modal>
     </div>
   );
 }

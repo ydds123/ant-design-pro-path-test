@@ -100,7 +100,13 @@ function FieldBlock({
         <TipIcon html={field.tipHtml} />
       </div>
       {mode === 'view' ? (
-        <entry.View field={field} value={value} record={record} ctx={ctx} />
+        <entry.View
+          field={field}
+          value={value}
+          record={record}
+          ctx={ctx}
+          terminal={terminal}
+        />
       ) : (
         <entry.Edit
           field={field}
