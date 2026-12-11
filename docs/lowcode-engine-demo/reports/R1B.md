@@ -10,7 +10,7 @@
 
 | # | 要求 | 结论 | 证据 |
 |---|---|---|---|
-| 1 | **入口与文件**：票据配置里配置选择器的页面在哪个项目、哪些文件，高级属性面板是哪个组件 | ✅ | 调研文档第 1 节。前端 `E:\HSE\welleyao-hse-web`，页面 `src/views/jobslipthree/jobTicketConfig/index.vue`（作业安全 → 业务配置 → 票据配置，`sys_menu` path=`jobTicketConfig`），属性面板 = `components/create/index.vue`（新建/修改字段弹窗，通用属性 + 高级设置两段）；另有只读的 `components/details/index.vue`、自定义表格列 `components/new/column.vue`、运行时控件 `components/renderTable/renderSelect.ts` |
+| 1 | **入口与文件**：票据配置里配置选择器的页面在哪个项目、哪些文件，高级属性面板是哪个组件 | ✅ | 调研文档第 1 节。前端 `E:\HSE\welleyao-hse-web`，页面 `src/views/jobslipthree/jobTicketConfig/index.vue`（作业安全 → 业务配置 → 票据配置）；页签为**基础配置 / 表单设计 / 流程设计 / （业务规则）**，选择器在「**表单设计**」页签 →「新建字段」→ 字段类型选「选择器」；属性面板 = `components/create/index.vue`（通用属性 + 高级设置两段）。另有只读的 `components/details/index.vue`、自定义表格列 `components/new/column.vue`（不在范围）、运行时控件 `components/renderTable/renderSelect.ts` |
 | 2 | **属性清单**（一行一个属性，按界面顺序，基础与高级分两张表；写清选项来源类型、单选/多选与数量上限、层级、全选、默认值引用与联动） | ✅ | 调研文档 2.1（10 项基础属性）、2.2（12 项高级属性）、2.3（`sys_option_source` 全量 17 种 + 逐项回答单选/多选、数量上限=无、层级=仅来源 8、全选=无、默认值引用/逻辑表单=有）、2.4（自定义表格列面板的差异） |
 | 3 | **与台账配置中心的关系**：`sys_ledger_field_*` 里的选择器高级属性与票据配置是否同一套代码、有哪些不同 | ✅ | 调研文档第 3 节。结论：**不是同一套代码**，是照票据配置交互重建（`field-dialog.vue:4-9` 自述「参考票据配置表单设计逻辑重建」）；逐项列出 5 处相同、11 处不同（选项来源 17→2、无默认选项/证书范围/自行添加/备注/默认值引用、逻辑表单从独立表改为 JSON 列、多选值从逗号串改为数组等） |
 | 4 | **运行时行为**：默认值何时带入、联动如何触发、改选是否清空，只写代码能确认的 | ✅ | 调研文档第 4 节。含多选存逗号串、默认选项回填、默认值引用「无条件覆盖」与「追加子票时仅在目标为空才带入」的差别、逻辑表单「多规则或关系 / 多选需全部命中 / 隐藏时清空并按默认选项回填」、切换来源与选择方式的清空范围、备注与其它选项互斥 |
@@ -82,7 +82,7 @@ Tests:       367 passed, 367 total
 
 | 文件 | 借鉴/记录了什麼 |
 |---|---|
-| `welleyao-hse-web/src/views/jobslipthree/jobTicketConfig/index.vue` | 票据配置页面骨架（票据类型树 + 4 页签），「表单配置」页签的三个按钮与 `CurrentValue`（`jobTypeId`）来源；`setModalVisible` 调用点 |
+| `welleyao-hse-web/src/views/jobslipthree/jobTicketConfig/index.vue` | 票据配置页面骨架（票据类型树 + 「表单设计」页签），页签头部三个按钮与 `CurrentValue`（`jobTypeId`）来源；`showTabs` 的页签文字；`setModalVisible` 调用点 |
 | `.../jobTicketConfig/components/create/index.vue` | **核心**：选择器高级属性面板的全部界面文字、控件、默认值、`v-if` 显示条件、校验规则、`handleSourceChange` 重置逻辑、保存分支 |
 | `.../jobTicketConfig/components/create/LogicFormConfigDialog.vue` | 「逻辑表单」弹窗的规则结构与 4 条校验文案 |
 | `.../jobTicketConfig/components/new/index.vue`、`new/column.vue` | 自定义表格「表头配置」列面板；字段类型候选 `['2','4','5','6','7','8']`、「是否支持备注」及其重置 |
@@ -105,11 +105,28 @@ Tests:       367 passed, 367 total
 
 ## 待 Claude 确认
 
-1. **「票据配置选择器」到底指什么**。现有系统里 `sys_option_source` 没有这个取值——它是 17 种业务来源（数据字典只占其中 1 种）。本文按「票据配置页面里字段类型为『选择器』的组件及其高级属性」来调研；如果 Claude 的理解是「某个具体的来源类型」，需要重新定位后我补调研。
-2. **不确定项 1～7**（调研文档第 6 节）里有 3 条会直接影响差异判定，建议先向研发确认：1～7 号来源的界面文案、`is_allowed_add` 是否真的失效、「默认值引用」为什么只出现在 `jobTypeId=2`。
+1. **调研范围已按用户口径确定**：是「票据配置 →「表单设计」→「新建字段」→ 选择器」的高级属性，**不是** `sys_option_source` 里的某个取值。调研文档开头已写明范围，第 2.3 节列出的 17 种来源就是这个选择器的「选项来源」全量。
+2. **不确定项 1～7**（调研文档第 6 节）里有 3 条会直接影响差异判定，建议先向研发确认：1～7 号来源的界面文案（字典行不在仓库 SQL 内）、`is_allowed_add` 在运行端是否真的失效、「默认值引用」为什么只出现在 `jobTypeId=2` 的票据类型。
 3. 规格第 3 节要求「不和 PRD 做对比」；如果 Claude 需要我把 17 种来源 / 12 项高级属性整理成「现有 vs PRD」对照表，可作为 R1-B 的后续小任务，但不在本次范围内。
 
 ## 提交列表
 
 - `69512e8f` `docs(lowcode): 票据配置选择器高级属性调研（R1B）` —— 新增 `docs/lowcode-engine-demo/research/selector-props-existing.md`
-- `docs(lowcode): 补 R1B 报告（R1B）` —— 新增 `docs/lowcode-engine-demo/reports/R1B.md`（本报告自身这次提交，提交号见 `git log -1`）
+- `9aa05c06` `docs(lowcode): 补 R1B 报告（R1B）` —— 新增 `docs/lowcode-engine-demo/reports/R1B.md`
+- `docs(lowcode): 澄清调研范围为表单设计里的选择器（R1B）` —— 本次修正（提交号见 `git log -1`）
+
+## 澄清与修正（用户 2026-12-10 追加）
+
+用户补充：「我说的是**票据配置-表单设计里的选择器**，不是票据配置选择器。」
+
+- **内容本身不需要重做**：调研的正是「票据配置 → 表单设计 → 新建字段 → 字段类型=选择器」的「通用属性 / 高级设置」面板（`jobTicketConfig/components/create/index.vue`），以及它在业务表单里的运行行为（`renderTable/renderSelect.ts`、`useLogicForm.ts`）。
+- **修正了两处表述问题**：
+  1. 页签名写错了。代码里 `showTabs`（`index.vue:701-709`）的页签是「基础配置 / **表单设计** / 流程设计 /（业务规则）」，之前误写成「表单配置」；已全部改为「表单设计」，并补上 `showTabs` 的行号依据。
+  2. 之前把「票据配置选择器」当成一个待解释的外部名词，反而模糊了范围。现在调研文档开头加了「调研范围」块，明确本文对象就是表单设计里的选择器；并明确「`sys_option_source` 里没有『票据配置选择器』这个取值，也不存在『引用其他选择器』的来源类型」——选项来源就是 17 种业务数据源，字段间联动由「默认值引用」和「逻辑表单」承担。
+- **仍然有效、也是本次调研最关键的结论**（未受澄清影响）：
+  - 选项来源 17 种，下拉单选；
+  - 单选/多选由字段的「选择方式」决定，来源 8「区域」禁用多选；
+  - **多选无数量上限**（`limit_number` 只服务附件）、**无全选**；只有来源 8 是树形层级；
+  - 「默认选项」「默认值引用」「逻辑表单」三套联动；默认值引用会**无条件覆盖**目标字段已有值；
+  - 台账配置中心是**照这套交互重建的独立实现**（选项来源只剩 2 种、无上述联动，逻辑表单改存 `logic_rule_json`）。
+- **校验**：仅改 `docs/` 下两个 Markdown，`node scripts/lowcode/verify.mjs` 结果不变（TS ✅ / Biome ✅ / Jest 57 suites、367 tests ✅），`npx antd lint` 仍为 0 问题。
