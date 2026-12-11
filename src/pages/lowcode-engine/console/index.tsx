@@ -124,15 +124,10 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     if (!tree.data) {
       return;
     }
-    const hasChildren = (row: ConsoleRow) =>
-      Boolean(row.children && row.children.length > 0);
-    setExpandedKeys(
-      hasActiveQuery(submitted)
-        ? collectExpandKeys(tree.data)
-        : // 首次加载与「重置」后默认展开全部一级节点（有下级的根节点）。
-          tree.data.filter(hasChildren).map((row) => row.key),
-    );
-  }, [tree.data, submitted]);
+    // 首次加载、搜索与每次重新加载后默认展开所有有下级的节点；
+    // 用户手动收起或展开的结果保留到下一次重新加载（PRD 3.1「树表展示」）。
+    setExpandedKeys(collectExpandKeys(tree.data));
+  }, [tree.data]);
 
   const handleFailure = (failure: unknown) => {
     if (failure instanceof ServiceError) {

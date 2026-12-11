@@ -47,7 +47,7 @@ function withFields(canvas: CanvasNode[], fields: FieldConfig[]): FormConfig {
 describe('画布操作纯函数（PRD 3.3）', () => {
   it('3. 空画布插入单行文本：自动新建「基本信息」组并放入', () => {
     const text = field('text', 'fld-text', '单行文本');
-    const next = insertField(emptyForm(), text, { canvasIndex: 0 });
+    const next = insertField(emptyForm(), text, { canvasIndex: 0 }).form;
     expect(next.canvas).toHaveLength(1);
     const node = next.canvas[0];
     expect(node.kind).toBe('group');
@@ -61,7 +61,7 @@ describe('画布操作纯函数（PRD 3.3）', () => {
   it('4. 字段放到第二个分组之后的空白处：归入第二个分组末尾', () => {
     const text = field('text', 'fld-text', '单行文本');
     const form = withFields([group('g1'), group('g2')], []);
-    const next = insertField(form, text, { canvasIndex: 2 });
+    const next = insertField(form, text, { canvasIndex: 2 }).form;
     expect(next.canvas).toHaveLength(2);
     const second = next.canvas[1];
     expect(second.kind).toBe('group');
@@ -77,7 +77,7 @@ describe('画布操作纯函数（PRD 3.3）', () => {
   it('5. 自定义表格放到 canvasIndex 1：成为 standalone 节点', () => {
     const table = field('customTable', 'fld-table', '自定义表格');
     const form = withFields([group('g1'), group('g2')], []);
-    const next = insertField(form, table, { canvasIndex: 1 });
+    const next = insertField(form, table, { canvasIndex: 1 }).form;
     expect(next.canvas.map((node) => node.kind)).toEqual([
       'group',
       'standalone',
@@ -192,7 +192,7 @@ describe('画布操作纯函数（PRD 3.3）', () => {
       [a, b],
     );
 
-    const moved = moveField(form, 'fld-a', { groupId: 'g2', index: 0 });
+    const moved = moveField(form, 'fld-a', { groupId: 'g2', index: 0 }).form;
     expect(moved.canvas[0]).toMatchObject({ fieldIds: [] });
     expect(moved.canvas[1]).toMatchObject({ fieldIds: ['fld-a', 'fld-b'] });
 
@@ -208,7 +208,7 @@ describe('画布操作纯函数（PRD 3.3）', () => {
       field('text', id, id),
     );
     const form = withFields([group('g1', ['fld-a', 'fld-b', 'fld-c'])], fields);
-    const moved = moveField(form, 'fld-a', { groupId: 'g1', index: 2 });
+    const moved = moveField(form, 'fld-a', { groupId: 'g1', index: 2 }).form;
     expect(moved.canvas[0]).toMatchObject({
       fieldIds: ['fld-b', 'fld-a', 'fld-c'],
     });
@@ -262,5 +262,85 @@ describe('画布操作纯函数（PRD 3.3）', () => {
       kind: 'group',
       fieldIds: ['fld-sys-createTime'],
     });
+  });
+
+  it('11. 自定义表格拖到分组上：放进该分组之后的独立节点，并返回 componentStandalone', () => {
+    const table = field('customTable', 'fld-table', '自定义表格');
+    const text = field('text', 'fld-text', '单行文本');
+    const form = withFields([group('g1', ['fld-text']), group('g2')], [text]);
+
+    const result = insertField(form, table, { groupId: 'g1', index: 0 });
+    expect(result.componentStandalone).toBe(true);
+    expect(result.form.canvas.map((node) => node.kind)).toEqual([
+      'group',
+      'standalone',
+      'group',
+    ]);
+    const first = result.form.canvas[0];
+    if (first.kind === 'group') {
+      expect(first.fieldIds).toEqual(['fld-text']);
+    }
+    expect(result.form.canvas[1]).toEqual({
+      kind: 'standalone',
+      fieldId: 'fld-table',
+    });
+    // 原 form 不被修改。
+    expect(form.canvas.map((node) => node.kind)).toEqual(['group', 'group']);
+  });
+
+  it('12. 组件在分组之间移动：仍作为目标分组之后的独立节点，不属于任何分组', () => {
+    const table = field('customTable', 'fld-table', '自定义表格');
+    const text = field('text', 'fld-text', '单行文本');
+    const form = withFields(
+      [
+        group('g1', ['fld-text']),
+        { kind: 'standalone', fieldId: 'fld-table' },
+        group('g2'),
+      ],
+      [table, text],
+    );
+
+    const result = moveField(form, 'fld-table', { groupId: 'g2', index: 0 });
+    expect(result.componentStandalone).toBe(true);
+    expect(result.form.canvas.map((node) => node.kind)).toEqual([
+      'group',
+      'group',
+      'standalone',
+    ]);
+    const target = result.form.canvas[1];
+    if (target.kind === 'group') {
+      expect(target.id).toBe('g2');
+      expect(target.fieldIds).toEqual([]);
+    }
+    expect(result.form.canvas[2]).toEqual({
+      kind: 'standalone',
+      fieldId: 'fld-table',
+    });
+  });
+
+  it('13. normalizeCanvas：旧数据里组件在分组 fieldIds 中 → 移出为分组之后的独立节点', () => {
+    const table = field('customTable', 'fld-table', '自定义表格');
+    const text = field('text', 'fld-text', '单行文本');
+    const form = withFields(
+      [group('g1', ['fld-table', 'fld-text']), group('g2')],
+      [table, text],
+    );
+
+    const next = normalizeCanvas(form);
+    expect(next.canvas.map((node) => node.kind)).toEqual([
+      'group',
+      'standalone',
+      'group',
+    ]);
+    const first = next.canvas[0];
+    if (first.kind === 'group') {
+      expect(first.fieldIds).toEqual(['fld-text']);
+    }
+    expect(next.canvas[1]).toEqual({
+      kind: 'standalone',
+      fieldId: 'fld-table',
+    });
+    // 幂等：再次归一无变化。
+    expect(normalizeCanvas(next)).toEqual(next);
   });
 });

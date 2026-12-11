@@ -10,7 +10,7 @@ import {
   useSensors,
 } from '@dnd-kit/core';
 import { App, Button, Card } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addSystemField,
   deleteCustomField,
@@ -18,6 +18,7 @@ import {
   insertGroup,
   moveField,
   moveGroup,
+  normalizeCanvas,
   removeGroup,
   removeSystemField,
   undoDeleteCustomField,
@@ -98,15 +99,49 @@ const COLLISION: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : rectIntersection(args);
 };
 
+/** 拖的是否为「自带结构的组件」（自定义表格）：这类组件只能独立放置。 */
+function isComponentDrag(
+  form: FormConfig,
+  data: DesignerDragData | undefined,
+): boolean {
+  if (!data) {
+    return false;
+  }
+  if (data.source === 'library') {
+    return data.item.fieldType === 'customTable';
+  }
+  if (data.source === 'field' || data.source === 'standalone') {
+    return form.fields[data.fieldId]?.type === 'customTable';
+  }
+  return false;
+}
+
 /** 「表单与字段配置」页签：组件库、画布、拖拽与字段属性面板（PRD 3.3）。 */
 export default function FormDesignerTab() {
   const { snapshot, updateSnapshot, issues, ledger, dirty } = useWorkbench();
   const { message } = App.useApp();
   const [selected, setSelected] = useState<Selected>(null);
   const [dragging, setDragging] = useState(false);
+  const [draggingComponent, setDraggingComponent] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const form = snapshot.form;
+
+  // 载入草稿时归一一次：旧数据里混进分组的自定义表格移出为独立节点（PRD 3.3）。
+  const normalizedRef = useRef(false);
+  useEffect(() => {
+    if (normalizedRef.current) {
+      return;
+    }
+    normalizedRef.current = true;
+    const normalized = normalizeCanvas(form);
+    if (JSON.stringify(normalized) === JSON.stringify(form)) {
+      return;
+    }
+    updateSnapshot((draft) => {
+      draft.form = normalized;
+    });
+  }, [form, updateSnapshot]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
@@ -204,6 +239,7 @@ export default function FormDesignerTab() {
 
   const handleDragEnd = (event: DragEndEvent) => {
     setDragging(false);
+    setDraggingComponent(false);
     const drag = event.active.data.current as DesignerDragData | undefined;
     if (!drag) {
       return;
@@ -257,13 +293,15 @@ export default function FormDesignerTab() {
         Object.values(form.fields).map((field) => field.name),
       );
       const field = createField(fieldType, { id, name, now: nowStr() });
-      applyForm(
-        insertField(
-          form,
-          field,
-          targetOf(drop) ?? { canvasIndex: form.canvas.length },
-        ),
+      const placed = insertField(
+        form,
+        field,
+        targetOf(drop) ?? { canvasIndex: form.canvas.length },
       );
+      applyForm(placed.form);
+      if (placed.componentStandalone) {
+        message.info('组件需独立放置，已放在分组下方');
+      }
       setSelected({ kind: 'field', id });
       return;
     }
@@ -290,7 +328,11 @@ export default function FormDesignerTab() {
     if (!target) {
       return;
     }
-    applyForm(moveField(form, drag.fieldId, target));
+    const moved = moveField(form, drag.fieldId, target);
+    applyForm(moved.form);
+    if (moved.componentStandalone) {
+      message.info('组件需独立放置，已放在分组下方');
+    }
     setSelected({ kind: 'field', id: drag.fieldId });
   };
 
@@ -298,9 +340,20 @@ export default function FormDesignerTab() {
     <DndContext
       sensors={sensors}
       collisionDetection={COLLISION}
-      onDragStart={() => setDragging(true)}
+      onDragStart={(event) => {
+        setDragging(true);
+        setDraggingComponent(
+          isComponentDrag(
+            form,
+            event.active.data.current as DesignerDragData | undefined,
+          ),
+        );
+      }}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => setDragging(false)}
+      onDragCancel={() => {
+        setDragging(false);
+        setDraggingComponent(false);
+      }}
     >
       <div
         style={{
@@ -348,6 +401,7 @@ export default function FormDesignerTab() {
               selected={selected}
               errorIds={errorIds}
               dragging={dragging}
+              draggingComponent={draggingComponent}
               onSelectGroup={(groupId) =>
                 setSelected({ kind: 'group', id: groupId })
               }

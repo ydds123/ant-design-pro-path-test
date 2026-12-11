@@ -159,6 +159,7 @@ export default function DetailHeaderModal({
     }
     return (
       <Select
+        size="small"
         style={{ width: '100%' }}
         allowClear
         placeholder="请选择选项来源"
@@ -180,10 +181,11 @@ export default function DetailHeaderModal({
     {
       title: '列名',
       dataIndex: 'name',
-      width: 180,
+      width: '19%',
       render: (_value, column) => (
         <div>
           <Input
+            size="small"
             value={column.name}
             maxLength={DETAIL_COLUMN_NAME_MAX + 10}
             placeholder="请输入列名"
@@ -204,10 +206,11 @@ export default function DetailHeaderModal({
     {
       title: '列类型',
       dataIndex: 'type',
-      width: 130,
+      width: '13%',
       render: (_value, column) => {
         const select = (
           <Select
+            size="small"
             style={{ width: '100%' }}
             value={column.type}
             disabled={publishedIds.has(column.id)}
@@ -237,15 +240,16 @@ export default function DetailHeaderModal({
     {
       title: '选项来源',
       key: 'source',
-      width: 180,
+      width: '18%',
       render: (_value, column) => sourceCell(column),
     },
     {
       title: 'APP 对应位置',
       dataIndex: 'appPosition',
-      width: 140,
+      width: '14%',
       render: (_value, column) => (
         <Select
+          size="small"
           style={{ width: '100%' }}
           value={column.appPosition}
           options={Object.entries(DETAIL_APP_POSITION_LABELS).map(
@@ -262,7 +266,8 @@ export default function DetailHeaderModal({
     {
       title: '必填',
       dataIndex: 'required',
-      width: 70,
+      width: '9%',
+      align: 'center',
       render: (_value, column) => (
         <Switch
           size="small"
@@ -278,7 +283,8 @@ export default function DetailHeaderModal({
     {
       title: '可编辑',
       dataIndex: 'editable',
-      width: 70,
+      width: '9%',
+      align: 'center',
       render: (_value, column) => (
         <Switch
           size="small"
@@ -297,7 +303,8 @@ export default function DetailHeaderModal({
     {
       title: '可批量修改',
       dataIndex: 'batchEditable',
-      width: 110,
+      width: '9%',
+      align: 'center',
       render: (_value, column) => (
         <Switch
           size="small"
@@ -314,7 +321,8 @@ export default function DetailHeaderModal({
     {
       title: '操作',
       key: 'ops',
-      width: 120,
+      width: '9%',
+      align: 'center',
       render: (_value, column) => {
         const index = rows.findIndex((item) => item.id === column.id);
         return (
@@ -355,35 +363,67 @@ export default function DetailHeaderModal({
   return (
     <Modal
       open={open}
-      width={900}
+      width="min(1280px, 95vw)"
       title="表头配置"
       okText="确定"
       cancelText="取消"
       onOk={handleConfirm}
       onCancel={onCancel}
+      footer={(_, { OkBtn, CancelBtn }) => (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Button
+            type="dashed"
+            onClick={() => {
+              setRows((previous) => [...previous, newColumn()]);
+            }}
+          >
+            新增列
+          </Button>
+          <Space>
+            <CancelBtn />
+            <OkBtn />
+          </Space>
+        </div>
+      )}
     >
-      <Table<DetailColumn>
-        size="small"
-        rowKey="id"
-        pagination={false}
-        columns={tableColumns}
-        dataSource={rows}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: '暂无表头，请新增列' }}
-        onRow={(column) => ({
-          style: errors[column.id] ? { background: '#fff1f0' } : undefined,
-        })}
-      />
-      <Button
-        type="dashed"
-        block
-        style={{ marginTop: 12 }}
-        onClick={() => {
-          setRows((previous) => [...previous, newColumn()]);
+      <div
+        style={{
+          maxHeight: '70vh',
+          overflowY: 'auto',
+          overflowX: 'hidden',
         }}
       >
-        新增列
-      </Button>
+        <Table<DetailColumn>
+          size="small"
+          rowKey="id"
+          pagination={false}
+          tableLayout="fixed"
+          columns={tableColumns}
+          dataSource={rows}
+          locale={{
+            emptyText: (
+              <div
+                style={{
+                  padding: '24px 0',
+                  textAlign: 'center',
+                  color: 'rgba(0,0,0,0.45)',
+                }}
+              >
+                暂无表头，请新增列
+              </div>
+            ),
+          }}
+          onRow={(column) => ({
+            style: errors[column.id] ? { background: '#fff1f0' } : undefined,
+          })}
+        />
+      </div>
     </Modal>
   );
 }

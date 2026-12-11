@@ -5,6 +5,10 @@ import {
   validateFieldForSave,
 } from '../../../engine/rules/fieldProps';
 import {
+  isRichTextEmpty,
+  sanitizeRichTextValue,
+} from '../../../engine/rules/richText';
+import {
   countChars,
   normalizeSingleLine,
 } from '../../../engine/rules/valueRules';
@@ -189,11 +193,14 @@ export default function CommonProps({
 
       <PropItem label="提示内容">
         <RichTextEditor
+          allowImage
           value={field.tipHtml}
           placeholder="请输入提示内容"
           onChange={(html) => {
+            // 提示内容也允许插图（R1-A 第 4 条）：保存前按富文本规则清洗，图片算作有内容。
+            const cleaned = sanitizeRichTextValue(html);
             update((target) => {
-              target.tipHtml = html;
+              target.tipHtml = isRichTextEmpty(cleaned) ? '' : cleaned;
             });
           }}
         />

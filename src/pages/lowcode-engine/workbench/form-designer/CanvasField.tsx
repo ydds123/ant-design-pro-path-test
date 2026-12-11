@@ -1,10 +1,16 @@
 import {
+  BoldOutlined,
   DeleteOutlined,
   EnvironmentOutlined,
   HolderOutlined,
   InfoCircleOutlined,
+  ItalicOutlined,
   MinusCircleOutlined,
+  OrderedListOutlined,
+  PictureOutlined,
+  UnderlineOutlined,
   UndoOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -21,18 +27,38 @@ import {
   TreeSelect,
 } from 'antd';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { sanitizeTipHtml } from '../../engine/rules/richText';
+import { sanitizeRichTextValue } from '../../engine/rules/richText';
 import type { FieldConfig } from '../../engine/types';
 
-/** Tooltip 内的提示内容：内容已由 sanitizeTipHtml 清洗，用 ref 写入以避开 JSX 的 innerHTML 注入告警。 */
+/** 提示气泡最大宽度（R1-A 第 4 条，自拟值）。 */
+const TIP_BUBBLE_MAX_WIDTH = 360;
+
+/** Tooltip 内的提示内容：内容已清洗（含本地图片），用 ref 写入以避开 JSX 的 innerHTML 注入告警。 */
 function TipHtml({ html }: { html: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (ref.current) {
-      ref.current.innerHTML = html;
+    const container = ref.current;
+    if (!container) {
+      return;
+    }
+    container.innerHTML = html;
+    // 图片按气泡宽度缩放（max-width: 100%）。
+    for (const image of Array.from(container.querySelectorAll('img'))) {
+      image.style.maxWidth = '100%';
+      image.style.height = 'auto';
     }
   }, [html]);
-  return <span ref={ref} />;
+  return (
+    <span
+      ref={ref}
+      style={{
+        display: 'block',
+        maxWidth: TIP_BUBBLE_MAX_WIDTH,
+        maxHeight: 240,
+        overflow: 'auto',
+      }}
+    />
+  );
 }
 
 export interface CanvasFieldProps {
@@ -59,6 +85,60 @@ const CARD_STYLE = {
   minWidth: 0,
   cursor: 'pointer',
 };
+
+/** 画布上「富文本」组件的只读外观：与业务端同一套工具栏，图标置灰，示意支持插图。 */
+const RICH_TEXT_TOOLS = [
+  { key: 'bold', title: '加粗', icon: <BoldOutlined /> },
+  { key: 'italic', title: '斜体', icon: <ItalicOutlined /> },
+  { key: 'underline', title: '下划线', icon: <UnderlineOutlined /> },
+  { key: 'ordered', title: '有序列表', icon: <OrderedListOutlined /> },
+  { key: 'unordered', title: '无序列表', icon: <UnorderedListOutlined /> },
+  { key: 'image', title: '插入图片', icon: <PictureOutlined /> },
+];
+
+function RichTextPreview() {
+  return (
+    <div
+      style={{
+        border: '1px solid #d9d9d9',
+        borderRadius: 6,
+        background: '#fff',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          gap: 2,
+          padding: '2px 4px',
+          borderBottom: '1px solid #f0f0f0',
+        }}
+      >
+        {RICH_TEXT_TOOLS.map((tool) => (
+          <Tooltip key={tool.key} title={tool.title}>
+            <Button
+              type="text"
+              size="small"
+              disabled
+              icon={tool.icon}
+              aria-label={tool.title}
+            />
+          </Tooltip>
+        ))}
+      </div>
+      <div
+        style={{
+          minHeight: 56,
+          padding: '4px 11px',
+          color: 'rgba(0,0,0,0.25)',
+          fontSize: 14,
+          lineHeight: '22px',
+        }}
+      >
+        支持文字和图片
+      </div>
+    </div>
+  );
+}
 
 /** 字段的只读外观：让配置人员看出业务端的控件样子（PRD 3.3）。 */
 function FieldPreview({ field }: { field: FieldConfig }): ReactNode {
@@ -156,22 +236,7 @@ function FieldPreview({ field }: { field: FieldConfig }): ReactNode {
         </div>
       );
     case 'richText':
-      return (
-        <div
-          style={{
-            height: 80,
-            borderRadius: 6,
-            background: '#fafafa',
-            border: '1px solid #f0f0f0',
-            color: 'rgba(0,0,0,0.45)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          富文本
-        </div>
-      );
+      return <RichTextPreview />;
     case 'customTable': {
       const columns = field.columns
         .filter((column) => !column.removed)
@@ -242,7 +307,7 @@ export default function CanvasField({
   const columnFailed =
     field.binding.kind === 'column' && field.binding.columnStatus === 'failed';
   const borderColor = hasError ? '#ff4d4f' : selected ? '#1677ff' : '#f0f0f0';
-  const tipHtml = sanitizeTipHtml(field.tipHtml);
+  const tipHtml = sanitizeRichTextValue(field.tipHtml);
   const dimmed = field.pendingDelete || field.status === 'disabled';
 
   return (

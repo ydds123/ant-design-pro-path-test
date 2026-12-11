@@ -55,6 +55,8 @@ export interface CanvasProps {
   selected: { kind: 'group' | 'field'; id: ID } | null;
   errorIds: Set<ID>;
   dragging: boolean;
+  /** 正在拖的是自带结构的组件（自定义表格）：分组不显示「可放入」高亮。 */
+  draggingComponent?: boolean;
   onSelectGroup: (groupId: ID) => void;
   onSelectField: (fieldId: ID) => void;
   onRemoveGroup: (groupId: ID) => void;
@@ -140,6 +142,7 @@ function CanvasGroup({
   form,
   selected,
   errorIds,
+  draggingComponent = false,
   onSelectGroup,
   onRemoveGroup,
   onSelectField,
@@ -239,7 +242,7 @@ function CanvasGroup({
           gap: 12,
           padding: 12,
           minHeight: 72,
-          background: drop.isOver ? '#e6f4ff' : undefined,
+          background: drop.isOver && !draggingComponent ? '#e6f4ff' : undefined,
           transition: 'background 0.15s',
         }}
       >
@@ -368,6 +371,7 @@ export default function Canvas({
   selected,
   errorIds,
   dragging,
+  draggingComponent = false,
   onSelectGroup,
   onSelectField,
   onRemoveGroup,
@@ -390,6 +394,7 @@ export default function Canvas({
                   form={form}
                   selected={selected}
                   errorIds={errorIds}
+                  draggingComponent={draggingComponent}
                   onSelectGroup={onSelectGroup}
                   onSelectField={onSelectField}
                   onRemoveGroup={onRemoveGroup}
