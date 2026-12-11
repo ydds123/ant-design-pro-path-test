@@ -15,7 +15,6 @@ import {
   PropItem,
   type UpdateField,
 } from './CommonProps';
-import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
 import SourcePickerModal, {
   optionSourceKindLabel,
   optionSourceModeLabel,
@@ -124,7 +123,9 @@ export default function SelectProps({
         title: '更换选项来源',
         content: '更换来源会清空默认选项和条件默认，是否继续？',
         okText: '继续',
+        okButtonProps: { danger: true },
         cancelText: '取消',
+        autoFocusButton: 'cancel',
         onOk: apply,
       });
       return;
@@ -253,13 +254,6 @@ export default function SelectProps({
       <PropItem label="默认选项" warning={publishMessages.defaultOptionIds}>
         {defaultControl}
       </PropItem>
-
-      <ConditionalDefaultsEditor
-        field={field}
-        form={form}
-        optionSources={sources}
-        onUpdateField={onUpdateField}
-      />
 
       <SourcePickerModal
         open={pickerOpen}

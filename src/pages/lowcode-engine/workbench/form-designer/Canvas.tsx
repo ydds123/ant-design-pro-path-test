@@ -7,8 +7,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button, Empty, Tooltip } from 'antd';
-import { useState } from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
+import { LAYOUT } from '../layout';
 import CanvasField from './CanvasField';
 
 /** 组内字段 / 独立组件的拖拽数据。 */
@@ -57,14 +57,18 @@ export interface CanvasProps {
   dragging: boolean;
   /** 正在拖的是自带结构的组件（自定义表格）：分组不显示「可放入」高亮。 */
   draggingComponent?: boolean;
+  /** 右侧收起条覆盖画布时让出的宽度，避免字段卡被图标条压住。 */
+  rightInset?: number;
   onSelectGroup: (groupId: ID) => void;
   onSelectField: (fieldId: ID) => void;
   onRemoveGroup: (groupId: ID) => void;
   onToggleDelete: (fieldId: ID) => void;
   onRemoveSystem: (fieldId: ID) => void;
+  /** 键盘调序：Ctrl/⌘ + ↑/↓（布局方案 4.3）。 */
+  onReorderField?: (fieldId: ID, offset: -1 | 1) => void;
 }
 
-/** 画布间隙：拖入时用一个可命中的小落点表示「插到这里」。 */
+/** 画布间隙：拖动时显示 2px 插入指示线。 */
 function CanvasGap({ index, dragging }: { index: number; dragging: boolean }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `gap:${index}`,
@@ -73,42 +77,34 @@ function CanvasGap({ index, dragging }: { index: number; dragging: boolean }) {
       canvasIndex: index,
     } satisfies CanvasGapDropData,
   });
+  const active = isOver && dragging;
   return (
     <div
       ref={setNodeRef}
-      style={{
-        height: dragging ? 18 : 8,
-        margin: '0 2px',
-        borderRadius: 4,
-        background: isOver ? '#bae0ff' : 'transparent',
-        transition: 'height 0.15s, background 0.15s',
-      }}
-    />
+      style={{ height: 8, display: 'flex', alignItems: 'center' }}
+    >
+      <div
+        style={{
+          height: active ? 2 : 0,
+          width: '100%',
+          borderRadius: 1,
+          background: active ? '#1677ff' : 'transparent',
+          transition: 'height 0.1s',
+        }}
+      />
+    </div>
   );
 }
 
-function GroupHeaderActions({
-  visible,
-  onRemove,
-}: {
-  visible: boolean;
-  onRemove: () => void;
-}) {
+function GroupHeaderActions({ onRemove }: { onRemove: () => void }) {
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 2,
-        opacity: visible ? 1 : 0,
-        transition: 'opacity 0.15s',
-      }}
-    >
+    <span className="lc-hover-actions">
       <Tooltip title="删除分组">
         <Button
           type="text"
           size="small"
           icon={<DeleteOutlined />}
+          aria-label="删除分组"
           onClick={(event) => {
             event.stopPropagation();
             onRemove();
@@ -122,14 +118,15 @@ function GroupHeaderActions({
 interface CanvasGroupProps
   extends Omit<
     CanvasProps,
-    | 'dragging'
     | 'onRemoveGroup'
     | 'onSelectGroup'
     | 'onToggleDelete'
     | 'onRemoveSystem'
+    | 'rightInset'
   > {
   node: Extract<CanvasNode, { kind: 'group' }>;
   index: number;
+  dragging: boolean;
   onSelectGroup: (groupId: ID) => void;
   onRemoveGroup: (groupId: ID) => void;
   onToggleDelete: (fieldId: ID) => void;
@@ -142,14 +139,15 @@ function CanvasGroup({
   form,
   selected,
   errorIds,
+  dragging,
   draggingComponent = false,
   onSelectGroup,
   onRemoveGroup,
   onSelectField,
   onToggleDelete,
   onRemoveSystem,
+  onReorderField,
 }: CanvasGroupProps) {
-  const [hovered, setHovered] = useState(false);
   const isSelected = selected?.kind === 'group' && selected.id === node.id;
   const hasError = errorIds.has(node.id);
 
@@ -174,15 +172,13 @@ function CanvasGroup({
 
   return (
     <div
+      className={`lc-group${isSelected ? ' lc-selected' : ''}`}
       style={{
-        border: `1px solid ${hasError ? '#ff4d4f' : isSelected ? '#1677ff' : '#f0f0f0'}`,
-        boxShadow: isSelected ? '0 0 0 2px #bae0ff' : undefined,
+        border: `1px solid ${hasError ? '#ff4d4f' : '#f0f0f0'}`,
         borderRadius: 8,
         background: '#fafafa',
         overflow: 'hidden',
       }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
       onClick={() => onSelectGroup(node.id)}
     >
       <div
@@ -192,29 +188,53 @@ function CanvasGroup({
           alignItems: 'center',
           gap: 8,
           padding: '10px 12px',
-          background: '#f5f5f5',
-          cursor: 'pointer',
+          background: isSelected ? '#e6f4ff' : '#f5f5f5',
           transform: CSS.Transform.toString(groupSortable.transform),
           transition: groupSortable.transition,
           opacity: groupSortable.isDragging ? 0.5 : 1,
         }}
       >
-        <span
+        <button
+          type="button"
+          aria-label={`分组：${node.name}`}
+          className="lc-focusable"
           style={{
-            width: 3,
-            height: 16,
-            borderRadius: 2,
-            background: '#1677ff',
-            display: 'inline-block',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flex: 1,
+            minWidth: 0,
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            textAlign: 'left',
           }}
-        />
-        <span style={{ fontSize: 16, fontWeight: 600 }}>{node.name}</span>
+          onClick={() => onSelectGroup(node.id)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onSelectGroup(node.id);
+            }
+          }}
+        >
+          <span
+            style={{
+              width: 3,
+              height: 16,
+              borderRadius: 2,
+              background: '#1677ff',
+              display: 'inline-block',
+            }}
+          />
+          <span style={{ fontSize: 16, fontWeight: 600 }}>{node.name}</span>
+        </button>
         <span
           style={{
-            marginInlineStart: 'auto',
             display: 'inline-flex',
             alignItems: 'center',
             gap: 2,
+            flex: '0 0 auto',
           }}
         >
           <Tooltip title="拖动分组">
@@ -222,27 +242,27 @@ function CanvasGroup({
               type="text"
               size="small"
               icon={<HolderOutlined />}
-              style={{ opacity: hovered || isSelected ? 1 : 0, cursor: 'grab' }}
+              className="lc-drag-handle"
               {...groupSortable.attributes}
               {...groupSortable.listeners}
+              aria-label="拖动分组"
               onClick={(event) => event.stopPropagation()}
             />
           </Tooltip>
-          <GroupHeaderActions
-            visible={hovered || isSelected}
-            onRemove={() => onRemoveGroup(node.id)}
-          />
+          <GroupHeaderActions onRemove={() => onRemoveGroup(node.id)} />
         </span>
       </div>
       <div
         ref={drop.setNodeRef}
+        className="lc-field-grid"
         style={{
-          display: 'grid',
-          gridTemplateColumns: '1fr 1fr',
-          gap: 12,
-          padding: 12,
+          padding: LAYOUT.pad,
           minHeight: 72,
           background: drop.isOver && !draggingComponent ? '#e6f4ff' : undefined,
+          boxShadow:
+            drop.isOver && dragging && !draggingComponent
+              ? 'inset 0 0 0 2px #91caff'
+              : undefined,
           transition: 'background 0.15s',
         }}
       >
@@ -259,6 +279,7 @@ function CanvasGroup({
                 fullWidth={field.widthRatio === 100}
                 selected={selected?.kind === 'field' && selected.id === fieldId}
                 hasError={errorIds.has(fieldId)}
+                dragging={dragging}
                 sortableId={`field:${fieldId}`}
                 sortableData={
                   {
@@ -271,6 +292,7 @@ function CanvasGroup({
                 onSelect={() => onSelectField(fieldId)}
                 onToggleDelete={() => onToggleDelete(fieldId)}
                 onRemove={() => onRemoveSystem(fieldId)}
+                onReorder={(offset) => onReorderField?.(fieldId, offset)}
               />
             );
           })}
@@ -279,7 +301,7 @@ function CanvasGroup({
           <div
             style={{
               gridColumn: '1 / -1',
-              border: '1px dashed #d9d9d9',
+              border: `1px dashed ${dragging && drop.isOver ? '#1677ff' : '#d9d9d9'}`,
               borderRadius: 6,
               minHeight: 56,
               display: 'flex',
@@ -287,9 +309,10 @@ function CanvasGroup({
               justifyContent: 'center',
               color: 'rgba(0,0,0,0.35)',
               fontSize: 13,
+              background: dragging && drop.isOver ? '#e6f4ff' : undefined,
             }}
           >
-            将字段拖到这里
+            拖入字段，或点击左侧组件卡片添加
           </div>
         ) : null}
       </div>
@@ -303,9 +326,11 @@ interface CanvasStandaloneProps {
   form: FormConfig;
   selected: CanvasProps['selected'];
   errorIds: Set<ID>;
+  dragging: boolean;
   onSelectField: (fieldId: ID) => void;
   onToggleDelete: (fieldId: ID) => void;
   onRemoveSystem: (fieldId: ID) => void;
+  onReorderField?: (fieldId: ID, offset: -1 | 1) => void;
 }
 
 function CanvasStandalone({
@@ -314,9 +339,11 @@ function CanvasStandalone({
   form,
   selected,
   errorIds,
+  dragging,
   onSelectField,
   onToggleDelete,
   onRemoveSystem,
+  onReorderField,
 }: CanvasStandaloneProps) {
   const field = form.fields[node.fieldId];
   if (!field) {
@@ -328,6 +355,7 @@ function CanvasStandalone({
       fullWidth
       selected={selected?.kind === 'field' && selected.id === node.fieldId}
       hasError={errorIds.has(node.fieldId)}
+      dragging={dragging}
       sortableId={`standalone:${node.fieldId}`}
       sortableData={
         {
@@ -339,6 +367,7 @@ function CanvasStandalone({
       onSelect={() => onSelectField(node.fieldId)}
       onToggleDelete={() => onToggleDelete(node.fieldId)}
       onRemove={() => onRemoveSystem(node.fieldId)}
+      onReorder={(offset) => onReorderField?.(node.fieldId, offset)}
     />
   );
 }
@@ -356,11 +385,16 @@ function EmptyCanvasDrop({ dragging }: { dragging: boolean }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        border: dragging ? '1px dashed #1677ff' : '1px dashed transparent',
+        border: `1px dashed ${dragging ? '#1677ff' : '#d9d9d9'}`,
         borderRadius: 8,
+        background: dragging ? '#e6f4ff' : undefined,
+        transition: 'border-color 0.15s, background 0.15s',
       }}
     >
-      <Empty description="从左侧拖入组件开始设计表单" />
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="从左侧拖入，或点击组件卡片添加"
+      />
     </div>
   );
 }
@@ -372,14 +406,27 @@ export default function Canvas({
   errorIds,
   dragging,
   draggingComponent = false,
+  rightInset = 0,
   onSelectGroup,
   onSelectField,
   onRemoveGroup,
   onToggleDelete,
   onRemoveSystem,
+  onReorderField,
 }: CanvasProps) {
   return (
-    <div style={{ overflow: 'auto', flex: 1, padding: 12 }}>
+    <section
+      id="lc-canvas"
+      tabIndex={-1}
+      aria-label="表单画布"
+      style={{
+        overflow: 'auto',
+        flex: 1,
+        minHeight: 0,
+        padding: LAYOUT.pad,
+        paddingInlineEnd: LAYOUT.pad + rightInset,
+      }}
+    >
       {form.canvas.length === 0 ? (
         <EmptyCanvasDrop dragging={dragging} />
       ) : (
@@ -394,12 +441,14 @@ export default function Canvas({
                   form={form}
                   selected={selected}
                   errorIds={errorIds}
+                  dragging={dragging}
                   draggingComponent={draggingComponent}
                   onSelectGroup={onSelectGroup}
                   onSelectField={onSelectField}
                   onRemoveGroup={onRemoveGroup}
                   onToggleDelete={onToggleDelete}
                   onRemoveSystem={onRemoveSystem}
+                  onReorderField={onReorderField}
                 />
               </div>
             ) : (
@@ -411,9 +460,11 @@ export default function Canvas({
                   form={form}
                   selected={selected}
                   errorIds={errorIds}
+                  dragging={dragging}
                   onSelectField={onSelectField}
                   onToggleDelete={onToggleDelete}
                   onRemoveSystem={onRemoveSystem}
+                  onReorderField={onReorderField}
                 />
               </div>
             ),
@@ -421,6 +472,6 @@ export default function Canvas({
           <CanvasGap index={form.canvas.length} dragging={dragging} />
         </>
       )}
-    </div>
+    </section>
   );
 }

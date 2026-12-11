@@ -72,11 +72,25 @@ export default function DetailHeaderModal({
   const [rows, setRows] = useState<DetailColumn[]>([]);
   const [removedRows, setRemovedRows] = useState<DetailColumn[]>([]);
   const [errors, setErrors] = useState<Record<ID, string>>({});
+  const [focusColumnId, setFocusColumnId] = useState<ID | null>(null);
 
   const sourcesReq = useServiceRequest<OptionSource[]>(
     () => (open ? ledgerService.listOptionSources() : Promise.resolve([])),
     [open],
   );
+
+  // 新增列后把该行滚到可视区域，并聚焦列名输入（F-27）。
+  useEffect(() => {
+    if (!focusColumnId) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-row-key="${focusColumnId}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusColumnId]);
 
   useEffect(() => {
     if (!open) {
@@ -186,6 +200,7 @@ export default function DetailHeaderModal({
         <div>
           <Input
             size="small"
+            autoFocus={column.id === focusColumnId}
             value={column.name}
             maxLength={DETAIL_COLUMN_NAME_MAX + 10}
             placeholder="请输入列名"
@@ -332,6 +347,7 @@ export default function DetailHeaderModal({
                 type="text"
                 size="small"
                 icon={<ArrowUpOutlined />}
+                aria-label="上移列"
                 disabled={index <= 0}
                 onClick={() => move(index, -1)}
               />
@@ -341,6 +357,7 @@ export default function DetailHeaderModal({
                 type="text"
                 size="small"
                 icon={<ArrowDownOutlined />}
+                aria-label="下移列"
                 disabled={index < 0 || index >= rows.length - 1}
                 onClick={() => move(index, 1)}
               />
@@ -351,6 +368,7 @@ export default function DetailHeaderModal({
                 size="small"
                 danger
                 icon={<DeleteOutlined />}
+                aria-label="移除列"
                 onClick={() => remove(column)}
               />
             </Tooltip>
@@ -380,7 +398,9 @@ export default function DetailHeaderModal({
           <Button
             type="dashed"
             onClick={() => {
-              setRows((previous) => [...previous, newColumn()]);
+              const column = newColumn();
+              setRows((previous) => [...previous, column]);
+              setFocusColumnId(column.id);
             }}
           >
             新增列

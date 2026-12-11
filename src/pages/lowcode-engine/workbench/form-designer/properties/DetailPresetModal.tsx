@@ -50,6 +50,8 @@ interface CellEditorProps {
   optionSources: OptionSource[];
   /** 列多于 6 列时用 small 尺寸，避免横向滚动（R1-A 第 5 条）。 */
   dense: boolean;
+  /** 新增行后聚焦第一格（F-27）。 */
+  autoFocus?: boolean;
   onChange(value: unknown): void;
 }
 
@@ -58,6 +60,7 @@ function CellEditor({
   value,
   optionSources,
   dense,
+  autoFocus = false,
   onChange,
 }: CellEditorProps) {
   const size = dense ? 'small' : undefined;
@@ -66,6 +69,7 @@ function CellEditor({
       return (
         <Input.TextArea
           size={size}
+          autoFocus={autoFocus}
           autoSize={{ minRows: 1, maxRows: 4 }}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
@@ -75,6 +79,7 @@ function CellEditor({
       return (
         <InputNumber
           size={size}
+          autoFocus={autoFocus}
           style={{ width: '100%' }}
           value={typeof value === 'number' ? value : null}
           onChange={(next) => onChange(next ?? null)}
@@ -84,6 +89,7 @@ function CellEditor({
       return (
         <DatePicker
           size={size}
+          autoFocus={autoFocus}
           style={{ width: '100%' }}
           value={typeof value === 'string' && value ? dayjs(value) : null}
           onChange={(next) => onChange(next ? next.format('YYYY-MM-DD') : null)}
@@ -96,6 +102,7 @@ function CellEditor({
         return (
           <Select
             size={size}
+            autoFocus={autoFocus}
             style={{ width: '100%' }}
             disabled
             placeholder="暂无可选项"
@@ -113,6 +120,7 @@ function CellEditor({
       return (
         <Select
           size={size}
+          autoFocus={autoFocus}
           style={{ width: '100%' }}
           allowClear
           placeholder="请选择"
@@ -144,6 +152,7 @@ function CellEditor({
       return (
         <Input
           size={size}
+          autoFocus={autoFocus}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -160,11 +169,25 @@ export default function DetailPresetModal({
   onConfirm,
 }: DetailPresetModalProps) {
   const [rows, setRows] = useState<EditableRow[]>([]);
+  const [focusRowKey, setFocusRowKey] = useState<string | null>(null);
 
   const sourcesReq = useServiceRequest<OptionSource[]>(
     () => (open ? ledgerService.listOptionSources() : Promise.resolve([])),
     [open],
   );
+
+  // 新增行后把该行滚到可视区域，并聚焦第一格（F-27）。
+  useEffect(() => {
+    if (!focusRowKey) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-row-key="${focusRowKey}"]`)
+        ?.scrollIntoView({ block: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRowKey]);
 
   useEffect(() => {
     if (!open) {
@@ -190,7 +213,7 @@ export default function DetailPresetModal({
 
   const dense = columns.length > 6;
   const tableColumns: TableProps<EditableRow>['columns'] = [
-    ...columns.map((column) => ({
+    ...columns.map((column, columnIndex) => ({
       title: column.name,
       key: column.id,
       width: `${(94 / Math.max(columns.length, 1)).toFixed(2)}%`,
@@ -200,6 +223,7 @@ export default function DetailPresetModal({
           value={row.cells[column.id]}
           optionSources={sourcesReq.data ?? []}
           dense={dense}
+          autoFocus={row.key === focusRowKey && columnIndex === 0}
           onChange={(value) => updateCell(row.key, column.id, value)}
         />
       ),
@@ -216,6 +240,7 @@ export default function DetailPresetModal({
             size="small"
             danger
             icon={<DeleteOutlined />}
+            aria-label="删除预置行"
             onClick={() => {
               setRows((previous) =>
                 previous.filter((item) => item.key !== row.key),
@@ -248,10 +273,9 @@ export default function DetailPresetModal({
             type="dashed"
             disabled={columns.length === 0}
             onClick={() => {
-              setRows((previous) => [
-                ...previous,
-                { key: createRowKey(), cells: {} },
-              ]);
+              const row: EditableRow = { key: createRowKey(), cells: {} };
+              setRows((previous) => [...previous, row]);
+              setFocusRowKey(row.key);
             }}
           >
             新增行

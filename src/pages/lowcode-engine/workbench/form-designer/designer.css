@@ -1,0 +1,132 @@
+/* 表单设计器局部样式：只用在本目录组件上，类名统一 lc- 前缀（R2-A）。 */
+
+/* 键盘焦点统一可见（F-32）。 */
+.lc-focusable:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+/* 跳到画布：平时移出视口，聚焦时出现（F-33）。 */
+.lc-skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  z-index: 20;
+  padding: 6px 12px;
+  border: 1px solid #1677ff;
+  border-radius: 6px;
+  background: #fff;
+  color: #1677ff;
+  font-size: 13px;
+  transition: top 0.15s;
+}
+
+.lc-skip-link:focus {
+  top: 8px;
+}
+
+/*
+ * 画布字段网格（布局方案 4.1）：
+ * 在 repeat(auto-fill, minmax(240px, 1fr)) 的基础上保证每个 50% 单元格不小于 220px，
+ * 空间不足时自动退化为单列；100% 字段由卡片自身 grid-column: 1 / -1 占满一行。
+ */
+.lc-field-grid {
+  display: grid;
+  grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(220px, min(240px, calc(50% - 4px))), 1fr)
+    );
+  gap: 8px;
+}
+
+/* 字段名称按钮：卡片内可 Tab 聚焦、Enter / Space 选中的语义按钮。 */
+.lc-field-select {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 操作按钮平时隐藏，卡片 hover / 键盘聚焦 / 选中时出现（F-10）。 */
+.lc-hover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.lc-field-card:hover .lc-hover-actions,
+.lc-field-card:focus-within .lc-hover-actions,
+.lc-group:hover .lc-hover-actions,
+.lc-group:focus-within .lc-hover-actions,
+.lc-selected .lc-hover-actions {
+  opacity: 1;
+}
+
+/* 拖拽手柄常显 40%，hover / 键盘聚焦提到 100%，触屏强制常显。 */
+.lc-drag-handle {
+  display: inline-flex;
+  color: rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  opacity: 0.4;
+  touch-action: none;
+  transition: opacity 0.15s;
+}
+
+.lc-drag-handle:hover,
+.lc-drag-handle:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lc-drag-handle {
+    opacity: 1;
+  }
+}
+
+/* 字段之间的 2px 插入指示线。 */
+.lc-insert-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 2px;
+  border-radius: 1px;
+  background: #1677ff;
+  pointer-events: none;
+}
+
+/* 窄屏属性面板覆盖层：右侧滑出，不压缩画布。 */
+.lc-overlay-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+/* 收起后的图标条。 */
+.lc-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 0;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+}

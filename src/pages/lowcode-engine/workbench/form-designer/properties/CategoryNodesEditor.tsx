@@ -7,9 +7,10 @@ import {
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
+  MoreOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { App, Button, Input, Tooltip } from 'antd';
+import { App, Button, Dropdown, Input, Tooltip } from 'antd';
 import { Fragment, type ReactNode, useState } from 'react';
 import {
   addCategoryNode,
@@ -188,14 +189,13 @@ export default function CategoryNodesEditor({
       onChange(result.nodes, result.removedIds);
     };
     const hasChildren = nodes.some((item) => item.parentId === node.id);
-    if (!hasChildren) {
-      apply();
-      return;
-    }
     modal.confirm({
       title: '删除分类',
-      content: '将同时删除其下级分类，是否继续？',
+      content: hasChildren
+        ? '将同时删除其下级分类，是否继续？'
+        : '删除后不可恢复，是否继续？',
       okText: '确定',
+      okButtonProps: { danger: true },
       cancelText: '取消',
       onOk: apply,
     });
@@ -315,27 +315,67 @@ export default function CategoryNodesEditor({
                       onClick={() => move(row.node.id, 'down')}
                     />
                     <ActionButton
-                      title="升级"
-                      icon={<ArrowLeftOutlined />}
-                      disabled={row.node.parentId === null}
-                      onClick={() => move(row.node.id, 'outdent')}
-                    />
-                    <ActionButton
                       title="降级"
                       icon={<ArrowRightOutlined />}
                       disabled={position <= 0}
                       onClick={() => move(row.node.id, 'indent')}
                     />
-                    <ActionButton
-                      title="重命名"
-                      icon={<EditOutlined />}
-                      onClick={() => startRename(row.node)}
-                    />
-                    <ActionButton
-                      title="删除"
-                      icon={<DeleteOutlined />}
-                      onClick={() => remove(row.node)}
-                    />
+                    <Dropdown
+                      trigger={['click']}
+                      menu={{
+                        items: [
+                          {
+                            key: 'outdent',
+                            label: '升级',
+                            icon: <ArrowLeftOutlined />,
+                            disabled: row.node.parentId === null,
+                          },
+                          {
+                            key: 'indent',
+                            label: '降级',
+                            icon: <ArrowRightOutlined />,
+                            disabled: position <= 0,
+                          },
+                          {
+                            key: 'rename',
+                            label: '重命名',
+                            icon: <EditOutlined />,
+                          },
+                          { type: 'divider' },
+                          {
+                            key: 'remove',
+                            label: '删除',
+                            icon: <DeleteOutlined />,
+                            danger: true,
+                          },
+                        ],
+                        onClick: ({ key }) => {
+                          if (key === 'outdent') {
+                            move(row.node.id, 'outdent');
+                          } else if (key === 'indent') {
+                            move(row.node.id, 'indent');
+                          } else if (key === 'rename') {
+                            startRename(row.node);
+                          } else if (key === 'remove') {
+                            remove(row.node);
+                          }
+                        },
+                      }}
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<MoreOutlined />}
+                        aria-label={`更多操作：${row.node.label}`}
+                        style={{
+                          width: 22,
+                          minWidth: 22,
+                          height: 22,
+                          padding: 0,
+                          fontSize: 12,
+                        }}
+                      />
+                    </Dropdown>
                   </span>
                 </div>
               )}
