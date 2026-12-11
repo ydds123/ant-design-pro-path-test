@@ -118,6 +118,21 @@ function clearPendingDeleteFields(
         .filter((rule) => rule.assignments.length > 0);
     }
 
+    // 逻辑表单：待删除字段从目标中移除，规则没有目标后整条移除（R3 第 5 节）。
+    for (const field of Object.values(snapshot.form.fields)) {
+      if (field.type !== 'select' || field.logicRules.length === 0) {
+        continue;
+      }
+      field.logicRules = field.logicRules
+        .map((rule) => ({
+          ...rule,
+          targetFieldIds: rule.targetFieldIds.filter(
+            (fieldId) => !deleted.has(fieldId),
+          ),
+        }))
+        .filter((rule) => rule.targetFieldIds.length > 0);
+    }
+
     const recordIds = new Set(
       state.records
         .filter((record) => record.ledgerId === ledgerId)

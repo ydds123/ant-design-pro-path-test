@@ -19,6 +19,7 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from './formValues';
+import type { SelectSourceCtx } from './selectSource';
 
 /** 配置弹窗里每个候选的状态，决定是否可勾选与置灰原因。 */
 export type BatchCandidateState =
@@ -176,6 +177,7 @@ export function validateBatchValues(
   form: FormConfig,
   values: FormValues,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): Record<ID, string> {
   const filled: FormValues = {};
   for (const [fieldId, value] of Object.entries(values)) {
@@ -199,6 +201,7 @@ export function validateBatchValues(
   const errors = validateFormValues(neutralForm, filled, {
     mode: 'edit',
     optionSources,
+    selectCtx,
   });
 
   const result: Record<ID, string> = {};
@@ -210,10 +213,16 @@ export function validateBatchValues(
   return result;
 }
 
-/** 去掉必填与日期比较，只保留单字段取值规则。 */
+/**
+ * 去掉必填与日期比较，只保留单字段取值规则。
+ * 逻辑表单的目标字段仍可批量修改：批量不计算显隐，因此清空规则。
+ */
 function neutralizeField(field: FieldConfig): FieldConfig {
   if (field.type === 'datetime' && field.logic !== 'normal') {
     return { ...field, required: false, logic: 'normal', refFieldId: null };
+  }
+  if (field.type === 'select' && field.logicRules.length > 0) {
+    return { ...field, required: false, logicRules: [] };
   }
   if (field.required) {
     return { ...field, required: false };

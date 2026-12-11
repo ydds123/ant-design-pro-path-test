@@ -65,9 +65,15 @@ describe('5. formatFieldValue', () => {
       ...BASE,
       id: 'fld-status',
       type: 'select',
+      sourceType: 'dict',
       sourceId: 'src-equip-status',
+      customOptions: [],
+      personRange: null,
+      deptRange: null,
+      selectMode: 'single',
       defaultOptionIds: [],
       conditionalDefaults: [],
+      logicRules: [],
     };
     const value = [
       { sourceId: 'src-equip-status', id: 'oi-es-normal', label: '正常' },

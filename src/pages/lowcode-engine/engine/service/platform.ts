@@ -1,3 +1,4 @@
+import { deepClone } from '../clone';
 import { sanitizeRoleGrants } from '../rules/roleGrants';
 import { flattenMenus, pickVisibleMenus } from '../rules/visibility';
 import { type LedgerService, ServiceError } from '../serviceContract';
@@ -27,6 +28,7 @@ export const platformService: Pick<
   | 'listMenus'
   | 'listIcons'
   | 'listOptionSources'
+  | 'listBusinessData'
   | 'listDepts'
   | 'listUsers'
   | 'listVisibleMenus'
@@ -75,6 +77,12 @@ export const platformService: Pick<
     return run('listOptionSources', () => [
       ...getState().platform.optionSources,
     ]);
+  },
+
+  listBusinessData() {
+    return run('listBusinessData', () =>
+      deepClone(getState().platform.businessData),
+    );
   },
 
   listDepts() {

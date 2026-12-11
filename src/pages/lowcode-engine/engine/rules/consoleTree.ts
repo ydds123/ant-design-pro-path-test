@@ -139,10 +139,7 @@ function draftRow(
   };
 }
 
-function compareCreatedAt(
-  left: LedgerFunction,
-  right: LedgerFunction,
-): number {
+function compareCreatedAt(left: LedgerFunction, right: LedgerFunction): number {
   if (left.createdAt === right.createdAt) {
     return left.id < right.id ? -1 : 1;
   }
@@ -164,7 +161,9 @@ export function buildConsoleTree(
     (menu) => menu.terminal === 'web' && menu.kind !== 'button',
   );
   const byId = new Map(menus.map((menu) => [menu.id, menu]));
-  const ledgerById = new Map(state.ledgers.map((ledger) => [ledger.id, ledger]));
+  const ledgerById = new Map(
+    state.ledgers.map((ledger) => [ledger.id, ledger]),
+  );
 
   const ancestorsNormal = (menu: PlatformMenu): boolean => {
     let cursor = menu.parentId ? byId.get(menu.parentId) : undefined;

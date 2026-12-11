@@ -96,9 +96,15 @@ function selectField(overrides: Partial<SelectField>): SelectField {
     ...BASE,
     id: 'fld-select',
     type: 'select',
+    sourceType: 'dict',
     sourceId: null,
+    customOptions: [],
+    personRange: null,
+    deptRange: null,
+    selectMode: 'single',
     defaultOptionIds: [],
     conditionalDefaults: [],
+    logicRules: [],
     ...overrides,
   };
 }
@@ -355,7 +361,7 @@ describe('4. validateFormValues', () => {
     expect(errors['fld-map']).toBe('请在地图上标点');
   });
 
-  it('字数超限、数值整数位超限、多选超过 maxCount、选项失效', () => {
+  it('字数超限、数值整数位超限、多选不设数量上限、选项失效', () => {
     const form = formOf([
       textField({ id: 'fld-name', name: '名称', maxLength: 5 }),
       numberField({ id: 'fld-count', name: '巡检次数', intDigits: 2 }),
@@ -391,7 +397,8 @@ describe('4. validateFormValues', () => {
     expect(errors['fld-count']).toBe(
       '巡检次数须为\u221299 至 99 的整数，请修改后再保存',
     );
-    expect(errors['fld-type']).toBe('设备类型最多选择 3 项');
+    // v1.2 起选择器不设数量上限。
+    expect(errors['fld-type']).toBeUndefined();
     expect(errors['fld-status']).toBe('设备状态的选项已失效，请重新选择');
   });
 

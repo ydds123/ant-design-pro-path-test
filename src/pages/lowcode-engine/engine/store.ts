@@ -1,3 +1,4 @@
+import { message } from 'antd';
 import { useSyncExternalStore } from 'react';
 import { deepClone } from './clone';
 import { STORAGE_KEY } from './constants';
@@ -14,6 +15,11 @@ import type { DemoState } from './types';
  * 只通过 storage.ts 访问存储；页面不得直接使用本模块（外壳除外）。
  */
 
+/** 当前种子数据的结构版本；与本地存量不一致时重置（契约 v1.2 起为 2）。 */
+const SCHEMA_VERSION = 2;
+
+const RESET_NOTICE = '演示数据结构已更新，已重置为最新种子';
+
 let storage: KeyValueStorage = createStorage();
 let state: DemoState = loadState();
 const listeners = new Set<() => void>();
@@ -23,12 +29,19 @@ function loadState(): DemoState {
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as Partial<DemoState> | null;
-      if (parsed && parsed.schemaVersion === 1) {
+      if (parsed && parsed.schemaVersion === SCHEMA_VERSION) {
         return parsed as DemoState;
       }
     } catch {
       // 数据库损坏：按首次加载处理
     }
+    // 结构不兼容：直接用新种子，并提示已重置。
+    const seed = createSeedState();
+    storage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    setTimeout(() => {
+      message.info(RESET_NOTICE);
+    }, 0);
+    return seed;
   }
   const seed = createSeedState();
   storage.setItem(STORAGE_KEY, JSON.stringify(seed));

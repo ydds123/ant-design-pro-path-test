@@ -1,5 +1,6 @@
 import { Collapse, Form } from 'antd';
 import { useMemo } from 'react';
+import { canHaveRules } from '../../../engine/rules/selectSource';
 import { ledgerService } from '../../../engine/service';
 import type {
   ConfigSnapshot,
@@ -90,8 +91,10 @@ const ADVANCED_COLLAPSED_TYPES = new Set<FieldConfig['type']>([
 /** 选中字段后的属性编辑：基础属性常开 + 高级属性 / 条件默认折叠段（PRD 3.3）。 */
 export default function FieldProperties(props: FieldPropertiesProps) {
   const { field, form, onUpdateField } = props;
+  // 条件默认与逻辑表单只对选择器的「自定义选项」「数据字典」开放；分类树保持原行为。
   const needsConditional =
-    field.type === 'select' || field.type === 'categoryTree';
+    field.type === 'categoryTree' ||
+    (field.type === 'select' && canHaveRules(field.sourceType));
   const sourcesRequest = useServiceRequest<OptionSource[]>(
     () =>
       needsConditional

@@ -20,6 +20,7 @@ import {
   validateConditionalDefaultsForSave,
 } from '../conditionalDefaults';
 import { validateFieldForPublish } from '../fieldProps';
+import { emptySelectSourceCtx } from '../selectSource';
 
 const BASE = {
   status: 'enabled' as const,
@@ -118,9 +119,15 @@ function selectField(
     id,
     type: 'select',
     name,
+    sourceType: sourceId ? 'dict' : null,
     sourceId,
+    customOptions: [],
+    personRange: null,
+    deptRange: null,
+    selectMode: 'single',
     defaultOptionIds: [],
     conditionalDefaults: [],
+    logicRules: [],
     ...overrides,
   };
 }
@@ -426,7 +433,7 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
       validateConditionalDefaultsForPublish(
         field,
         formOf([field, target, source]),
-        disabledOptionSources(),
+        emptySelectSourceCtx(disabledOptionSources()),
       ),
     ).toEqual(['触发选项已失效，请重新选择或移除该规则']);
   });
@@ -438,7 +445,7 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
       validateConditionalDefaultsForPublish(
         field,
         formOf([field, disabledTarget, source]),
-        sources,
+        emptySelectSourceCtx(sources),
       ),
     ).toEqual(['条件默认引用的整改人已不可用，请重新选择或取消该规则']);
   });
@@ -450,7 +457,7 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
       validateConditionalDefaultsForPublish(
         field,
         formOf([field, target, deletedSource]),
-        sources,
+        emptySelectSourceCtx(sources),
       ),
     ).toEqual(['条件默认引用的登记人已不可用，请重新选择或取消该规则']);
   });
@@ -475,7 +482,7 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
       validateConditionalDefaultsForPublish(
         category,
         formOf([category, target, source]),
-        sources,
+        emptySelectSourceCtx(sources),
       ),
     ).toEqual(['触发选项已失效，请重新选择或移除该规则']);
   });
@@ -484,8 +491,11 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
     const field = selectWithRule();
     const form = formOf([field, target, source]);
     expect(
-      validateFieldForPublish(field, form, disabledOptionSources())
-        .conditionalDefaults,
+      validateFieldForPublish(
+        field,
+        form,
+        emptySelectSourceCtx(disabledOptionSources()),
+      ).conditionalDefaults,
     ).toBe('触发选项已失效，请重新选择或移除该规则');
   });
 });

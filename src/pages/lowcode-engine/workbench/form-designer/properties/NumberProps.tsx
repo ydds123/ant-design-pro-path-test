@@ -3,6 +3,7 @@ import {
   validateFieldForPublish,
   validateFieldForSave,
 } from '../../../engine/rules/fieldProps';
+import { emptySelectSourceCtx } from '../../../engine/rules/selectSource';
 import {
   normalizeSingleLine,
   numberRangeText,
@@ -23,7 +24,11 @@ export default function NumberProps({
   onUpdateField,
 }: NumberPropsProps) {
   const messages = validateFieldForSave(field);
-  const publishMessages = validateFieldForPublish(field, form, []);
+  const publishMessages = validateFieldForPublish(
+    field,
+    form,
+    emptySelectSourceCtx(),
+  );
   const update = (mutator: (target: NumberField) => void) =>
     onUpdateField(field.id, (target) => {
       if (target.type === 'number') {

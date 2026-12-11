@@ -1,5 +1,5 @@
 import type { LedgerService } from './serviceContract';
-import type { SystemFieldKey } from './types';
+import type { SelectSourceType, SystemFieldKey } from './types';
 
 /** localStorage 唯一存储键。 */
 export const STORAGE_KEY = 'lowcode-demo:v1';
@@ -39,6 +39,41 @@ export const ATTACHMENT_EXTS = [
   'ZIP',
   'RAR',
 ] as const;
+
+export interface SelectSourceTypeOption {
+  type: SelectSourceType;
+  /** 界面名称，与现有平台「票据配置 → 表单设计」的 sys_option_source 一致 */
+  label: string;
+}
+
+/**
+ * 选择器的 17 种选项来源，顺序同契约 SelectSourceType 的注释。
+ * 界面上按这个顺序出下拉（v1.2，见 research/prd-change-selector.md 第 1 节）。
+ */
+export const SELECT_SOURCE_TYPES: SelectSourceTypeOption[] = [
+  { type: 'custom', label: '自定义选项' },
+  { type: 'dict', label: '数据字典' },
+  { type: 'employee', label: '企业员工' },
+  { type: 'dept', label: '企业部门' },
+  { type: 'analysisObject', label: '分析对象' },
+  { type: 'analysisUnit', label: '分析单元' },
+  { type: 'measure', label: '管控措施' },
+  { type: 'area', label: '区域' },
+  { type: 'workPermit', label: '作业票' },
+  { type: 'contractorPerson', label: '承包商人员' },
+  { type: 'mixPerson', label: '部门员工或承包商员工' },
+  { type: 'contractorCompany', label: '承包商公司' },
+  { type: 'empCert', label: '选择内部员工作业证' },
+  { type: 'contractorCert', label: '选择承包商员工作业证' },
+  { type: 'mixCert', label: '选择内部员工作业证或承包商员工作业证' },
+  { type: 'deptOrCompany', label: '部门或者承包商选择器' },
+  { type: 'mobileCamera', label: '移动式摄像头' },
+];
+
+/** 来源类型的中文名；未命中时返回类型本身。 */
+export function selectSourceTypeLabel(type: SelectSourceType | null): string {
+  return SELECT_SOURCE_TYPES.find((item) => item.type === type)?.label ?? '—';
+}
 
 export interface SystemFieldMeta {
   key: SystemFieldKey;
@@ -103,6 +138,7 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   listMenus: '读取菜单',
   listIcons: '读取图标库',
   listOptionSources: '读取选项来源',
+  listBusinessData: '读取业务数据',
   listDepts: '读取部门',
   listUsers: '读取人员',
   listVisibleMenus: '读取可见菜单',

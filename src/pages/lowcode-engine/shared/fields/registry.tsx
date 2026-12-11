@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import type { FormMode } from '../../engine/rules/formValues';
+import type { SelectSourceCtx } from '../../engine/rules/selectSource';
 import type {
   FieldConfig,
   FieldType,
@@ -28,6 +29,8 @@ export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
   onChange(value: FieldValue): void;
   error?: string;
   optionSources: OptionSource[];
+  /** 选择器候选上下文（v1.2）：自定义选项、字典、人员、部门与 13 种业务来源。 */
+  selectCtx?: SelectSourceCtx;
   disabled?: boolean;
   /**
    * 当前表单模式与记录上下文：单据编号、系统字段的回显需要

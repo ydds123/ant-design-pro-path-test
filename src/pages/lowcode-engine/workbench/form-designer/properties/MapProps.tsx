@@ -3,6 +3,7 @@ import {
   validateFieldForPublish,
   validateFieldForSave,
 } from '../../../engine/rules/fieldProps';
+import { emptySelectSourceCtx } from '../../../engine/rules/selectSource';
 import type { FormConfig, MapField } from '../../../engine/types';
 import { PropItem, type UpdateField } from './CommonProps';
 
@@ -44,7 +45,11 @@ export default function MapProps({
   onUpdateField,
 }: MapPropsProps) {
   const messages = validateFieldForSave(field);
-  const publishMessages = validateFieldForPublish(field, form, []);
+  const publishMessages = validateFieldForPublish(
+    field,
+    form,
+    emptySelectSourceCtx(),
+  );
   const update = (mutator: (target: MapField) => void) =>
     onUpdateField(field.id, (target) => {
       if (target.type === 'map') {

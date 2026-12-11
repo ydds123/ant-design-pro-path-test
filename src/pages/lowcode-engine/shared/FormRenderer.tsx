@@ -1,5 +1,5 @@
 import { Card, Col, Collapse, Row } from 'antd';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 import { applyConditionalDefaults } from '../engine/rules/conditionalDefaults';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import {
@@ -9,6 +9,16 @@ import {
   type FormValues,
   visibleFormLayout,
 } from '../engine/rules/formValues';
+import {
+  applyLogicVisibility,
+  hiddenByLogic,
+} from '../engine/rules/logicRules';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+  selectSourceNeedsPlatformData,
+} from '../engine/rules/selectSource';
+import { ledgerService } from '../engine/service';
 import type {
   FieldConfig,
   FieldType,
@@ -17,11 +27,13 @@ import type {
   ID,
   LedgerRecord,
   OptionSource,
+  Role,
   SystemFieldKey,
   Terminal,
 } from '../engine/types';
 import { FIELD_REGISTRY } from './fields/registry';
 import TipIcon from './TipIcon';
+import { useServiceRequest } from './useServiceRequest';
 
 type SysValues = Partial<Record<SystemFieldKey, FieldValue>>;
 
@@ -49,6 +61,8 @@ export interface FormRendererProps {
   /** 新增为 null */
   record: LedgerRecord | null;
   optionSources: OptionSource[];
+  /** 选择器候选上下文；不传时由渲染器按需读取业务数据与角色。 */
+  selectCtx?: SelectSourceCtx;
   ctx: DisplayCtx;
   /** 条件默认的来源系统字段值；不传时按记录（编辑）或空对象（新增）推导。 */
   sysValues?: SysValues;
@@ -89,6 +103,7 @@ interface FieldBlockProps {
   onChange?: (fieldId: ID, value: FieldValue) => void;
   record: LedgerRecord | null;
   optionSources: OptionSource[];
+  selectCtx: SelectSourceCtx;
   ctx: DisplayCtx;
   terminal: Terminal;
   /** 本渲染实例的 id 前缀：同一页面里详情与抽屉同时存在时避免 id 冲突。 */
@@ -103,6 +118,7 @@ function FieldBlock({
   onChange,
   record,
   optionSources,
+  selectCtx,
   ctx,
   terminal,
   idPrefix,
@@ -162,6 +178,7 @@ function FieldBlock({
           onChange={(next) => onChange?.(field.id, next)}
           error={error}
           optionSources={optionSources}
+          selectCtx={selectCtx}
           mode={mode}
           record={record}
           ctx={ctx}
@@ -181,6 +198,7 @@ function FieldBlock({
             onChange={(next) => onChange?.(field.id, next)}
             error={error}
             optionSources={optionSources}
+            selectCtx={selectCtx}
             mode={mode}
             record={record}
             ctx={ctx}
@@ -216,44 +234,93 @@ export default function FormRenderer({
   errors,
   record,
   optionSources,
+  selectCtx,
   ctx,
   sysValues,
   layout = 'web',
   terminal = 'web',
 }: FormRendererProps) {
-  const formLayout = visibleFormLayout(form);
   const appLayout = layout === 'app';
   const formUid = useId();
 
+  // 没有传入完整上下文时，按需读取业务数据与角色（运行端页面已各自传入）。
+  const needsPlatformData = useMemo(
+    () =>
+      !selectCtx &&
+      Object.values(form.fields).some(
+        (field) =>
+          field.type === 'select' &&
+          selectSourceNeedsPlatformData(field.sourceType),
+      ),
+    [form.fields, selectCtx],
+  );
+  const businessReq = useServiceRequest(
+    () =>
+      needsPlatformData
+        ? ledgerService.listBusinessData()
+        : Promise.resolve(emptyBusinessData()),
+    [needsPlatformData],
+  );
+  const rolesReq = useServiceRequest<Role[]>(
+    () =>
+      needsPlatformData
+        ? ledgerService.listRoles()
+        : Promise.resolve<Role[]>([]),
+    [needsPlatformData],
+  );
+  const resolvedSelectCtx: SelectSourceCtx = selectCtx ?? {
+    optionSources,
+    businessData: businessReq.data ?? emptyBusinessData(),
+    users: ctx.users,
+    depts: ctx.depts,
+    roles: rolesReq.data ?? [],
+  };
+
+  // 被逻辑表单隐藏的字段不渲染（PRD 3.3「不显示、不校验」）。
+  const hidden = hiddenByLogic(form, values);
+  const formLayout: Array<FormLayoutGroup | FormLayoutStandalone> = [];
+  for (const item of visibleFormLayout(form)) {
+    if (item.kind === 'standalone') {
+      if (!hidden.has(item.field.id)) {
+        formLayout.push(item);
+      }
+      continue;
+    }
+    const fields = item.fields.filter((field) => !hidden.has(field.id));
+    if (fields.length > 0) {
+      formLayout.push({ ...item, fields });
+    }
+  }
+
   /**
-   * 选择器/分类树改选后执行条件默认（PRD 5.4）：
-   * 先把本次改选合并进当前值，再计算赋值，对每个被赋值的目标逐个通知父组件。
+   * 选择器/分类树改选后依次执行条件默认（PRD 5.4）与逻辑表单显隐：
+   * 先合并本次改选，再算条件默认，最后按新隐藏的目标清空值并回填默认值。
    */
   const handleFieldChange = (fieldId: ID, value: FieldValue) => {
     if (!onChange) {
       return;
     }
-    onChange(fieldId, value);
-    const field = form.fields[fieldId];
-    if (
-      !field ||
-      (field.type !== 'select' && field.type !== 'categoryTree') ||
-      field.conditionalDefaults.length === 0
-    ) {
-      return;
-    }
     const current = { ...values, [fieldId]: value };
-    const next = applyConditionalDefaults(
+    const field = form.fields[fieldId];
+    const withDefaults =
+      field &&
+      (field.type === 'select' || field.type === 'categoryTree') &&
+      field.conditionalDefaults.length > 0
+        ? applyConditionalDefaults(
+            form,
+            current,
+            fieldId,
+            sysValues ?? recordSysValues(record, ctx),
+          )
+        : current;
+    const next = applyLogicVisibility(
       form,
-      current,
-      fieldId,
-      sysValues ?? recordSysValues(record, ctx),
+      values,
+      withDefaults,
+      resolvedSelectCtx,
     );
     for (const targetId of Object.keys(next)) {
-      if (
-        targetId !== fieldId &&
-        JSON.stringify(next[targetId]) !== JSON.stringify(current[targetId])
-      ) {
+      if (JSON.stringify(next[targetId]) !== JSON.stringify(values[targetId])) {
         onChange(targetId, next[targetId]);
       }
     }
@@ -268,6 +335,7 @@ export default function FormRenderer({
       onChange={handleFieldChange}
       record={record}
       optionSources={optionSources}
+      selectCtx={resolvedSelectCtx}
       ctx={ctx}
       terminal={terminal}
       idPrefix={formUid}

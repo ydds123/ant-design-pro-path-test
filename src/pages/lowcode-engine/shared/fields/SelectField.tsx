@@ -1,9 +1,12 @@
 import { Select, TreeSelect } from 'antd';
 import { formatFieldValue } from '../../engine/rules/fieldDisplay';
+import { isOptionRefArray } from '../../engine/rules/formValues';
 import {
-  isOptionRefArray,
-  validOptionItems,
-} from '../../engine/rules/formValues';
+  emptySelectSourceCtx,
+  type SelectSourceCtx,
+  selectCandidates,
+  selectSourceKey,
+} from '../../engine/rules/selectSource';
 import type { ID, OptionItem, OptionRef } from '../../engine/types';
 import type { FieldEditProps, FieldViewProps } from './registry';
 
@@ -71,13 +74,14 @@ function toRefs(next: unknown, sourceId: ID): OptionRef[] {
   return refs;
 }
 
-/** 选择器：分级来源用 TreeSelect，平铺来源用 Select；沿用来源的单选/多选与数量上限。 */
+/** 选择器：分级来源用 TreeSelect，平铺来源用 Select；选择方式在字段上配置。 */
 export default function SelectField({
   field,
   value,
   onChange,
   error,
   optionSources,
+  selectCtx,
   disabled,
   controlId,
   describedBy,
@@ -86,14 +90,11 @@ export default function SelectField({
   if (field.type !== 'select') {
     return null;
   }
-  const sourceId = field.sourceId ?? '';
-  const source = field.sourceId
-    ? optionSources.find((item) => item.id === field.sourceId)
-    : undefined;
-  const items = source ? validOptionItems(source) : [];
+  const ctx: SelectSourceCtx = selectCtx ?? emptySelectSourceCtx(optionSources);
+  const { items, hierarchical } = selectCandidates(field, ctx);
+  const sourceKey = selectSourceKey(field) ?? '';
   const refs = isOptionRefArray(value) ? value : [];
-  const multiple = source?.selectMode === 'multiple';
-  const maxCount = multiple ? source?.maxCount : undefined;
+  const multiple = field.selectMode === 'multiple';
   const common = {
     id: controlId,
     'aria-describedby': describedBy,
@@ -105,7 +106,7 @@ export default function SelectField({
     status: error ? ('error' as const) : undefined,
     notFoundContent: '暂无可选项',
   };
-  if (source?.hierarchical) {
+  if (hierarchical) {
     return (
       <TreeSelect
         {...common}
@@ -114,9 +115,8 @@ export default function SelectField({
         showSearch={{ treeNodeFilterProp: 'title' }}
         labelInValue
         multiple={multiple}
-        maxCount={multiple ? maxCount : undefined}
         value={multiple ? labeled(refs) : labeled(refs)[0]}
-        onChange={(next) => onChange(toRefs(next, sourceId))}
+        onChange={(next) => onChange(toRefs(next, sourceKey))}
       />
     );
   }
@@ -126,9 +126,9 @@ export default function SelectField({
       options={items.map((item) => ({ value: item.id, label: item.label }))}
       showSearch={{ optionFilterProp: 'label' }}
       labelInValue
-      {...(multiple ? { mode: 'multiple' as const, maxCount } : {})}
+      {...(multiple ? { mode: 'multiple' as const } : {})}
       value={multiple ? labeled(refs) : labeled(refs)[0]}
-      onChange={(next) => onChange(toRefs(next, sourceId))}
+      onChange={(next) => onChange(toRefs(next, sourceKey))}
     />
   );
 }
