@@ -2,11 +2,13 @@ import {
   Alert,
   App,
   Button,
+  Checkbox,
   DatePicker,
   Drawer,
   Empty,
   Input,
   InputNumber,
+  Modal,
   Popconfirm,
   Select,
   Space,
@@ -15,9 +17,13 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
+import { validateDetailRows } from '../../engine/rules/detailTable';
 import { validOptionItems } from '../../engine/rules/formValues';
 import { ledgerService } from '../../engine/service';
-import type { ServiceError } from '../../engine/serviceContract';
+import type {
+  BatchResultItem,
+  ServiceError,
+} from '../../engine/serviceContract';
 import { nowStr } from '../../engine/time';
 import type {
   CustomTableField,
@@ -166,6 +172,337 @@ function CellEditor({
   }
 }
 
+const BATCH_ROW_ID = '__batch__';
+const NO_COLUMN_HINT = '请选择要批量修改的字段';
+const NO_VALUE_HINT = '没有可提交的修改';
+
+type DetailBatchStep = 'select' | 'confirm' | 'result';
+
+interface DetailBatchModalProps {
+  open: boolean;
+  recordId: ID;
+  fieldId: ID;
+  columns: DetailColumn[];
+  rowIds: ID[];
+  optionSources: OptionSource[];
+  onCancel(): void;
+  onDone(): void;
+}
+
+/** 明细批改（PRD 5.7）：选可批改列 → 填值 → 确认 → 逐行结果与重试。 */
+function DetailBatchModal({
+  open,
+  recordId,
+  fieldId,
+  columns,
+  rowIds,
+  optionSources,
+  onCancel,
+  onDone,
+}: DetailBatchModalProps) {
+  const [step, setStep] = useState<DetailBatchStep>('select');
+  const [checked, setChecked] = useState<Set<ID>>(new Set());
+  const [values, setValues] = useState<Record<ID, unknown>>({});
+  const [errors, setErrors] = useState<Record<ID, string>>({});
+  const [hint, setHint] = useState<string>();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitValues, setSubmitValues] = useState<Record<ID, unknown>>({});
+  const [results, setResults] = useState<BatchResultItem[]>([]);
+
+  const batchColumns = columns.filter(
+    (column) => column.batchEditable && !column.removed,
+  );
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    setStep('select');
+    setChecked(new Set());
+    setValues({});
+    setErrors({});
+    setHint(undefined);
+    setSubmitting(false);
+    setSubmitValues({});
+    setResults([]);
+  }, [open]);
+
+  const toggle = (columnId: ID, next: boolean) => {
+    setChecked((previous) => {
+      const copy = new Set(previous);
+      if (next) {
+        copy.add(columnId);
+      } else {
+        copy.delete(columnId);
+      }
+      return copy;
+    });
+  };
+
+  const changeValue = (columnId: ID, value: unknown) => {
+    setValues((previous) => ({ ...previous, [columnId]: value }));
+    setErrors((previous) => {
+      if (!previous[columnId]) {
+        return previous;
+      }
+      const next = { ...previous };
+      delete next[columnId];
+      return next;
+    });
+  };
+
+  const handleNext = () => {
+    const chosen = batchColumns.filter((column) => checked.has(column.id));
+    if (chosen.length === 0) {
+      setHint(NO_COLUMN_HINT);
+      return;
+    }
+    const filled: Record<ID, unknown> = {};
+    for (const column of chosen) {
+      const value = values[column.id];
+      if (!isEmptyValue(value)) {
+        filled[column.id] = value;
+      }
+    }
+    if (Object.keys(filled).length === 0) {
+      setHint(NO_VALUE_HINT);
+      return;
+    }
+    // 只校验实际填写的列；必填不适用（空即不提交）。
+    const checkColumns = batchColumns.map((column) => ({
+      ...column,
+      required: false,
+    }));
+    const found = validateDetailRows(
+      checkColumns,
+      [{ id: BATCH_ROW_ID, cells: filled }],
+      optionSources,
+    );
+    const nextErrors: Record<ID, string> = {};
+    for (const [key, message] of Object.entries(found)) {
+      nextErrors[key.slice(key.indexOf(':') + 1)] = message;
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setHint(undefined);
+      return;
+    }
+    setSubmitValues(filled);
+    setHint(undefined);
+    setStep('confirm');
+  };
+
+  const mergeResults = (targetIds: ID[], items: BatchResultItem[]) => {
+    setResults((previous) => {
+      const map = new Map(previous.map((item) => [item.targetId, item]));
+      for (const item of items) {
+        map.set(item.targetId, item);
+      }
+      const ordered: BatchResultItem[] = [];
+      for (const rowId of rowIds) {
+        const item = map.get(rowId);
+        if (item) {
+          ordered.push(item);
+        }
+      }
+      return ordered;
+    });
+  };
+
+  const submit = async (targetIds: ID[]) => {
+    if (submitting || targetIds.length === 0) {
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const items = await ledgerService.batchUpdateDetailRows({
+        recordId,
+        fieldId,
+        rowIds: targetIds,
+        cells: submitValues,
+        terminal: 'web',
+      });
+      mergeResults(targetIds, items);
+    } catch (failure) {
+      const error = failure as ServiceError;
+      mergeResults(
+        targetIds,
+        targetIds.map((targetId) => ({
+          targetId,
+          ok: false,
+          message: error.message,
+        })),
+      );
+    } finally {
+      setSubmitting(false);
+      setStep('result');
+    }
+  };
+
+  const handleClose = () => {
+    if (submitting) {
+      return;
+    }
+    if (step === 'result') {
+      onDone();
+      return;
+    }
+    onCancel();
+  };
+
+  const successCount = results.filter((item) => item.ok).length;
+  const failedItems = results.filter((item) => !item.ok);
+  const failCount = failedItems.length;
+
+  const footerFor = () => {
+    if (step === 'select') {
+      return (
+        <Space>
+          <Button onClick={onCancel}>取消</Button>
+          <Button type="primary" onClick={handleNext}>
+            下一步
+          </Button>
+        </Space>
+      );
+    }
+    if (step === 'confirm') {
+      return (
+        <Space>
+          <Button disabled={submitting} onClick={() => setStep('select')}>
+            返回修改
+          </Button>
+          <Button
+            type="primary"
+            loading={submitting}
+            onClick={() => void submit(rowIds)}
+          >
+            {submitting ? '处理中…' : '确认提交'}
+          </Button>
+        </Space>
+      );
+    }
+    return (
+      <Space>
+        {failCount > 0 ? (
+          <Button
+            loading={submitting}
+            onClick={() =>
+              void submit(failedItems.map((item) => item.targetId))
+            }
+          >
+            {submitting ? '处理中…' : '重试失败项'}
+          </Button>
+        ) : null}
+        <Button type="primary" disabled={submitting} onClick={onDone}>
+          完成
+        </Button>
+      </Space>
+    );
+  };
+
+  return (
+    <Modal
+      open={open}
+      width={640}
+      title="批量修改"
+      onCancel={handleClose}
+      mask={{ closable: false }}
+      footer={footerFor()}
+    >
+      {step === 'select' ? (
+        <div>
+          {hint ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 12 }}
+              title={hint}
+            />
+          ) : null}
+          {batchColumns.map((column) => {
+            const selected = checked.has(column.id);
+            const error = errors[column.id];
+            return (
+              <div
+                key={column.id}
+                style={{
+                  padding: '12px 0',
+                  borderBottom: '1px solid #f0f0f0',
+                }}
+              >
+                <Checkbox
+                  checked={selected}
+                  onChange={(event) => toggle(column.id, event.target.checked)}
+                >
+                  {column.name}
+                </Checkbox>
+                {selected ? (
+                  <div style={{ marginTop: 8 }}>
+                    <CellEditor
+                      column={column}
+                      value={values[column.id]}
+                      optionSources={optionSources}
+                      hasError={Boolean(error)}
+                      onChange={(value) => changeValue(column.id, value)}
+                    />
+                    {error ? (
+                      <div
+                        style={{
+                          color: '#ff4d4f',
+                          fontSize: 12,
+                          marginTop: 4,
+                        }}
+                      >
+                        {error}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {step === 'confirm' ? (
+        <div>
+          <div style={{ marginBottom: 12, fontSize: 14 }}>
+            {`将修改 ${rowIds.length} 条记录的以下字段`}
+          </div>
+          <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+            {batchColumns
+              .filter((column) => submitValues[column.id] !== undefined)
+              .map((column) => (
+                <li key={column.id} style={{ marginBottom: 4 }}>
+                  {`${column.name}：${formatCell(
+                    column,
+                    submitValues[column.id],
+                  )}`}
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {step === 'result' ? (
+        <div>
+          <div style={{ marginBottom: 12, fontSize: 14 }}>
+            {`已成功 ${successCount} 项，失败 ${failCount} 项`}
+          </div>
+          {failedItems.map((item) => (
+            <div
+              key={item.targetId}
+              style={{ color: '#ff4d4f', fontSize: 13, marginBottom: 4 }}
+            >
+              {`记录 ID：${item.targetId}：${item.message ?? ''}`}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
 /** 自定义表格明细抽屉（PRD 5.6）：进入、重载、删行、保存与未保存提示。 */
 export default function DetailTableDrawer({
   open,
@@ -181,6 +518,8 @@ export default function DetailTableDrawer({
   const [baseline, setBaseline] = useState('[]');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [selectedRowIds, setSelectedRowIds] = useState<ID[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
 
   const sourcesReq = useServiceRequest<OptionSource[]>(
     () => (open ? ledgerService.listOptionSources() : Promise.resolve([])),
@@ -201,9 +540,12 @@ export default function DetailTableDrawer({
     setRows(rowsReq.data);
     setBaseline(JSON.stringify(rowsReq.data));
     setErrors({});
+    setSelectedRowIds([]);
   }, [open, rowsReq.data]);
 
   const visibleColumns = field.columns.filter((column) => !column.removed);
+  const batchColumns = visibleColumns.filter((column) => column.batchEditable);
+  const hasBatch = canEdit && batchColumns.length > 0;
   const dirty = JSON.stringify(rows) !== baseline;
 
   const updateCell = (rowId: ID, columnId: ID, value: unknown) => {
@@ -270,6 +612,14 @@ export default function DetailTableDrawer({
     } finally {
       setSaving(false);
     }
+  };
+
+  const openBatchEdit = () => {
+    if (selectedRowIds.length === 0) {
+      message.warning('请先选择记录');
+      return;
+    }
+    setBatchOpen(true);
   };
 
   const tableColumns: TableProps<DetailRow>['columns'] = visibleColumns.map(
@@ -347,28 +697,31 @@ export default function DetailTableDrawer({
             justifyContent: 'space-between',
           }}
         >
-          {canEdit ? (
-            <Button
-              onClick={() => {
-                setRows((previous) => [
-                  ...previous,
-                  {
-                    id: tempRowId(),
-                    recordId,
-                    fieldId: field.id,
-                    cells: {},
-                    order: previous.length,
-                    deleted: false,
-                    updatedAt: nowStr(),
-                  },
-                ]);
-              }}
-            >
-              新增行
-            </Button>
-          ) : (
-            <span />
-          )}
+          <Space>
+            {canEdit ? (
+              <Button
+                onClick={() => {
+                  setRows((previous) => [
+                    ...previous,
+                    {
+                      id: tempRowId(),
+                      recordId,
+                      fieldId: field.id,
+                      cells: {},
+                      order: previous.length,
+                      deleted: false,
+                      updatedAt: nowStr(),
+                    },
+                  ]);
+                }}
+              >
+                新增行
+              </Button>
+            ) : null}
+            {hasBatch ? (
+              <Button onClick={openBatchEdit}>批量修改</Button>
+            ) : null}
+          </Space>
           <Space>
             <Button onClick={requestClose} disabled={saving}>
               取消
@@ -414,6 +767,18 @@ export default function DetailTableDrawer({
             pagination={false}
             columns={tableColumns}
             dataSource={rows}
+            rowSelection={
+              hasBatch
+                ? {
+                    selectedRowKeys: selectedRowIds,
+                    onChange: (keys) =>
+                      setSelectedRowIds(keys.map((key) => String(key))),
+                    getCheckboxProps: (row) => ({
+                      disabled: row.id.startsWith('tmp-'),
+                    }),
+                  }
+                : undefined
+            }
             scroll={{ x: 'max-content' }}
           />
         )
@@ -423,6 +788,20 @@ export default function DetailTableDrawer({
           选项来源加载失败，选择器候选暂不可用
         </div>
       ) : null}
+      <DetailBatchModal
+        open={batchOpen}
+        recordId={recordId}
+        fieldId={field.id}
+        columns={field.columns}
+        rowIds={selectedRowIds}
+        optionSources={sourcesReq.data ?? []}
+        onCancel={() => setBatchOpen(false)}
+        onDone={() => {
+          setBatchOpen(false);
+          setSelectedRowIds([]);
+          rowsReq.reload();
+        }}
+      />
     </Drawer>
   );
 }

@@ -1,16 +1,22 @@
 import { allowedOps, canEnterLedger, canSeeRecord } from '../rules/dataScope';
 import { validateDetailRows } from '../rules/detailTable';
 import { currentSnapshotOf } from '../rules/publishPreview';
-import { type LedgerService, ServiceError } from '../serviceContract';
+import {
+  type BatchResultItem,
+  type LedgerService,
+  ServiceError,
+} from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
 import type {
   CustomTableField,
   DemoState,
+  DetailColumn,
   DetailRow,
   ID,
   LedgerFunction,
   LedgerRecord,
+  Terminal,
 } from '../types';
 import { run } from './core';
 
@@ -21,6 +27,8 @@ const NOT_FOUND_FIELD = '明细组件不存在或已停用';
 const SAVE_NOT_FOUND = '主记录已删除，无法保存明细';
 const SAVE_FORBIDDEN = '当前无权保存此明细，请核对权限';
 const SAVE_VALIDATION = '请修正明细中的错误后再保存';
+const BATCH_PERMISSION = '当前无权修改此项，请重新选择可处理的记录';
+const BATCH_FIELD = '所选字段已不可修改，请重新选择字段';
 
 function findLedger(
   state: DemoState,
@@ -77,6 +85,17 @@ function rowsOf(state: DemoState, recordId: ID, fieldId: ID): DetailRow[] {
 function nextRowId(draft: DemoState): ID {
   draft.sequences.generic += 1;
   return `detail-${draft.sequences.generic}`;
+}
+
+/** 可批量修改的明细列：可批改、未移除（APP 还须可编辑）。 */
+function isBatchColumn(
+  column: DetailColumn | undefined,
+  terminal: Terminal,
+): boolean {
+  if (!column || column.removed || !column.batchEditable) {
+    return false;
+  }
+  return terminal !== 'app' || column.editable;
 }
 
 /** 自定义表格明细（PRD 5.6）由 T15 实现。 */
@@ -184,12 +203,92 @@ export const detailService: Pick<
     });
   },
 
-  batchUpdateDetailRows() {
+  batchUpdateDetailRows(input) {
     return run('batchUpdateDetailRows', () => {
-      throw new ServiceError(
-        'NOT_IMPLEMENTED',
-        'batchUpdateDetailRows 由 T16 实现',
+      const state = getState();
+      const record = findLiveRecord(state, input.recordId);
+      if (!record) {
+        throw new ServiceError('NOT_FOUND', SAVE_NOT_FOUND);
+      }
+      const ledger = findLedger(state, record.ledgerId);
+      const { field } = findDetailField(ledger, input.fieldId);
+
+      const user = state.platform.users.find(
+        (item) => item.id === state.demo.currentUserId,
       );
+      const ops = ledger ? allowedOps(state, ledger, input.terminal) : [];
+      const permitted =
+        Boolean(user) && ops.includes('edit') && canSeeRecord(state, record);
+      const columnsAvailable = Object.keys(input.cells).every((columnId) =>
+        isBatchColumn(
+          field.columns.find((column) => column.id === columnId),
+          input.terminal,
+        ),
+      );
+      const now = nowStr();
+
+      const results: BatchResultItem[] = [];
+      const commits: ID[] = [];
+      for (const rowId of input.rowIds) {
+        const row = state.detailRows.find(
+          (item) =>
+            item.id === rowId &&
+            item.recordId === input.recordId &&
+            item.fieldId === input.fieldId &&
+            !item.deleted,
+        );
+        if (!row || !permitted) {
+          results.push({
+            targetId: rowId,
+            ok: false,
+            message: BATCH_PERMISSION,
+          });
+          continue;
+        }
+        if (!columnsAvailable) {
+          results.push({ targetId: rowId, ok: false, message: BATCH_FIELD });
+          continue;
+        }
+        const merged = { ...row.cells, ...input.cells };
+        const errors = validateDetailRows(
+          field.columns,
+          [{ id: row.id, cells: merged }],
+          state.platform.optionSources,
+        );
+        const firstError = Object.values(errors)[0];
+        if (firstError) {
+          results.push({
+            targetId: rowId,
+            ok: false,
+            message: firstError,
+          });
+          continue;
+        }
+        results.push({ targetId: rowId, ok: true });
+        commits.push(rowId);
+      }
+
+      if (commits.length > 0) {
+        // 只改所选明细行，不触碰主记录（PRD 5.7 第 3 条）。
+        updateState((draft) => {
+          for (const rowId of commits) {
+            const target = draft.detailRows.find(
+              (item) =>
+                item.id === rowId &&
+                item.recordId === input.recordId &&
+                item.fieldId === input.fieldId &&
+                !item.deleted,
+            );
+            if (!target) {
+              continue;
+            }
+            Object.assign(target.cells, input.cells);
+            target.updatedAt = now;
+          }
+        });
+      }
+
+      return results;
     });
   },
 };

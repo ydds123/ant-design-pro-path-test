@@ -1,7 +1,9 @@
 import { HolderOutlined } from '@ant-design/icons';
-import { App, Button, Switch } from 'antd';
-import { useRef } from 'react';
+import { Button, Switch } from 'antd';
+import { useRef, useState } from 'react';
 import type { LedgerOpKey, ListConfig, OpSwitch } from '../../engine/types';
+import { useWorkbench } from '../WorkbenchContext';
+import BatchFieldsModal from './BatchFieldsModal';
 
 const TOOLBAR_LABELS: Record<'add' | 'batchEdit', string> = {
   add: '新增',
@@ -23,10 +25,11 @@ interface OpGroupProps {
   title: string;
   items: OpItem[];
   onChange(next: OpItem[]): void;
+  /** 仅「表单批量操作」行提供：打开分端字段配置弹窗。 */
+  onConfigure?(): void;
 }
 
-function OpGroup({ title, items, onChange }: OpGroupProps) {
-  const { message } = App.useApp();
+function OpGroup({ title, items, onChange, onConfigure }: OpGroupProps) {
   const dragIndex = useRef<number | null>(null);
 
   const update = (index: number, enabled: boolean) => {
@@ -81,12 +84,13 @@ function OpGroup({ title, items, onChange }: OpGroupProps) {
           >
             <HolderOutlined style={{ color: '#bfbfbf', cursor: 'move' }} />
             <span style={{ flex: 1 }}>{item.label}</span>
-            {item.key === 'batchEdit' && item.enabled ? (
+            {item.key === 'batchEdit' ? (
               <Button
                 type="link"
                 size="small"
                 style={{ padding: 0 }}
-                onClick={() => message.info('批量字段配置由 T16 实现')}
+                disabled={!item.enabled}
+                onClick={onConfigure}
               >
                 配置
               </Button>
@@ -136,6 +140,9 @@ export default function ToolbarOpsEditor({
   list,
   onChange,
 }: ToolbarOpsEditorProps) {
+  const { snapshot } = useWorkbench();
+  const [batchConfigOpen, setBatchConfigOpen] = useState(false);
+
   const setToolbar = (next: OpItem[]) => {
     const ops: Array<OpSwitch<'add' | 'batchEdit'>> = [];
     for (const item of next) {
@@ -162,8 +169,20 @@ export default function ToolbarOpsEditor({
         title="顶部工具栏"
         items={toolbarItems(list)}
         onChange={setToolbar}
+        onConfigure={() => setBatchConfigOpen(true)}
       />
       <OpGroup title="行操作" items={rowItems(list)} onChange={setRow} />
+      <BatchFieldsModal
+        open={batchConfigOpen}
+        form={snapshot.form}
+        list={list}
+        supportApp={snapshot.menu.supportApp}
+        onCancel={() => setBatchConfigOpen(false)}
+        onOk={(batchWhitelist) => {
+          setBatchConfigOpen(false);
+          onChange({ ...list, batchWhitelist });
+        }}
+      />
     </div>
   );
 }
