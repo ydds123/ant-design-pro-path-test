@@ -1,5 +1,5 @@
 import { Card, Col, Collapse, Row } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { applyConditionalDefaults } from '../engine/rules/conditionalDefaults';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../engine/rules/formValues';
 import type {
   FieldConfig,
+  FieldType,
   FieldValue,
   FormConfig,
   ID,
@@ -23,6 +24,21 @@ import { FIELD_REGISTRY } from './fields/registry';
 import TipIcon from './TipIcon';
 
 type SysValues = Partial<Record<SystemFieldKey, FieldValue>>;
+
+/**
+ * 可以直接挂 htmlFor 的字段类型：它们渲染单个可聚焦原生控件。
+ * 复合控件（附件、富文本、地图、自定义表格）改用 `role=group` + `aria-labelledby` 关联标题。
+ */
+const LABELABLE_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
+  'text',
+  'textarea',
+  'number',
+  'datetime',
+  'serialNo',
+  'select',
+  'categoryTree',
+  'system',
+]);
 
 export interface FormRendererProps {
   form: FormConfig;
@@ -75,6 +91,8 @@ interface FieldBlockProps {
   optionSources: OptionSource[];
   ctx: DisplayCtx;
   terminal: Terminal;
+  /** 本渲染实例的 id 前缀：同一页面里详情与抽屉同时存在时避免 id 冲突。 */
+  idPrefix: string;
 }
 
 function FieldBlock({
@@ -87,16 +105,46 @@ function FieldBlock({
   optionSources,
   ctx,
   terminal,
+  idPrefix,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
   const withStar = mode !== 'view' && field.required;
+  const labelable = mode !== 'view' && LABELABLE_TYPES.has(field.type);
+  // HTML id 不能含空白与引号；useId 已保证实例前缀唯一。
+  const uid = `${idPrefix}-${field.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
+  const labelId = `label-${uid}`;
+  const controlId = `control-${uid}`;
+  const errorId = `error-${uid}`;
+  const labelColor = mode === 'view' ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.85)';
+  const editProps = {
+    controlId: labelable ? controlId : undefined,
+    describedBy: error ? errorId : undefined,
+    invalid: Boolean(error),
+  };
   return (
-    <div id={`field-${field.id}`} style={{ marginBottom: 16 }}>
+    <div
+      id={`field-${field.id}`}
+      data-field-id={field.id}
+      style={{ marginBottom: 16 }}
+    >
       <div style={{ marginBottom: 4, lineHeight: '22px' }}>
         {withStar ? (
-          <span style={{ color: '#ff4d4f', marginInlineEnd: 4 }}>*</span>
+          <span
+            aria-hidden="true"
+            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+          >
+            *
+          </span>
         ) : null}
-        <span style={{ color: 'rgba(0,0,0,0.85)' }}>{field.name}</span>
+        {labelable ? (
+          <label htmlFor={controlId} style={{ color: labelColor }}>
+            {field.name}
+          </label>
+        ) : (
+          <span id={labelId} style={{ color: labelColor }}>
+            {field.name}
+          </span>
+        )}
         <TipIcon html={field.tipHtml} />
       </div>
       {mode === 'view' ? (
@@ -107,7 +155,7 @@ function FieldBlock({
           ctx={ctx}
           terminal={terminal}
         />
-      ) : (
+      ) : labelable ? (
         <entry.Edit
           field={field}
           value={value}
@@ -118,10 +166,34 @@ function FieldBlock({
           record={record}
           ctx={ctx}
           terminal={terminal}
+          {...editProps}
         />
+      ) : (
+        <fieldset
+          aria-labelledby={labelId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+        >
+          <entry.Edit
+            field={field}
+            value={value}
+            onChange={(next) => onChange?.(field.id, next)}
+            error={error}
+            optionSources={optionSources}
+            mode={mode}
+            record={record}
+            ctx={ctx}
+            terminal={terminal}
+          />
+        </fieldset>
       )}
       {error ? (
-        <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+        <div
+          id={errorId}
+          role="alert"
+          style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+        >
           {error}
         </div>
       ) : null}
@@ -151,6 +223,7 @@ export default function FormRenderer({
 }: FormRendererProps) {
   const formLayout = visibleFormLayout(form);
   const appLayout = layout === 'app';
+  const formUid = useId();
 
   /**
    * 选择器/分类树改选后执行条件默认（PRD 5.4）：
@@ -197,6 +270,7 @@ export default function FormRenderer({
       optionSources={optionSources}
       ctx={ctx}
       terminal={terminal}
+      idPrefix={formUid}
     />
   );
 

@@ -73,13 +73,26 @@ function toDataNode(node: GrantTreeNode): DataNode {
         {node.disabled && <Tag color="default">已停用</Tag>}
       </Space>
     ),
+    // 已停用菜单授权后也不生效，禁止勾选（R2-C D-09）。
+    disableCheckbox: node.disabled,
     children: node.children?.map(toDataNode),
   };
 }
 
+/** 草稿与已保存角色的差异（D-06：切换角色前要提示会丢弃修改）。 */
+function isDirtyDraft(
+  draft: RoleDraft | undefined,
+  role: Role | undefined,
+): boolean {
+  if (!draft || !role) {
+    return false;
+  }
+  return JSON.stringify(draft) !== JSON.stringify(draftOf(role));
+}
+
 /** 角色授权页（PRD 2.4，模拟平台「角色管理」）。 */
 export default function RolesPage() {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   // 与 runtime/web/LedgerPage 一致：只把演示身份当变化信号，数据仍全部走 service。
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const request = useServiceRequest(async () => {
@@ -136,14 +149,33 @@ export default function RolesPage() {
     request.data?.current.roles.some((role) => role.id === 'r-admin') ?? false;
   const readonly = !isAdmin;
   const selectedRole = roles.find((role) => role.id === selectedId) ?? roles[0];
+  const dirty = isDirtyDraft(draft, selectedRole);
+
+  const applyRole = (role: Role) => {
+    setSelectedId(role.id);
+    setDraft(draftOf(role));
+  };
 
   const selectRole = (roleId: string) => {
     const role = roles.find((item) => item.id === roleId);
     if (!role) {
       return;
     }
-    setSelectedId(role.id);
-    setDraft(draftOf(role));
+    if (role.id === selectedId) {
+      return;
+    }
+    if (isDirtyDraft(draft, selectedRole)) {
+      // 切换角色会丢弃未保存修改，先确认（R2-C D-06）。
+      modal.confirm({
+        title: '当前角色有未保存的授权修改，切换后将丢失',
+        okText: '放弃修改',
+        cancelText: '继续编辑',
+        okButtonProps: { danger: true },
+        onOk: () => applyRole(role),
+      });
+      return;
+    }
+    applyRole(role);
   };
 
   const checkedKeysOf = (treeKeys: Set<string>): string[] => {
@@ -203,24 +235,65 @@ export default function RolesPage() {
     tree: GrantTreeNode[],
     treeKeys: Set<string>,
     tabKey: string,
-  ) => (
-    <Tree
-      key={tabKey}
-      checkable
-      checkStrictly
-      selectable={false}
-      defaultExpandAll
-      disabled={readonly}
-      treeData={tree.map(toDataNode)}
-      checkedKeys={checkedKeysOf(treeKeys)}
-      onCheck={(checked) => {
-        const keys = (Array.isArray(checked) ? checked : checked.checked).map(
-          String,
-        );
-        toggleNode(treeKeys, keys);
-      }}
-    />
-  );
+  ) => {
+    const grantedMenus = draft
+      ? draft.menuIds.filter((key) => treeKeys.has(key)).length
+      : 0;
+    const grantedButtons = draft
+      ? draft.buttonPermKeys.filter((key) => treeKeys.has(key)).length
+      : 0;
+    return (
+      <div>
+        {/* 全选／清空与已授权计数，长树里不必人肉数复选框（R2-C D-07）。 */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ color: 'rgba(0,0,0,0.65)' }}>
+            {`已授权 ${grantedMenus} 个菜单 / ${grantedButtons} 个按钮`}
+          </span>
+          <Button
+            size="small"
+            disabled={readonly}
+            onClick={() => toggleNode(treeKeys, [...treeKeys])}
+          >
+            全选
+          </Button>
+          <Button
+            size="small"
+            disabled={readonly}
+            onClick={() => toggleNode(treeKeys, [])}
+          >
+            清空
+          </Button>
+        </div>
+        <Tree
+          key={tabKey}
+          checkable
+          checkStrictly
+          selectable={false}
+          defaultExpandAll
+          disabled={readonly}
+          treeData={tree.map(toDataNode)}
+          checkedKeys={checkedKeysOf(treeKeys)}
+          onCheck={(checked) => {
+            const keys = (
+              Array.isArray(checked) ? checked : checked.checked
+            ).map(String);
+            toggleNode(treeKeys, keys);
+          }}
+        />
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          已停用的菜单授权后也不生效。
+        </Typography.Text>
+      </div>
+    );
+  };
 
   return (
     <PageContainer title="角色授权（模拟角色管理）">
@@ -254,7 +327,15 @@ export default function RolesPage() {
                   selectedKeys={selectedRole ? [selectedRole.id] : []}
                   items={roles.map((role) => ({
                     key: role.id,
-                    label: role.name,
+                    label:
+                      role.id === selectedId && dirty ? (
+                        <Space size={4}>
+                          <span>{role.name}</span>
+                          <Tag color="orange">未保存</Tag>
+                        </Space>
+                      ) : (
+                        role.name
+                      ),
                   }))}
                   onClick={({ key }) => selectRole(key)}
                 />
@@ -317,14 +398,9 @@ export default function RolesPage() {
                       ))}
                     </Space>
                     <Divider />
-                    <Button
-                      type="primary"
-                      loading={saving}
-                      disabled={readonly || saving}
-                      onClick={save}
-                    >
-                      {saving ? '保存中…' : '保存'}
-                    </Button>
+                    <Typography.Text type="secondary">
+                      保存前的修改只在本页生效；切换角色或离开页面会丢弃。
+                    </Typography.Text>
                   </>
                 ) : (
                   <Empty description="暂无角色" />
@@ -332,6 +408,36 @@ export default function RolesPage() {
               </Card>
             </Col>
           </Row>
+          {selectedRole && draft ? (
+            // 吸底保存条：长树时首屏也能看到保存按钮与未保存状态（R2-C D-08）。
+            <div
+              style={{
+                position: 'sticky',
+                bottom: 0,
+                zIndex: 2,
+                marginTop: 16,
+                padding: '12px 0',
+                background: '#fff',
+                borderTop: '1px solid #f0f0f0',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 16,
+                justifyContent: 'flex-end',
+              }}
+            >
+              <span style={{ color: 'rgba(0,0,0,0.65)' }}>
+                {dirty ? '有未保存的修改' : '暂无未保存的修改'}
+              </span>
+              <Button
+                type="primary"
+                loading={saving}
+                disabled={readonly || saving || !dirty}
+                onClick={save}
+              >
+                {saving ? '保存中…' : '保存'}
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </PageContainer>
