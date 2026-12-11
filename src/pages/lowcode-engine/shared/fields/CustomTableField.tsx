@@ -1,12 +1,13 @@
 import { useNavigate, useParams } from '@umijs/max';
 import { Button, Table } from 'antd';
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta } from '../../engine/serviceContract';
 import type {
   CustomTableField as CustomTableFieldConfig,
   DetailRow,
   LedgerRecord,
+  Terminal,
 } from '../../engine/types';
 import DetailTableDrawer from '../detail/DetailTableDrawer';
 import { useServiceRequest } from '../useServiceRequest';
@@ -51,25 +52,28 @@ function TemplateTable({ field }: { field: CustomTableFieldConfig }) {
 interface DetailEntryProps {
   field: CustomTableFieldConfig;
   record: LedgerRecord;
+  terminal: Terminal;
 }
 
 /** 编辑／详情里的明细入口：显示行数并打开明细抽屉（PRD 5.6）。 */
-function DetailEntry({ field, record }: DetailEntryProps) {
+function DetailEntry({ field, record, terminal }: DetailEntryProps) {
   const navigate = useNavigate();
   const { code } = useParams<{ code?: string }>();
   const [open, setOpen] = useState(false);
 
   const metaReq = useServiceRequest<RuntimeMeta | null>(
     () =>
-      code ? ledgerService.getRuntimeMeta(code, 'web') : Promise.resolve(null),
-    [code, record.id],
+      code
+        ? ledgerService.getRuntimeMeta(code, terminal)
+        : Promise.resolve(null),
+    [code, record.id, terminal],
   );
   const rowsReq = useServiceRequest<DetailRow[]>(
     () => ledgerService.listDetailRows(record.id, field.id),
     [record.id, field.id],
   );
 
-  const canEdit = metaReq.data?.allowedOps.includes('edit') ?? false;
+  const allowEdit = metaReq.data?.allowedOps.includes('edit') ?? false;
 
   let count = <span style={{ color: HINT_COLOR }}>正在加载明细…</span>;
   if (!rowsReq.loading || rowsReq.data) {
@@ -97,7 +101,8 @@ function DetailEntry({ field, record }: DetailEntryProps) {
         open={open}
         field={field}
         recordId={record.id}
-        canEdit={canEdit}
+        allowEdit={allowEdit}
+        terminal={terminal}
         onClose={() => setOpen(false)}
         onSaved={() => rowsReq.reload()}
         onMasterDeleted={() => {
@@ -115,6 +120,7 @@ export default function CustomTableField({
   field,
   mode,
   record,
+  terminal = 'web',
 }: FieldEditProps) {
   if (field.type !== 'customTable') {
     return null;
@@ -122,15 +128,19 @@ export default function CustomTableField({
   if (mode === 'create' || !record) {
     return <TemplateTable field={field} />;
   }
-  return <DetailEntry field={field} record={record} />;
+  return <DetailEntry field={field} record={record} terminal={terminal} />;
 }
 
-export function CustomTableFieldView({ field, record }: FieldViewProps) {
+export function CustomTableFieldView({
+  field,
+  record,
+  terminal = 'web',
+}: FieldViewProps) {
   if (field.type !== 'customTable') {
     return null;
   }
   if (!record) {
     return <TemplateTable field={field} />;
   }
-  return <DetailEntry field={field} record={record} />;
+  return <DetailEntry field={field} record={record} terminal={terminal} />;
 }

@@ -45,6 +45,8 @@ export interface FieldViewProps<F extends FieldConfig = FieldConfig> {
   value: FieldValue | undefined;
   record: LedgerRecord | null;
   ctx: DisplayCtx;
+  /** 运行端（T18）：app 时明细等字段按 APP 权限与手机外框呈现。 */
+  terminal?: Terminal;
 }
 
 export interface FieldEntry {
