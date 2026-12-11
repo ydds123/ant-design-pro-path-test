@@ -6,6 +6,7 @@ import {
   InputNumber,
   Modal,
   Select,
+  Space,
   Table,
   type TableProps,
   Tooltip,
@@ -47,6 +48,8 @@ interface CellEditorProps {
   column: DetailColumn;
   value: unknown;
   optionSources: OptionSource[];
+  /** 列多于 6 列时用 small 尺寸，避免横向滚动（R1-A 第 5 条）。 */
+  dense: boolean;
   onChange(value: unknown): void;
 }
 
@@ -54,12 +57,15 @@ function CellEditor({
   column,
   value,
   optionSources,
+  dense,
   onChange,
 }: CellEditorProps) {
+  const size = dense ? 'small' : undefined;
   switch (column.type) {
     case 'textarea':
       return (
         <Input.TextArea
+          size={size}
           autoSize={{ minRows: 1, maxRows: 4 }}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
@@ -68,6 +74,7 @@ function CellEditor({
     case 'number':
       return (
         <InputNumber
+          size={size}
           style={{ width: '100%' }}
           value={typeof value === 'number' ? value : null}
           onChange={(next) => onChange(next ?? null)}
@@ -76,6 +83,7 @@ function CellEditor({
     case 'date':
       return (
         <DatePicker
+          size={size}
           style={{ width: '100%' }}
           value={typeof value === 'string' && value ? dayjs(value) : null}
           onChange={(next) => onChange(next ? next.format('YYYY-MM-DD') : null)}
@@ -87,6 +95,7 @@ function CellEditor({
       if (items.length === 0) {
         return (
           <Select
+            size={size}
             style={{ width: '100%' }}
             disabled
             placeholder="暂无可选项"
@@ -103,6 +112,7 @@ function CellEditor({
           : undefined;
       return (
         <Select
+          size={size}
           style={{ width: '100%' }}
           allowClear
           placeholder="请选择"
@@ -133,6 +143,7 @@ function CellEditor({
     default:
       return (
         <Input
+          size={size}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value)}
         />
@@ -177,16 +188,18 @@ export default function DetailPresetModal({
     );
   };
 
+  const dense = columns.length > 6;
   const tableColumns: TableProps<EditableRow>['columns'] = [
     ...columns.map((column) => ({
       title: column.name,
       key: column.id,
-      width: 200,
+      width: `${(94 / Math.max(columns.length, 1)).toFixed(2)}%`,
       render: (_value: unknown, row: EditableRow) => (
         <CellEditor
           column={column}
           value={row.cells[column.id]}
           optionSources={sourcesReq.data ?? []}
+          dense={dense}
           onChange={(value) => updateCell(row.key, column.id, value)}
         />
       ),
@@ -194,7 +207,8 @@ export default function DetailPresetModal({
     {
       title: '操作',
       key: 'ops',
-      width: 80,
+      width: '6%',
+      align: 'center',
       render: (_value: unknown, row: EditableRow) => (
         <Tooltip title="删除">
           <Button
@@ -216,35 +230,81 @@ export default function DetailPresetModal({
   return (
     <Modal
       open={open}
-      width={900}
+      width="min(1280px, 95vw)"
       title="内容配置"
       okText="确定"
       cancelText="取消"
       onOk={() => onConfirm(rows.map((row) => row.cells))}
       onCancel={onCancel}
+      footer={(_, { OkBtn, CancelBtn }) => (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <Button
+            type="dashed"
+            disabled={columns.length === 0}
+            onClick={() => {
+              setRows((previous) => [
+                ...previous,
+                { key: createRowKey(), cells: {} },
+              ]);
+            }}
+          >
+            新增行
+          </Button>
+          <Space>
+            <CancelBtn />
+            <OkBtn />
+          </Space>
+        </div>
+      )}
     >
-      <Table<EditableRow>
-        size="small"
-        rowKey="key"
-        pagination={false}
-        columns={tableColumns}
-        dataSource={rows}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: ' ' }}
-      />
-      <Button
-        type="dashed"
-        block
-        style={{ marginTop: 12 }}
-        onClick={() => {
-          setRows((previous) => [
-            ...previous,
-            { key: createRowKey(), cells: {} },
-          ]);
+      <div
+        style={{
+          maxHeight: '70vh',
+          overflowY: 'auto',
+          overflowX: 'hidden',
         }}
       >
-        新增行
-      </Button>
+        {columns.length === 0 ? (
+          // 表头为空时没有可填的列，直接显示居中的空态。
+          <div
+            style={{
+              padding: '48px 0',
+              textAlign: 'center',
+              color: 'rgba(0,0,0,0.45)',
+            }}
+          >
+            暂无表头，请先在表头配置中添加列
+          </div>
+        ) : (
+          <Table<EditableRow>
+            size="small"
+            rowKey="key"
+            pagination={false}
+            tableLayout="fixed"
+            columns={tableColumns}
+            dataSource={rows}
+            locale={{
+              emptyText: (
+                <div
+                  style={{
+                    padding: '24px 0',
+                    textAlign: 'center',
+                    color: 'rgba(0,0,0,0.45)',
+                  }}
+                >
+                  暂无预置内容
+                </div>
+              ),
+            }}
+          />
+        )}
+      </div>
     </Modal>
   );
 }

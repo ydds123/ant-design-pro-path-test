@@ -14,6 +14,16 @@ export type CanvasTarget =
   | { groupId: ID; index: number }
   | { canvasIndex: number };
 
+/** 插入 / 移动字段的结果：附带「组件被改为独立放置」的标记供页面提示。 */
+export interface FieldPlaceResult {
+  form: FormConfig;
+  /**
+   * 目标是分组且字段是自带结构的组件（自定义表格）：不放进分组，
+   * 改放在该分组之后的独立节点（PRD 3.3 第 2 条）。
+   */
+  componentStandalone: boolean;
+}
+
 type GroupNode = Extract<CanvasNode, { kind: 'group' }>;
 type StandaloneNode = Extract<CanvasNode, { kind: 'standalone' }>;
 
@@ -100,6 +110,11 @@ function nearestGroupAbove(
   return undefined;
 }
 
+/** 自带结构、必须独立放置的组件类型（PRD 3.3：自定义表格等）。 */
+function isStandaloneComponent(field: FieldConfig | undefined): boolean {
+  return field?.type === 'customTable';
+}
+
 /**
  * 把字段落到画布位置：
  * - 自定义表格作为独立组件插入；
@@ -124,19 +139,53 @@ function placeOnCanvas(
   ensureBasicGroup(form).fieldIds.push(field.id);
 }
 
-function placeField(form: FormConfig, fieldId: ID, target: CanvasTarget): void {
+/** 把独立组件插到指定分组之后；分组不存在时返回 false。 */
+function insertStandaloneAfterGroup(
+  form: FormConfig,
+  groupId: ID,
+  fieldId: ID,
+): boolean {
+  const at = form.canvas.findIndex(
+    (node) => node.kind === 'group' && node.id === groupId,
+  );
+  if (at < 0) {
+    return false;
+  }
+  form.canvas.splice(at + 1, 0, { kind: 'standalone', fieldId });
+  return true;
+}
+
+/**
+ * 把字段落到画布位置：
+ * - 自定义表格作为独立组件插入；目标是分组时放到该分组之后；
+ * - 普通字段归入最近的上方分组末尾，没有分组时新建「基本信息」再放入。
+ * 返回 true 表示组件被改为独立放置（供页面提示）。
+ */
+function placeField(
+  form: FormConfig,
+  fieldId: ID,
+  target: CanvasTarget,
+): boolean {
   const field = form.fields[fieldId];
   if (!field) {
-    return;
+    return false;
   }
   if ('groupId' in target) {
+    if (isStandaloneComponent(field)) {
+      if (insertStandaloneAfterGroup(form, target.groupId, fieldId)) {
+        return true;
+      }
+      placeOnCanvas(form, field, form.canvas.length);
+      return false;
+    }
     if (insertIntoGroup(form, target.groupId, fieldId, target.index)) {
-      return;
+      return false;
     }
     placeOnCanvas(form, field, form.canvas.length);
-    return;
+    return false;
   }
   placeOnCanvas(form, field, target.canvasIndex);
+  return false;
 }
 
 /** 在 canvas 指定位置插入一个分组（PRD 3.3 第 2 条）。 */
@@ -161,11 +210,11 @@ export function insertField(
   form: FormConfig,
   field: FieldConfig,
   target: CanvasTarget,
-): FormConfig {
+): FieldPlaceResult {
   const next = deepClone(form);
   next.fields[field.id] = field;
-  placeField(next, field.id, target);
-  return next;
+  const componentStandalone = placeField(next, field.id, target);
+  return { form: next, componentStandalone };
 }
 
 /** 添加系统默认字段：已有记录时复用（移出过的恢复原记录），已在画布时不变化。 */
@@ -198,15 +247,23 @@ export function moveField(
   form: FormConfig,
   fieldId: ID,
   target: CanvasTarget,
-): FormConfig {
+): FieldPlaceResult {
   const next = deepClone(form);
   const field = next.fields[fieldId];
   if (!field) {
-    return next;
+    return { form: next, componentStandalone: false };
   }
   const source = locateField(next, fieldId);
   detachField(next, fieldId);
   if ('groupId' in target) {
+    // 组件拖到分组上：不放进分组，改放到该分组之后的独立节点（PRD 3.3）。
+    if (isStandaloneComponent(field)) {
+      if (insertStandaloneAfterGroup(next, target.groupId, fieldId)) {
+        return { form: next, componentStandalone: true };
+      }
+      placeOnCanvas(next, field, next.canvas.length);
+      return { form: next, componentStandalone: false };
+    }
     let index = target.index;
     if (
       source &&
@@ -219,10 +276,10 @@ export function moveField(
     if (!insertIntoGroup(next, target.groupId, fieldId, index)) {
       placeOnCanvas(next, field, next.canvas.length);
     }
-    return next;
+    return { form: next, componentStandalone: false };
   }
   placeOnCanvas(next, field, target.canvasIndex);
-  return next;
+  return { form: next, componentStandalone: false };
 }
 
 /** 整组调序。 */
@@ -324,23 +381,47 @@ export function undoDeleteCustomField(
 }
 
 /**
- * 续编归一：把画布上非自定义表格的独立节点归入「基本信息」组
- * （不存在则在最前面新建），自定义表格保持独立（PRD 3.3）。
+ * 续编归一：
+ * - 分组内混入的自定义表格移出，作为独立节点放在该分组之后；
+ * - 画布上非自定义表格的独立节点归入「基本信息」组（不存在则在最前面新建）；
+ * - 自定义表格保持独立（PRD 3.3）。
  */
 export function normalizeCanvas(form: FormConfig): FormConfig {
   const next = deepClone(form);
   const orphans: ID[] = [];
-  next.canvas = next.canvas.filter((node) => {
-    if (node.kind !== 'standalone') {
-      return true;
+  const rebuilt: CanvasNode[] = [];
+  const standaloneIds = new Set<ID>();
+  for (const node of next.canvas) {
+    if (node.kind === 'group') {
+      const relocated: ID[] = [];
+      node.fieldIds = node.fieldIds.filter((fieldId) => {
+        if (isStandaloneComponent(next.fields[fieldId])) {
+          relocated.push(fieldId);
+          return false;
+        }
+        return true;
+      });
+      rebuilt.push(node);
+      for (const fieldId of relocated) {
+        if (standaloneIds.has(fieldId)) {
+          continue;
+        }
+        standaloneIds.add(fieldId);
+        rebuilt.push({ kind: 'standalone', fieldId });
+      }
+      continue;
     }
-    const field = next.fields[node.fieldId];
-    if (field && field.type === 'customTable') {
-      return true;
+    if (isStandaloneComponent(next.fields[node.fieldId])) {
+      if (standaloneIds.has(node.fieldId)) {
+        continue;
+      }
+      standaloneIds.add(node.fieldId);
+      rebuilt.push(node);
+      continue;
     }
     orphans.push(node.fieldId);
-    return false;
-  });
+  }
+  next.canvas = rebuilt;
   if (orphans.length === 0) {
     return next;
   }

@@ -1,6 +1,6 @@
-import { Card, Input, Tag } from 'antd';
+import { Card, Input, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
-import { SYSTEM_FIELDS } from '../../engine/constants';
+import { SYSTEM_FIELDS, type SystemFieldMeta } from '../../engine/constants';
 import { GROUP_NAME_MAX } from '../../engine/rules/draftValidation.form';
 import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
 import type { ConfigSnapshot, FormConfig, ID } from '../../engine/types';
@@ -22,6 +22,75 @@ const LABEL_STYLE = {
   color: 'rgba(0,0,0,0.65)',
   marginBottom: 6,
 };
+
+/** 系统默认字段的类型描述（PRD 3.3「字段类型与组件」表）。 */
+const SYSTEM_TYPE_LABELS: Record<SystemFieldMeta['widget'], string> = {
+  text: '单行文本',
+  datetime: '日期时间',
+  dept: '部门选择器',
+  user: '人员选择器',
+  version: '版本标签',
+};
+
+interface PanelTitleProps {
+  /** 分组用「分组」Tag 打头；字段用字段名打头、Tag 在后。 */
+  tagFirst?: boolean;
+  tag: string;
+  name: string;
+  id: ID;
+}
+
+/**
+ * 属性面板标题：只有一行「名称 + 类型 Tag」和一行可复制的 ID，
+ * 不再重复显示类型与 ID（R1-A 第 2 条）。
+ */
+function PanelTitle({ tagFirst = false, tag, name, id }: PanelTitleProps) {
+  const tagNode = (
+    <Tag color="blue" style={{ marginInlineEnd: 0, flex: '0 0 auto' }}>
+      {tag}
+    </Tag>
+  );
+  const nameNode = (
+    <span
+      title={name}
+      style={{
+        fontSize: 14,
+        fontWeight: 600,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        minWidth: 0,
+      }}
+    >
+      {name}
+    </span>
+  );
+  return (
+    <div style={{ marginBottom: 12 }}>
+      <div
+        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
+      >
+        {tagFirst ? (
+          <>
+            {tagNode}
+            {nameNode}
+          </>
+        ) : (
+          <>
+            {nameNode}
+            {tagNode}
+          </>
+        )}
+      </div>
+      <Typography.Text
+        copyable={{ text: id }}
+        style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}
+      >
+        ID：{id}
+      </Typography.Text>
+    </div>
+  );
+}
 
 /** 右栏属性面板外壳：分组名称编辑与字段属性（PRD 3.3）。 */
 export default function PropertyPanel({
@@ -52,6 +121,7 @@ export default function PropertyPanel({
             : undefined;
       content = (
         <div>
+          <PanelTitle tagFirst tag="分组" name={group.name} id={group.id} />
           <div style={LABEL_STYLE}>
             <span style={{ color: '#ff4d4f', marginInlineEnd: 4 }}>*</span>
             分组名称
@@ -69,36 +139,21 @@ export default function PropertyPanel({
   } else if (selected?.kind === 'field') {
     const field = form.fields[selected.id];
     if (field) {
-      const systemLabel =
+      const systemField =
         field.type === 'system'
-          ? SYSTEM_FIELDS.find((item) => item.key === field.systemKey)?.label
+          ? SYSTEM_FIELDS.find((item) => item.key === field.systemKey)
           : undefined;
+      const typeLabel =
+        field.type === 'system'
+          ? `系统默认字段 · ${SYSTEM_TYPE_LABELS[systemField?.widget ?? 'text']}`
+          : FIELD_TYPE_LABELS[field.type];
       content = (
         <div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              marginBottom: 10,
-            }}
-          >
-            <span style={{ fontSize: 14, fontWeight: 600 }}>{field.name}</span>
-            <span
-              style={{
-                marginInlineStart: 'auto',
-                color: 'rgba(0,0,0,0.35)',
-                fontSize: 12,
-              }}
-            >
-              ID: {field.id}
-            </span>
-          </div>
-          <Tag color="blue">{FIELD_TYPE_LABELS[field.type]}</Tag>
+          <PanelTitle tag={typeLabel} name={field.name} id={field.id} />
           {field.type === 'system' ? (
             <div
               style={{
-                marginTop: 10,
+                marginBottom: 10,
                 padding: 8,
                 background: '#fafafa',
                 borderRadius: 6,
@@ -107,7 +162,7 @@ export default function PropertyPanel({
                 lineHeight: '20px',
               }}
             >
-              系统默认字段 · 绑定 {systemLabel ?? field.systemKey}
+              绑定 {systemField?.label ?? field.systemKey}
               ，原字段、类型及绑定只读
             </div>
           ) : null}
@@ -123,14 +178,12 @@ export default function PropertyPanel({
               该字段已标记删除，发布后清除。撤销删除后可继续编辑
             </div>
           ) : (
-            <div style={{ marginTop: 12 }}>
-              <FieldProperties
-                field={field}
-                form={form}
-                snapshot={snapshot}
-                onUpdateField={onUpdateField}
-              />
-            </div>
+            <FieldProperties
+              field={field}
+              form={form}
+              snapshot={snapshot}
+              onUpdateField={onUpdateField}
+            />
           )}
         </div>
       );

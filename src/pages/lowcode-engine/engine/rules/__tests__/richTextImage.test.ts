@@ -52,4 +52,11 @@ describe('富文本字段值：支持文字和图片（PRD 3.3）', () => {
     expect(isRichTextEmpty('<p>&nbsp;</p>')).toBe(true);
     expect(isRichTextEmpty('')).toBe(true);
   });
+
+  it('2. 提示内容（R1-A）：含 png 图片时不算空，保留本地图片并去掉非 data URL 图片', () => {
+    const tip = `<p>巡检说明</p><img src="${PNG}"><img src="https://a.example/b.png">`;
+    const cleaned = sanitizeRichTextValue(tip);
+    expect(cleaned).toBe(`<p>巡检说明</p><img src="${PNG}">`);
+    expect(isRichTextEmpty(cleaned)).toBe(false);
+  });
 });
