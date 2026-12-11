@@ -1,17 +1,27 @@
 # R1-C UX 走查：全部页面的表现层与框架层，以及表单设计器布局方案（只读，不改代码）
 
 > 体验优化第 1 轮，与 R1-A、R1-B 并行。执行流程按 `docs/lowcode-engine-demo/WORKER.md`，但**本任务不改任何代码**，只产出走查报告和布局方案，修复由 Claude 根据报告另开任务。只需 `node scripts/lowcode/verify.mjs`（不带 `--full`）确认仓库未被改坏。工作区名 `lowcode-R1C`，报告写 `reports/R1C.md`。
-> 来源：用户 2026-12-10 反馈第 2、3 条：用 `agent-skills` 仓库里的 UX skill 走查所有页面、组件、按钮的表现层和框架层，并优化「表单与字段配置」页面的布局逻辑。
+> 来源：用户 2026-12-10 反馈第 2、3 条：用 `agent-skills` 仓库里 `ai-for-ui` 系列 skill 走查所有页面、组件、按钮的表现层和框架层，并优化「表单与字段配置」页面的布局逻辑。
 
 ## 1. 用哪些 skill
 
 用户的 skill 仓库：`https://github.com/ydds123/agent-skills`（私有）。本机已有克隆就直接读；没有就克隆到本仓库**之外**的临时目录（如 `%TEMP%\agent-skills`），只读，不要放进本仓库。
 
-| 用途 | skill（读它的 SKILL.md 及其引用的文件，按其中的方法执行） |
+**只用 `skills/ai-for-ui/` 这一组**（用户指定，2026-12-10）。先读路由 `emil-ask-emil` 确认各 skill 的分工和使用顺序，再按下表执行（读每个 skill 的 SKILL.md 及它引用的文件，例如 `emil-ui-review/STANDARDS.md`）：
+
+| 用途 | skill |
 |---|---|
-| 可用性审查（流程、信息结构、反馈、防错、一致性） | `skills/pm-workflow-suite/pm-design-heuristic-review` |
-| 表现层审查（间距、层级、状态、可达性、交互细节） | `skills/ai-for-ui/emil-ui-review`（含 `STANDARDS.md`），细则引用 `emil-ui-polish`、`emil-forms-and-inputs`、`emil-surfaces`、`emil-interaction-details` |
-| 页面信息结构（用于表单设计器布局方案） | `skills/pm-workflow-suite/pm-page-design` |
+| 审查方法、分级与输出格式（主线） | `emil-ui-review` |
+| 全站逐项扫查（可达性、表单、状态与稳定性、动效、内容） | `emil-prep-for-prod` 的相关 lane（跳过 marketing、SEO 等与后台无关的 lane） |
+| 细则：状态、截断、空态、层级与卫生 | `emil-ui-polish` |
+| 细则：表单、输入、按钮的提交中与禁用、校验时机、回车提交 | `emil-forms-and-inputs` |
+| 细则：拖放、悬停、提示、抽屉与弹窗的响应 | `emil-interaction-details` |
+| 细则：卡片、弹窗、边框与阴影的层次 | `emil-surfaces` |
+| 细则：字号层级、行长、截断 | `emil-typography` |
+| 细则：键盘、焦点、图标按钮标签 | `emil-touch-and-accessibility` |
+| APP 模拟器页面 | `emil-mobile-native` |
+| 视觉上的「AI 味」与模板化 | `emil-unslop-design` |
+| 表单设计器布局方案（多方向比较的方法） | `emil-prototype`（本任务只出方案文档，不写代码） |
 
 **适配本项目的口径**（skill 里与这些冲突时以这里为准）：
 - 这是企业后台、桌面浏览器为主，框架是 Ant Design Pro + antd v6。不因为「不是消费级 App 的做法」而报问题；antd 组件的默认外观、尺寸（如 32px 控件高度）不算问题，除非确实造成误操作或看不清。
@@ -41,18 +51,18 @@
 - 按页面分节。每条问题：
   - 级别（Blocking：误操作、信息看不到、操作无反馈、键盘无法完成；Should fix：明显别扭或不一致；Nit：小打磨）；
   - 现象（在哪、怎么操作、看到什么），附截图路径（截图放 `docs/lowcode-engine-demo/research/ux-audit/`，PNG）；
-  - 依据（skill 里的哪条原则，或 Nielsen 第几条）；
+  - 依据（`ai-for-ui` 中哪个 skill 的哪条规则）；
   - 建议改法（具体到组件或样式，例如「把『保存草稿』与『发布』拉开间距并让『发布』为主按钮」）；
   - 代码位置（`文件:行`，尽量给）。
 - 跨页面的一致性问题（按钮顺序、主次按钮、弹窗与抽屉的使用、空态文案位置、加载样式）单独一节。
 
 ## 4. 产出二：表单与字段配置的布局方案
 
-写 `docs/lowcode-engine-demo/research/form-designer-layout.md`，按 `pm-page-design` 的方法：
+写 `docs/lowcode-engine-demo/research/form-designer-layout.md`，依据 `emil-ui-review` 的「间距与层级」等维度和 `emil-prototype` 的多方向比较方法：
 
 1. **现状问题**：结合截图，说明当前三栏（组件库、画布、属性面板）在信息结构、空间分配、操作路径上的问题（例如画布过窄导致 50% 字段标题折行、属性面板过挤、拖放目标不清楚、选中态与校验态混淆等，以实际观察为准）。
 2. **目标与约束**：配置人员的主要任务和频次；必须保留 PRD 3.3 规定的内容与规则（组件库分组、分组与独立组件、字段属性项、校验与提示）；仍在 Ant Design Pro 布局里。
-3. **方案**：给 1 个推荐方案（可附 1 个备选），用 ASCII 线框图画出 1440px 和 1280px 两种宽度下的布局，写清各区域宽度、可否折叠、滚动方式、选中与拖放的视觉反馈、属性面板的分区方式（例如分段或折叠），以及与「页面与列表配置」页签风格的一致性。
+3. **方案**：按 `emil-prototype` 的思路给 2～3 个真正不同的方向，比较后给出 1 个推荐，用 ASCII 线框图画出 1440px 和 1280px 两种宽度下的布局，写清各区域宽度、可否折叠、滚动方式、选中与拖放的视觉反馈、属性面板的分区方式（例如分段或折叠），以及与「页面与列表配置」页签风格的一致性。
 4. **改动清单**：如果按推荐方案实现，大致要改哪些文件、哪些行为会变，便于 Claude 写修复规格。
 
 ## 5. 不要做的事
