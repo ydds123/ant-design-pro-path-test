@@ -1,0 +1,237 @@
+import {
+  PlusOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  SettingOutlined,
+} from '@ant-design/icons';
+import type { TableColumnsType } from 'antd';
+import { Alert, Button, Card, Col, Empty, Pagination, Row, Table } from 'antd';
+import { useState } from 'react';
+import { fieldName, refKey } from '../../engine/rules/listColumns';
+import type { FilterValue } from '../../engine/serviceContract';
+import type { ListColumn } from '../../engine/types';
+import { FilterControl } from '../../shared/filters/FilterControl';
+import { filterSpecOf } from '../../shared/filters/filterSpec';
+import { useWorkbench } from '../WorkbenchContext';
+import CategoryPreview from './CategoryPreview';
+
+const EMPTY_TEXT = '当前分类下暂无数据，请调整筛选条件或切换其他分类';
+const NO_COLUMN_FILTER_TEXT = '请先配置列表数据，再设置筛选条件';
+const NO_FILTER_TEXT = '暂无筛选条件';
+const NO_COLUMN_DESC = '请点击右上角【设置】配置列表数据';
+
+const LABEL_STYLE = {
+  color: '#595959',
+  fontSize: 12,
+  marginBottom: 4,
+};
+
+const ROW_OP_LABEL: Record<'view' | 'edit' | 'delete', string> = {
+  view: '查看',
+  edit: '编辑',
+  delete: '删除',
+};
+
+interface PreviewRow {
+  key: string;
+}
+
+interface ListPreviewProps {
+  onOpenSettings(): void;
+  onOpenCategorySettings(): void;
+}
+
+/** 画布预览（PRD 3.4「确定后回到画布预览」）：左侧分类树，右侧筛选区 + 列表区，不展示业务数据。 */
+export default function ListPreview({
+  onOpenSettings,
+  onOpenCategorySettings,
+}: ListPreviewProps) {
+  const { snapshot } = useWorkbench();
+  const { list, form } = snapshot;
+  const [filters, setFilters] = useState<
+    Record<string, FilterValue | undefined>
+  >({});
+
+  const filterableColumns = list.columns.filter(
+    (column) =>
+      column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
+  );
+
+  const tableColumns: TableColumnsType<PreviewRow> = list.columns.map(
+    (column, index) => ({
+      key: refKey(column.ref),
+      title: fieldName(column.ref, form),
+      width: Number.isInteger(column.width) ? column.width : undefined,
+      fixed: list.fixFirstColumn && index === 0 ? 'left' : undefined,
+      render: () => null,
+    }),
+  );
+
+  const enabledRowOps = list.rowOps.filter((op) => op.enabled);
+  if (enabledRowOps.length > 0) {
+    tableColumns.push({
+      key: '__rowOps',
+      title: '操作',
+      width: 160,
+      fixed: 'right',
+      render: () => (
+        <span>
+          {enabledRowOps.map((op) => (
+            <Button key={op.key} type="link" size="small">
+              {ROW_OP_LABEL[op.key]}
+            </Button>
+          ))}
+        </span>
+      ),
+    });
+  }
+
+  const scrollWidth = tableColumns.reduce(
+    (total, column) => total + Number(column.width ?? 0),
+    0,
+  );
+
+  const enabledToolbarOps = list.toolbarOps.filter((op) => op.enabled);
+
+  const renderFilterBody = () => {
+    if (list.columns.length === 0) {
+      return <CenterHint text={NO_COLUMN_FILTER_TEXT} />;
+    }
+    if (filterableColumns.length === 0) {
+      return <CenterHint text={NO_FILTER_TEXT} />;
+    }
+    return (
+      <Row gutter={16}>
+        {filterableColumns.map((column: ListColumn) => {
+          const key = refKey(column.ref);
+          const spec = filterSpecOf(column.ref, form);
+          return (
+            <Col span={6} key={key} style={{ marginBottom: 16 }}>
+              <div style={LABEL_STYLE}>{spec.label}</div>
+              <FilterControl
+                spec={spec}
+                form={form}
+                value={filters[key]}
+                onChange={(value) => {
+                  setFilters((previous) => ({ ...previous, [key]: value }));
+                }}
+              />
+            </Col>
+          );
+        })}
+        <Col
+          span={6}
+          style={{
+            marginBottom: 16,
+            display: 'flex',
+            alignItems: 'flex-end',
+          }}
+        >
+          <Button type="primary" icon={<SearchOutlined />}>
+            查询
+          </Button>
+          <Button
+            icon={<ReloadOutlined />}
+            style={{ marginLeft: 8 }}
+            onClick={() => setFilters({})}
+          >
+            重置
+          </Button>
+        </Col>
+      </Row>
+    );
+  };
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+      <Card
+        title="分类树"
+        style={{ flex: '0 0 260px', width: 260 }}
+        extra={
+          <Button icon={<SettingOutlined />} onClick={onOpenCategorySettings}>
+            设置
+          </Button>
+        }
+      >
+        <CategoryPreview />
+      </Card>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <Alert
+          type="info"
+          showIcon
+          title="预览不展示业务数据"
+          style={{ marginBottom: 16 }}
+        />
+        <Card title="筛选查询" style={{ marginBottom: 16 }}>
+          {renderFilterBody()}
+        </Card>
+        <Card
+          title="列表数据"
+          extra={
+            <Button icon={<SettingOutlined />} onClick={onOpenSettings}>
+              设置
+            </Button>
+          }
+        >
+          {list.columns.length === 0 ? (
+            <Empty description={NO_COLUMN_DESC} />
+          ) : (
+            <>
+              <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                {enabledToolbarOps.map((op) =>
+                  op.key === 'add' ? (
+                    <Button key={op.key} type="primary" icon={<PlusOutlined />}>
+                      新增
+                    </Button>
+                  ) : (
+                    <Button key={op.key}>表单批量操作</Button>
+                  ),
+                )}
+              </div>
+              <Table<PreviewRow>
+                rowKey="key"
+                size="small"
+                dataSource={[]}
+                columns={tableColumns}
+                pagination={false}
+                scroll={{ x: scrollWidth }}
+                locale={{ emptyText: EMPTY_TEXT }}
+              />
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: 16,
+                }}
+              >
+                <span>共 0 条</span>
+                <Pagination
+                  total={0}
+                  pageSize={list.pageSize}
+                  disabled
+                  showSizeChanger
+                  pageSizeOptions={[10, 20, 50, 100]}
+                />
+              </div>
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function CenterHint({ text }: { text: string }) {
+  return (
+    <div
+      style={{
+        textAlign: 'center',
+        color: '#8c8c8c',
+        padding: '24px 0',
+      }}
+    >
+      {text}
+    </div>
+  );
+}

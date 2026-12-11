@@ -1,4 +1,5 @@
 import {
+  ApartmentOutlined,
   AppstoreOutlined,
   ExperimentOutlined,
   LinkOutlined,
@@ -16,6 +17,7 @@ import React from 'react';
 dayjs.extend(relativeTime);
 
 import { AvatarDropdown, Footer, PrdViewer } from '@/components';
+import { getLedgerMenuItems } from '@/pages/lowcode-engine/shell/layoutMenu';
 import { currentUser as queryCurrentUser } from '@/services/ant-design-pro/api';
 import { isPrdPreviewLocation } from '@/utils/prdPreview';
 import defaultSettings from '../config/defaultSettings';
@@ -24,8 +26,8 @@ import { errorConfig } from './requestErrorConfig';
 const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
 const isSafetyPrototype = (path: string) =>
-  path === '/prd-preview/safety-measure' || path.startsWith('/prd-preview/safety-measure/');
-
+  path === '/prd-preview/safety-measure' ||
+  path.startsWith('/prd-preview/safety-measure/');
 
 /**
  * @see https://umijs.org/docs/api/runtime-config#getinitialstate
@@ -160,10 +162,17 @@ export const layout: RunTimeLayoutConfig = ({
         iterationPaths.some((path) => item.path?.startsWith(path)),
       );
 
+      // 111迭代路由
+      const iteration111Paths = ['/lowcode-engine'];
+      const iteration111Menus = menuData.filter((item) =>
+        iteration111Paths.some((path) => item.path?.startsWith(path)),
+      );
+
       const demoMenus = menuData.filter(
         (item) =>
           !platformPaths.some((path) => item.path?.startsWith(path)) &&
           !iterationPaths.some((path) => item.path?.startsWith(path)) &&
+          !iteration111Paths.some((path) => item.path?.startsWith(path)) &&
           item.path !== '/user' &&
           item.name !== '404',
       );
@@ -174,6 +183,19 @@ export const layout: RunTimeLayoutConfig = ({
           icon: <AppstoreOutlined />,
           path: '/platform-group',
           children: platformMenus,
+        },
+        {
+          name: '111迭代',
+          icon: <ApartmentOutlined />,
+          path: '/iteration-111-group',
+          children: [
+            ...iteration111Menus,
+            {
+              name: '业务端台账',
+              path: '/lowcode-ledgers-group',
+              children: getLedgerMenuItems(),
+            },
+          ],
         },
         {
           name: '112迭代',

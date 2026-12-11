@@ -1,6 +1,7 @@
 // https://umijs.org/config/
 
 import { join } from 'node:path';
+import type WebpackChain from '@umijs/bundler-webpack/compiled/webpack-5-chain';
 import { defineConfig } from '@umijs/max';
 import defaultSettings from './defaultSettings';
 import proxy from './proxy';
@@ -32,6 +33,31 @@ const commitHash =
  * @doc https://umijs.org/docs/api/config#publicpath
  */
 const PUBLIC_PATH: string = '/';
+
+/**
+ * 低代码 demo 的打包器开关（T00）：
+ * - 不设 LOWCODE_BUNDLER：行为与之前完全一致，走 utoopack；
+ * - LOWCODE_BUNDLER=webpack：不启用 utoopack，改用 webpack（chainWebpack），
+ *   并把 .md 与 src/prd 下的 .html 当作字符串资源导入（等价于原 md-raw-loader 的效果）。
+ */
+const useWebpackBundler = process.env.LOWCODE_BUNDLER === 'webpack';
+
+/** utoopack 的原有配置，原样提取成常量，内容不改。 */
+const utoopackConfig = {
+  module: {
+    rules: {
+      '*.md': {
+        loaders: [{ loader: join(__dirname, 'md-raw-loader.cjs') }],
+        as: '*.js',
+      },
+      '*.html': {
+        loaders: [{ loader: join(__dirname, 'md-raw-loader.cjs') }],
+        as: '*.js',
+        include: [join(__dirname, '..', 'src', 'prd')],
+      },
+    },
+  },
+};
 
 export default defineConfig({
   alias: {
@@ -210,21 +236,23 @@ export default defineConfig({
     include: ['src/pages/**/_mock.ts'],
     exclude: ['mock/requestRecord.mock.js'],
   },
-  utoopack: {
-    module: {
-      rules: {
-        '*.md': {
-          loaders: [{ loader: join(__dirname, 'md-raw-loader.cjs') }],
-          as: '*.js',
+  // 默认走 utoopack；LOWCODE_BUNDLER=webpack 时改走 webpack + asset/source
+  ...(useWebpackBundler
+    ? {
+        // esbuild 压缩会把 helper 注入成全局变量，chunk 之间会冲突
+        // （构建报 "Found conflicts in esbuild helpers"），用 IIFE 包裹隔离。
+        esbuildMinifyIIFE: true,
+        chainWebpack(memo: WebpackChain) {
+          memo.module.rule('lowcode-md-raw').test(/\.md$/).type('asset/source');
+          memo.module
+            .rule('lowcode-prd-html-raw')
+            .test(/\.html$/)
+            .include.add(join(__dirname, '..', 'src', 'prd'))
+            .end()
+            .type('asset/source');
         },
-        '*.html': {
-          loaders: [{ loader: join(__dirname, 'md-raw-loader.cjs') }],
-          as: '*.js',
-          include: [join(__dirname, '..', 'src', 'prd')],
-        },
-      },
-    },
-  },
+      }
+    : { utoopack: utoopackConfig }),
   requestRecord: {},
   exportStatic: {},
   define: {

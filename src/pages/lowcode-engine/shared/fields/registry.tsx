@@ -1,0 +1,74 @@
+import type { ComponentType } from 'react';
+import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
+import type { FormMode } from '../../engine/rules/formValues';
+import type {
+  FieldConfig,
+  FieldType,
+  FieldValue,
+  LedgerRecord,
+  OptionSource,
+  Terminal,
+} from '../../engine/types';
+import AttachmentField, { AttachmentFieldView } from './AttachmentField';
+import CategoryTreeField, { CategoryTreeFieldView } from './CategoryTreeField';
+import CustomTableField, { CustomTableFieldView } from './CustomTableField';
+import DateTimeField, { DateTimeFieldView } from './DateTimeField';
+import MapField, { MapFieldView } from './MapField';
+import NumberField, { NumberFieldView } from './NumberField';
+import RichTextField, { RichTextFieldView } from './RichTextField';
+import SelectField, { SelectFieldView } from './SelectField';
+import SerialNoField, { SerialNoFieldView } from './SerialNoField';
+import SystemField, { SystemFieldView } from './SystemField';
+import TextareaField, { TextareaFieldView } from './TextareaField';
+import TextField, { TextFieldView } from './TextField';
+
+export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
+  field: F;
+  value: FieldValue | undefined;
+  onChange(value: FieldValue): void;
+  error?: string;
+  optionSources: OptionSource[];
+  disabled?: boolean;
+  /**
+   * 当前表单模式与记录上下文：单据编号、系统字段的回显需要
+   * （规格第 4 节「录入控件」与第 5 节 FormRenderer 共同决定）。
+   */
+  mode?: FormMode;
+  record?: LedgerRecord | null;
+  ctx?: DisplayCtx;
+  /** 运行端（T18）：app 时附件强制拍照只允许现场拍照。 */
+  terminal?: Terminal;
+}
+
+export interface FieldViewProps<F extends FieldConfig = FieldConfig> {
+  field: F;
+  value: FieldValue | undefined;
+  record: LedgerRecord | null;
+  ctx: DisplayCtx;
+  /** 运行端（T18）：app 时明细等字段按 APP 权限与手机外框呈现。 */
+  terminal?: Terminal;
+}
+
+export interface FieldEntry {
+  Edit: ComponentType<FieldEditProps>;
+  View: ComponentType<FieldViewProps>;
+}
+
+/** 类型 → { Edit, View } 的注册表（PRD 3.3「字段类型与组件」）。 */
+export const FIELD_REGISTRY: Record<FieldType, FieldEntry> = {
+  system: { Edit: SystemField, View: SystemFieldView },
+  text: { Edit: TextField, View: TextFieldView },
+  textarea: { Edit: TextareaField, View: TextareaFieldView },
+  number: { Edit: NumberField, View: NumberFieldView },
+  datetime: { Edit: DateTimeField, View: DateTimeFieldView },
+  serialNo: { Edit: SerialNoField, View: SerialNoFieldView },
+  select: { Edit: SelectField, View: SelectFieldView },
+  categoryTree: {
+    Edit: CategoryTreeField,
+    View: CategoryTreeFieldView,
+  },
+  attachment: { Edit: AttachmentField, View: AttachmentFieldView },
+  richText: { Edit: RichTextField, View: RichTextFieldView },
+  customTable: { Edit: CustomTableField, View: CustomTableFieldView },
+  map: { Edit: MapField, View: MapFieldView },
+};

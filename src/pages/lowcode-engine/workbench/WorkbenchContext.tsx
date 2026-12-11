@@ -1,0 +1,360 @@
+import { App } from 'antd';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { deepClone } from '../engine/clone';
+import { ledgerService } from '../engine/service';
+import type {
+  SaveDraftResult,
+  ServiceError,
+  ValidationIssue,
+} from '../engine/serviceContract';
+import type { ConfigSnapshot, LedgerFunction } from '../engine/types';
+
+export type WorkbenchMode = 'create' | 'edit';
+export type WorkbenchTab = 'menu' | 'form' | 'list';
+
+export interface WorkbenchContextValue {
+  mode: WorkbenchMode;
+  /** 新增模式首次保存成功前为 null */
+  ledger: LedgerFunction | null;
+  /** 正在编辑的整份配置（三个页签共用，未保存的改动都在这里） */
+  snapshot: ConfigSnapshot;
+  /** 最近一次成功保存或载入的配置，用于判断 dirty */
+  savedSnapshot: ConfigSnapshot;
+  /** 当前基于的草稿版本号，保存时作为 baseDraftRev */
+  draftRev: number;
+  /** snapshot 与 savedSnapshot 的 JSON 序列化不同即为 true */
+  dirty: boolean;
+  /** ledger 不为 null 且 tableStatus === 'ready' */
+  tableReady: boolean;
+  /** 不可变地修改 snapshot：内部深拷贝后交给 mutator，再整体替换 */
+  updateSnapshot(mutator: (draft: ConfigSnapshot) => void): void;
+  /**
+   * 保存草稿（2.3「抽屉或弹窗确定」「工作台保存草稿」共用）。
+   * 成功返回结果并刷新 ledger / savedSnapshot / draftRev；失败按第 5 节处理并返回 null。
+   * 页签内的局部「确定」也调用它（T04、T07 使用）。
+   */
+  saveDraft(): Promise<SaveDraftResult | null>;
+  /**
+   * 局部「确定」用：把 mutator 应用到当前草稿的副本上并保存。
+   * 成功：snapshot 与 savedSnapshot 都更新为服务端返回的草稿，返回结果。
+   * 失败：snapshot 保持不变（继续使用上次的配置），按 saveDraft 的同样规则处理
+   *      VALIDATION / CONFLICT / TIMEOUT；FAILED 时若提供 failureMessage 则用它生成提示文案。返回 null。
+   */
+  saveWith(
+    mutator: (draft: ConfigSnapshot) => void,
+    options?: { failureMessage?: (reason: string) => string },
+  ): Promise<SaveDraftResult | null>;
+  /** 最近一次保存校验返回的问题，供各页签在对应字段处标红 */
+  issues: ValidationIssue[];
+  /** 切换到指定页签（校验失败定位时用） */
+  gotoTab(tab: WorkbenchTab): void;
+  /** 发布校验失败时使用：设置 issues（各页签据此标红），并切到第一条问题所在页签 */
+  reportIssues(issues: ValidationIssue[]): void;
+  /** 重新载入最新草稿或正式配置（保存冲突的「载入最新草稿」复用同一实现） */
+  reloadLatest(): Promise<void>;
+}
+
+const WorkbenchContext = createContext<WorkbenchContextValue | null>(null);
+
+export function useWorkbench(): WorkbenchContextValue {
+  const value = useContext(WorkbenchContext);
+  if (!value) {
+    throw new Error('useWorkbench 必须在 WorkbenchProvider 内使用');
+  }
+  return value;
+}
+
+export interface WorkbenchProviderProps {
+  mode: WorkbenchMode;
+  ledger: LedgerFunction | null;
+  snapshot: ConfigSnapshot;
+  draftRev: number;
+  gotoTab(tab: WorkbenchTab): void;
+  /** 新增模式首次保存成功：把页面切到编辑模式并更新地址栏 */
+  onFirstSave(ledger: LedgerFunction): void;
+  /** 编辑模式下台账被更新（保存成功、载入最新草稿） */
+  onLedgerChange(ledger: LedgerFunction): void;
+  /** 当前页签，供首次保存后把地址栏改成 ?mode=edit&ledgerId=…&tab=… */
+  getCurrentTab(): WorkbenchTab;
+  children: ReactNode;
+}
+
+/**
+ * 三个页签共享的草稿状态。查看接口见 WorkbenchContextValue；
+ * 状态与保存动作都收在这里，切换页签不会丢失输入。
+ */
+export function WorkbenchProvider(props: WorkbenchProviderProps) {
+  const { message, modal } = App.useApp();
+  const [snapshot, setSnapshot] = useState<ConfigSnapshot>(() =>
+    deepClone(props.snapshot),
+  );
+  const [savedSnapshot, setSavedSnapshot] = useState<ConfigSnapshot>(() =>
+    deepClone(props.snapshot),
+  );
+  const [draftRev, setDraftRev] = useState(props.draftRev);
+  const [issues, setIssues] = useState<ValidationIssue[]>([]);
+
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
+  const ledgerRef = useRef<LedgerFunction | null>(props.ledger);
+  ledgerRef.current = props.ledger;
+  const draftRevRef = useRef(draftRev);
+  draftRevRef.current = draftRev;
+  const savingRef = useRef(false);
+
+  const latest = useRef({
+    gotoTab: props.gotoTab,
+    onFirstSave: props.onFirstSave,
+    onLedgerChange: props.onLedgerChange,
+    getCurrentTab: props.getCurrentTab,
+  });
+  latest.current = {
+    gotoTab: props.gotoTab,
+    onFirstSave: props.onFirstSave,
+    onLedgerChange: props.onLedgerChange,
+    getCurrentTab: props.getCurrentTab,
+  };
+
+  const updateSnapshot = useCallback(
+    (mutator: (draft: ConfigSnapshot) => void) => {
+      setSnapshot((previous) => {
+        const draft = deepClone(previous);
+        mutator(draft);
+        return draft;
+      });
+    },
+    [],
+  );
+
+  const applySavedResult = useCallback(
+    (result: SaveDraftResult): SaveDraftResult => {
+      const saved = result.ledger.draft
+        ? deepClone(result.ledger.draft)
+        : deepClone(snapshotRef.current);
+      setSnapshot(saved);
+      setSavedSnapshot(deepClone(saved));
+      setDraftRev(result.ledger.draftRev);
+      setIssues([]);
+      if (result.tableCreated === 'failed') {
+        message.warning('草稿已保存，台账表创建失败，请重试建表。');
+      } else {
+        message.success('草稿已保存');
+      }
+      const wasCreate = ledgerRef.current === null;
+      ledgerRef.current = result.ledger;
+      draftRevRef.current = result.ledger.draftRev;
+      if (wasCreate) {
+        latest.current.onFirstSave(result.ledger);
+      } else {
+        latest.current.onLedgerChange(result.ledger);
+      }
+      return result;
+    },
+    [message],
+  );
+
+  const loadLatest = useCallback(async () => {
+    const ledger = ledgerRef.current;
+    if (!ledger) {
+      return;
+    }
+    try {
+      const data = await ledgerService.openWorkbench({
+        mode: 'edit',
+        ledgerId: ledger.id,
+      });
+      const nextSnapshot = deepClone(data.snapshot);
+      setSnapshot(nextSnapshot);
+      setSavedSnapshot(deepClone(nextSnapshot));
+      setDraftRev(data.draftRev);
+      setIssues([]);
+      if (data.ledger) {
+        ledgerRef.current = data.ledger;
+        latest.current.onLedgerChange(data.ledger);
+      }
+    } catch (error) {
+      message.error((error as ServiceError).message);
+    }
+  }, [message]);
+
+  const verifyTimeoutSave = useCallback(
+    async (
+      ledgerId: string,
+      baseDraftRev: number,
+    ): Promise<SaveDraftResult | null> => {
+      try {
+        const data = await ledgerService.openWorkbench({
+          mode: 'edit',
+          ledgerId,
+        });
+        if (data.draftRev === baseDraftRev + 1 && data.ledger) {
+          const previous = ledgerRef.current;
+          const tableCreated: SaveDraftResult['tableCreated'] =
+            data.ledger.tableStatus === 'ready' &&
+            previous?.tableStatus !== 'ready'
+              ? 'created'
+              : data.ledger.tableStatus === 'failed'
+                ? 'failed'
+                : 'none';
+          return applySavedResult({
+            ledger: data.ledger,
+            tableCreated,
+            warnings: [],
+          });
+        }
+      } catch {
+        // 结果仍不明：按下面统一提示重新保存
+      }
+      message.warning('保存结果未明，请重新保存');
+      return null;
+    },
+    [applySavedResult, message],
+  );
+
+  const handleSaveError = useCallback(
+    async (
+      error: ServiceError,
+      ledgerId: string | null,
+      baseDraftRev: number,
+      failureMessage?: (reason: string) => string,
+    ): Promise<SaveDraftResult | null> => {
+      switch (error.code) {
+        case 'VALIDATION': {
+          setIssues(error.issues);
+          const first = error.issues[0];
+          if (first?.tab) {
+            latest.current.gotoTab(first.tab);
+          }
+          return null;
+        }
+        case 'CONFLICT': {
+          modal.confirm({
+            title: '草稿已更新',
+            content: error.message,
+            okText: '继续编辑',
+            cancelText: '载入最新草稿',
+            onCancel: () => {
+              void loadLatest();
+            },
+          });
+          return null;
+        }
+        case 'FAILED': {
+          message.error(
+            failureMessage
+              ? failureMessage(error.message)
+              : `草稿保存失败：${error.message}。请修正后重新保存`,
+          );
+          return null;
+        }
+        case 'TIMEOUT': {
+          if (ledgerId) {
+            return verifyTimeoutSave(ledgerId, baseDraftRev);
+          }
+          message.warning(
+            '保存结果未明，请回到控制台确认是否已生成草稿后再操作',
+          );
+          return null;
+        }
+        default: {
+          message.error(error.message);
+          return null;
+        }
+      }
+    },
+    [loadLatest, message, modal, verifyTimeoutSave],
+  );
+
+  /** saveDraft 与 saveWith 共用的保存流程：同一套防重复提交与错误处理。 */
+  const runSave = useCallback(
+    async (
+      target: ConfigSnapshot,
+      options?: { failureMessage?: (reason: string) => string },
+    ): Promise<SaveDraftResult | null> => {
+      if (savingRef.current) {
+        return null;
+      }
+      savingRef.current = true;
+      const ledgerId = ledgerRef.current?.id ?? null;
+      const baseDraftRev = draftRevRef.current;
+      try {
+        try {
+          const result = await ledgerService.saveDraft({
+            ledgerId,
+            snapshot: target,
+            baseDraftRev,
+          });
+          return applySavedResult(result);
+        } catch (error) {
+          return await handleSaveError(
+            error as ServiceError,
+            ledgerId,
+            baseDraftRev,
+            options?.failureMessage,
+          );
+        }
+      } finally {
+        savingRef.current = false;
+      }
+    },
+    [applySavedResult, handleSaveError],
+  );
+
+  const saveDraft = useCallback(() => runSave(snapshotRef.current), [runSave]);
+
+  const saveWith = useCallback(
+    (
+      mutator: (draft: ConfigSnapshot) => void,
+      options?: { failureMessage?: (reason: string) => string },
+    ) => {
+      const draft = deepClone(snapshotRef.current);
+      mutator(draft);
+      return runSave(draft, options);
+    },
+    [runSave],
+  );
+
+  const dirty = useMemo(
+    () => JSON.stringify(snapshot) !== JSON.stringify(savedSnapshot),
+    [snapshot, savedSnapshot],
+  );
+
+  const reportIssues = useCallback((next: ValidationIssue[]) => {
+    setIssues(next);
+    const first = next.find((issue) => issue.tab);
+    if (first?.tab) {
+      latest.current.gotoTab(first.tab);
+    }
+  }, []);
+
+  const value: WorkbenchContextValue = {
+    mode: props.mode,
+    ledger: props.ledger,
+    snapshot,
+    savedSnapshot,
+    draftRev,
+    dirty,
+    tableReady: props.ledger !== null && props.ledger.tableStatus === 'ready',
+    updateSnapshot,
+    saveDraft,
+    saveWith,
+    issues,
+    gotoTab: props.gotoTab,
+    reportIssues,
+    reloadLatest: loadLatest,
+  };
+
+  return (
+    <WorkbenchContext.Provider value={value}>
+      {props.children}
+    </WorkbenchContext.Provider>
+  );
+}

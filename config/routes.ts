@@ -119,6 +119,65 @@ export default [
     layout: false,
     component: './ai-video-alarm-rule',
   },
+  // ==================== 111迭代 · 低代码引擎 ====================
+  {
+    path: '/lowcode-engine',
+    name: 'lowcode-engine',
+    icon: 'setting',
+    component: './lowcode-engine/shell/LowcodeWrapper',
+    routes: [
+      { path: '/lowcode-engine', redirect: '/lowcode-engine/console' },
+      {
+        path: '/lowcode-engine/console',
+        component: './lowcode-engine/console',
+      },
+      {
+        path: '/lowcode-engine/workbench',
+        component: './lowcode-engine/workbench',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/ledger/:code',
+        component: './lowcode-engine/runtime/web/LedgerPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/ledger/:code/record/:recordId',
+        component: './lowcode-engine/runtime/web/RecordPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/dedupe/:ledgerId/:fieldId',
+        component: './lowcode-engine/dedupe',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/roles',
+        component: './lowcode-engine/roles',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app',
+        component: './lowcode-engine/runtime/app/AppHome',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/ledger/:code',
+        component: './lowcode-engine/runtime/app/AppLedgerPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/ledger/:code/record/:recordId',
+        component: './lowcode-engine/runtime/app/AppRecordDetail',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/preview/:ledgerId',
+        component: './lowcode-engine/runtime/app/AppPreviewPage',
+        hideInMenu: true,
+      },
+    ],
+  },
   // ==================== 平台功能 ====================
   {
     path: '/safety-measure',
