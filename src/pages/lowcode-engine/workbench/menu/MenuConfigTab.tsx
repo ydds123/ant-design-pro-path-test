@@ -10,7 +10,6 @@ import {
   Row,
   Select,
   Space,
-  Tag,
   TreeSelect,
   Typography,
 } from 'antd';
@@ -131,18 +130,11 @@ function Section({ index, title, description, children }: SectionProps) {
 interface FieldProps {
   label: ReactNode;
   required?: boolean;
-  buildRequired?: boolean;
   error?: ReactNode;
   children: ReactNode;
 }
 
-function Field({
-  label,
-  required,
-  buildRequired,
-  error,
-  children,
-}: FieldProps) {
+function Field({ label, required, error, children }: FieldProps) {
   return (
     <div style={{ marginBottom: 16 }}>
       <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center' }}>
@@ -150,19 +142,6 @@ function Field({
           <span style={{ color: '#ff4d4f', marginRight: 4 }}>*</span>
         ) : null}
         <span>{label}</span>
-        {buildRequired ? (
-          <Tag
-            style={{
-              marginLeft: 8,
-              fontSize: 11,
-              lineHeight: '16px',
-              color: '#8c8c8c',
-              background: '#fafafa',
-            }}
-          >
-            建表必填
-          </Tag>
-        ) : null}
       </div>
       {children}
       {error ? <div style={HELP_STYLE}>{error}</div> : null}
@@ -290,7 +269,7 @@ export default function MenuConfigTab({
     return (
       <Field
         label={`${terminal === 'web' ? 'Web' : 'APP'} 图标`}
-        buildRequired
+        required
         error={
           issueOf(terminal === 'web' ? 'webIcon' : 'appIcon') ??
           (request.error ? iconLoadError(request.reload) : null)
@@ -369,7 +348,7 @@ export default function MenuConfigTab({
           <Col span={12}>
             <Field
               label="菜单名称"
-              buildRequired
+              required
               error={
                 nameIssues.length > 0
                   ? nameIssues.map((issue) => (
@@ -392,7 +371,7 @@ export default function MenuConfigTab({
             </Field>
           </Col>
           <Col span={12}>
-            <Field label="状态" buildRequired>
+            <Field label="状态" required>
               <Radio.Group
                 value={menu.status}
                 onChange={(event) => {
