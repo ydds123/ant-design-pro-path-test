@@ -235,6 +235,148 @@ describe('saveRecord（PRD 2.6、4.1）', () => {
   });
 });
 
+describe('saveRecord 的选择器候选校验（FX3 第 1 节、契约 v1.2 第 5 节）', () => {
+  const CONTRACTOR = 'fld-l1-contractor';
+  const CONTRACTOR_NAME = '承包商公司';
+
+  /** 在 L1 正式版表单里加一个「承包商公司」来源的选择器字段。 */
+  function addContractorField(): void {
+    updateState((draft) => {
+      const ledger = draft.ledgers.find((item) => item.id === 'L1');
+      const version = ledger?.versions.find(
+        (item) => item.version === ledger.currentVersion,
+      );
+      if (!version) {
+        throw new Error('L1 没有正式版本');
+      }
+      version.snapshot.form.fields[CONTRACTOR] = {
+        id: CONTRACTOR,
+        type: 'select',
+        name: CONTRACTOR_NAME,
+        status: 'enabled',
+        pendingDelete: false,
+        removedFromCanvas: false,
+        required: false,
+        widthRatio: 50,
+        tipHtml: '',
+        createdAt: '2026-12-12 09:00:00',
+        binding: {
+          kind: 'column',
+          column: 'f_9f0c12_1765000000000',
+          columnStatus: 'ready',
+        },
+        sourceType: 'contractorCompany',
+        sourceId: null,
+        customOptions: [],
+        personRange: null,
+        deptRange: null,
+        selectMode: 'single',
+        defaultOptionIds: [],
+        conditionalDefaults: [],
+        logicRules: [],
+      };
+      const group = version.snapshot.form.canvas.find(
+        (node) => node.kind === 'group',
+      );
+      if (group && group.kind === 'group') {
+        group.fieldIds.push(CONTRACTOR);
+      }
+    });
+  }
+
+  function firstContractorId(): string {
+    const item = getState().platform.businessData.contractorCompany[0];
+    if (!item) {
+      throw new Error('种子缺少承包商公司数据');
+    }
+    return item.id;
+  }
+
+  it('已停用或不存在于业务数据的选项：VALIDATION 并定位到字段', async () => {
+    addContractorField();
+    const error = await capture(
+      ledgerService.saveRecord({
+        ledgerId: 'L1',
+        values: {
+          ...createValues(),
+          [CONTRACTOR]: [
+            {
+              sourceId: 'contractorCompany',
+              id: 'bd-contractor-company-gone',
+              label: '已注销的承包商',
+            },
+          ],
+        },
+        terminal: 'web',
+      }),
+    );
+    expect(error.code).toBe('VALIDATION');
+    expect(error.issues).toEqual([
+      {
+        tab: 'form',
+        target: CONTRACTOR,
+        message: `${CONTRACTOR_NAME}的选项已失效，请重新选择`,
+      },
+    ]);
+  });
+
+  it('业务数据里被停用的选项同样被拒', async () => {
+    addContractorField();
+    const disabledId = firstContractorId();
+    updateState((draft) => {
+      const item = draft.platform.businessData.contractorCompany.find(
+        (option) => option.id === disabledId,
+      );
+      if (item) {
+        item.enabled = false;
+      }
+    });
+    const error = await capture(
+      ledgerService.saveRecord({
+        ledgerId: 'L1',
+        values: {
+          ...createValues(),
+          [CONTRACTOR]: [
+            {
+              sourceId: 'contractorCompany',
+              id: disabledId,
+              label: '已停用公司',
+            },
+          ],
+        },
+        terminal: 'web',
+      }),
+    );
+    expect(error.code).toBe('VALIDATION');
+    expect(error.issues?.[0]?.target).toBe(CONTRACTOR);
+  });
+
+  it('有效选项正常保存', async () => {
+    addContractorField();
+    const saved = await ledgerService.saveRecord({
+      ledgerId: 'L1',
+      values: {
+        ...createValues(),
+        [CONTRACTOR]: [
+          {
+            sourceId: 'contractorCompany',
+            id: firstContractorId(),
+            label: '宁波安达工程有限公司',
+          },
+        ],
+      },
+      terminal: 'web',
+    });
+    expect(saved.values[CONTRACTOR]).toEqual([
+      {
+        sourceId: 'contractorCompany',
+        id: firstContractorId(),
+        label: '宁波安达工程有限公司',
+      },
+    ]);
+  });
+});
+
 describe('deleteRecord（PRD 4.1）', () => {
   it('删除后查询不到，getRecord 返回 NOT_FOUND', async () => {
     await ledgerService.deleteRecord('L1', '10001');

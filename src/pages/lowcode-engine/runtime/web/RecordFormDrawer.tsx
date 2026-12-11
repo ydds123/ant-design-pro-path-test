@@ -8,6 +8,10 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from '../../engine/rules/formValues';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import type {
@@ -15,6 +19,7 @@ import type {
   ID,
   LedgerRecord,
   OptionSource,
+  Role,
 } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
 import {
@@ -22,8 +27,12 @@ import {
   revealField,
   validationCountText,
 } from '../../shared/formErrors';
+import { useServiceRequest } from '../../shared/useServiceRequest';
 
 export type RecordFormMode = 'create' | 'edit';
+
+/** 空业务数据只建一次，避免每次渲染都换引用导致初始值副作用反复触发。 */
+const EMPTY_BUSINESS_DATA = emptyBusinessData();
 
 export interface RecordFormDrawerProps {
   open: boolean;
@@ -76,6 +85,25 @@ export default function RecordFormDrawer({
   const [baseline, setBaseline] = useState('{}');
   const bodyRef = useRef<HTMLDivElement>(null);
 
+  // 业务数据（分析对象、分析单元、管控措施等）与角色：默认值与候选项都需要（FX3 第 1 节）。
+  const businessRequest = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const rolesRequest = useServiceRequest<Role[]>(
+    () => ledgerService.listRoles(),
+    [],
+  );
+  const selectCtx: SelectSourceCtx = {
+    optionSources,
+    businessData: businessRequest.data ?? EMPTY_BUSINESS_DATA,
+    users: displayCtx.users,
+    depts: displayCtx.depts,
+    roles: rolesRequest.data ?? [],
+  };
+  // 业务数据异步到达时才补齐默认值，用户已输入时不覆盖。
+  const dirtyRef = useRef(false);
+
   useEffect(() => {
     if (!open) {
       return;
@@ -86,16 +114,31 @@ export default function RecordFormDrawer({
     setConfigUpdated(false);
     const next = record
       ? { ...record.values }
-      : initialValues(meta.version.snapshot.form, optionSources);
+      : initialValues(meta.version.snapshot.form, optionSources, selectCtx);
     setValues(next);
     setBaseline(JSON.stringify(next));
     // 只在打开抽屉或切换记录时重置；发布新版后保留用户已填的值。
   }, [open, mode, record?.id]);
 
+  // 业务数据（分析对象等来源的默认选项）到达后补齐初始值：仍等于基线才应用。
+  useEffect(() => {
+    if (!open || record || dirtyRef.current) {
+      return;
+    }
+    const next = initialValues(
+      runtime.version.snapshot.form,
+      optionSources,
+      selectCtx,
+    );
+    setValues(next);
+    setBaseline(JSON.stringify(next));
+  }, [businessRequest.data, rolesRequest.data]);
+
   const snapshot = runtime.version.snapshot;
   const form = snapshot.form;
   const menuName = snapshot.menu.name;
   const dirty = JSON.stringify(values) !== baseline;
+  dirtyRef.current = dirty;
 
   const handleChange = (fieldId: ID, value: FieldValue) => {
     setValues((previous) => ({ ...previous, [fieldId]: value }));
@@ -140,6 +183,7 @@ export default function RecordFormDrawer({
     const localErrors = validateFormValues(form, normalized, {
       mode,
       optionSources,
+      selectCtx,
     });
     setErrors(localErrors);
     if (Object.keys(localErrors).length > 0) {
@@ -256,6 +300,7 @@ export default function RecordFormDrawer({
           errors={errors}
           record={record}
           optionSources={optionSources}
+          selectCtx={selectCtx}
           ctx={displayCtx}
         />
       </div>

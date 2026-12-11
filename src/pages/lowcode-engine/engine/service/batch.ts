@@ -1,4 +1,8 @@
-import { effectiveBatchFields, isEmptyBatchValue } from '../rules/batch';
+import {
+  effectiveBatchFields,
+  isEmptyBatchValue,
+  validateBatchValues,
+} from '../rules/batch';
 import { allowedOps, canSeeRecord } from '../rules/dataScope';
 import { checkDateCompare } from '../rules/dateCompare';
 import { type FormValues, normalizeFormValues } from '../rules/formValues';
@@ -12,6 +16,7 @@ import { getState, updateState } from '../store';
 import { nowStr } from '../time';
 import type { ID } from '../types';
 import { run } from './core';
+import { selectSourceCtxOf } from './runtime';
 
 const NOT_FOUND_LEDGER = '台账不存在或尚未发布';
 const NO_CHANGES = '没有可提交的修改';
@@ -60,6 +65,15 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
       const fieldsAvailable = submittedIds.every((fieldId) =>
         effectiveIds.has(fieldId),
       );
+      // 批量值按 17 种来源的真实候选校验（FX3 第 1 节）：来源键与候选项都必须有效。
+      const valueError = Object.values(
+        validateBatchValues(
+          snapshot.form,
+          values,
+          state.platform.optionSources,
+          selectSourceCtxOf(state),
+        ),
+      )[0];
       const now = nowStr();
 
       const results: BatchResultItem[] = [];
@@ -84,6 +98,14 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
             targetId: recordId,
             ok: false,
             message: FIELD_MESSAGE,
+          });
+          continue;
+        }
+        if (valueError) {
+          results.push({
+            targetId: recordId,
+            ok: false,
+            message: valueError,
           });
           continue;
         }

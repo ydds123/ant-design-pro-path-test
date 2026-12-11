@@ -226,6 +226,35 @@ describe('batchUpdateRecords（PRD 5.7）', () => {
       },
     ]);
   });
+  it('所选项已失效：逐条返回「选项已失效」，不写入（FX3 第 1 节）', async () => {
+    await publishBatch();
+    const records = getState()
+      .records.filter((record) => record.ledgerId === 'L1' && !record.deleted)
+      .slice(0, 2);
+    const before = records.map((record) => deepClone(record));
+
+    const results = await ledgerService.batchUpdateRecords({
+      ledgerId: 'L1',
+      terminal: 'web',
+      recordIds: records.map((record) => record.id),
+      values: {
+        [CYCLE]: [
+          { sourceId: 'src-cycle', id: 'oi-cycle-gone', label: '已停用' },
+        ],
+      },
+    });
+
+    expect(results).toEqual(
+      records.map((record) => ({
+        targetId: record.id,
+        ok: false,
+        message: '巡检周期的选项已失效，请重新选择',
+      })),
+    );
+    records.forEach((record, index) => {
+      expect(recordById(record.id)).toEqual(before[index]);
+    });
+  });
 });
 
 function detailColumn(

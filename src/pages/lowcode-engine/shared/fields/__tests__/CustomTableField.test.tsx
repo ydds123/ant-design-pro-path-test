@@ -149,3 +149,17 @@ describe('CustomTableField 按端判断明细权限（FX2）', () => {
     ).toBeNull();
   });
 });
+
+describe('「查看明细」按钮的 APP 触控尺寸（R2-D A-03）', () => {
+  it('APP 端高度 44px', () => {
+    renderField(record, 'app');
+    const button = screen.getByRole('button', { name: buttonName('查看明细') });
+    expect(button.style.height).toBe('44px');
+  });
+
+  it('Web 端保持 antd 默认外观（不设置行内高度）', () => {
+    renderField(record);
+    const button = screen.getByRole('button', { name: buttonName('查看明细') });
+    expect(button.style.height).toBe('');
+  });
+});

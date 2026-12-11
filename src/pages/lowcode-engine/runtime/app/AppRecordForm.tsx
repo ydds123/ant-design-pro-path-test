@@ -1,6 +1,6 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Alert, App, Button, Tooltip } from 'antd';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   type FormValues,
@@ -9,6 +9,10 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from '../../engine/rules/formValues';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import type {
@@ -17,12 +21,17 @@ import type {
   ID,
   LedgerRecord,
   OptionSource,
+  Role,
 } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
+import { useServiceRequest } from '../../shared/useServiceRequest';
 import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 import { summarizeValidationErrors } from './validationFeedback';
 
 export type AppRecordFormMode = 'create' | 'edit';
+
+/** 空业务数据只建一次，避免每次渲染都换引用导致初始值副作用反复触发。 */
+const EMPTY_BUSINESS_DATA = emptyBusinessData();
 
 export interface AppRecordFormProps {
   mode: AppRecordFormMode;
@@ -63,19 +72,50 @@ export default function AppRecordForm({
   onRefresh,
 }: AppRecordFormProps) {
   const { message, modal } = App.useApp();
+  const businessRequest = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const rolesRequest = useServiceRequest<Role[]>(
+    () => ledgerService.listRoles(),
+    [],
+  );
+  const selectCtx: SelectSourceCtx = {
+    optionSources,
+    businessData: businessRequest.data ?? EMPTY_BUSINESS_DATA,
+    users: displayCtx.users,
+    depts: displayCtx.depts,
+    roles: rolesRequest.data ?? [],
+  };
   const initial = record
     ? { ...record.values }
-    : initialValues(meta.version.snapshot.form, optionSources);
+    : initialValues(meta.version.snapshot.form, optionSources, selectCtx);
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
   const [values, setValues] = useState<FormValues>(initial);
-  const [initialJson] = useState(() => JSON.stringify(initial));
+  const [initialJson, setInitialJson] = useState(() => JSON.stringify(initial));
   const [errors, setErrors] = useState<Record<ID, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [configUpdated, setConfigUpdated] = useState(false);
+  // 业务数据异步到达时才补齐默认值，用户已输入时不覆盖。
+  const dirtyRef = useRef(false);
+
+  useEffect(() => {
+    if (record || dirtyRef.current) {
+      return;
+    }
+    const next = initialValues(
+      runtime.version.snapshot.form,
+      optionSources,
+      selectCtx,
+    );
+    setValues(next);
+    setInitialJson(JSON.stringify(next));
+  }, [businessRequest.data, rolesRequest.data]);
 
   const snapshot = runtime.version.snapshot;
   const form = snapshot.form;
   const dirty = JSON.stringify(values) !== initialJson;
+  dirtyRef.current = dirty;
 
   const handleChange = (fieldId: ID, value: FieldValue) => {
     setValues((previous) => ({ ...previous, [fieldId]: value }));
@@ -134,6 +174,7 @@ export default function AppRecordForm({
     const localErrors = validateFormValues(form, normalized, {
       mode,
       optionSources,
+      selectCtx,
     });
     setErrors(localErrors);
     if (Object.keys(localErrors).length > 0) {
@@ -276,6 +317,7 @@ export default function AppRecordForm({
           errors={errors}
           record={record}
           optionSources={optionSources}
+          selectCtx={selectCtx}
           ctx={displayCtx}
           layout="app"
           terminal="app"

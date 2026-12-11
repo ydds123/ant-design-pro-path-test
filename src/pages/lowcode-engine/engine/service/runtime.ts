@@ -16,11 +16,13 @@ import {
 import { currentSnapshotOf } from '../rules/publishPreview';
 import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { runSaveRules } from '../rules/recordSave';
+import type { SelectSourceCtx } from '../rules/selectSource';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
 import type {
   CustomTableField,
+  DemoState,
   FieldConfig,
   FormConfig,
   ID,
@@ -37,6 +39,21 @@ const VALIDATION_SAVE = '请修正表单中的错误后再保存';
 
 function findLedger(state: ReturnType<typeof getState>, ledgerId: ID) {
   return state.ledgers.find((item) => item.id === ledgerId);
+}
+
+/**
+ * 组装完整的 `SelectSourceCtx`（字典、业务数据、人员、部门、角色）。
+ * 保存记录、批量修改、发布校验都用它，让 17 种选项来源按 `selectCandidates`
+ * 的真实候选判断选项是否有效，而不是只校验来源键（FX3 第 1 节）。
+ */
+export function selectSourceCtxOf(state: DemoState): SelectSourceCtx {
+  return {
+    optionSources: state.platform.optionSources,
+    businessData: state.platform.businessData,
+    users: state.platform.users,
+    depts: state.platform.depts,
+    roles: state.platform.roles,
+  };
 }
 
 /** 当前正式版快照；台账不存在或未发布时返回 null。 */
@@ -333,6 +350,7 @@ export const runtimeService: Pick<
       const fieldErrors = validateFormValues(form, normalized, {
         mode,
         optionSources: state.platform.optionSources,
+        selectCtx: selectSourceCtxOf(state),
       });
       const now = nowStr();
       const rules = runSaveRules({

@@ -31,6 +31,7 @@ import {
 import { validateFormFieldsForPublish } from './fieldProps';
 import { fieldName, LIST_COLUMN_MAX, refKey } from './listColumns';
 import { validatePublishCompat } from './publishCompat';
+import type { SelectSourceCtx } from './selectSource';
 
 export interface PublishValidationInput {
   ledger: LedgerFunction;
@@ -44,6 +45,11 @@ export interface PublishValidationInput {
   ledgers: LedgerFunction[];
   icons: IconOption[];
   optionSources: OptionSource[];
+  /**
+   * 完整的选择器上下文。缺省时人员/部门/13 种业务来源只做来源级校验；
+   * service 会传入字典、业务数据、人员、部门、角色（FX3 第 1 节）。
+   */
+  selectCtx?: SelectSourceCtx;
 }
 
 /** 数据表未就绪（PRD 2.3）。 */
@@ -221,7 +227,11 @@ export function validateForPublish(
 
   // 3. 字段属性（含 T05 的发布提醒）。
   issues.push(
-    ...validateFormFieldsForPublish(input.snapshot, input.optionSources),
+    ...validateFormFieldsForPublish(
+      input.snapshot,
+      input.optionSources,
+      input.selectCtx,
+    ),
   );
 
   // 4. 列表列（PRD 3.4、5.1）。
