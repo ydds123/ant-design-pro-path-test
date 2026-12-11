@@ -1,4 +1,4 @@
-import { DesktopOutlined, MobileOutlined } from '@ant-design/icons';
+import { DesktopOutlined } from '@ant-design/icons';
 import {
   type CollisionDetection,
   DndContext,
@@ -41,6 +41,7 @@ import Canvas, {
 import ComponentLibrary, { type LibraryDragData } from './ComponentLibrary';
 import PropertyPanel from './PropertyPanel';
 import DesktopPreview from './preview/DesktopPreview';
+import MobilePreviewCard from './preview/MobilePreviewCard';
 
 type DesignerDragData =
   | LibraryDragData
@@ -99,7 +100,7 @@ const COLLISION: CollisionDetection = (args) => {
 
 /** 「表单与字段配置」页签：组件库、画布、拖拽与字段属性面板（PRD 3.3）。 */
 export default function FormDesignerTab() {
-  const { snapshot, updateSnapshot, issues, ledger } = useWorkbench();
+  const { snapshot, updateSnapshot, issues, ledger, dirty } = useWorkbench();
   const { message } = App.useApp();
   const [selected, setSelected] = useState<Selected>(null);
   const [dragging, setDragging] = useState(false);
@@ -340,13 +341,7 @@ export default function FormDesignerTab() {
               >
                 桌面预览
               </Button>
-              <Button
-                size="small"
-                icon={<MobileOutlined />}
-                onClick={() => message.info('移动端预览由 T19 实现')}
-              >
-                移动端预览
-              </Button>
+              <MobilePreviewCard ledgerId={ledger?.id ?? null} dirty={dirty} />
             </div>
             <Canvas
               form={form}

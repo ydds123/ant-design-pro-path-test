@@ -1,4 +1,4 @@
-import { UploadOutlined } from '@ant-design/icons';
+import { CameraOutlined, UploadOutlined } from '@ant-design/icons';
 import { Button, message, Space, Upload } from 'antd';
 import { useRef } from 'react';
 import { ATTACHMENT_MAX_BYTES } from '../../engine/constants';
@@ -17,6 +17,9 @@ import type { FieldEditProps, FieldViewProps } from './registry';
 const SESSION_FILE_URLS = new Map<string, string>();
 
 const MISSING_CONTENT_HINT = '演示环境未保存文件内容，仅保留文件信息';
+
+/** APP 端强制拍照时只接受图片（PRD 4.2「新增」）。 */
+const PHOTO_ONLY_HINT = '仅支持拍照上传图片';
 
 function randomHex4(): string {
   return Math.floor(Math.random() * 0x10000)
@@ -130,6 +133,7 @@ export default function AttachmentField({
   value,
   onChange,
   disabled,
+  terminal = 'web',
 }: FieldEditProps) {
   const items =
     field.type === 'attachment' && isAttachmentArray(value) ? value : [];
@@ -139,7 +143,11 @@ export default function AttachmentField({
     return null;
   }
   const config: AttachmentFieldConfig = field;
-  const accept = config.accept.map((ext) => `.${ext.toLowerCase()}`).join(',');
+  // APP 端开启「强制拍照」：只接受图片并直接调起相机（PRD 4.2「新增」）。
+  const forcePhoto = terminal === 'app' && config.forcePhoto;
+  const accept = forcePhoto
+    ? 'image/*'
+    : config.accept.map((ext) => `.${ext.toLowerCase()}`).join(',');
   const emit = (next: AttachmentValue[]) => {
     latest.current = next;
     onChange(next);
@@ -149,11 +157,22 @@ export default function AttachmentField({
     rememberFileContent(item.id, file);
     emit([...latest.current, item]);
   };
+  const pickFile = (file: File) => {
+    if (forcePhoto && !file.type.startsWith('image/')) {
+      message.error(PHOTO_ONLY_HINT);
+      return;
+    }
+    addFile(file);
+  };
   const removeItem = (id: string) => {
     forgetFileContent(id);
     emit(latest.current.filter((item) => item.id !== id));
   };
   const replaceItem = (id: string, file: File) => {
+    if (forcePhoto && !file.type.startsWith('image/')) {
+      message.error(PHOTO_ONLY_HINT);
+      return;
+    }
     const index = latest.current.findIndex((item) => item.id === id);
     if (index < 0) {
       return;
@@ -170,18 +189,22 @@ export default function AttachmentField({
   return (
     <div>
       <Upload
-        multiple
+        multiple={!forcePhoto}
         accept={accept.length > 0 ? accept : undefined}
+        capture={forcePhoto ? 'environment' : undefined}
         disabled={disabled}
         fileList={[]}
         showUploadList={false}
         beforeUpload={(file) => {
-          addFile(file);
+          pickFile(file);
           return false;
         }}
       >
-        <Button icon={<UploadOutlined />} disabled={disabled}>
-          上传文件
+        <Button
+          icon={forcePhoto ? <CameraOutlined /> : <UploadOutlined />}
+          disabled={disabled}
+        >
+          {forcePhoto ? '拍照' : '上传文件'}
         </Button>
       </Upload>
       {items.length > 0 ? (
@@ -224,6 +247,7 @@ export default function AttachmentField({
                   <Space size={4}>
                     <Upload
                       accept={accept.length > 0 ? accept : undefined}
+                      capture={forcePhoto ? 'environment' : undefined}
                       showUploadList={false}
                       beforeUpload={(file) => {
                         replaceItem(item.id, file);
@@ -231,7 +255,7 @@ export default function AttachmentField({
                       }}
                     >
                       <Button type="link" size="small">
-                        重选
+                        {forcePhoto ? '重拍' : '重选'}
                       </Button>
                     </Upload>
                     <Button
@@ -255,8 +279,9 @@ export default function AttachmentField({
         </div>
       ) : null}
       <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, marginTop: 4 }}>
-        支持 {config.accept.join('、')}，单个不超过 20 MB，最多{' '}
-        {config.maxCount} 个
+        {forcePhoto
+          ? `仅可拍照，单个不超过 20 MB，最多 ${config.maxCount} 个`
+          : `支持 ${config.accept.join('、')}，单个不超过 20 MB，最多 ${config.maxCount} 个`}
       </div>
     </div>
   );

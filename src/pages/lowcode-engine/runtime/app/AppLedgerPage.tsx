@@ -1,0 +1,749 @@
+import { FilterOutlined, MoreOutlined, PlusOutlined } from '@ant-design/icons';
+import { PageContainer } from '@ant-design/pro-components';
+import { useNavigate, useParams } from '@umijs/max';
+import {
+  App,
+  Button,
+  Card,
+  Checkbox,
+  Dropdown,
+  Empty,
+  Result,
+  Space,
+  Spin,
+  Tag,
+} from 'antd';
+import type { UIEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { APP_BATCH_SIZE } from '../../engine/constants';
+import { appCardColumns } from '../../engine/rules/appCard';
+import { effectiveBatchFields } from '../../engine/rules/batch';
+import { resolveCategoryNodes } from '../../engine/rules/category';
+import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
+import {
+  formatFieldValue,
+  formatSystemValue,
+} from '../../engine/rules/fieldDisplay';
+import { fieldName, refKey } from '../../engine/rules/listColumns';
+import { ledgerService } from '../../engine/service';
+import type {
+  FilterValue,
+  RecordQuery,
+  ServiceError,
+} from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
+import type {
+  FieldRef,
+  FormConfig,
+  ID,
+  LedgerRecord,
+} from '../../engine/types';
+import { filterSpecOf } from '../../shared/filters/filterSpec';
+import { DASH } from '../../shared/format';
+import { useServiceRequest } from '../../shared/useServiceRequest';
+import AppBatchPanel from './AppBatchPanel';
+import AppFilterDrawer, { type AppFilterEntry } from './AppFilterDrawer';
+import AppRecordForm, { type AppRecordFormMode } from './AppRecordForm';
+import PhoneFrame from './PhoneFrame';
+
+type SortState = RecordQuery['sort'];
+
+const LOADING_TEXT = '正在加载台账…';
+const FIRST_FAIL_TEXT = '卡片加载失败，请重试';
+const EMPTY_ALL = '暂无台账记录';
+const EMPTY_FILTERED = '未找到符合条件的记录';
+const NO_MORE_TEXT = '没有更多了';
+const APPEND_FAIL_TEXT = '加载更多失败，请重试';
+
+interface FormOverlay {
+  mode: AppRecordFormMode;
+  record: LedgerRecord | null;
+}
+
+/** 卡片主/副标题的显示文本：系统字段与自定义字段分别格式化。 */
+function columnText(
+  record: LedgerRecord,
+  ref: FieldRef,
+  form: FormConfig,
+  ctx: DisplayCtx,
+): string {
+  if (ref.kind === 'system') {
+    return formatSystemValue(ref.key, record, ctx);
+  }
+  const field = form.fields[ref.fieldId];
+  return field ? formatFieldValue(field, record.values[field.id], ctx) : DASH;
+}
+
+/**
+ * APP 台账卡片列表（PRD 4.2）：手机外框内每批加载 10 条，滚动到底或点「加载更多」
+ * 追加下一批；标题栏提供筛选与批量入口，右下角「+」按新增权限显示。
+ */
+export default function AppLedgerPage() {
+  const { code = '' } = useParams<{ code: string }>();
+  const navigate = useNavigate();
+  const { message, modal } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
+
+  const metaReq = useServiceRequest(
+    () => ledgerService.getRuntimeMeta(code, 'app'),
+    [code, currentUserId],
+  );
+  const sourcesReq = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
+  const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
+  const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
+
+  const meta = metaReq.data;
+  const snapshot = meta?.version.snapshot;
+  const optionSources = sourcesReq.data ?? [];
+
+  const displayCtx: DisplayCtx = useMemo(
+    () => ({
+      users: usersReq.data ?? [],
+      depts: deptsReq.data ?? [],
+      currentVersion: meta?.ledger.currentVersion ?? 0,
+    }),
+    [usersReq.data, deptsReq.data, meta?.ledger.currentVersion],
+  );
+
+  const appCard = useMemo(
+    () =>
+      snapshot
+        ? appCardColumns(snapshot.list, snapshot.form)
+        : { title: null, subtitles: [] },
+    [snapshot],
+  );
+
+  const filterEntries = useMemo<AppFilterEntry[]>(() => {
+    if (!snapshot) {
+      return [];
+    }
+    return snapshot.list.columns
+      .filter((column) => column.filterable)
+      .map((column) => ({
+        key: refKey(column.ref),
+        spec: filterSpecOf(column.ref, snapshot.form),
+      }))
+      .filter((entry) => entry.spec.kind !== 'none');
+  }, [snapshot]);
+
+  const resolved = useMemo(
+    () => (snapshot ? resolveCategoryNodes(snapshot, optionSources) : null),
+    [snapshot, optionSources],
+  );
+
+  const [category, setCategory] = useState('all');
+  const [appliedFilters, setAppliedFilters] = useState<
+    Record<string, FilterValue>
+  >({});
+  const [sort, setSort] = useState<SortState | null>(null);
+  const [rows, setRows] = useState<LedgerRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loadedPage, setLoadedPage] = useState(0);
+  const [firstLoading, setFirstLoading] = useState(true);
+  const [firstError, setFirstError] = useState<ServiceError>();
+  const [appendLoading, setAppendLoading] = useState(false);
+  const [appendError, setAppendError] = useState<ServiceError>();
+  const [reloadTick, setReloadTick] = useState(0);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ID[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [formOverlay, setFormOverlay] = useState<FormOverlay | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const requestSeq = useRef(0);
+  const appendBusy = useRef(false);
+
+  // 首批使用正式默认排序（PRD 4.2）。
+  useEffect(() => {
+    if (!snapshot) {
+      return;
+    }
+    setSort({
+      refKey: refKey(snapshot.list.defaultSort.ref),
+      order: snapshot.list.defaultSort.order,
+    });
+  }, [snapshot]);
+
+  const filtersKey = JSON.stringify(appliedFilters);
+  const sortKey = sort ? `${sort.refKey}:${sort.order}` : '';
+
+  // 首批：条件变化或刷新时清空已加载卡片，重新读取第一页。
+  useEffect(() => {
+    if (!snapshot || !meta || !sort) {
+      return;
+    }
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
+    appendBusy.current = false;
+    setFirstLoading(true);
+    setFirstError(undefined);
+    setAppendLoading(false);
+    setAppendError(undefined);
+    setRows([]);
+    setTotal(0);
+    setLoadedPage(0);
+    ledgerService
+      .queryRecords({
+        ledgerId: meta.ledger.id,
+        terminal: 'app',
+        category,
+        filters: appliedFilters,
+        sort,
+        page: 1,
+        pageSize: APP_BATCH_SIZE,
+      })
+      .then(
+        (page) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          setRows(page.rows);
+          setTotal(page.total);
+          setLoadedPage(1);
+          setFirstLoading(false);
+        },
+        (failure: ServiceError) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          setFirstError(failure);
+          setFirstLoading(false);
+        },
+      );
+  }, [
+    snapshot,
+    meta,
+    category,
+    filtersKey,
+    sortKey,
+    reloadTick,
+    currentUserId,
+  ]);
+
+  const hasMore = rows.length < total;
+
+  const loadMore = useCallback(() => {
+    if (!snapshot || !meta || !sort) {
+      return;
+    }
+    if (appendBusy.current || firstLoading) {
+      return;
+    }
+    const nextPage = loadedPage + 1;
+    const seq = requestSeq.current;
+    appendBusy.current = true;
+    setAppendLoading(true);
+    setAppendError(undefined);
+    ledgerService
+      .queryRecords({
+        ledgerId: meta.ledger.id,
+        terminal: 'app',
+        category,
+        filters: appliedFilters,
+        sort,
+        page: nextPage,
+        pageSize: APP_BATCH_SIZE,
+      })
+      .then(
+        (page) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          appendBusy.current = false;
+          setRows((previous) => [...previous, ...page.rows]);
+          setTotal(page.total);
+          setLoadedPage(nextPage);
+          setAppendLoading(false);
+        },
+        (failure: ServiceError) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          appendBusy.current = false;
+          setAppendError(failure);
+          setAppendLoading(false);
+        },
+      );
+  }, [snapshot, meta, sort, firstLoading, loadedPage, category, filtersKey]);
+
+  const refresh = () => setReloadTick((value) => value + 1);
+
+  const clearSelection = () => setSelectedIds([]);
+
+  const exitBatch = () => {
+    setBatchMode(false);
+    setBatchOpen(false);
+    clearSelection();
+  };
+
+  const allowedOps = meta?.allowedOps ?? [];
+  const canAdd = allowedOps.includes('add');
+  const canView = allowedOps.includes('view');
+  const canEdit = allowedOps.includes('edit');
+  const canDelete = allowedOps.includes('delete');
+  const batchFields = useMemo(
+    () =>
+      snapshot ? effectiveBatchFields(snapshot.form, snapshot.list, 'app') : [],
+    [snapshot],
+  );
+  const canBatch = allowedOps.includes('batchEdit') && batchFields.length > 0;
+  const showFilter = filterEntries.length > 0 || Boolean(resolved);
+
+  const openDetail = (record: LedgerRecord) => {
+    navigate(`/lowcode-engine/app/ledger/${code}/record/${record.id}`);
+  };
+
+  const toggleSelected = (recordId: ID) => {
+    setSelectedIds((previous) =>
+      previous.includes(recordId)
+        ? previous.filter((id) => id !== recordId)
+        : [...previous, recordId],
+    );
+  };
+
+  const handleDelete = (record: LedgerRecord) => {
+    modal.confirm({
+      title: '删除记录',
+      content: '确定删除这条记录？删除后，本记录及其明细将退出业务查询。',
+      okText: '删除',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await ledgerService.deleteRecord(meta?.ledger.id ?? '', record.id);
+          message.success('删除成功');
+          refresh();
+        } catch (failure) {
+          const error = failure as ServiceError;
+          if (error.code === 'NOT_FOUND') {
+            message.error('记录已删除');
+            refresh();
+            return;
+          }
+          if (error.code === 'FORBIDDEN') {
+            message.error('当前无权执行此操作，请返回并刷新列表');
+            metaReq.reload();
+            refresh();
+            return;
+          }
+          message.error(error.message);
+        }
+      },
+    });
+  };
+
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    const element = event.currentTarget;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight > 64) {
+      return;
+    }
+    if (!hasMore || appendError || appendLoading || firstLoading) {
+      return;
+    }
+    loadMore();
+  };
+
+  if (metaReq.error) {
+    return (
+      <PageContainer title="APP 模拟器">
+        <PhoneFrame title="台账" onBack={() => navigate('/lowcode-engine/app')}>
+          <Result
+            status="warning"
+            title={metaReq.error.message}
+            extra={
+              <Button onClick={() => navigate('/lowcode-engine/app')}>
+                返回
+              </Button>
+            }
+          />
+        </PhoneFrame>
+      </PageContainer>
+    );
+  }
+
+  if (!meta || !snapshot) {
+    return (
+      <PageContainer title="APP 模拟器">
+        <PhoneFrame title="台账" onBack={() => navigate('/lowcode-engine/app')}>
+          <div
+            style={{
+              padding: '64px 0',
+              textAlign: 'center',
+              color: 'rgba(0,0,0,0.45)',
+            }}
+          >
+            <Spin />
+            <div style={{ marginTop: 12 }}>{LOADING_TEXT}</div>
+          </div>
+        </PhoneFrame>
+      </PageContainer>
+    );
+  }
+
+  const emptyText =
+    category === 'all' && Object.keys(appliedFilters).length === 0
+      ? EMPTY_ALL
+      : EMPTY_FILTERED;
+  const batchBar = batchMode ? (
+    <div
+      style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}
+    >
+      <span style={{ fontSize: 13 }}>{`已选 ${selectedIds.length} 条`}</span>
+      <span style={{ flex: 1 }} />
+      <Button
+        size="small"
+        onClick={() => setSelectedIds(rows.map((row) => row.id))}
+      >
+        全选
+      </Button>
+    </div>
+  ) : null;
+
+  const listBody = firstLoading ? (
+    <div style={{ padding: '48px 0', textAlign: 'center' }}>
+      <Spin />
+      <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+        {LOADING_TEXT}
+      </div>
+    </div>
+  ) : firstError ? (
+    <div style={{ padding: '40px 0', textAlign: 'center' }}>
+      <div style={{ color: '#ff4d4f', marginBottom: 12 }}>
+        {FIRST_FAIL_TEXT}
+      </div>
+      <Button size="small" onClick={refresh}>
+        重试
+      </Button>
+    </div>
+  ) : rows.length === 0 ? (
+    <Empty description={emptyText} style={{ padding: '40px 0' }} />
+  ) : (
+    <div>
+      {rows.map((record) => {
+        const titleColumn = appCard.title;
+        const titleText = titleColumn
+          ? columnText(record, titleColumn.ref, snapshot.form, displayCtx)
+          : DASH;
+        const menuItems: Array<{
+          key: string;
+          label: string;
+          danger?: boolean;
+        }> = [];
+        if (canEdit) {
+          menuItems.push({ key: 'edit', label: '编辑' });
+        }
+        if (canDelete) {
+          menuItems.push({ key: 'delete', label: '删除', danger: true });
+        }
+        return (
+          <Card
+            key={record.id}
+            size="small"
+            style={{
+              marginBottom: 8,
+              cursor: canView ? 'pointer' : 'default',
+            }}
+            styles={{ body: { padding: 12 } }}
+            onClick={() => {
+              if (batchMode) {
+                toggleSelected(record.id);
+                return;
+              }
+              if (canView) {
+                openDetail(record);
+              }
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+              {batchMode ? (
+                <Checkbox
+                  checked={selectedIds.includes(record.id)}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={() => toggleSelected(record.id)}
+                />
+              ) : null}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginBottom: 4,
+                  }}
+                >
+                  <div
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 15,
+                      fontWeight: 600,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {titleText}
+                  </div>
+                  {menuItems.length > 0 ? (
+                    <Dropdown
+                      trigger={['click']}
+                      menu={{
+                        items: menuItems,
+                        onClick: ({ key, domEvent }) => {
+                          domEvent.stopPropagation();
+                          if (key === 'edit') {
+                            setFormOverlay({ mode: 'edit', record });
+                          }
+                          if (key === 'delete') {
+                            handleDelete(record);
+                          }
+                        },
+                      }}
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<MoreOutlined />}
+                        aria-label="更多操作"
+                        onClick={(event) => event.stopPropagation()}
+                      />
+                    </Dropdown>
+                  ) : null}
+                </div>
+                {appCard.subtitles.map((column) => {
+                  const key = refKey(column.ref);
+                  const label = fieldName(column.ref, snapshot.form);
+                  const isVersion =
+                    column.ref.kind === 'system' &&
+                    column.ref.key === 'version';
+                  const text = columnText(
+                    record,
+                    column.ref,
+                    snapshot.form,
+                    displayCtx,
+                  );
+                  const expandKey = `${record.id}:${key}`;
+                  const chars = Array.from(text);
+                  const long = chars.length > 20;
+                  const open = expanded[expandKey] ?? false;
+                  return (
+                    <div
+                      key={key}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 13,
+                        lineHeight: '20px',
+                        color: 'rgba(0,0,0,0.65)',
+                        marginTop: 2,
+                      }}
+                    >
+                      <span style={{ flex: '0 0 auto' }}>{`${label}：`}</span>
+                      {isVersion ? (
+                        <Tag style={{ marginInlineEnd: 0 }}>{text}</Tag>
+                      ) : long && !open ? (
+                        <span
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            cursor: 'pointer',
+                          }}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setExpanded((previous) => ({
+                              ...previous,
+                              [expandKey]: true,
+                            }));
+                          }}
+                        >
+                          {`${chars.slice(0, 20).join('')}…`}
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            wordBreak: 'break-all',
+                          }}
+                        >
+                          {text}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </Card>
+        );
+      })}
+      {appendError ? (
+        <div style={{ textAlign: 'center', padding: '8px 0' }}>
+          <Button type="link" size="small" onClick={loadMore}>
+            {APPEND_FAIL_TEXT}
+          </Button>
+        </div>
+      ) : hasMore ? (
+        <div style={{ textAlign: 'center', padding: '12px 0' }}>
+          <Button size="small" loading={appendLoading} onClick={loadMore}>
+            {appendLoading ? '加载中…' : '加载更多'}
+          </Button>
+        </div>
+      ) : (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '12px 0',
+            color: 'rgba(0,0,0,0.35)',
+            fontSize: 12,
+          }}
+        >
+          {NO_MORE_TEXT}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <PageContainer title="APP 模拟器">
+      <PhoneFrame
+        title={snapshot.menu.name}
+        onBack={() => navigate('/lowcode-engine/app')}
+        onContentScroll={handleScroll}
+        extra={
+          batchMode ? null : (
+            <Space size={4}>
+              {showFilter ? (
+                <Button
+                  type="text"
+                  size="small"
+                  icon={<FilterOutlined />}
+                  aria-label="筛选"
+                  onClick={() => setFilterOpen(true)}
+                />
+              ) : null}
+              {canBatch ? (
+                <Button size="small" onClick={() => setBatchMode(true)}>
+                  批量
+                </Button>
+              ) : null}
+            </Space>
+          )
+        }
+        footer={
+          batchMode ? (
+            <div
+              style={{
+                display: 'flex',
+                gap: 8,
+                padding: 12,
+                background: '#fff',
+                borderTop: '1px solid #f0f0f0',
+              }}
+            >
+              <Button block onClick={exitBatch}>
+                取消
+              </Button>
+              <Button
+                block
+                type="primary"
+                onClick={() => {
+                  if (selectedIds.length === 0) {
+                    message.warning('请先选择记录');
+                    return;
+                  }
+                  setBatchOpen(true);
+                }}
+              >
+                批量修改
+              </Button>
+            </div>
+          ) : null
+        }
+        overlay={
+          formOverlay ? (
+            <AppRecordForm
+              key={`${formOverlay.mode}:${formOverlay.record?.id ?? 'new'}`}
+              mode={formOverlay.mode}
+              ledgerCode={code}
+              record={formOverlay.record}
+              meta={meta}
+              optionSources={optionSources}
+              displayCtx={displayCtx}
+              onClose={() => setFormOverlay(null)}
+              onSaved={() => {
+                setFormOverlay(null);
+                refresh();
+              }}
+              onRefresh={() => {
+                metaReq.reload();
+                refresh();
+              }}
+            />
+          ) : batchOpen ? (
+            <AppBatchPanel
+              ledgerId={meta.ledger.id}
+              form={snapshot.form}
+              list={snapshot.list}
+              recordIds={selectedIds}
+              optionSources={optionSources}
+              ctx={displayCtx}
+              onCancel={() => setBatchOpen(false)}
+              onDone={() => {
+                exitBatch();
+                refresh();
+              }}
+            />
+          ) : null
+        }
+      >
+        <div style={{ padding: 12 }}>
+          {batchBar}
+          {listBody}
+          {canAdd && !batchMode && !firstLoading && !firstError ? (
+            <div
+              style={{
+                position: 'sticky',
+                bottom: 16,
+                display: 'flex',
+                justifyContent: 'flex-end',
+                pointerEvents: 'none',
+              }}
+            >
+              <Button
+                type="primary"
+                shape="circle"
+                size="large"
+                icon={<PlusOutlined />}
+                aria-label="新增"
+                style={{ pointerEvents: 'auto' }}
+                onClick={() => setFormOverlay({ mode: 'create', record: null })}
+              />
+            </div>
+          ) : null}
+        </div>
+      </PhoneFrame>
+      <AppFilterDrawer
+        open={filterOpen}
+        form={snapshot.form}
+        entries={filterEntries}
+        resolved={resolved}
+        value={{ category, filters: appliedFilters }}
+        onApply={(next) => {
+          setCategory(next.category);
+          setAppliedFilters(next.filters);
+          setFilterOpen(false);
+          clearSelection();
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
+    </PageContainer>
+  );
+}

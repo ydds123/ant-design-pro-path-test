@@ -1,4 +1,8 @@
-import { DownloadOutlined, ExperimentOutlined } from '@ant-design/icons';
+import {
+  DownloadOutlined,
+  ExperimentOutlined,
+  MobileOutlined,
+} from '@ant-design/icons';
 import { useNavigate } from '@umijs/max';
 import {
   App,
@@ -180,6 +184,17 @@ export default function DemoPanel() {
           }}
         >
           角色授权
+        </Button>
+        <Button
+          block
+          icon={<MobileOutlined />}
+          style={{ marginTop: 8 }}
+          onClick={() => {
+            setOpen(false);
+            navigate('/lowcode-engine/app');
+          }}
+        >
+          打开 APP 模拟器
         </Button>
         <Divider />
 

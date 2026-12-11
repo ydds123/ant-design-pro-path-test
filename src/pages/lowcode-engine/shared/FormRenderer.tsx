@@ -1,7 +1,10 @@
-import { Col, Row } from 'antd';
+import { Card, Col, Collapse, Row } from 'antd';
+import type { ReactNode } from 'react';
 import { applyConditionalDefaults } from '../engine/rules/conditionalDefaults';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import {
+  type FormLayoutGroup,
+  type FormLayoutStandalone,
   type FormMode,
   type FormValues,
   visibleFormLayout,
@@ -14,6 +17,7 @@ import type {
   LedgerRecord,
   OptionSource,
   SystemFieldKey,
+  Terminal,
 } from '../engine/types';
 import { FIELD_REGISTRY } from './fields/registry';
 import TipIcon from './TipIcon';
@@ -32,6 +36,10 @@ export interface FormRendererProps {
   ctx: DisplayCtx;
   /** 条件默认的来源系统字段值；不传时按记录（编辑）或空对象（新增）推导。 */
   sysValues?: SysValues;
+  /** 布局：web=按字段占比两列；app=单列、分组为卡片（PRD 4.2）。默认 web。 */
+  layout?: 'web' | 'app';
+  /** 运行端，透传给字段控件（如附件强制拍照）。默认 web。 */
+  terminal?: Terminal;
 }
 
 /** 从记录与显示上下文推导条件默认可用的系统字段值（PRD 5.4）。 */
@@ -66,6 +74,7 @@ interface FieldBlockProps {
   record: LedgerRecord | null;
   optionSources: OptionSource[];
   ctx: DisplayCtx;
+  terminal: Terminal;
 }
 
 function FieldBlock({
@@ -77,6 +86,7 @@ function FieldBlock({
   record,
   optionSources,
   ctx,
+  terminal,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
   const withStar = mode !== 'view' && field.required;
@@ -101,6 +111,7 @@ function FieldBlock({
           mode={mode}
           record={record}
           ctx={ctx}
+          terminal={terminal}
         />
       )}
       {error ? (
@@ -115,6 +126,9 @@ function FieldBlock({
 /**
  * 表单渲染器：按画布分组与字段占比排版，新增、编辑、查看三种模式共用（PRD 3.3、5.1）。
  * 不自带保存按钮，由调用方放置。
+ *
+ * layout='app'（PRD 4.2）：单列排版、忽略字段占比；新增/编辑时分组为卡片，
+ * 查看时分组用可折叠面板且默认全部展开。
  */
 export default function FormRenderer({
   form,
@@ -126,8 +140,11 @@ export default function FormRenderer({
   optionSources,
   ctx,
   sysValues,
+  layout = 'web',
+  terminal = 'web',
 }: FormRendererProps) {
-  const layout = visibleFormLayout(form);
+  const formLayout = visibleFormLayout(form);
+  const appLayout = layout === 'app';
 
   /**
    * 选择器/分类树改选后执行条件默认（PRD 5.4）：
@@ -163,9 +180,92 @@ export default function FormRenderer({
     }
   };
 
+  const renderBlock = (field: FieldConfig) => (
+    <FieldBlock
+      field={field}
+      mode={mode}
+      value={values[field.id]}
+      error={errors?.[field.id]}
+      onChange={handleFieldChange}
+      record={record}
+      optionSources={optionSources}
+      ctx={ctx}
+      terminal={terminal}
+    />
+  );
+
+  /** APP 单列：每个字段整行（span=24），忽略字段占比。 */
+  const appFields = (fields: FieldConfig[]): ReactNode => (
+    <Row gutter={16}>
+      {fields.map((field) => (
+        <Col key={field.id} span={24}>
+          {renderBlock(field)}
+        </Col>
+      ))}
+    </Row>
+  );
+
+  if (appLayout && mode === 'view') {
+    const groupItems = formLayout
+      .filter((item): item is FormLayoutGroup => item.kind === 'group')
+      .map((item) => ({
+        key: item.id,
+        label: item.name,
+        children: appFields(item.fields),
+      }));
+    const standalones = formLayout.filter(
+      (item): item is FormLayoutStandalone => item.kind === 'standalone',
+    );
+    return (
+      <div>
+        {groupItems.length > 0 ? (
+          <Collapse
+            defaultActiveKey={groupItems.map((item) => item.key)}
+            items={groupItems}
+          />
+        ) : null}
+        {standalones.map((item) => (
+          <Card key={item.field.id} size="small" style={{ marginBottom: 12 }}>
+            {appFields([item.field])}
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (appLayout) {
+    return (
+      <div>
+        {formLayout.map((item) => {
+          if (item.kind === 'standalone') {
+            return (
+              <Card
+                key={item.field.id}
+                size="small"
+                style={{ marginBottom: 12 }}
+              >
+                {appFields([item.field])}
+              </Card>
+            );
+          }
+          return (
+            <Card
+              key={item.id}
+              size="small"
+              title={item.name}
+              style={{ marginBottom: 12 }}
+            >
+              {appFields(item.fields)}
+            </Card>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div>
-      {layout.map((item) => {
+      {formLayout.map((item) => {
         if (item.kind === 'standalone') {
           return (
             <div
@@ -177,16 +277,7 @@ export default function FormRenderer({
                 marginBottom: 16,
               }}
             >
-              <FieldBlock
-                field={item.field}
-                mode={mode}
-                value={values[item.field.id]}
-                error={errors?.[item.field.id]}
-                onChange={handleFieldChange}
-                record={record}
-                optionSources={optionSources}
-                ctx={ctx}
-              />
+              {renderBlock(item.field)}
             </div>
           );
         }
@@ -216,16 +307,7 @@ export default function FormRenderer({
             <Row gutter={16}>
               {item.fields.map((field) => (
                 <Col key={field.id} span={field.widthRatio === 100 ? 24 : 12}>
-                  <FieldBlock
-                    field={field}
-                    mode={mode}
-                    value={values[field.id]}
-                    error={errors?.[field.id]}
-                    onChange={handleFieldChange}
-                    record={record}
-                    optionSources={optionSources}
-                    ctx={ctx}
-                  />
+                  {renderBlock(field)}
                 </Col>
               ))}
             </Row>

@@ -1,0 +1,226 @@
+import { Button, Drawer, Tree, type TreeDataNode } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  buildCategoryTree,
+  type CategoryTreeItem,
+  type ResolvedCategory,
+} from '../../engine/rules/category';
+import type { FilterValue } from '../../engine/serviceContract';
+import type { FormConfig } from '../../engine/types';
+import { FilterControl } from '../../shared/filters/FilterControl';
+import type { FilterSpec } from '../../shared/filters/filterSpec';
+
+export interface AppFilterEntry {
+  key: string;
+  spec: FilterSpec;
+}
+
+export interface AppFilterValue {
+  category: string;
+  filters: Record<string, FilterValue>;
+}
+
+export interface AppFilterDrawerProps {
+  open: boolean;
+  form: FormConfig;
+  /** 按正式列序的字段条件 */
+  entries: AppFilterEntry[];
+  /** 启用分类时的分类树 */
+  resolved: ResolvedCategory | null;
+  /** 上次已应用的分类与字段条件 */
+  value: AppFilterValue;
+  onApply(next: AppFilterValue): void;
+  onClose(): void;
+}
+
+function toTreeData(items: CategoryTreeItem[]): TreeDataNode[] {
+  return items.map((item) => ({
+    key: item.id,
+    title: item.label,
+    children: item.children.length > 0 ? toTreeData(item.children) : undefined,
+  }));
+}
+
+/** 数值、起止校验（文案同 PRD 4.1「查询与重置」）。 */
+function validateFilters(
+  entries: AppFilterEntry[],
+  filters: Record<string, FilterValue>,
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const entry of entries) {
+    const value = filters[entry.key];
+    if (!value) {
+      continue;
+    }
+    if (value.kind === 'numberRange') {
+      if (
+        (value.min !== undefined && Number.isNaN(value.min)) ||
+        (value.max !== undefined && Number.isNaN(value.max))
+      ) {
+        errors[entry.key] = '请输入有效数值';
+        continue;
+      }
+      if (
+        value.min !== undefined &&
+        value.max !== undefined &&
+        value.min > value.max
+      ) {
+        errors[entry.key] = '最小值不能大于最大值';
+      }
+    }
+    if (value.kind === 'dateRange') {
+      if (value.start && value.end && value.start > value.end) {
+        errors[entry.key] =
+          entry.spec.kind === 'dateRange'
+            ? '开始日期不能晚于结束日期'
+            : '开始时间不能晚于结束时间';
+      }
+    }
+  }
+  return errors;
+}
+
+/**
+ * APP 筛选抽屉（PRD 4.2「筛选抽屉」）：
+ * 从底部弹出，顶部为分类选择（启用分类时），下面按正式列序排列字段条件；
+ * 「重置」清空字段条件、保留分类；只有点「确定」才应用本次选择。
+ */
+export default function AppFilterDrawer({
+  open,
+  form,
+  entries,
+  resolved,
+  value,
+  onApply,
+  onClose,
+}: AppFilterDrawerProps) {
+  const [draftCategory, setDraftCategory] = useState(value.category);
+  const [draftFilters, setDraftFilters] = useState<Record<string, FilterValue>>(
+    value.filters,
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    setDraftCategory(value.category);
+    setDraftFilters({ ...value.filters });
+    setErrors({});
+  }, [open]);
+
+  const treeData = useMemo<TreeDataNode[]>(() => {
+    if (!resolved) {
+      return [];
+    }
+    return [
+      { key: 'all', title: '全部' },
+      ...toTreeData(buildCategoryTree(resolved.nodes)),
+      { key: 'uncategorized', title: '未分类' },
+    ];
+  }, [resolved]);
+
+  const handleReset = () => {
+    setDraftFilters({});
+    setErrors({});
+  };
+
+  const handleApply = () => {
+    const nextErrors = validateFilters(entries, draftFilters);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+    onApply({ category: draftCategory, filters: { ...draftFilters } });
+  };
+
+  return (
+    <Drawer
+      open={open}
+      placement="bottom"
+      size="75%"
+      title="筛选"
+      onClose={onClose}
+      footer={
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Button onClick={handleReset}>重置</Button>
+          <span style={{ flex: 1 }} />
+          <Button onClick={onClose}>取消</Button>
+          <Button type="primary" onClick={handleApply}>
+            确定
+          </Button>
+        </div>
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {resolved ? (
+          <div>
+            <div
+              style={{
+                marginBottom: 8,
+                fontSize: 13,
+                color: 'rgba(0,0,0,0.65)',
+              }}
+            >
+              分类
+            </div>
+            <Tree
+              selectedKeys={[draftCategory]}
+              treeData={treeData}
+              defaultExpandAll
+              onSelect={(keys) => {
+                const key = keys[0];
+                setDraftCategory(typeof key === 'string' ? key : 'all');
+              }}
+            />
+          </div>
+        ) : null}
+        {entries.map((entry) => (
+          <div key={entry.key}>
+            <div
+              style={{
+                marginBottom: 4,
+                fontSize: 13,
+                color: 'rgba(0,0,0,0.65)',
+              }}
+            >
+              {entry.spec.label}
+            </div>
+            <FilterControl
+              spec={entry.spec}
+              value={draftFilters[entry.key]}
+              form={form}
+              onChange={(next) => {
+                setDraftFilters((previous) => {
+                  const copy = { ...previous };
+                  if (next === undefined) {
+                    delete copy[entry.key];
+                  } else {
+                    copy[entry.key] = next;
+                  }
+                  return copy;
+                });
+                setErrors((previous) => {
+                  if (!previous[entry.key]) {
+                    return previous;
+                  }
+                  const copy = { ...previous };
+                  delete copy[entry.key];
+                  return copy;
+                });
+              }}
+            />
+            {errors[entry.key] ? (
+              <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+                {errors[entry.key]}
+              </div>
+            ) : null}
+          </div>
+        ))}
+        {entries.length === 0 && !resolved ? (
+          <div style={{ color: 'rgba(0,0,0,0.45)' }}>暂无可筛选条件</div>
+        ) : null}
+      </div>
+    </Drawer>
+  );
+}
