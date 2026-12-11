@@ -10,7 +10,6 @@ import {
   Row,
   Select,
   Space,
-  Tag,
   TreeSelect,
   Typography,
 } from 'antd';
@@ -133,7 +132,6 @@ interface FieldProps {
   id?: string;
   label: ReactNode;
   required?: boolean;
-  buildRequired?: boolean;
   error?: ReactNode;
   /** 错误文案容器的 id，供 aria-describedby 引用 */
   errorId?: string;
@@ -148,15 +146,7 @@ const FIELD_LABEL_STYLE = {
   color: 'inherit',
 };
 
-function Field({
-  id,
-  label,
-  required,
-  buildRequired,
-  error,
-  errorId,
-  children,
-}: FieldProps) {
+function Field({ id, label, required, error, errorId, children }: FieldProps) {
   const content = (
     <>
       {required ? (
@@ -165,19 +155,6 @@ function Field({
         </span>
       ) : null}
       <span>{label}</span>
-      {buildRequired ? (
-        <Tag
-          style={{
-            marginLeft: 8,
-            fontSize: 11,
-            lineHeight: '16px',
-            color: '#8c8c8c',
-            background: '#fafafa',
-          }}
-        >
-          建表必填
-        </Tag>
-      ) : null}
     </>
   );
   return (
@@ -336,7 +313,7 @@ export default function MenuConfigTab({
       <Field
         id={inputId}
         label={`${terminal === 'web' ? 'Web' : 'APP'} 图标`}
-        buildRequired
+        required
         errorId={hasError ? errorId : undefined}
         error={issue ?? loadError}
       >
@@ -426,7 +403,7 @@ export default function MenuConfigTab({
               <Field
                 id="menu-name"
                 label="菜单名称"
-                buildRequired
+                required
                 errorId={nameIssues.length > 0 ? 'menu-name-error' : undefined}
                 error={
                   nameIssues.length > 0
@@ -463,7 +440,7 @@ export default function MenuConfigTab({
             <Col span={12}>
               <Field
                 label="状态"
-                buildRequired
+                required
                 errorId={issueOf('status') ? 'menu-status-error' : undefined}
                 error={issueOf('status')}
               >
