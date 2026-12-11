@@ -91,3 +91,17 @@
 - FX1 说明：第 3 条 `saveRecord` 注入未命中为 T20 走查时的规则消耗/文案覆盖，`runtime.ts` 六个方法本已包在 `run` 中，未改实现只补测试；第 2 条经复现确认 `saving` 复位正常，残留为 antd 6.4.3 loading 图标离场节点，改用 `icon + disabled` 消除
 - 合并过程：两次合并均无冲突；无依赖变更，未执行 npm install；T18 新增 `/lowcode-engine/app*` 路由
 - 清理：FX1 / T18 工作区已移除，远端分支保留
+
+## FX2（收尾打磨：附件应用内预览、APP 明细按端呈现）
+
+- 合并提交：`2a0a78b0`，起点 `74b61568`（W7～W9 审查结论与 FX2 规格）
+- verify --full：57 套件 / 367 用例，含生产构建，全绿
+- 冒烟（admin / ant.design，重新播种演示数据后）：
+  - 📸 附件预览：L1 发布含「附件上传」「自定义表格（检查项目）」的 V3，新增记录「FX2冒烟检查点」并上传 PNG + PDF。详情点 PNG「预览」出现应用内 `.ant-image-preview`（未开新窗口）；点 PDF「预览」出现 `Modal`，标题「检验报告.pdf」、内含 `iframe`（`src` 为 blob URL，高 `70vh`）
+  - 📸 Web 明细：详情「查看明细」有「新增行 / 保存 / 删除」；新增一行「灭火器压力表」保存提示「明细已保存」，返回详情显示「1 行明细」
+  - 📸 APP 明细：切到王五（业务用户·本部门只读）→ APP 模拟器 → 巡检点台账（8 条）→ 记录详情「查看明细」：抽屉渲染在 `#lowcode-app-phone-content` 内（`width: 100%`），只有「取消」，没有「新增行 / 保存 / 删除」；同一记录 Web 端仍有编辑入口
+- antd lint：`total=0 deprecated=0`
+- 浏览器控制台：无运行时异常；仅有既有 i18n `Missing message` 与 1 条应用外壳既有的 `[antd: Drawer] width is deprecated`（页面加载时出现，不在 `lowcode-engine` 目录内，`antd lint` 对本模块为 0）
+- 报告「待 Claude 确认」：FX2 3 条（APP 明细写入仍按 Web 权限兜底、抽屉打开时滚动到顶部不恢复、演示面板「重置演示数据」两次点击未复位）
+- 合并过程：无冲突；无依赖变更；改动了 `AttachmentField`、`DetailTableDrawer`、`AppRecordDetail`、`CustomTableField`、`FormRenderer`、`registry` 及三个测试文件
+- 清理：FX2 工作区已移除，远端分支保留
