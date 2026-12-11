@@ -8,8 +8,8 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, type ProColumns } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
-import { App, Button, Card, Result, Space, Tag } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { App, Button, Card, Empty, Result, Space, Tag } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CommonTable } from '@/components';
 import type { ConsolePerms } from '../engine/rules/consoleTree';
 import { hasActiveQuery, mergeConsolePerms } from '../engine/rules/consoleTree';
@@ -38,6 +38,14 @@ function collectExpandKeys(rows: ConsoleRow[]): string[] {
     }
   }
   return keys;
+}
+
+/** 树表总行数（含各层子行）。 */
+function countRows(rows: ConsoleRow[]): number {
+  return rows.reduce(
+    (total, row) => total + 1 + countRows(row.children ?? []),
+    0,
+  );
 }
 
 /** 控制台（PRD 3.1）入口：先复核入口权限，再读取树表。 */
@@ -100,6 +108,9 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     ledgerId: string;
     menuName: string;
   } | null>(null);
+  // 打开版本说明的「版本说明」按钮：按行 key 记录，关闭弹窗后把焦点还回去。
+  const notesOpenerKeyRef = useRef<string>('');
+  const notesButtonRefs = useRef(new Map<string, HTMLElement>());
 
   const tree = useServiceRequest(
     () => ledgerService.listConsoleTree(submitted),
@@ -163,6 +174,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
           `/lowcode-engine/workbench?mode=edit&ledgerId=${row.ledgerId ?? ''}`,
         );
       } else if (row.ledgerId) {
+        notesOpenerKeyRef.current = row.key;
         setNotesTarget({ ledgerId: row.ledgerId, menuName: row.name });
       }
     } catch (failure) {
@@ -197,11 +209,23 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     setSubmitted({});
   };
 
+  const closeNotes = () => {
+    setNotesTarget(null);
+  };
+
+  // 版本说明弹窗关闭后把焦点还给触发它的「版本说明」按钮（键盘用户不丢位置）。
+  useEffect(() => {
+    if (notesTarget !== null || !notesOpenerKeyRef.current) {
+      return;
+    }
+    notesButtonRefs.current.get(notesOpenerKeyRef.current)?.focus();
+  }, [notesTarget]);
+
   const columns: ProColumns<ConsoleRow>[] = [
     {
       title: '菜单名称',
       dataIndex: 'name',
-      width: 260,
+      width: 216,
       render: (_, row) => {
         const iconKey = row.menuId ? iconByMenuId.get(row.menuId) : undefined;
         return (
@@ -212,6 +236,11 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
               </span>
             ) : null}
             {row.name}
+            {row.isDraftOnly ? (
+              <Tag color="orange" style={{ marginInlineStart: 6 }}>
+                草稿
+              </Tag>
+            ) : null}
           </span>
         );
       },
@@ -219,7 +248,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '功能类型',
       dataIndex: 'editable',
-      width: 120,
+      width: 96,
       render: (_, row) => {
         if (row.editable === null) {
           return null;
@@ -236,7 +265,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '支持端',
       dataIndex: 'terminalsLabel',
-      width: 140,
+      width: 112,
       render: (_, row) => {
         if (!row.terminalsLabel) {
           return null;
@@ -253,17 +282,17 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '当前正式版本',
       dataIndex: 'currentVersionLabel',
-      width: 120,
+      width: 96,
     },
     {
       title: '最近更新时间',
       dataIndex: 'updatedAtLabel',
-      width: 170,
+      width: 144,
     },
     {
       title: '操作',
       key: 'ops',
-      width: 200,
+      width: 148,
       render: (_, row) => {
         if (row.ops.length === 0) {
           return null;
@@ -278,6 +307,17 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
                 style={{ padding: 0, height: 'auto' }}
                 disabled={Boolean(pending)}
                 loading={pending === `${row.key}:${op}`}
+                ref={
+                  op === 'versionNotes'
+                    ? (node) => {
+                        if (node) {
+                          notesButtonRefs.current.set(row.key, node);
+                        } else {
+                          notesButtonRefs.current.delete(row.key);
+                        }
+                      }
+                    : undefined
+                }
                 onClick={() => handleRowOp(row, op)}
               >
                 {OP_LABELS[op]}
@@ -290,11 +330,21 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   ];
 
   const emptyText =
-    tree.loading && !tree.data
-      ? '正在加载菜单…'
-      : queryActive
-        ? '没有匹配的菜单，请调整条件或重置'
-        : '当前暂无菜单数据';
+    tree.loading && !tree.data ? (
+      '正在加载菜单…'
+    ) : queryActive ? (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="没有匹配的菜单，请调整条件或重置"
+      >
+        <Button onClick={reset}>重置筛选</Button>
+      </Empty>
+    ) : (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="当前暂无菜单数据"
+      />
+    );
 
   return (
     <Card styles={{ body: { padding: 16 } }}>
@@ -322,6 +372,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
           <Result
             status="error"
             title="菜单加载失败"
+            subTitle={tree.error.message}
             extra={
               <Button icon={<ReloadOutlined />} onClick={tree.reload}>
                 重新加载菜单
@@ -330,27 +381,36 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
           />
         </div>
       ) : (
-        <CommonTable<ConsoleRow>
-          rowKey="key"
-          search={false}
-          options={false}
-          pagination={false}
-          dataSource={tree.data ?? []}
-          loading={tree.loading}
-          expandable={{
-            expandedRowKeys: expandedKeys,
-            onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
-          }}
-          scroll={{ x: 1010, y: 'calc(100vh - 430px)' }}
-          locale={{ emptyText }}
-          columns={columns}
-        />
+        <>
+          {tree.data ? (
+            <div style={{ marginBottom: 8, color: '#8c8c8c' }}>
+              {queryActive
+                ? `命中 ${countRows(tree.data)} 个菜单`
+                : `共 ${countRows(tree.data)} 个菜单`}
+            </div>
+          ) : null}
+          <CommonTable<ConsoleRow>
+            rowKey="key"
+            search={false}
+            options={false}
+            pagination={false}
+            dataSource={tree.data ?? []}
+            loading={tree.loading}
+            expandable={{
+              expandedRowKeys: expandedKeys,
+              onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
+            }}
+            scroll={{ x: 860, y: 'calc(100vh - 430px)' }}
+            locale={{ emptyText }}
+            columns={columns}
+          />
+        </>
       )}
       {notesTarget ? (
         <VersionNotesModal
           ledgerId={notesTarget.ledgerId}
           menuName={notesTarget.menuName}
-          onClose={() => setNotesTarget(null)}
+          onClose={closeNotes}
         />
       ) : null}
     </Card>

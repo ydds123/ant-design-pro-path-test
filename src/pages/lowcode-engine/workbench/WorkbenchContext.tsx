@@ -1,5 +1,5 @@
 import { App } from 'antd';
-import {
+import React, {
   createContext,
   type ReactNode,
   useCallback,
@@ -16,8 +16,12 @@ import type {
   ValidationIssue,
 } from '../engine/serviceContract';
 import type { ConfigSnapshot, LedgerFunction } from '../engine/types';
+import ConflictModal from './ConflictModal';
+import { normalizeSnapshot } from './normalizeSnapshot';
 
 export type WorkbenchMode = 'create' | 'edit';
+/** 最近一批校验问题的来源：保存草稿还是发布，决定问题清单标题文案。 */
+export type IssueSource = 'draft' | 'publish';
 export type WorkbenchTab = 'menu' | 'form' | 'list';
 
 export interface WorkbenchContextValue {
@@ -54,10 +58,14 @@ export interface WorkbenchContextValue {
   ): Promise<SaveDraftResult | null>;
   /** 最近一次保存校验返回的问题，供各页签在对应字段处标红 */
   issues: ValidationIssue[];
+  /** 最近一批问题是保存草稿还是发布产生的 */
+  issueSource: IssueSource;
   /** 切换到指定页签（校验失败定位时用） */
   gotoTab(tab: WorkbenchTab): void;
   /** 发布校验失败时使用：设置 issues（各页签据此标红），并切到第一条问题所在页签 */
   reportIssues(issues: ValidationIssue[]): void;
+  /** 保存或发布遇到草稿版本冲突：打开自定义冲突确认框 */
+  reportConflict(message: string): void;
   /** 重新载入最新草稿或正式配置（保存冲突的「载入最新草稿」复用同一实现） */
   reloadLatest(): Promise<void>;
 }
@@ -92,15 +100,17 @@ export interface WorkbenchProviderProps {
  * 状态与保存动作都收在这里，切换页签不会丢失输入。
  */
 export function WorkbenchProvider(props: WorkbenchProviderProps) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const [snapshot, setSnapshot] = useState<ConfigSnapshot>(() =>
-    deepClone(props.snapshot),
+    normalizeSnapshot(props.snapshot),
   );
   const [savedSnapshot, setSavedSnapshot] = useState<ConfigSnapshot>(() =>
-    deepClone(props.snapshot),
+    normalizeSnapshot(props.snapshot),
   );
   const [draftRev, setDraftRev] = useState(props.draftRev);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
+  const [issueSource, setIssueSource] = useState<IssueSource>('draft');
+  const [conflict, setConflict] = useState<{ message: string } | null>(null);
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -136,9 +146,9 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
 
   const applySavedResult = useCallback(
     (result: SaveDraftResult): SaveDraftResult => {
-      const saved = result.ledger.draft
-        ? deepClone(result.ledger.draft)
-        : deepClone(snapshotRef.current);
+      const saved = normalizeSnapshot(
+        result.ledger.draft ? result.ledger.draft : snapshotRef.current,
+      );
       setSnapshot(saved);
       setSavedSnapshot(deepClone(saved));
       setDraftRev(result.ledger.draftRev);
@@ -171,7 +181,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         mode: 'edit',
         ledgerId: ledger.id,
       });
-      const nextSnapshot = deepClone(data.snapshot);
+      const nextSnapshot = normalizeSnapshot(data.snapshot);
       setSnapshot(nextSnapshot);
       setSavedSnapshot(deepClone(nextSnapshot));
       setDraftRev(data.draftRev);
@@ -228,6 +238,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     ): Promise<SaveDraftResult | null> => {
       switch (error.code) {
         case 'VALIDATION': {
+          setIssueSource('draft');
           setIssues(error.issues);
           const first = error.issues[0];
           if (first?.tab) {
@@ -236,15 +247,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
           return null;
         }
         case 'CONFLICT': {
-          modal.confirm({
-            title: '草稿已更新',
-            content: error.message,
-            okText: '继续编辑',
-            cancelText: '载入最新草稿',
-            onCancel: () => {
-              void loadLatest();
-            },
-          });
+          setConflict({ message: error.message });
           return null;
         }
         case 'FAILED': {
@@ -270,7 +273,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         }
       }
     },
-    [loadLatest, message, modal, verifyTimeoutSave],
+    [message, verifyTimeoutSave],
   );
 
   /** saveDraft 与 saveWith 共用的保存流程：同一套防重复提交与错误处理。 */
@@ -328,11 +331,16 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   );
 
   const reportIssues = useCallback((next: ValidationIssue[]) => {
+    setIssueSource('publish');
     setIssues(next);
     const first = next.find((issue) => issue.tab);
     if (first?.tab) {
       latest.current.gotoTab(first.tab);
     }
+  }, []);
+
+  const reportConflict = useCallback((message: string) => {
+    setConflict({ message });
   }, []);
 
   const value: WorkbenchContextValue = {
@@ -347,14 +355,25 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     saveDraft,
     saveWith,
     issues,
+    issueSource,
     gotoTab: props.gotoTab,
     reportIssues,
+    reportConflict,
     reloadLatest: loadLatest,
   };
 
   return (
     <WorkbenchContext.Provider value={value}>
       {props.children}
+      <ConflictModal
+        open={conflict !== null}
+        message={conflict?.message ?? ''}
+        onContinue={() => setConflict(null)}
+        onLoadLatest={async () => {
+          setConflict(null);
+          await loadLatest();
+        }}
+      />
     </WorkbenchContext.Provider>
   );
 }
