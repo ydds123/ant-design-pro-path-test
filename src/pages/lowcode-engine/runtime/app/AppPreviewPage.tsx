@@ -1,6 +1,6 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { Alert, App, Button, Empty } from 'antd';
+import { Alert, App, Button, Empty, Popconfirm } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
@@ -17,6 +17,7 @@ import type { ID } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import PhoneFrame from './PhoneFrame';
+import { BLOCK_BUTTON_STYLE } from './touchTargets';
 
 const PREVIEW_HINT = '预览模式 · 不保存数据';
 const LOAD_FAIL_TEXT = '加载失败，请重新加载';
@@ -184,17 +185,26 @@ export default function AppPreviewPage() {
               borderTop: '1px solid #f0f0f0',
             }}
           >
-            <Button
-              block
-              disabled={loading || failed || !snapshot}
-              onClick={handleReset}
+            <Popconfirm
+              title="重置试填内容？"
+              description="将清空本次试填，恢复为表单默认值。"
+              okText="重置"
+              cancelText="取消"
+              onConfirm={handleReset}
             >
-              重置
-            </Button>
+              <Button
+                block
+                disabled={loading || failed || !snapshot}
+                style={BLOCK_BUTTON_STYLE}
+              >
+                重置
+              </Button>
+            </Popconfirm>
             <Button
               block
               type="primary"
               disabled={loading || failed || empty || !snapshot}
+              style={BLOCK_BUTTON_STYLE}
               onClick={handleSubmit}
             >
               模拟提交
@@ -203,12 +213,19 @@ export default function AppPreviewPage() {
         }
       >
         <div style={{ padding: 12 }}>
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 12 }}
-            title={PREVIEW_HINT}
-          />
+          {/* A-09：预览身份常驻在视口顶部，滚到表单中段也不会丢失 */}
+          <div
+            style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 2,
+              margin: '-12px -12px 8px',
+              padding: '12px 12px 8px',
+              background: '#f5f5f5',
+            }}
+          >
+            <Alert type="warning" showIcon title={PREVIEW_HINT} />
+          </div>
           {loading ? (
             <div
               style={{

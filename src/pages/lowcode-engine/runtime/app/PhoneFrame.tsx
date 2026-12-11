@@ -1,6 +1,13 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 import type { ReactNode, UIEvent } from 'react';
+import { ICON_BUTTON_STYLE } from './touchTargets';
+
+/**
+ * 手机外框内屏幕层的 id：APP 内的抽屉等浮层挂到这里，
+ * 避免渲染到 body 后脱离外框（R2-D A-02）。
+ */
+export const APP_PHONE_SCREEN_ID = 'lowcode-app-phone-screen';
 
 export interface PhoneFrameProps {
   /** 标题栏中间显示的当前页标题 */
@@ -58,6 +65,7 @@ export default function PhoneFrame({
         }}
       />
       <div
+        id={APP_PHONE_SCREEN_ID}
         style={{
           position: 'relative',
           display: 'flex',
@@ -87,15 +95,23 @@ export default function PhoneFrame({
           }}
         >
           {onBack ? (
-            <Button
-              type="text"
-              size="small"
-              icon={<ArrowLeftOutlined />}
-              aria-label="返回"
-              onClick={onBack}
-            />
+            <Tooltip title="返回">
+              <Button
+                type="text"
+                size="small"
+                icon={<ArrowLeftOutlined />}
+                aria-label="返回"
+                style={ICON_BUTTON_STYLE}
+                onClick={onBack}
+              />
+            </Tooltip>
           ) : (
-            <span style={{ display: 'inline-block', width: 24 }} />
+            <span
+              style={{
+                display: 'inline-block',
+                width: ICON_BUTTON_STYLE.width,
+              }}
+            />
           )}
           <div
             style={{
@@ -117,7 +133,7 @@ export default function PhoneFrame({
               alignItems: 'center',
               justifyContent: 'flex-end',
               gap: 4,
-              minWidth: 24,
+              minWidth: ICON_BUTTON_STYLE.width,
             }}
           >
             {extra ?? null}

@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Alert, App, Button } from 'antd';
+import { Alert, App, Button, Tooltip } from 'antd';
 import { useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
@@ -13,11 +13,14 @@ import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import type {
   FieldValue,
+  FormConfig,
   ID,
   LedgerRecord,
   OptionSource,
 } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
+import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
+import { summarizeValidationErrors } from './validationFeedback';
 
 export type AppRecordFormMode = 'create' | 'edit';
 
@@ -86,12 +89,40 @@ export default function AppRecordForm({
       onClose();
       return;
     }
+    // A-11：危险动作放在主按钮，默认焦点在「继续编辑」，Esc 只关闭确认框、不丢输入。
     modal.confirm({
       title: '本次填写尚未保存',
-      okText: '继续编辑',
-      cancelText: '放弃',
-      onOk: () => undefined,
-      onCancel: () => onClose(),
+      content: '返回后本次填写的内容将丢失。',
+      okText: '放弃并返回',
+      okButtonProps: { danger: true },
+      cancelText: '继续编辑',
+      focusable: { autoFocusButton: 'cancel' },
+      onOk: () => onClose(),
+    });
+  };
+
+  /**
+   * A-01：校验失败时提示错误数量并滚动到第一个出错字段（PRD 5.1
+   * 「校验不通过时定位到对应字段并保留输入」）。滚动放在下一帧，
+   * 保证配置刚更新、字段刚重新渲染时锚点已经存在。
+   */
+  const revealValidationErrors = (
+    nextErrors: Record<ID, string>,
+    targetForm: FormConfig,
+  ) => {
+    const feedback = summarizeValidationErrors(targetForm, nextErrors);
+    if (!feedback.message) {
+      return;
+    }
+    message.error(feedback.message);
+    if (!feedback.anchorId || typeof window === 'undefined') {
+      return;
+    }
+    const anchorId = feedback.anchorId;
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById(anchorId)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   };
 
@@ -106,6 +137,7 @@ export default function AppRecordForm({
     });
     setErrors(localErrors);
     if (Object.keys(localErrors).length > 0) {
+      revealValidationErrors(localErrors, form);
       return;
     }
     setSubmitting(true);
@@ -130,12 +162,14 @@ export default function AppRecordForm({
     } catch (failure) {
       const error = failure as ServiceError;
       if (error.code === 'VALIDATION') {
+        let errorForm = form;
         try {
           const latest = await ledgerService.getRuntimeMeta(ledgerCode, 'app');
           if (latest.version.version > runtime.version.version) {
             setRuntime(latest);
             setConfigUpdated(true);
             onMetaUpdated?.(latest);
+            errorForm = latest.version.snapshot.form;
           }
         } catch {
           // 重新读取失败时保留原表单，字段错误仍按原配置显示。
@@ -147,6 +181,7 @@ export default function AppRecordForm({
           }
         }
         setErrors(next);
+        revealValidationErrors(next, errorForm);
       } else if (
         error.code === 'CONFLICT' ||
         error.code === 'NOT_FOUND' ||
@@ -192,13 +227,16 @@ export default function AppRecordForm({
           borderBottom: '1px solid #f0f0f0',
         }}
       >
-        <Button
-          type="text"
-          size="small"
-          icon={<ArrowLeftOutlined />}
-          aria-label="返回"
-          onClick={handleBack}
-        />
+        <Tooltip title="返回">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowLeftOutlined />}
+            aria-label="返回"
+            style={ICON_BUTTON_STYLE}
+            onClick={handleBack}
+          />
+        </Tooltip>
         <div
           style={{
             flex: 1,
@@ -213,6 +251,7 @@ export default function AppRecordForm({
           type="primary"
           size="small"
           loading={submitting}
+          style={TEXT_BUTTON_STYLE}
           onClick={() => {
             void handleSave();
           }}
