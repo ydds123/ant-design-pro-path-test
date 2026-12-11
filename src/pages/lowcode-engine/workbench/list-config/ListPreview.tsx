@@ -77,7 +77,7 @@ export default function ListPreview({
       render: () => (
         <span>
           {enabledRowOps.map((op) => (
-            <Button key={op.key} type="link" size="small">
+            <Button key={op.key} type="link" size="small" disabled>
               {ROW_OP_LABEL[op.key]}
             </Button>
           ))}
@@ -106,7 +106,14 @@ export default function ListPreview({
           const key = refKey(column.ref);
           const spec = filterSpecOf(column.ref, form);
           return (
-            <Col span={6} key={key} style={{ marginBottom: 16 }}>
+            <Col
+              xs={24}
+              sm={12}
+              lg={8}
+              xxl={6}
+              key={key}
+              style={{ marginBottom: 16 }}
+            >
               <div style={LABEL_STYLE}>{spec.label}</div>
               <FilterControl
                 spec={spec}
@@ -120,14 +127,17 @@ export default function ListPreview({
           );
         })}
         <Col
-          span={6}
+          xs={24}
+          sm={12}
+          lg={8}
+          xxl={6}
           style={{
             marginBottom: 16,
             display: 'flex',
             alignItems: 'flex-end',
           }}
         >
-          <Button type="primary" icon={<SearchOutlined />}>
+          <Button type="primary" icon={<SearchOutlined />} disabled>
             查询
           </Button>
           <Button
@@ -146,10 +156,10 @@ export default function ListPreview({
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
       <Card
         title="分类树"
-        style={{ flex: '0 0 260px', width: 260 }}
+        style={{ flex: '0 0 240px', width: 240 }}
         extra={
           <Button icon={<SettingOutlined />} onClick={onOpenCategorySettings}>
-            设置
+            分类树设置
           </Button>
         }
       >
@@ -159,7 +169,7 @@ export default function ListPreview({
         <Alert
           type="info"
           showIcon
-          title="预览不展示业务数据"
+          title="预览不展示业务数据，预览中的按钮不可操作"
           style={{ marginBottom: 16 }}
         />
         <Card title="筛选查询" style={{ marginBottom: 16 }}>
@@ -169,7 +179,7 @@ export default function ListPreview({
           title="列表数据"
           extra={
             <Button icon={<SettingOutlined />} onClick={onOpenSettings}>
-              设置
+              列表设置
             </Button>
           }
         >
@@ -180,11 +190,18 @@ export default function ListPreview({
               <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
                 {enabledToolbarOps.map((op) =>
                   op.key === 'add' ? (
-                    <Button key={op.key} type="primary" icon={<PlusOutlined />}>
+                    <Button
+                      key={op.key}
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      disabled
+                    >
                       新增
                     </Button>
                   ) : (
-                    <Button key={op.key}>表单批量操作</Button>
+                    <Button key={op.key} disabled>
+                      表单批量操作
+                    </Button>
                   ),
                 )}
               </div>

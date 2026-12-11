@@ -1,7 +1,7 @@
 import { LoadingOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { history, useLocation } from '@umijs/max';
-import { Alert, App, Button, Modal, Result, Spin } from 'antd';
+import { Alert, App, Button, Modal, Result, Skeleton, Space } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ledgerService } from '../engine/service';
 import type { ServiceError } from '../engine/serviceContract';
@@ -82,7 +82,18 @@ export default function WorkbenchPage() {
     if (error.code === 'FORBIDDEN') {
       return (
         <PageContainer title={title}>
-          <Result status="403" title={error.message} />
+          <Result
+            status="403"
+            title={error.message}
+            extra={
+              <Button
+                type="primary"
+                onClick={() => history.push('/lowcode-engine/console')}
+              >
+                返回控制台
+              </Button>
+            }
+          />
         </PageContainer>
       );
     }
@@ -109,6 +120,7 @@ export default function WorkbenchPage() {
         <Result
           status="error"
           title="加载失败，请重新加载"
+          subTitle={error.message}
           extra={
             <Button type="primary" onClick={request.reload}>
               重新加载
@@ -120,12 +132,24 @@ export default function WorkbenchPage() {
   }
 
   if (!request.data) {
+    // 加载态与加载完成后的头部结构一致，避免出现后页面高度跳动。
     return (
-      <PageContainer title={title}>
-        <div style={{ textAlign: 'center', padding: '80px 0' }}>
-          <Spin />
-          <div style={{ marginTop: 12, color: '#8c8c8c' }}>正在加载…</div>
-        </div>
+      <PageContainer
+        title={title}
+        tabList={TAB_LIST}
+        tabActiveKey={params.tab}
+        extra={
+          <Space size={16}>
+            <Button key="save-draft" disabled>
+              保存草稿
+            </Button>
+            <Button key="publish" type="primary" disabled>
+              发布
+            </Button>
+          </Space>
+        }
+      >
+        <Skeleton active paragraph={{ rows: 6 }} />
       </PageContainer>
     );
   }
@@ -216,11 +240,13 @@ function WorkbenchView({
 }: WorkbenchViewProps) {
   const { message } = App.useApp();
   const { mode, ledger, dirty, tableReady, saveDraft } = useWorkbench();
-  const [saving, setSaving] = useState(false);
-  const savingRef = useRef(false);
+  const [submitting, setSubmitting] = useState<'save' | 'publish' | null>(null);
+  const submittingRef = useRef(false);
+  const saving = submitting !== null;
   const [publishLedgerId, setPublishLedgerId] = useState<ID | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveError, setLeaveError] = useState<string>();
   const pendingRef = useRef<NavTransition | null>(null);
   const blockerRef = useRef<(() => void) | null>(null);
 
@@ -239,36 +265,51 @@ function WorkbenchView({
     };
   }, [dirty]);
 
+  // 刷新 / 关标签页时提示未保存（history.block 只覆盖 SPA 内跳转）。
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [dirty]);
+
   const runSave = async (): Promise<boolean> => {
-    if (savingRef.current) {
+    if (submittingRef.current) {
       return false;
     }
-    savingRef.current = true;
-    setSaving(true);
+    submittingRef.current = true;
+    setSubmitting('save');
     try {
       const result = await saveDraft();
       return result !== null;
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      submittingRef.current = false;
+      setSubmitting(null);
     }
   };
 
   /** 发布前先保存未提交改动；保存成功后才打开确认框（PRD 3.5）。 */
   const handlePublish = async () => {
-    if (savingRef.current) {
+    if (submittingRef.current) {
       return;
     }
-    savingRef.current = true;
-    setSaving(true);
+    submittingRef.current = true;
+    setSubmitting('publish');
     try {
       const result = await saveDraft();
       if (result) {
         setPublishLedgerId(result.ledger.id);
       }
     } finally {
-      savingRef.current = false;
-      setSaving(false);
+      submittingRef.current = false;
+      setSubmitting(null);
     }
   };
 
@@ -276,17 +317,22 @@ function WorkbenchView({
     const transition = pendingRef.current;
     pendingRef.current = null;
     setLeaveOpen(false);
+    setLeaveError(undefined);
     blockerRef.current?.();
     blockerRef.current = null;
     transition?.retry();
   };
 
   const handleLeaveSave = async () => {
+    setLeaveError(undefined);
     const saved = await runSave();
     if (saved) {
       finishLeave();
     } else {
-      setLeaveOpen(false);
+      // 失败时保留弹窗，让用户看到原因并重试，不能静默吞掉待跳转。
+      setLeaveError(
+        '保存失败，配置仍留在当前页。请修正后重试保存，或选择继续编辑、放弃本次未保存改动。',
+      );
     }
   };
 
@@ -311,29 +357,35 @@ function WorkbenchView({
       <PageContainer
         title={mode === 'create' ? '新增台账' : '编辑台账'}
         onBack={() => history.push('/lowcode-engine/console')}
-        extra={[
-          <Button
-            key="save-draft"
-            disabled={saving}
-            icon={saving ? <LoadingOutlined spin /> : undefined}
-            onClick={() => {
-              void runSave();
-            }}
-          >
-            {saving ? '保存中…' : '保存草稿'}
-          </Button>,
-          <Button
-            key="publish"
-            type="primary"
-            disabled={saving}
-            icon={saving ? <LoadingOutlined spin /> : undefined}
-            onClick={() => {
-              void handlePublish();
-            }}
-          >
-            {saving ? '保存中…' : '发布'}
-          </Button>,
-        ]}
+        extra={
+          <Space size={16}>
+            <Button
+              key="save-draft"
+              disabled={saving}
+              icon={
+                submitting === 'save' ? <LoadingOutlined spin /> : undefined
+              }
+              onClick={() => {
+                void runSave();
+              }}
+            >
+              {submitting === 'save' ? '保存中…' : '保存草稿'}
+            </Button>
+            <Button
+              key="publish"
+              type="primary"
+              disabled={saving}
+              icon={
+                submitting === 'publish' ? <LoadingOutlined spin /> : undefined
+              }
+              onClick={() => {
+                void handlePublish();
+              }}
+            >
+              {submitting === 'publish' ? '发布中…' : '发布'}
+            </Button>
+          </Space>
+        }
         tabList={TAB_LIST}
         tabActiveKey={tab}
         onTabChange={(key) => gotoTab(key as WorkbenchTab)}
@@ -393,34 +445,51 @@ function WorkbenchView({
         open={leaveOpen}
         title="离开工作台"
         closable={false}
+        keyboard={false}
         mask={{ closable: false }}
-        footer={[
-          <Button
-            key="continue"
-            onClick={() => {
-              pendingRef.current = null;
-              setLeaveOpen(false);
-            }}
-          >
-            继续编辑
-          </Button>,
-          <Button
-            key="save"
-            type="primary"
-            disabled={saving}
-            icon={saving ? <LoadingOutlined spin /> : undefined}
-            onClick={() => {
-              void handleLeaveSave();
-            }}
-          >
-            {saving ? '保存中…' : '保存草稿'}
-          </Button>,
-          <Button key="discard" danger onClick={finishLeave}>
-            放弃本次未保存改动
-          </Button>,
-        ]}
+        footer={
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Button
+              key="discard"
+              danger
+              style={{ marginRight: 'auto' }}
+              disabled={saving}
+              onClick={finishLeave}
+            >
+              放弃本次未保存改动
+            </Button>
+            <Button
+              key="continue"
+              autoFocus
+              disabled={saving}
+              onClick={() => {
+                pendingRef.current = null;
+                setLeaveOpen(false);
+                setLeaveError(undefined);
+              }}
+            >
+              继续编辑
+            </Button>
+            <Button
+              key="save"
+              type="primary"
+              disabled={saving}
+              icon={saving ? <LoadingOutlined spin /> : undefined}
+              onClick={() => {
+                void handleLeaveSave();
+              }}
+            >
+              {saving ? '保存中…' : '保存草稿'}
+            </Button>
+          </div>
+        }
       >
-        配置尚未保存，离开前是否保存草稿？
+        <div>配置尚未保存，离开前是否保存草稿？</div>
+        {leaveError ? (
+          <div style={{ color: '#ff4d4f', marginTop: 8 }} role="alert">
+            {leaveError}
+          </div>
+        ) : null}
       </Modal>
     </>
   );
