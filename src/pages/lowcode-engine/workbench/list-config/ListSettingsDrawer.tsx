@@ -1,4 +1,4 @@
-import { Alert, App, Button, Drawer, Tabs } from 'antd';
+import { Alert, App, Button, Modal, Tabs } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import { normalizeSort } from '../../engine/rules/listColumns';
@@ -84,11 +84,14 @@ export default function ListSettingsDrawer({
   const listIssues = issues.filter((issue) => issue.tab === 'list');
 
   return (
-    <Drawer
+    <Modal
       open={open}
-      size={760}
+      width={760}
+      centered
+      destroyOnHidden
       title="列表数据配置"
-      onClose={() => {
+      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingTop: 8 } }}
+      onCancel={() => {
         if (!saving) {
           handleCancel();
         }
@@ -160,6 +163,6 @@ export default function ListSettingsDrawer({
           />
         </>
       ) : null}
-    </Drawer>
+    </Modal>
   );
 }

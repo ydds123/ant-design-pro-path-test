@@ -1,5 +1,5 @@
 import { QuestionCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Drawer, Radio, Select, Switch, Tooltip } from 'antd';
+import { Alert, Button, Modal, Radio, Select, Switch, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
@@ -689,12 +689,14 @@ export default function CategorySettingsDrawer({
   };
 
   return (
-    <Drawer
+    <Modal
       open={open}
-      size={560}
-      title="分类树配置"
+      width={560}
+      centered
       destroyOnHidden
-      onClose={() => {
+      title="分类树配置"
+      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingTop: 8 } }}
+      onCancel={() => {
         if (!saving) {
           handleCancel();
         }
@@ -718,7 +720,7 @@ export default function CategorySettingsDrawer({
       }
     >
       {renderBody()}
-    </Drawer>
+    </Modal>
   );
 }
 

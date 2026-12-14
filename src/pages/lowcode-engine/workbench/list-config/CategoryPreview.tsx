@@ -83,12 +83,37 @@ function toNodes(branches: PreviewBranch[], showCount: boolean): PreviewNode[] {
         <span
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
+            alignItems: 'center',
             gap: 8,
+            width: '100%',
+            minWidth: 0,
           }}
         >
-          <span>{branch.label}</span>
-          {showCount ? <span style={{ color: '#595959' }}>—</span> : null}
+          <span
+            title={branch.label}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {branch.label}
+          </span>
+          {showCount ? (
+            <span
+              style={{
+                flex: '0 0 auto',
+                width: 24,
+                textAlign: 'right',
+                color: '#595959',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              —
+            </span>
+          ) : null}
         </span>
       ),
       children: children.length > 0 ? children : undefined,

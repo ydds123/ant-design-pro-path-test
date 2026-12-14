@@ -206,8 +206,8 @@ export default function ListPreview({
       <Card
         title="分类树"
         style={{
-          flex: '0 0 240px',
-          width: 240,
+          flex: '0 0 280px',
+          width: 280,
           display: 'flex',
           flexDirection: 'column',
           minHeight: 0,
@@ -216,6 +216,7 @@ export default function ListPreview({
           body: {
             flex: 1,
             minHeight: 0,
+            padding: 16,
             display: 'flex',
             flexDirection: 'column',
           },
@@ -226,7 +227,14 @@ export default function ListPreview({
           </Button>
         }
       >
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            paddingRight: 4,
+          }}
+        >
           <CategoryPreview />
         </div>
       </Card>
