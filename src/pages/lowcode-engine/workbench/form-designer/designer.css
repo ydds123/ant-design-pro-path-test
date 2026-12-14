@@ -6,23 +6,17 @@
   outline-offset: 2px;
 }
 
-/* 跳到画布：平时移出视口，聚焦时出现（F-33）。 */
+/* 跳到画布：仅保留给读屏与键盘操作，视觉上始终隐藏（sr-only，F-33）。 */
 .lc-skip-link {
   position: absolute;
-  left: 8px;
-  top: -48px;
-  z-index: 20;
-  padding: 6px 12px;
-  border: 1px solid #1677ff;
-  border-radius: 6px;
-  background: #fff;
-  color: #1677ff;
-  font-size: 13px;
-  transition: top 0.15s;
-}
-
-.lc-skip-link:focus {
-  top: 8px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /*
