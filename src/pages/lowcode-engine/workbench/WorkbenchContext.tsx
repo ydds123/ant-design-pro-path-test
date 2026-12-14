@@ -15,7 +15,12 @@ import type {
   ServiceError,
   ValidationIssue,
 } from '../engine/serviceContract';
-import type { ConfigSnapshot, LedgerFunction } from '../engine/types';
+import { nowStr } from '../engine/time';
+import type {
+  ConfigSnapshot,
+  DateTimeStr,
+  LedgerFunction,
+} from '../engine/types';
 import ConflictModal from './ConflictModal';
 import { normalizeSnapshot } from './normalizeSnapshot';
 
@@ -36,6 +41,8 @@ export interface WorkbenchContextValue {
   draftRev: number;
   /** snapshot 与 savedSnapshot 的 JSON 序列化不同即为 true */
   dirty: boolean;
+  /** 最近一次成功保存草稿的时间；从未保存过为 null */
+  lastSavedAt: DateTimeStr | null;
   /** ledger 不为 null 且 tableStatus === 'ready' */
   tableReady: boolean;
   /** 不可变地修改 snapshot：内部深拷贝后交给 mutator，再整体替换 */
@@ -110,6 +117,9 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   const [draftRev, setDraftRev] = useState(props.draftRev);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
   const [issueSource, setIssueSource] = useState<IssueSource>('draft');
+  const [lastSavedAt, setLastSavedAt] = useState<DateTimeStr | null>(
+    props.ledger?.draftSavedAt ?? null,
+  );
   const [conflict, setConflict] = useState<{ message: string } | null>(null);
 
   const snapshotRef = useRef(snapshot);
@@ -153,6 +163,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
       setSavedSnapshot(deepClone(saved));
       setDraftRev(result.ledger.draftRev);
       setIssues([]);
+      setLastSavedAt(result.ledger.draftSavedAt ?? nowStr());
       if (!silent) {
         if (result.tableCreated === 'failed') {
           message.warning('草稿已保存，台账表创建失败，请重试建表。');
@@ -190,6 +201,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
       setIssues([]);
       if (data.ledger) {
         ledgerRef.current = data.ledger;
+        setLastSavedAt(data.ledger.draftSavedAt ?? null);
         latest.current.onLedgerChange(data.ledger);
       }
     } catch (error) {
@@ -358,6 +370,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     savedSnapshot,
     draftRev,
     dirty,
+    lastSavedAt,
     tableReady: props.ledger !== null && props.ledger.tableStatus === 'ready',
     updateSnapshot,
     saveDraft,

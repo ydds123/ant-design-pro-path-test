@@ -1,7 +1,17 @@
-import { LoadingOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, LoadingOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { history, useLocation } from '@umijs/max';
-import { Alert, App, Button, Modal, Result, Skeleton, Space } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Modal,
+  Result,
+  Skeleton,
+  Space,
+  Tabs,
+  Tooltip,
+} from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ledgerService } from '../engine/service';
 import type { ServiceError } from '../engine/serviceContract';
@@ -239,7 +249,7 @@ function WorkbenchView({
   inlineWebParentId,
 }: WorkbenchViewProps) {
   const { message } = App.useApp();
-  const { mode, ledger, dirty, tableReady, saveDraft, snapshot } =
+  const { mode, ledger, dirty, tableReady, saveDraft, snapshot, lastSavedAt } =
     useWorkbench();
   const [submitting, setSubmitting] = useState<'save' | 'publish' | null>(null);
   const submittingRef = useRef(false);
@@ -372,44 +382,85 @@ function WorkbenchView({
     }
   };
 
+  const topBar = (
+    <div
+      style={{
+        position: 'sticky',
+        top: 0,
+        zIndex: 100,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+        padding: '8px 24px',
+        background: '#fff',
+        borderBottom: '1px solid rgba(0,0,0,0.06)',
+      }}
+    >
+      <Tooltip title="返回控制台">
+        <Button
+          type="text"
+          size="small"
+          aria-label="返回控制台"
+          icon={<ArrowLeftOutlined />}
+          onClick={() => history.push('/lowcode-engine/console')}
+        />
+      </Tooltip>
+      <span style={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap' }}>
+        {mode === 'create' ? '新增台账' : '编辑台账'}
+      </span>
+      <Tabs
+        size="small"
+        activeKey={tab}
+        onChange={(key) => gotoTab(key as WorkbenchTab)}
+        items={TAB_LIST.map((item) => ({ key: item.key, label: item.tab }))}
+        style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+        tabBarStyle={{ marginBottom: 0 }}
+      />
+      <Space size={12} style={{ flex: 'none' }}>
+        {lastSavedAt ? (
+          <Tooltip title={`最近保存：${lastSavedAt}`}>
+            <span
+              style={{
+                color: 'rgba(0,0,0,0.45)',
+                fontSize: 12,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              最近保存{' '}
+              {lastSavedAt.length >= 19
+                ? lastSavedAt.slice(11, 19)
+                : lastSavedAt}
+            </span>
+          </Tooltip>
+        ) : null}
+        <Button
+          key="save-draft"
+          disabled={saving}
+          icon={submitting === 'save' ? <LoadingOutlined spin /> : undefined}
+          onClick={() => {
+            void runSave();
+          }}
+        >
+          {submitting === 'save' ? '保存中…' : '保存草稿'}
+        </Button>
+        <Button
+          key="publish"
+          type="primary"
+          disabled={saving}
+          icon={submitting === 'publish' ? <LoadingOutlined spin /> : undefined}
+          onClick={() => {
+            void handlePublish();
+          }}
+        >
+          {submitting === 'publish' ? '发布中…' : '发布'}
+        </Button>
+      </Space>
+    </div>
+  );
+
   return (
     <>
-      <PageContainer
-        title={mode === 'create' ? '新增台账' : '编辑台账'}
-        onBack={() => history.push('/lowcode-engine/console')}
-        extra={
-          <Space size={16}>
-            <Button
-              key="save-draft"
-              disabled={saving}
-              icon={
-                submitting === 'save' ? <LoadingOutlined spin /> : undefined
-              }
-              onClick={() => {
-                void runSave();
-              }}
-            >
-              {submitting === 'save' ? '保存中…' : '保存草稿'}
-            </Button>
-            <Button
-              key="publish"
-              type="primary"
-              disabled={saving}
-              icon={
-                submitting === 'publish' ? <LoadingOutlined spin /> : undefined
-              }
-              onClick={() => {
-                void handlePublish();
-              }}
-            >
-              {submitting === 'publish' ? '发布中…' : '发布'}
-            </Button>
-          </Space>
-        }
-        tabList={TAB_LIST}
-        tabActiveKey={tab}
-        onTabChange={(key) => gotoTab(key as WorkbenchTab)}
-      >
+      <PageContainer pageHeaderRender={() => topBar}>
         <PublishIssues />
         {ledger?.tableStatus === 'failed' ? (
           <Alert
