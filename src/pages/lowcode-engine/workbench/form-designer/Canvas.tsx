@@ -11,7 +11,14 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button, Empty, Tooltip, Typography } from 'antd';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  type KeyboardEventHandler,
+  type PointerEventHandler,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
 import { LAYOUT } from '../layout';
 import CanvasField from './CanvasField';
@@ -261,6 +268,20 @@ function CanvasGroup({
       canvasIndex: index,
     } satisfies GroupDragData,
   });
+  const draggedRef = useRef(false);
+  useEffect(() => {
+    if (groupSortable.isDragging) {
+      draggedRef.current = true;
+      return;
+    }
+    if (draggedRef.current) {
+      const timer = window.setTimeout(() => {
+        draggedRef.current = false;
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [groupSortable.isDragging]);
   const drop = useDroppable({
     id: `group-drop:${node.id}`,
     data: {
@@ -296,15 +317,32 @@ function CanvasGroup({
       <div
         ref={groupSortable.setNodeRef}
         className="lc-group-head"
+        title="点击展开/折叠，拖动调整分组顺序"
+        {...(groupSortable.listeners?.onPointerDown
+          ? {
+              onPointerDown: groupSortable.listeners
+                .onPointerDown as PointerEventHandler<HTMLDivElement>,
+            }
+          : {})}
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 8,
           padding: '10px 12px',
           background: '#f5f5f5',
+          cursor: 'pointer',
+          userSelect: 'none',
           transform: CSS.Transform.toString(groupSortable.transform),
           transition: groupSortable.transition,
           opacity: groupSortable.isDragging ? 0.5 : 1,
+        }}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (draggedRef.current) {
+            return;
+          }
+          onSelectGroup(node.id);
+          onToggleCollapse();
         }}
       >
         <Tooltip title="拖动分组">
@@ -314,7 +352,12 @@ function CanvasGroup({
             icon={<HolderOutlined />}
             className="lc-drag-handle"
             {...groupSortable.attributes}
-            {...groupSortable.listeners}
+            {...(groupSortable.listeners?.onKeyDown
+              ? {
+                  onKeyDown: groupSortable.listeners
+                    .onKeyDown as KeyboardEventHandler<HTMLButtonElement>,
+                }
+              : {})}
             aria-label="拖动分组"
             style={{ flex: '0 0 auto', paddingInline: 2 }}
             onClick={(event) => event.stopPropagation()}
@@ -323,6 +366,7 @@ function CanvasGroup({
         <button
           type="button"
           aria-label={`分组：${node.name}`}
+          aria-expanded={!collapsed}
           className="lc-focusable"
           style={{
             display: 'flex',
@@ -336,11 +380,19 @@ function CanvasGroup({
             cursor: 'pointer',
             textAlign: 'left',
           }}
-          onClick={() => onSelectGroup(node.id)}
+          onClick={(event) => {
+            event.stopPropagation();
+            if (draggedRef.current) {
+              return;
+            }
+            onSelectGroup(node.id);
+            onToggleCollapse();
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
               onSelectGroup(node.id);
+              onToggleCollapse();
             }
           }}
         >

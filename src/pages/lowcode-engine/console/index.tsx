@@ -347,65 +347,74 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     );
 
   return (
-    <Card styles={{ body: { padding: 16 } }}>
-      <ConsoleQueryBar
-        values={formValues}
-        onChange={setFormValues}
-        onSearch={search}
-        onReset={reset}
-      />
-      {perms.create ? (
-        <div style={{ marginBottom: 8 }}>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            disabled={Boolean(pending)}
-            loading={pending === 'toolbar:create'}
-            onClick={handleToolbarCreate}
-          >
-            新增
-          </Button>
-        </div>
-      ) : null}
-      {tree.error ? (
-        <div style={{ padding: '48px 0', textAlign: 'center' }}>
-          <Result
-            status="error"
-            title="菜单加载失败"
-            subTitle={tree.error.message}
-            extra={
-              <Button icon={<ReloadOutlined />} onClick={tree.reload}>
-                重新加载菜单
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <>
-          {tree.data ? (
-            <div style={{ marginBottom: 8, color: '#8c8c8c' }}>
-              {queryActive
-                ? `命中 ${countRows(tree.data)} 个菜单`
-                : `共 ${countRows(tree.data)} 个菜单`}
-            </div>
-          ) : null}
-          <CommonTable<ConsoleRow>
-            rowKey="key"
-            search={false}
-            options={false}
-            pagination={false}
-            dataSource={tree.data ?? []}
-            loading={tree.loading}
-            expandable={{
-              expandedRowKeys: expandedKeys,
-              onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
-            }}
-            scroll={{ x: 860, y: 'calc(100vh - 430px)' }}
-            locale={{ emptyText }}
-            columns={columns}
-          />
-        </>
-      )}
+    <>
+      <Card
+        size="small"
+        styles={{ body: { padding: 16 } }}
+        style={{ marginBottom: 16 }}
+      >
+        <ConsoleQueryBar
+          values={formValues}
+          onChange={setFormValues}
+          onSearch={search}
+          onReset={reset}
+        />
+      </Card>
+      <Card styles={{ body: { padding: 16 } }}>
+        {perms.create ? (
+          <div style={{ marginBottom: 8 }}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={Boolean(pending)}
+              loading={pending === 'toolbar:create'}
+              onClick={handleToolbarCreate}
+            >
+              新增
+            </Button>
+          </div>
+        ) : null}
+        {tree.error ? (
+          <div style={{ padding: '48px 0', textAlign: 'center' }}>
+            <Result
+              status="error"
+              title="菜单加载失败"
+              subTitle={tree.error.message}
+              extra={
+                <Button icon={<ReloadOutlined />} onClick={tree.reload}>
+                  重新加载菜单
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <>
+            {tree.data ? (
+              <div style={{ marginBottom: 8, color: '#8c8c8c' }}>
+                {queryActive
+                  ? `命中 ${countRows(tree.data)} 个菜单`
+                  : `共 ${countRows(tree.data)} 个菜单`}
+              </div>
+            ) : null}
+            <CommonTable<ConsoleRow>
+              rowKey="key"
+              search={false}
+              options={false}
+              pagination={false}
+              dataSource={tree.data ?? []}
+              loading={tree.loading}
+              expandable={{
+                expandedRowKeys: expandedKeys,
+                onExpandedRowsChange: (keys) =>
+                  setExpandedKeys(keys.map(String)),
+              }}
+              scroll={{ x: 860, y: 'calc(100vh - 430px)' }}
+              locale={{ emptyText }}
+              columns={columns}
+            />
+          </>
+        )}
+      </Card>
       {notesTarget ? (
         <VersionNotesModal
           ledgerId={notesTarget.ledgerId}
@@ -413,6 +422,6 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
           onClose={closeNotes}
         />
       ) : null}
-    </Card>
+    </>
   );
 }

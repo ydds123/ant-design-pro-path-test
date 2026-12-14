@@ -62,7 +62,7 @@ export default function ConsoleQueryBar({
         flexWrap: 'wrap',
         alignItems: 'center',
         gap: 16,
-        marginBottom: 16,
+        marginBottom: 0,
       }}
     >
       <label
