@@ -118,15 +118,26 @@ function canvasIndexUnderDrop(
 }
 
 /** 指针落在目标卡片中心线下方时插到其后（F-07）。 */
-function droppedAfter(event: DragEndEvent): boolean {
+function droppedAfter(event: DragEndEvent, form: FormConfig): boolean {
   const translated = event.active.rect.current.translated;
   const overRect = event.over?.rect;
   if (!translated || !overRect) {
     return false;
   }
-  return (
-    translated.top + translated.height / 2 > overRect.top + overRect.height / 2
-  );
+  const overData = event.over?.data.current as CanvasDropData | undefined;
+  const overFieldId =
+    overData?.source === 'field' || overData?.source === 'standalone'
+      ? overData.fieldId
+      : null;
+  // 50% 字段是横向铺排，按水平中心判断前后；100% / 分组 / 间隙按纵向。
+  const horizontal = overFieldId
+    ? form.fields[overFieldId]?.widthRatio === 50
+    : false;
+  return horizontal
+    ? translated.left + translated.width / 2 >
+        overRect.left + overRect.width / 2
+    : translated.top + translated.height / 2 >
+        overRect.top + overRect.height / 2;
 }
 
 const COLLISION: CollisionDetection = (args) => {
@@ -640,7 +651,7 @@ export default function FormDesignerTab() {
     if (!drag || !drop) {
       return;
     }
-    const after = droppedAfter(event);
+    const after = droppedAfter(event, form);
 
     if (drag.source === 'library') {
       const item = drag.item;

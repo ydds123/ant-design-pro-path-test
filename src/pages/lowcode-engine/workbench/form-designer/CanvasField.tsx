@@ -12,6 +12,7 @@ import {
   UndoOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
+import { useDndContext } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
@@ -317,6 +318,18 @@ export default function CanvasField({
     isOver,
   } = useSortable({ id: sortableId, data: sortableData });
 
+  const { active: dndActive, over: dndOver } = useDndContext();
+  const translated = dndActive?.rect.current.translated;
+  const dropAfter = !!(
+    translated &&
+    dndOver?.rect &&
+    (fullWidth
+      ? translated.top + translated.height / 2 >
+        dndOver.rect.top + dndOver.rect.height / 2
+      : translated.left + translated.width / 2 >
+        dndOver.rect.left + dndOver.rect.width / 2)
+  );
+
   const { snapshot } = useWorkbench();
   const columnFailed =
     field.binding.kind === 'column' && field.binding.columnStatus === 'failed';
@@ -471,7 +484,27 @@ export default function CanvasField({
       <div style={{ marginTop: 8, pointerEvents: 'none' }}>
         <FieldPreview field={field} />
       </div>
-      {isOver && dragging ? <span className="lc-insert-line" /> : null}
+      {isOver && dragging ? (
+        fullWidth ? (
+          <span
+            className="lc-insert-line"
+            style={
+              dropAfter
+                ? { bottom: -4, top: 'auto' }
+                : { top: -4, bottom: 'auto' }
+            }
+          />
+        ) : (
+          <span
+            className="lc-insert-line lc-insert-line-vertical"
+            style={
+              dropAfter
+                ? { right: -4, left: 'auto' }
+                : { left: -4, right: 'auto' }
+            }
+          />
+        )
+      ) : null}
     </div>
   );
 }
