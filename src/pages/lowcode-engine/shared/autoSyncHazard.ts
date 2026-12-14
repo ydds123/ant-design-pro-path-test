@@ -1,3 +1,4 @@
+import { applyCategoryConfig } from '../engine/rules/category';
 import {
   createField,
   createFieldId,
@@ -25,7 +26,7 @@ import type {
   SystemField,
 } from '../engine/types';
 
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v11:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v14:';
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
 const SOURCE_OPTIONS = [
@@ -53,14 +54,42 @@ const CATEGORY_OPTIONS = [
 const STATE_OPTIONS = ['整改中', '待验收', '已验收'];
 
 const TREE_NODES: Array<{ label: string; children?: string[] }> = [
-  { label: '安全', children: ['违章操作', '未佩戴劳保用品'] },
-  { label: '工艺' },
-  { label: '电气', children: ['电气隐患'] },
-  { label: '仪表' },
-  { label: '消防' },
-  { label: '总图' },
-  { label: '设备', children: ['保温缺失', '跑冒滴漏'] },
-  { label: '其他' },
+  {
+    label: '安全',
+    children: [
+      '违章操作',
+      '未佩戴劳保用品',
+      '动火作业违规',
+      '受限空间违规',
+      '高处作业防护缺失',
+      '安全培训缺失',
+    ],
+  },
+  {
+    label: '工艺',
+    children: ['工艺参数超限', '操作规程缺失', '联锁投用异常'],
+  },
+  {
+    label: '电气',
+    children: ['电气隐患', '线路老化', '防爆失爆', '接地不良'],
+  },
+  {
+    label: '仪表',
+    children: ['仪表失灵', '报警器故障', '联锁仪表超期'],
+  },
+  {
+    label: '消防',
+    children: ['消防设施缺失', '通道堵塞', '灭火器过期'],
+  },
+  {
+    label: '总图',
+    children: ['安全间距不足', '标识缺失'],
+  },
+  {
+    label: '设备',
+    children: ['保温缺失', '跑冒滴漏', '设备带病运行', '腐蚀减薄', '密封失效'],
+  },
+  { label: '其他', children: ['其他隐患'] },
 ];
 
 function markerKey(ledgerId: ID): string {
@@ -156,8 +185,14 @@ async function runAutoSync(): Promise<void> {
 
       const nameCheck = findByName('隐患名称');
       const opinionCheck = findByName('属地意见');
+      const typeCheck = findByName('隐患类型');
       const existingCreateBy = findSystem('createBy');
       const existingCreateTime = findSystem('createTime');
+      const categoryReady =
+        snapshot.list.category?.source === 'selector' ||
+        (snapshot.list.category?.source === 'custom' &&
+          typeCheck?.type === 'categoryTree' &&
+          typeCheck.requiredLockedByCategory);
       const ready =
         Boolean(findByName('隐患治理单号')) &&
         !Object.values(fields).some(
@@ -183,7 +218,10 @@ async function runAutoSync(): Promise<void> {
         nameCheck.maxLength === 100 &&
         opinionCheck?.type === 'select' &&
         (opinionCheck.logicRules?.length ?? 0) > 0 &&
-        opinionCheck.conditionalDefaults.length > 0;
+        opinionCheck.conditionalDefaults.length > 0 &&
+        categoryReady &&
+        typeCheck?.type === 'categoryTree' &&
+        typeCheck.nodes.some((node) => node.label === '受限空间违规');
       if (ready) {
         markSynced(ledgerId);
         continue;
@@ -501,6 +539,29 @@ async function runAutoSync(): Promise<void> {
           ]);
         }
         opinion.conditionalDefaults = conditionalRules;
+        changed = true;
+      }
+
+      if (!snapshot.list.category && typeField.type === 'categoryTree') {
+        // 演示数据补齐分类树入口：默认用「隐患类型」作为列表分类来源。
+        applyCategoryConfig(snapshot, {
+          source: 'custom',
+          fieldId: typeField.id,
+          structure: 'tree',
+          maxDepth: 4,
+          duplicateRule: 'forbidSameLevel',
+          countScope: 'selfAndChildren',
+          showTree: true,
+          showCount: true,
+        });
+        changed = true;
+      } else if (
+        snapshot.list.category?.source === 'custom' &&
+        typeField.type === 'categoryTree' &&
+        !typeField.requiredLockedByCategory
+      ) {
+        // 历史演示数据可能只写了分类来源，没有锁定分类树组件的必填。
+        applyCategoryConfig(snapshot, snapshot.list.category);
         changed = true;
       }
 

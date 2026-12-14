@@ -13,6 +13,7 @@ import type { FilterValue } from '../../engine/serviceContract';
 import type { ListColumn } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
+import { useFillHeight } from '../layout';
 import { useWorkbench } from '../WorkbenchContext';
 import CategoryPreview from './CategoryPreview';
 
@@ -49,6 +50,7 @@ export default function ListPreview({
 }: ListPreviewProps) {
   const { snapshot } = useWorkbench();
   const { list, form } = snapshot;
+  const fill = useFillHeight<HTMLDivElement>();
   const [filters, setFilters] = useState<
     Record<string, FilterValue | undefined>
   >({});
@@ -191,19 +193,54 @@ export default function ListPreview({
   };
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+    <div
+      ref={fill.ref}
+      style={{
+        display: 'flex',
+        alignItems: 'stretch',
+        gap: 16,
+        height: fill.height,
+        minHeight: 0,
+      }}
+    >
       <Card
         title="分类树"
-        style={{ flex: '0 0 240px', width: 240 }}
+        style={{
+          flex: '0 0 240px',
+          width: 240,
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+        }}
+        styles={{
+          body: {
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          },
+        }}
         extra={
           <Button icon={<SettingOutlined />} onClick={onOpenCategorySettings}>
             分类树设置
           </Button>
         }
       >
-        <CategoryPreview />
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+          <CategoryPreview />
+        </div>
       </Card>
-      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+        }}
+      >
         <Tag
           icon={<InfoCircleOutlined />}
           color="blue"
@@ -218,11 +255,26 @@ export default function ListPreview({
         >
           预览不展示业务数据，预览中的按钮不可操作
         </Tag>
-        <Card title="筛选查询" style={{ marginBottom: 16 }}>
+        <Card title="筛选查询" style={{ flex: '0 0 auto', marginBottom: 16 }}>
           {renderFilterBody()}
         </Card>
         <Card
           title="列表数据"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+          styles={{
+            body: {
+              flex: 1,
+              minHeight: 0,
+              overflow: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+            },
+          }}
           extra={
             <Button icon={<SettingOutlined />} onClick={onOpenSettings}>
               列表设置
