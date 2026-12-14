@@ -72,51 +72,64 @@ export default function PublishIssues() {
   };
 
   return (
-    <Alert
-      type="error"
-      showIcon
-      title={`${title}（共 ${issues.length} 项）`}
-      action={
-        <Button
-          type="link"
-          size="small"
-          style={{ padding: 0 }}
-          onClick={() => setCollapsed((previous) => !previous)}
-        >
-          {collapsed ? '展开' : '收起'}
-        </Button>
-      }
-      description={
-        collapsed ? null : (
-          <div style={{ maxHeight: 200, overflow: 'auto' }}>
-            {issues.map((issue) => (
-              <div
-                key={`${issue.tab ?? 'none'}-${issue.target}-${issue.message}`}
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 8,
-                  whiteSpace: 'normal',
-                  wordBreak: 'break-word',
-                }}
-              >
-                <span style={{ flex: 1 }}>
-                  {issueLabel(issue, snapshot)}：{issue.message}
-                </span>
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ padding: 0, height: 'auto', flex: 'none' }}
-                  onClick={() => handleLocate(issue)}
+    <div
+      style={{
+        position: 'fixed',
+        top: 96,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 1100,
+        width: 560,
+        maxWidth: 'calc(100vw - 48px)',
+        filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.16))',
+      }}
+    >
+      <Alert
+        type="error"
+        showIcon
+        title={`${title}（共 ${issues.length} 项）`}
+        action={
+          <Button
+            type="link"
+            size="small"
+            style={{ padding: 0 }}
+            onClick={() => setCollapsed((previous) => !previous)}
+          >
+            {collapsed ? '展开' : '收起'}
+          </Button>
+        }
+        description={
+          collapsed ? null : (
+            <div style={{ maxHeight: 200, overflow: 'auto' }}>
+              {issues.map((issue) => (
+                <div
+                  key={`${issue.tab ?? 'none'}-${issue.target}-${issue.message}`}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    whiteSpace: 'normal',
+                    wordBreak: 'break-word',
+                  }}
                 >
-                  定位
-                </Button>
-              </div>
-            ))}
-          </div>
-        )
-      }
-      style={{ marginBottom: 16 }}
-    />
+                  <span style={{ flex: 1 }}>
+                    {issueLabel(issue, snapshot)}：{issue.message}
+                  </span>
+                  <Button
+                    type="link"
+                    size="small"
+                    style={{ padding: 0, height: 'auto', flex: 'none' }}
+                    onClick={() => handleLocate(issue)}
+                  >
+                    定位
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )
+        }
+        style={{ marginBottom: 0 }}
+      />
+    </div>
   );
 }
