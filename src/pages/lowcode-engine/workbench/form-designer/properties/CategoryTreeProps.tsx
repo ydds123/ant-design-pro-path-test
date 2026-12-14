@@ -257,11 +257,13 @@ export default function CategoryTreeProps({
         <div style={{ ...HINT_STYLE, marginBottom: 12 }}>
           分类树固定单选；节点用于业务端选择和列表分类，层级深度受分类结构限制。
         </div>
-        <CategoryNodesEditor
-          nodes={draftNodes}
-          constraints={constraints}
-          onChange={(nodes) => setDraftNodes(nodes)}
-        />
+        <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+          <CategoryNodesEditor
+            nodes={draftNodes}
+            constraints={constraints}
+            onChange={(nodes) => setDraftNodes(nodes)}
+          />
+        </div>
       </Modal>
     </>
   );

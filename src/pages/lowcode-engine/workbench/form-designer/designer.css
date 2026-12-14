@@ -87,6 +87,26 @@
   opacity: 1;
 }
 
+/* 分类节点操作：hover / 键盘聚焦出现，触屏常显。 */
+.lc-category-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ant-tree-treenode:hover .lc-category-actions,
+.ant-tree-treenode:focus-within .lc-category-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lc-category-actions {
+    opacity: 1;
+  }
+}
+
 /* 拖拽手柄常显 40%，hover / 键盘聚焦提到 100%，触屏强制常显。 */
 .lc-drag-handle {
   display: inline-flex;
