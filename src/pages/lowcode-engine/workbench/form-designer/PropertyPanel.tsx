@@ -372,7 +372,8 @@ export default function PropertyPanel({
           flex: 1,
           minHeight: 0,
           overflow: 'auto',
-          padding: '12px 14px 14px',
+          padding: '12px 14px 16px',
+          background: '#f7f8fa',
         }}
       >
         {content}

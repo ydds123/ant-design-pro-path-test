@@ -468,7 +468,7 @@ export default function CanvasField({
           )}
         </span>
       </div>
-      <div style={{ marginTop: 8 }}>
+      <div style={{ marginTop: 8, pointerEvents: 'none' }}>
         <FieldPreview field={field} />
       </div>
       {isOver && dragging ? <span className="lc-insert-line" /> : null}

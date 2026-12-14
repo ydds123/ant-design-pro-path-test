@@ -178,8 +178,8 @@ export default function FieldProperties(props: FieldPropertiesProps) {
       style={{ marginTop: 4 }}
     >
       <Collapse
-        ghost
         size="small"
+        className="lc-prop-sections"
         defaultActiveKey={
           ADVANCED_COLLAPSED_TYPES.has(field.type)
             ? ['basic']
