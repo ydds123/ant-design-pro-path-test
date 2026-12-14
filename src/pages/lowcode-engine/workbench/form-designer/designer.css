@@ -183,6 +183,7 @@
   padding: 8px 0 !important;
 }
 
+.lc-prop-sections .ant-collapse-body,
 .lc-prop-sections .ant-collapse-content-box {
   padding: 0 0 8px !important;
 }
