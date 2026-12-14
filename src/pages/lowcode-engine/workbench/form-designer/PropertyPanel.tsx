@@ -64,35 +64,6 @@ export function systemFieldTypeLabel(systemKey: string): string {
   return `系统默认字段 · ${WIDGET_TYPE_LABELS[meta?.widget ?? 'text']}`;
 }
 
-interface PanelTitleProps {
-  name: string;
-}
-
-/**
- * 属性面板标题：只显示名称。
- * 类型标签按反馈移除；ID 与关闭按钮上移到「字段属性」标题行右侧。
- */
-function PanelTitle({ name }: PanelTitleProps) {
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <span
-        title={name}
-        style={{
-          display: 'block',
-          fontSize: 14,
-          fontWeight: 600,
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          minWidth: 0,
-        }}
-      >
-        {name}
-      </span>
-    </div>
-  );
-}
-
 /** 右栏属性面板外壳：分组名称编辑与字段属性（PRD 3.3）。 */
 export default function PropertyPanel({
   form,
@@ -110,7 +81,13 @@ export default function PropertyPanel({
   const selectedId = selected?.id;
   const selectedField =
     selected?.kind === 'field' ? form.fields[selected.id] : undefined;
-  const headerTitle =
+  const selectedGroup =
+    selected?.kind === 'group'
+      ? form.canvas.find(
+          (node) => node.kind === 'group' && node.id === selected.id,
+        )
+      : undefined;
+  const headerType =
     selected?.kind === 'group'
       ? '分组'
       : selectedField
@@ -118,6 +95,11 @@ export default function PropertyPanel({
           ? systemFieldTypeLabel(selectedField.systemKey)
           : FIELD_TYPE_LABELS[selectedField.type]
         : '字段属性';
+  const headerName =
+    selectedGroup && selectedGroup.kind === 'group'
+      ? selectedGroup.name
+      : selectedField?.name;
+  const headerTitle = headerName ? `${headerType} · ${headerName}` : headerType;
 
   // 切换字段时回到面板顶部（F-14）。
   useEffect(() => {
@@ -144,7 +126,6 @@ export default function PropertyPanel({
             : undefined;
       content = (
         <div>
-          <PanelTitle name={group.name} />
           {issueMessage ? (
             <div
               style={{
@@ -203,7 +184,6 @@ export default function PropertyPanel({
           : undefined;
       content = (
         <div>
-          <PanelTitle name={field.name} />
           {field.type === 'system' ? (
             <div
               style={{
@@ -294,56 +274,55 @@ export default function PropertyPanel({
           position: 'sticky',
           top: 0,
           zIndex: 3,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
           padding: '14px 14px 10px',
-          fontSize: 15,
-          fontWeight: 600,
           background: '#fff',
           borderBottom: '1px solid #f0f0f0',
         }}
       >
-        <span
-          title={headerTitle}
-          style={{
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            minWidth: 0,
-          }}
-        >
-          {headerTitle}
-        </span>
-        {overlay ? (
-          <Tag style={{ marginInlineStart: 0 }} color="default">
-            覆盖层
-          </Tag>
-        ) : null}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span
+            title={headerTitle}
+            style={{
+              fontSize: 15,
+              fontWeight: 600,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              minWidth: 0,
+            }}
+          >
+            {headerTitle}
+          </span>
+          {overlay ? (
+            <Tag style={{ marginInlineStart: 0 }} color="default">
+              覆盖层
+            </Tag>
+          ) : null}
+          {onClose ? (
+            <Tooltip title="关闭属性面板">
+              <Button
+                type="text"
+                size="small"
+                icon={<CloseOutlined />}
+                aria-label="关闭属性面板"
+                style={{ marginInlineStart: 'auto' }}
+                onClick={onClose}
+              />
+            </Tooltip>
+          ) : null}
+        </div>
         {selectedId ? (
           <Typography.Text
             copyable={{ text: selectedId }}
             style={{
-              marginInlineStart: 'auto',
+              display: 'block',
+              marginTop: 2,
               color: 'rgba(0,0,0,0.45)',
               fontSize: 12,
-              fontWeight: 400,
             }}
           >
             ID：{selectedId}
           </Typography.Text>
-        ) : null}
-        {onClose ? (
-          <Tooltip title="关闭属性面板">
-            <Button
-              type="text"
-              size="small"
-              icon={<CloseOutlined />}
-              aria-label="关闭属性面板"
-              style={{ marginInlineStart: selectedId ? 0 : 'auto' }}
-              onClick={onClose}
-            />
-          </Tooltip>
         ) : null}
       </div>
       <div
