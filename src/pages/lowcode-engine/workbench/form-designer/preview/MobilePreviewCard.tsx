@@ -1,4 +1,8 @@
-import { MobileOutlined } from '@ant-design/icons';
+import {
+  ExportOutlined,
+  InfoCircleOutlined,
+  MobileOutlined,
+} from '@ant-design/icons';
 import { Button, Popover, QRCode, Tooltip } from 'antd';
 import { useState } from 'react';
 import type { ID } from '../../../engine/types';
@@ -38,23 +42,55 @@ export default function MobilePreviewCard({
       open={open}
       onOpenChange={setOpen}
       trigger="click"
+      placement="bottomLeft"
       title="移动端预览"
       content={
-        <div style={{ width: 260, textAlign: 'center' }}>
-          <QRCode value={url} size={180} />
-          <div style={{ marginTop: 8 }}>请使用钥安全 APP 扫码预览</div>
-          <a href={url} target="_blank" rel="noreferrer">
+        <div style={{ width: 220 }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              padding: '4px 0 8px',
+            }}
+          >
+            <QRCode value={url} size={132} bordered={false} />
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              color: 'rgba(0,0,0,0.65)',
+              lineHeight: '18px',
+              textAlign: 'center',
+            }}
+          >
+            请使用钥安全 APP 扫码预览
+          </div>
+          <Button
+            type="link"
+            size="small"
+            block
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            icon={<ExportOutlined />}
+            style={{ marginTop: 4, paddingInline: 0 }}
+          >
             在 APP 模拟器中打开
-          </a>
+          </Button>
           {dirty ? (
             <div
               style={{
-                marginTop: 8,
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 4,
+                marginTop: 4,
                 color: 'rgba(0,0,0,0.45)',
                 fontSize: 12,
+                lineHeight: '18px',
               }}
             >
-              预览使用已保存的草稿，未保存的修改不会出现
+              <InfoCircleOutlined style={{ marginTop: 3 }} />
+              <span>预览使用已保存的草稿，未保存的修改不会出现</span>
             </div>
           ) : null}
         </div>
