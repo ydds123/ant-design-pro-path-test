@@ -21,16 +21,23 @@
 
 /*
  * 画布字段网格（布局方案 4.1）：
- * 在 repeat(auto-fill, minmax(240px, 1fr)) 的基础上保证每个 50% 单元格不小于 220px，
- * 空间不足时自动退化为单列；100% 字段由卡片自身 grid-column: 1 / -1 占满一行。
+ * 50% 字段始终两人一行、各占一半；100% 字段由卡片自身 grid-column: 1 / -1 占满一行。
+ * 分组内容区很窄（<480px）时退化为单列，避免 50% 单元格过窄。
  */
+.lc-group {
+  container-type: inline-size;
+}
+
 .lc-field-grid {
   display: grid;
-  grid-template-columns: repeat(
-      auto-fill,
-      minmax(max(220px, min(240px, calc(50% - 4px))), 1fr)
-    );
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+@container (max-width: 480px) {
+  .lc-field-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* 字段名称按钮：卡片内可 Tab 聚焦、Enter / Space 选中的语义按钮。 */
