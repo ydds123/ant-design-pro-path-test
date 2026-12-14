@@ -498,8 +498,8 @@ function DeptControl({
   );
 }
 
-/** 人员树：部门节点不可选，人员显示「姓名（部门）」。 */
-function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
+/** 人员树：部门节点不可选，人员显示「姓名（部门）」，每个人员只出现一次。 */
+export function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
   const deptChildren = new Map<string | null, Dept[]>();
   for (const dept of depts) {
     const list = deptChildren.get(dept.parentId) ?? [];
@@ -512,6 +512,7 @@ function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
     list.push(user);
     usersOf.set(user.deptId, list);
   }
+  const deptIds = new Set(depts.map((dept) => dept.id));
   const build = (parentId: string | null): TreeOption[] => {
     const deptNodes = (deptChildren.get(parentId) ?? [])
       .slice()
@@ -521,19 +522,21 @@ function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
           value: user.id,
           title: `${user.name}（${dept.name}）`,
         }));
+        const children = [...build(dept.id), ...people];
         return {
           value: `dept:${dept.id}`,
           title: dept.name,
           disabled: true,
-          children: [...build(dept.id), ...people],
+          children: children.length > 0 ? children : undefined,
         };
       });
-    const loose = (parentId === null ? [] : (usersOf.get(parentId) ?? [])).map(
-      (user) => ({
-        value: user.id,
-        title: user.name,
-      }),
-    );
+    // 部门树里找不到的孤儿人员放在根级，避免筛选不到。
+    const loose =
+      parentId === null
+        ? users
+            .filter((user) => !deptIds.has(user.deptId))
+            .map((user) => ({ value: user.id, title: user.name }))
+        : [];
     return [...deptNodes, ...loose];
   };
   return build(null);

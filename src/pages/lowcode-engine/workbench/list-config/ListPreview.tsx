@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
 import { Button, Card, Col, Empty, Pagination, Row, Table, Tag } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
 import type { ListColumn } from '../../engine/types';
@@ -57,6 +57,31 @@ export default function ListPreview({
     (column) =>
       column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
   );
+
+  // 列被删除或取消筛选后，丢弃该条件已输入的值，避免重新加回时旧值残留。
+  useEffect(() => {
+    const active = new Set(
+      list.columns
+        .filter(
+          (column) =>
+            column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
+        )
+        .map((column) => refKey(column.ref)),
+    );
+    setFilters((previous) => {
+      const keys = Object.keys(previous);
+      if (keys.every((key) => active.has(key))) {
+        return previous;
+      }
+      const next: Record<string, FilterValue | undefined> = {};
+      for (const key of keys) {
+        if (active.has(key)) {
+          next[key] = previous[key];
+        }
+      }
+      return next;
+    });
+  }, [list.columns, form]);
 
   const tableColumns: TableColumnsType<PreviewRow> = list.columns.map(
     (column, index) => ({

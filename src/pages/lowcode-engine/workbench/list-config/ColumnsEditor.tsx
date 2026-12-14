@@ -212,7 +212,10 @@ export default function ColumnsEditor({
           row.column.ref.kind === 'system' && row.column.ref.key === 'version';
         const hasOtherTitle = list.columns.some(
           (column) =>
-            refKey(column.ref) !== row.key && column.appStyle === 'title',
+            refKey(column.ref) !== row.key &&
+            column.appStyle === 'title' &&
+            !(column.ref.kind === 'system' && column.ref.key === 'version') &&
+            isColumnSourceValid(column.ref, form),
         );
         const select = (
           <Select
