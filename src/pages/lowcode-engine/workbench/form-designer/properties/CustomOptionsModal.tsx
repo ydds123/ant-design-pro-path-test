@@ -1,4 +1,4 @@
-import { HolderOutlined } from '@ant-design/icons';
+import { DeleteOutlined, HolderOutlined } from '@ant-design/icons';
 import {
   closestCenter,
   DndContext,
@@ -70,16 +70,19 @@ function OptionRow({
     isDragging,
   } = useSortable({ id: option.id });
   const deleteButton = (
-    <Button
-      type="text"
-      size="small"
-      danger
-      disabled={used}
-      aria-label={`删除选项：${option.label}`}
-      onClick={onRemove}
-    >
-      删除
-    </Button>
+    <Tooltip title={used ? '已有记录使用该选项，只能停用' : '删除选项'}>
+      <span style={{ display: 'inline-flex' }}>
+        <Button
+          type="text"
+          size="small"
+          danger
+          disabled={used}
+          icon={<DeleteOutlined />}
+          aria-label={`删除选项：${option.label}`}
+          onClick={onRemove}
+        />
+      </span>
+    </Tooltip>
   );
   return (
     <div
@@ -118,11 +121,7 @@ function OptionRow({
         aria-label={`启用选项：${option.label}`}
         onChange={onToggleEnabled}
       />
-      {used ? (
-        <Tooltip title="已有记录使用该选项，只能停用">{deleteButton}</Tooltip>
-      ) : (
-        deleteButton
-      )}
+      {deleteButton}
     </div>
   );
 }
@@ -267,7 +266,14 @@ export default function CustomOptionsModal({
       onOk={handleSave}
       destroyOnHidden
     >
-      <div style={{ ...HINT_STYLE, marginBottom: 8 }}>
+      <div
+        style={{
+          fontSize: 13,
+          color: 'rgba(0,0,0,0.65)',
+          lineHeight: '20px',
+          marginBottom: 8,
+        }}
+      >
         选项名称 1–{CUSTOM_OPTION_NAME_MAX}{' '}
         字，同一字段内不能重名；拖动左侧手柄可排序。
       </div>

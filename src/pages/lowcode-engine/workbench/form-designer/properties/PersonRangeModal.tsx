@@ -116,7 +116,7 @@ export default function PersonRangeModal({
       title="人员范围"
       okText="确定"
       cancelText="取消"
-      width={600}
+      width={560}
       onCancel={onCancel}
       onOk={() => onSave({ deptIds: localDeptIds, roleIds: localRoleIds })}
       destroyOnHidden

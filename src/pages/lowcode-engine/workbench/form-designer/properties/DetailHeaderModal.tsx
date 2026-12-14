@@ -381,7 +381,8 @@ export default function DetailHeaderModal({
   return (
     <Modal
       open={open}
-      width="min(1280px, 95vw)"
+      width="min(1080px, 92vw)"
+      styles={{ body: { maxHeight: '60vh', overflow: 'auto' } }}
       title="表头配置"
       okText="确定"
       cancelText="取消"

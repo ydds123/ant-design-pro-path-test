@@ -1,5 +1,5 @@
 import { DeleteOutlined } from '@ant-design/icons';
-import { Button, Modal, Select } from 'antd';
+import { Button, Modal, Select, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { deepClone } from '../../../engine/clone';
 import { logicTargetCandidates } from '../../../engine/rules/logicRules';
@@ -13,7 +13,7 @@ import type {
   LogicRule,
   SelectField,
 } from '../../../engine/types';
-import { ERROR_STYLE, HINT_STYLE } from './CommonProps';
+import { ERROR_STYLE } from './CommonProps';
 
 export interface LogicRulesModalProps {
   open: boolean;
@@ -125,9 +125,28 @@ export default function LogicRulesModal({
       onOk={handleSave}
       destroyOnHidden
     >
-      <div style={{ ...HINT_STYLE, marginBottom: 8 }}>
+      <div
+        style={{
+          fontSize: 13,
+          color: 'rgba(0,0,0,0.65)',
+          lineHeight: '20px',
+          marginBottom: 8,
+        }}
+      >
         被规则指向的目标字段默认隐藏；源字段选中指定选项时显示。多选时须全部选中才算命中，多条规则之间为「或」。
       </div>
+      {rules.length === 0 ? (
+        <div
+          style={{
+            fontSize: 13,
+            color: 'rgba(0,0,0,0.45)',
+            lineHeight: '20px',
+            padding: '8px 0',
+          }}
+        >
+          暂无逻辑规则。新增后，指定选项被选中时才会显示目标字段。
+        </div>
+      ) : null}
       {rules.map((rule, index) => (
         <div
           key={rule.id}
@@ -172,23 +191,23 @@ export default function LogicRulesModal({
               }
             />
           </div>
-          <Button
-            type="text"
-            danger
-            icon={<DeleteOutlined />}
-            aria-label={`删除第 ${index + 1} 条逻辑`}
-            onClick={() => {
-              setRules((previous) =>
-                previous.filter((_, ruleIndex) => ruleIndex !== index),
-              );
-              setError(undefined);
-            }}
-          />
+          <Tooltip title="删除该规则">
+            <Button
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              aria-label={`删除第 ${index + 1} 条逻辑`}
+              style={{ alignSelf: 'end' }}
+              onClick={() => {
+                setRules((previous) =>
+                  previous.filter((_, ruleIndex) => ruleIndex !== index),
+                );
+                setError(undefined);
+              }}
+            />
+          </Tooltip>
         </div>
       ))}
-      {rules.length === 0 ? (
-        <div style={{ ...HINT_STYLE, padding: '12px 0' }}>暂未配置逻辑规则</div>
-      ) : null}
       {error ? <div style={ERROR_STYLE}>{error}</div> : null}
       <Button
         type="dashed"

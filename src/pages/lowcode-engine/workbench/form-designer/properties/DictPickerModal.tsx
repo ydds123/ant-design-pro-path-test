@@ -136,6 +136,7 @@ export default function DictPickerModal({
       title="选择字典"
       okText="确定"
       cancelText="取消"
+      width={560}
       onCancel={onCancel}
       onOk={() => {
         if (selectedId) {

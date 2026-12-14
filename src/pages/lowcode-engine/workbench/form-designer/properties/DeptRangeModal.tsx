@@ -45,6 +45,7 @@ export default function DeptRangeModal({
       title="部门范围"
       okText="确定"
       cancelText="取消"
+      width={560}
       onCancel={onCancel}
       onOk={() => onSave(localIds)}
       destroyOnHidden

@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Modal, Select } from 'antd';
+import { App, Button, Modal, Select, Tooltip } from 'antd';
 import { useState } from 'react';
 import {
   type ConditionalDefaultsField,
@@ -356,26 +356,35 @@ export default function ConditionalDefaultsEditor({
                     });
                   }}
                 />
-                <Button
-                  type="text"
-                  danger
-                  aria-label="删除赋值"
-                  icon={<DeleteOutlined />}
-                  disabled={draft.assignments.length <= 1}
-                  onClick={() => removeAssignment(index)}
-                />
+                <Tooltip
+                  title={
+                    draft.assignments.length <= 1
+                      ? '至少保留一条赋值'
+                      : '删除该赋值'
+                  }
+                >
+                  <span style={{ display: 'inline-flex' }}>
+                    <Button
+                      type="text"
+                      danger
+                      aria-label="删除赋值"
+                      icon={<DeleteOutlined />}
+                      disabled={draft.assignments.length <= 1}
+                      onClick={() => removeAssignment(index)}
+                    />
+                  </span>
+                </Tooltip>
               </div>
             );
           })}
         </div>
         <Button
           type="dashed"
-          size="small"
-          icon={<PlusOutlined />}
+          block
           style={{ marginTop: 8 }}
           onClick={addAssignment}
         >
-          添加赋值
+          新增赋值
         </Button>
 
         {draftErrors.length > 0 ? (
@@ -420,14 +429,16 @@ export default function ConditionalDefaultsEditor({
                 <Button type="link" size="small" onClick={() => openEdit(rule)}>
                   编辑
                 </Button>
-                <Button
-                  type="link"
-                  size="small"
-                  danger
-                  onClick={() => removeRule(rule.id)}
-                >
-                  删除
-                </Button>
+                <Tooltip title="删除该条件默认">
+                  <Button
+                    type="text"
+                    size="small"
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label="删除条件默认规则"
+                    onClick={() => removeRule(rule.id)}
+                  />
+                </Tooltip>
               </span>
             </div>
             {rule.assignments.map((assignment) => (
