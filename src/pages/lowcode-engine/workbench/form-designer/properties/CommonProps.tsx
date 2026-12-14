@@ -25,19 +25,19 @@ import RichTextEditor from '../../../shared/RichTextEditor';
 export const ERROR_STYLE: CSSProperties = {
   color: '#ff4d4f',
   fontSize: 12,
-  marginTop: 4,
+  marginTop: 2,
   lineHeight: '18px',
 };
 export const WARNING_STYLE: CSSProperties = {
   color: '#fa8c16',
   fontSize: 12,
-  marginTop: 4,
+  marginTop: 2,
   lineHeight: '18px',
 };
 export const HINT_STYLE: CSSProperties = {
   color: 'rgba(0,0,0,0.45)',
   fontSize: 12,
-  marginTop: 4,
+  marginTop: 2,
   lineHeight: '18px',
 };
 
@@ -101,7 +101,7 @@ export function PropItem({
       label={label}
       htmlFor={controlId}
       required={required}
-      style={{ marginBottom: 12 }}
+      style={{ marginBottom: 16 }}
     >
       {control}
       {hint ? <div style={HINT_STYLE}>{hint}</div> : null}
@@ -110,6 +110,76 @@ export function PropItem({
         <div style={WARNING_STYLE}>发布前需处理：{warning}</div>
       ) : null}
     </Form.Item>
+  );
+}
+
+/** 属性面板内的二级分组标题（如「录入约束」「默认值」）。 */
+export function PropGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div style={{ marginBottom: 0 }}>
+      <div
+        style={{
+          fontSize: 12,
+          fontWeight: 600,
+          color: 'rgba(0,0,0,0.45)',
+          margin: '4px 0 12px',
+        }}
+      >
+        {title}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** 开关行：标签在左、开关在右，说明在下一行。 */
+export function PropSwitch({
+  label,
+  required,
+  checked,
+  disabled,
+  hint,
+  onChange,
+}: {
+  label: string;
+  required?: boolean;
+  checked: boolean;
+  disabled?: boolean;
+  hint?: string;
+  onChange?: (checked: boolean) => void;
+}) {
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          minHeight: 32,
+        }}
+      >
+        <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.65)' }}>
+          {required ? (
+            <span style={{ color: '#ff4d4f', marginInlineEnd: 4 }}>*</span>
+          ) : null}
+          {label}
+        </span>
+        <Switch
+          aria-label={label}
+          checked={checked}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      </div>
+      {hint ? <div style={HINT_STYLE}>{hint}</div> : null}
+    </div>
   );
 }
 
@@ -162,31 +232,24 @@ export default function CommonProps({
       </PropItem>
 
       {isSystem ? null : (
-        <PropItem
+        <PropSwitch
           label="必填"
           required
+          checked={categoryLocked ? true : field.required}
+          disabled={categoryLocked}
           hint={
-            field.type === 'serialNo' ? '必填时，取号失败不保存记录' : undefined
+            categoryLocked
+              ? '列表分类来源为「自定义新增分类」，必填锁定开启'
+              : field.type === 'serialNo'
+                ? '必填时，取号失败不保存记录'
+                : undefined
           }
-        >
-          {categoryLocked ? (
-            <>
-              <Switch checked disabled />
-              <div style={HINT_STYLE}>
-                列表分类来源为「自定义新增分类」，必填锁定开启
-              </div>
-            </>
-          ) : (
-            <Switch
-              checked={field.required}
-              onChange={(checked) => {
-                update((target) => {
-                  target.required = checked;
-                });
-              }}
-            />
-          )}
-        </PropItem>
+          onChange={(checked) => {
+            update((target) => {
+              target.required = checked;
+            });
+          }}
+        />
       )}
 
       {isSystem ? null : (
@@ -241,21 +304,18 @@ export default function CommonProps({
       </PropItem>
 
       {field.type === 'text' || field.type === 'textarea' ? (
-        <PropItem
+        <PropSwitch
           label="唯一性校验"
-          hint="发布后按正式规则校验，历史重复通过独立入口处理"
-        >
-          <Switch
-            checked={field.unique}
-            onChange={(checked) => {
-              update((target) => {
-                if (target.type === 'text' || target.type === 'textarea') {
-                  target.unique = checked;
-                }
-              });
-            }}
-          />
-        </PropItem>
+          checked={field.unique}
+          hint="发布后按正式规则校验，历史重复走独立入口"
+          onChange={(checked) => {
+            update((target) => {
+              if (target.type === 'text' || target.type === 'textarea') {
+                target.unique = checked;
+              }
+            });
+          }}
+        />
       ) : null}
     </>
   );

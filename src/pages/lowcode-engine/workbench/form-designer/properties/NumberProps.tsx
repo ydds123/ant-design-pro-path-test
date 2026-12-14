@@ -1,4 +1,4 @@
-import { Input, InputNumber, Switch } from 'antd';
+import { Input, InputNumber } from 'antd';
 import {
   validateFieldForPublish,
   validateFieldForSave,
@@ -9,7 +9,13 @@ import {
   numberRangeText,
 } from '../../../engine/rules/valueRules';
 import type { FormConfig, NumberField } from '../../../engine/types';
-import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
+import {
+  HINT_STYLE,
+  PropGroup,
+  PropItem,
+  PropSwitch,
+  type UpdateField,
+} from './CommonProps';
 
 export interface NumberPropsProps {
   field: NumberField;
@@ -38,45 +44,28 @@ export default function NumberProps({
 
   return (
     <>
-      <PropItem
-        label="整数位数上限"
-        required
-        error={messages.intDigits}
-        hint={`整数部分最多 ${field.intDigits} 位`}
-      >
-        <InputNumber
-          precision={0}
-          style={{ width: '100%' }}
-          value={field.intDigits}
-          onChange={(value) => {
-            update((target) => {
-              target.intDigits = typeof value === 'number' ? value : 0;
-            });
-          }}
-        />
-      </PropItem>
+      <PropGroup title="录入约束">
+        <PropItem
+          label="整数位数上限"
+          required
+          error={messages.intDigits}
+          hint={`整数部分最多 ${field.intDigits} 位`}
+        >
+          <InputNumber
+            precision={0}
+            style={{ width: 140 }}
+            value={field.intDigits}
+            onChange={(value) => {
+              update((target) => {
+                target.intDigits = typeof value === 'number' ? value : 0;
+              });
+            }}
+          />
+        </PropItem>
 
-      <PropItem label="单位" error={messages.unit}>
-        <Input
-          value={field.unit}
-          placeholder="请输入单位"
-          onChange={(event) => {
-            const value = event.target.value;
-            update((target) => {
-              target.unit = value;
-            });
-          }}
-          onBlur={(event) => {
-            const value = normalizeSingleLine(event.target.value);
-            update((target) => {
-              target.unit = value;
-            });
-          }}
-        />
-      </PropItem>
-
-      <PropItem label="允许小数" hint="开启后允许 0–2 位小数">
-        <Switch
+        <PropSwitch
+          label="允许小数"
+          hint="开启后允许 0–2 位小数"
           checked={field.allowDecimal}
           onChange={(checked) => {
             update((target) => {
@@ -84,10 +73,9 @@ export default function NumberProps({
             });
           }}
         />
-      </PropItem>
 
-      <PropItem label="是否允许负数">
-        <Switch
+        <PropSwitch
+          label="是否允许负数"
           checked={field.allowNegative}
           onChange={(checked) => {
             update((target) => {
@@ -95,29 +83,52 @@ export default function NumberProps({
             });
           }}
         />
-      </PropItem>
+      </PropGroup>
 
-      <PropItem
-        label="默认值"
-        error={messages.defaultValue}
-        warning={publishMessages.defaultValue}
-      >
-        <InputNumber
-          controls={false}
-          style={{ width: '100%' }}
-          placeholder="请输入默认值"
-          value={field.defaultValue}
-          onChange={(value) => {
-            update((target) => {
-              target.defaultValue = typeof value === 'number' ? value : null;
-            });
-          }}
-        />
-      </PropItem>
+      <PropGroup title="展示">
+        <PropItem label="单位" error={messages.unit} hint="显示在数值后面">
+          <Input
+            style={{ width: 160 }}
+            value={field.unit}
+            placeholder="如：次/月"
+            onChange={(event) => {
+              const value = event.target.value;
+              update((target) => {
+                target.unit = value;
+              });
+            }}
+            onBlur={(event) => {
+              const value = normalizeSingleLine(event.target.value);
+              update((target) => {
+                target.unit = value;
+              });
+            }}
+          />
+        </PropItem>
+      </PropGroup>
 
-      <div style={{ ...HINT_STYLE, marginTop: 0 }}>
-        取值范围：{numberRangeText(field)}
-      </div>
+      <PropGroup title="默认值">
+        <PropItem
+          label="默认值"
+          error={messages.defaultValue}
+          warning={publishMessages.defaultValue}
+        >
+          <InputNumber
+            controls={false}
+            style={{ width: 200 }}
+            placeholder="请输入默认值"
+            value={field.defaultValue}
+            onChange={(value) => {
+              update((target) => {
+                target.defaultValue = typeof value === 'number' ? value : null;
+              });
+            }}
+          />
+        </PropItem>
+        <div style={{ ...HINT_STYLE, marginTop: 0 }}>
+          取值范围：{numberRangeText(field)}
+        </div>
+      </PropGroup>
     </>
   );
 }

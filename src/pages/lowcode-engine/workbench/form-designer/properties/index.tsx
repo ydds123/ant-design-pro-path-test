@@ -171,7 +171,12 @@ export default function FieldProperties(props: FieldPropertiesProps) {
   }
 
   return (
-    <Form layout="vertical" component="div" style={{ marginTop: 4 }}>
+    <Form
+      layout="vertical"
+      component="div"
+      className="lc-prop-form"
+      style={{ marginTop: 4 }}
+    >
       <Collapse
         ghost
         size="small"

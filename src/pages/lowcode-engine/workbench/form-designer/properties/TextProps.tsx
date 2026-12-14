@@ -79,7 +79,7 @@ export default function TextProps({ field, onUpdateField }: TextPropsProps) {
       >
         <InputNumber
           precision={0}
-          style={{ width: '100%' }}
+          style={{ width: 140 }}
           value={field.maxLength}
           onChange={(value) => {
             update((target) => {
@@ -93,7 +93,7 @@ export default function TextProps({ field, onUpdateField }: TextPropsProps) {
         {isTextarea ? (
           <>
             <Input.TextArea
-              rows={3}
+              autoSize={{ minRows: 2, maxRows: 4 }}
               value={field.defaultValue}
               placeholder="请输入默认值"
               onChange={(event) => {
