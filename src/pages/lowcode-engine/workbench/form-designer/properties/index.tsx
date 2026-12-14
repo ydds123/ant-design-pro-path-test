@@ -180,6 +180,7 @@ export default function FieldProperties(props: FieldPropertiesProps) {
       <Collapse
         ghost
         size="small"
+        expandIconPosition="end"
         className="lc-prop-sections"
         defaultActiveKey={
           ADVANCED_COLLAPSED_TYPES.has(field.type)
