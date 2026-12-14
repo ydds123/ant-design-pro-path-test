@@ -3,7 +3,6 @@ import { Button, Card, Input, Tag, Tooltip, Typography } from 'antd';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { SYSTEM_FIELDS, type SystemFieldMeta } from '../../engine/constants';
 import { GROUP_NAME_MAX } from '../../engine/rules/draftValidation.form';
-import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
 import type { ConfigSnapshot, FormConfig, ID } from '../../engine/types';
 import FieldProperties, { type FieldMutator } from './properties';
 
@@ -65,80 +64,30 @@ export function systemFieldTypeLabel(systemKey: string): string {
 }
 
 interface PanelTitleProps {
-  /** 分组用「分组」Tag 打头；字段用字段名打头、Tag 在后。 */
-  tagFirst?: boolean;
-  tag: string;
   name: string;
-  id: ID;
-  onClose?: () => void;
 }
 
 /**
- * 属性面板标题：只有一行「名称 + 类型 Tag」和一行可复制的 ID，
- * 不再重复显示类型与 ID（R1-A 第 2 条）。
+ * 属性面板标题：只显示名称。
+ * 类型标签按反馈移除；ID 与关闭按钮上移到「字段属性」标题行右侧。
  */
-function PanelTitle({
-  tagFirst = false,
-  tag,
-  name,
-  id,
-  onClose,
-}: PanelTitleProps) {
-  const tagNode = (
-    <Tag color="blue" style={{ marginInlineEnd: 0, flex: '0 0 auto' }}>
-      {tag}
-    </Tag>
-  );
-  const nameNode = (
-    <span
-      title={name}
-      style={{
-        fontSize: 14,
-        fontWeight: 600,
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        minWidth: 0,
-      }}
-    >
-      {name}
-    </span>
-  );
+function PanelTitle({ name }: PanelTitleProps) {
   return (
     <div style={{ marginBottom: 12 }}>
-      <div
-        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
+      <span
+        title={name}
+        style={{
+          display: 'block',
+          fontSize: 14,
+          fontWeight: 600,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          minWidth: 0,
+        }}
       >
-        {tagFirst ? (
-          <>
-            {tagNode}
-            {nameNode}
-          </>
-        ) : (
-          <>
-            {nameNode}
-            {tagNode}
-          </>
-        )}
-        {onClose ? (
-          <Tooltip title="关闭属性面板">
-            <Button
-              type="text"
-              size="small"
-              icon={<CloseOutlined />}
-              aria-label="关闭属性面板"
-              style={{ marginInlineStart: 'auto' }}
-              onClick={onClose}
-            />
-          </Tooltip>
-        ) : null}
-      </div>
-      <Typography.Text
-        copyable={{ text: id }}
-        style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}
-      >
-        ID：{id}
-      </Typography.Text>
+        {name}
+      </span>
     </div>
   );
 }
@@ -184,13 +133,7 @@ export default function PropertyPanel({
             : undefined;
       content = (
         <div>
-          <PanelTitle
-            tagFirst
-            tag="分组"
-            name={group.name}
-            id={group.id}
-            onClose={onClose}
-          />
+          <PanelTitle name={group.name} />
           {issueMessage ? (
             <div
               style={{
@@ -243,22 +186,13 @@ export default function PropertyPanel({
   } else if (selected?.kind === 'field') {
     const field = form.fields[selected.id];
     if (field) {
-      const typeLabel =
-        field.type === 'system'
-          ? systemFieldTypeLabel(field.systemKey)
-          : FIELD_TYPE_LABELS[field.type];
       const systemField =
         field.type === 'system'
           ? SYSTEM_FIELDS.find((item) => item.key === field.systemKey)
           : undefined;
       content = (
         <div>
-          <PanelTitle
-            tag={typeLabel}
-            name={field.name}
-            id={field.id}
-            onClose={onClose}
-          />
+          <PanelTitle name={field.name} />
           {field.type === 'system' ? (
             <div
               style={{
@@ -349,6 +283,9 @@ export default function PropertyPanel({
           position: 'sticky',
           top: 0,
           zIndex: 3,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
           padding: '14px 14px 10px',
           fontSize: 15,
           fontWeight: 600,
@@ -358,9 +295,34 @@ export default function PropertyPanel({
       >
         字段属性
         {overlay ? (
-          <Tag style={{ marginInlineStart: 8 }} color="default">
+          <Tag style={{ marginInlineStart: 0 }} color="default">
             覆盖层
           </Tag>
+        ) : null}
+        {selectedId ? (
+          <Typography.Text
+            copyable={{ text: selectedId }}
+            style={{
+              marginInlineStart: 'auto',
+              color: 'rgba(0,0,0,0.45)',
+              fontSize: 12,
+              fontWeight: 400,
+            }}
+          >
+            ID：{selectedId}
+          </Typography.Text>
+        ) : null}
+        {onClose ? (
+          <Tooltip title="关闭属性面板">
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined />}
+              aria-label="关闭属性面板"
+              style={{ marginInlineStart: selectedId ? 0 : 'auto' }}
+              onClick={onClose}
+            />
+          </Tooltip>
         ) : null}
       </div>
       <div
