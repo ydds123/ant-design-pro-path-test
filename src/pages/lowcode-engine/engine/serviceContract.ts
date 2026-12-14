@@ -78,6 +78,8 @@ export interface ConsoleRow {
   updatedAtLabel: string; // yyyy-MM-dd HH:mm 或 —（2.5 日期时间到分钟）
   ops: Array<'add' | 'edit' | 'versionNotes'>;
   isDraftOnly: boolean;
+  /** 已发布台账存在未发布的草稿改动 */
+  hasUnpublishedDraft?: boolean;
   children?: ConsoleRow[];
 }
 

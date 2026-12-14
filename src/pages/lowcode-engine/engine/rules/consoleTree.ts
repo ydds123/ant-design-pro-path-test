@@ -110,6 +110,7 @@ function menuRow(
     updatedAtLabel: isEngine && ledger ? ledgerUpdatedAtLabel(ledger) : DASH,
     ops,
     isDraftOnly: false,
+    hasUnpublishedDraft: Boolean(isEngine && ledger?.draft),
   };
 }
 

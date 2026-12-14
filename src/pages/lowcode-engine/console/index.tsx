@@ -40,14 +40,6 @@ function collectExpandKeys(rows: ConsoleRow[]): string[] {
   return keys;
 }
 
-/** 树表总行数（含各层子行）。 */
-function countRows(rows: ConsoleRow[]): number {
-  return rows.reduce(
-    (total, row) => total + 1 + countRows(row.children ?? []),
-    0,
-  );
-}
-
 /** 控制台（PRD 3.1）入口：先复核入口权限，再读取树表。 */
 export default function ConsolePage() {
   const userRequest = useServiceRequest(
@@ -62,7 +54,7 @@ export default function ConsolePage() {
   return (
     <PageContainer
       title="台账配置引擎"
-      subTitle="统一管理菜单树、功能类型、版本与发布状态"
+      subTitle="统一管理菜单树、涉及范围、版本与发布状态"
     >
       {userRequest.loading ? (
         <Card>
@@ -102,7 +94,6 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   const [formValues, setFormValues] =
     useState<ConsoleQueryFormValues>(DEFAULT_QUERY);
   const [submitted, setSubmitted] = useState<ConsoleQuery>({});
-  const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [pending, setPending] = useState<string>();
   const [notesTarget, setNotesTarget] = useState<{
     ledgerId: string;
@@ -130,15 +121,6 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   }, [menuRequest.data]);
 
   const queryActive = hasActiveQuery(submitted);
-
-  useEffect(() => {
-    if (!tree.data) {
-      return;
-    }
-    // 首次加载、搜索与每次重新加载后默认展开所有有下级的节点；
-    // 用户手动收起或展开的结果保留到下一次重新加载（PRD 3.1「树表展示」）。
-    setExpandedKeys(collectExpandKeys(tree.data));
-  }, [tree.data]);
 
   const handleFailure = (failure: unknown) => {
     if (failure instanceof ServiceError) {
@@ -229,15 +211,17 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
       render: (_, row) => {
         const iconKey = row.menuId ? iconByMenuId.get(row.menuId) : undefined;
         return (
-          <span>
-            {iconKey ? (
-              <span style={{ marginInlineEnd: 6 }}>
-                <MenuIcon iconKey={iconKey} />
-              </span>
-            ) : null}
-            {row.name}
-            {row.isDraftOnly ? (
-              <Tag color="orange" style={{ marginInlineStart: 6 }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {iconKey ? <MenuIcon iconKey={iconKey} /> : null}
+            <span>{row.name}</span>
+            {row.isDraftOnly || row.hasUnpublishedDraft ? (
+              <Tag color="orange" style={{ marginInlineStart: 0 }}>
                 草稿
               </Tag>
             ) : null}
@@ -246,9 +230,9 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
       },
     },
     {
-      title: '功能类型',
+      title: '涉及范围',
       dataIndex: 'editable',
-      width: 96,
+      width: 110,
       render: (_, row) => {
         if (row.editable === null) {
           return null;
@@ -388,31 +372,22 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
             />
           </div>
         ) : (
-          <>
-            {tree.data ? (
-              <div style={{ marginBottom: 8, color: '#8c8c8c' }}>
-                {queryActive
-                  ? `命中 ${countRows(tree.data)} 个菜单`
-                  : `共 ${countRows(tree.data)} 个菜单`}
-              </div>
-            ) : null}
-            <CommonTable<ConsoleRow>
-              rowKey="key"
-              search={false}
-              options={false}
-              pagination={false}
-              dataSource={tree.data ?? []}
-              loading={tree.loading}
-              expandable={{
-                expandedRowKeys: expandedKeys,
-                onExpandedRowsChange: (keys) =>
-                  setExpandedKeys(keys.map(String)),
-              }}
-              scroll={{ x: 860, y: 'calc(100vh - 430px)' }}
-              locale={{ emptyText }}
-              columns={columns}
-            />
-          </>
+          <CommonTable<ConsoleRow>
+            rowKey="key"
+            search={false}
+            options={false}
+            pagination={false}
+            dataSource={tree.data ?? []}
+            loading={tree.loading}
+            expandable={{
+              expandedRowKeys: collectExpandKeys(tree.data ?? []),
+              expandIcon: () => null,
+              indentSize: 20,
+            }}
+            scroll={{ x: 860, y: 'calc(100vh - 430px)' }}
+            locale={{ emptyText }}
+            columns={columns}
+          />
         )}
       </Card>
       {notesTarget ? (

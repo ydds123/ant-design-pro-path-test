@@ -83,7 +83,7 @@ export default function ConsoleQueryBar({
         htmlFor="console-editable"
         style={{ display: 'flex', alignItems: 'center', gap: 8 }}
       >
-        <span>功能类型</span>
+        <span>涉及范围</span>
         <Select<ConsoleQueryFormValues['editable']>
           id="console-editable"
           style={{ width: 160 }}
