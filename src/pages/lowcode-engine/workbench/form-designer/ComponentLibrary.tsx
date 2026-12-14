@@ -92,7 +92,7 @@ const BAR_STYLE = {
 
 const GRID_STYLE = {
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
+  gridTemplateColumns: '1fr',
   gap: 8,
 };
 
