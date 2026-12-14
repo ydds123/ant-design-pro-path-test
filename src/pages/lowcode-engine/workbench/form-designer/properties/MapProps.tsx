@@ -1,4 +1,4 @@
-import { Switch, Tooltip } from 'antd';
+import { Radio } from 'antd';
 import {
   validateFieldForPublish,
   validateFieldForSave,
@@ -13,32 +13,7 @@ export interface MapPropsProps {
   onUpdateField: UpdateField;
 }
 
-interface SwitchRowProps {
-  label: string;
-  checked: boolean;
-  disabled: boolean;
-  onChange: (checked: boolean) => void;
-}
-
-function SwitchRow({ label, checked, disabled, onChange }: SwitchRowProps) {
-  const control = (
-    <Switch checked={checked} disabled={disabled} onChange={onChange} />
-  );
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-      {disabled ? (
-        <Tooltip title="标点与标范围只能启用一项">
-          <span style={{ display: 'inline-flex' }}>{control}</span>
-        </Tooltip>
-      ) : (
-        control
-      )}
-      <span style={{ fontSize: 13 }}>{label}</span>
-    </div>
-  );
-}
-
-/** 地图标点的高级属性：标点与标范围互斥（PRD 3.3）。 */
+/** 地图标点的高级属性：标点与标范围互斥，用单选器表达（PRD 3.3）。 */
 export default function MapProps({
   field,
   form,
@@ -56,7 +31,7 @@ export default function MapProps({
         mutator(target);
       }
     });
-  const bothOn = field.enablePoint && field.enableArea;
+  const mode = field.enablePoint ? 'point' : field.enableArea ? 'area' : null;
 
   return (
     <PropItem
@@ -64,28 +39,20 @@ export default function MapProps({
       error={messages.map}
       warning={publishMessages.map}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <SwitchRow
-          label="标点"
-          checked={field.enablePoint}
-          disabled={field.enableArea && !bothOn}
-          onChange={(checked) => {
-            update((target) => {
-              target.enablePoint = checked;
-            });
-          }}
-        />
-        <SwitchRow
-          label="标范围"
-          checked={field.enableArea}
-          disabled={field.enablePoint && !bothOn}
-          onChange={(checked) => {
-            update((target) => {
-              target.enableArea = checked;
-            });
-          }}
-        />
-      </div>
+      <Radio.Group
+        value={mode}
+        options={[
+          { label: '标点', value: 'point' },
+          { label: '标范围', value: 'area' },
+        ]}
+        onChange={(event) => {
+          const next = event.target.value as 'point' | 'area';
+          update((target) => {
+            target.enablePoint = next === 'point';
+            target.enableArea = next === 'area';
+          });
+        }}
+      />
     </PropItem>
   );
 }
