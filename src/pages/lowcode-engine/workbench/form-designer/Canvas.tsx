@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button, Empty, Tooltip, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
 import { LAYOUT } from '../layout';
 import CanvasField from './CanvasField';
@@ -197,6 +197,7 @@ function CanvasGroup({
     >
       <div
         ref={groupSortable.setNodeRef}
+        className="lc-group-head"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -219,25 +220,6 @@ function CanvasGroup({
             aria-label="拖动分组"
             style={{ flex: '0 0 auto', paddingInline: 2 }}
             onClick={(event) => event.stopPropagation()}
-          />
-        </Tooltip>
-        <Tooltip title={collapsed ? '展开分组' : '折叠分组'}>
-          <Button
-            type="text"
-            size="small"
-            aria-label={`${collapsed ? '展开' : '折叠'}分组：${node.name}`}
-            aria-expanded={!collapsed}
-            icon={<DownOutlined />}
-            style={{
-              flex: '0 0 auto',
-              paddingInline: 2,
-              transform: collapsed ? 'rotate(-90deg)' : undefined,
-              transition: 'transform 0.15s',
-            }}
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleCollapse();
-            }}
           />
         </Tooltip>
         <button
@@ -274,14 +256,12 @@ function CanvasGroup({
             }}
           />
           <span style={{ fontSize: 16, fontWeight: 600 }}>{node.name}</span>
-          {collapsed ? (
-            <Typography.Text
-              type="secondary"
-              style={{ fontSize: 12, fontWeight: 400 }}
-            >
-              {node.fieldIds.length} 个字段
-            </Typography.Text>
-          ) : null}
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 12, fontWeight: 400 }}
+          >
+            {node.fieldIds.length} 个字段
+          </Typography.Text>
         </button>
         <span
           style={{
@@ -291,6 +271,24 @@ function CanvasGroup({
             flex: '0 0 auto',
           }}
         >
+          <Tooltip title={collapsed ? '展开分组' : '折叠分组'}>
+            <Button
+              type="text"
+              size="small"
+              aria-label={`${collapsed ? '展开' : '折叠'}分组：${node.name}`}
+              aria-expanded={!collapsed}
+              icon={<DownOutlined />}
+              style={{
+                paddingInline: 2,
+                transform: collapsed ? 'rotate(-90deg)' : undefined,
+                transition: 'transform 0.15s',
+              }}
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleCollapse();
+              }}
+            />
+          </Tooltip>
           <GroupHeaderActions onRemove={() => onRemoveGroup(node.id)} />
         </span>
       </div>
@@ -458,14 +456,20 @@ export default function Canvas({
   onReorderField,
 }: CanvasProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<ID>>(new Set());
+  const lastSelectedFieldRef = useRef<ID | null>(null);
 
-  // 选中的字段若在已折叠分组内，自动展开，避免属性面板选中了看不见的字段。
+  // 选中的字段「发生变化」且落在已折叠分组内时自动展开；
+  // 折叠本身不会改变选中字段，因此不会把刚折叠的分组又弹开。
   useEffect(() => {
-    if (selected?.kind !== 'field') {
+    const fieldId = selected?.kind === 'field' ? selected.id : null;
+    const changed =
+      fieldId !== null && fieldId !== lastSelectedFieldRef.current;
+    lastSelectedFieldRef.current = fieldId;
+    if (!changed) {
       return;
     }
     const owner = form.canvas.find(
-      (node) => node.kind === 'group' && node.fieldIds.includes(selected.id),
+      (node) => node.kind === 'group' && node.fieldIds.includes(fieldId),
     );
     if (!owner || owner.kind !== 'group' || !collapsedGroups.has(owner.id)) {
       return;

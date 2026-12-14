@@ -81,10 +81,9 @@
 }
 
 .lc-field-card:hover .lc-hover-actions,
-.lc-field-card:focus-within .lc-hover-actions,
-.lc-group:hover .lc-hover-actions,
-.lc-group:focus-within .lc-hover-actions,
-.lc-selected .lc-hover-actions {
+.lc-field-card .lc-hover-actions:focus-within,
+.lc-group-head:hover .lc-hover-actions,
+.lc-group-head .lc-hover-actions:focus-within {
   opacity: 1;
 }
 
