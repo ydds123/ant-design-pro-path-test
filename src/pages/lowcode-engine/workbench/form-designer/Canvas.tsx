@@ -180,7 +180,7 @@ function CanvasGroup({
         borderRadius: 8,
         background: '#fafafa',
         boxShadow: isSelected
-          ? 'inset 3px 0 0 #1677ff, 0 0 0 2px rgba(22,119,255,0.2), 0 2px 8px rgba(0,0,0,0.08)'
+          ? '0 0 0 2px rgba(22,119,255,0.2), 0 2px 8px rgba(0,0,0,0.08)'
           : undefined,
         overflow: 'hidden',
       }}

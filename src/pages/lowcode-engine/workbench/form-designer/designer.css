@@ -25,7 +25,22 @@
  * 分组内容区很窄（<480px）时退化为单列，避免 50% 单元格过窄。
  */
 .lc-group {
+  position: relative;
   container-type: inline-size;
+}
+
+.lc-group.lc-selected::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #1677ff;
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+  pointer-events: none;
+  z-index: 2;
 }
 
 .lc-field-grid {
