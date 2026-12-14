@@ -474,7 +474,8 @@ function WorkbenchView({
         display: 'flex',
         alignItems: 'center',
         gap: 12,
-        padding: '8px 24px',
+        height: 56,
+        padding: '0 24px',
         background: '#fff',
         borderBottom: '1px solid rgba(0,0,0,0.06)',
       }}
@@ -512,10 +513,11 @@ function WorkbenchView({
       </div>
       <Tabs
         size="small"
+        className="lc-workbench-tabs"
         activeKey={tab}
         onChange={(key) => gotoTab(key as WorkbenchTab)}
         items={TAB_LIST.map((item) => ({ key: item.key, label: item.tab }))}
-        style={{ flex: 'none', marginBottom: 0 }}
+        style={{ flex: 'none', height: '100%', marginBottom: 0 }}
         tabBarStyle={{ marginBottom: 0 }}
       />
       <div

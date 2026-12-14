@@ -62,6 +62,8 @@ export interface CanvasProps {
   dragging: boolean;
   /** 正在拖的是自带结构的组件（自定义表格）：分组不显示「可放入」高亮。 */
   draggingComponent?: boolean;
+  /** 正在从组件库拖入：画布卡片不做 sortable 位移，避免布局被挤出分组。 */
+  libraryDrag?: boolean;
   /** 右侧收起条覆盖画布时让出的宽度，避免字段卡被图标条压住。 */
   rightInset?: number;
   onSelectGroup: (groupId: ID) => void;
@@ -151,6 +153,7 @@ function CanvasGroup({
   errorIds,
   dragging,
   draggingComponent = false,
+  libraryDrag = false,
   onSelectGroup,
   onRemoveGroup,
   onSelectField,
@@ -322,6 +325,7 @@ function CanvasGroup({
                 selected={selected?.kind === 'field' && selected.id === fieldId}
                 hasError={errorIds.has(fieldId)}
                 dragging={dragging}
+                draggingFromLibrary={libraryDrag}
                 sortableId={`field:${fieldId}`}
                 sortableData={
                   {
@@ -369,6 +373,7 @@ interface CanvasStandaloneProps {
   selected: CanvasProps['selected'];
   errorIds: Set<ID>;
   dragging: boolean;
+  libraryDrag?: boolean;
   onSelectField: (fieldId: ID) => void;
   onToggleDelete: (fieldId: ID) => void;
   onRemoveSystem: (fieldId: ID) => void;
@@ -382,6 +387,7 @@ function CanvasStandalone({
   selected,
   errorIds,
   dragging,
+  libraryDrag = false,
   onSelectField,
   onToggleDelete,
   onRemoveSystem,
@@ -398,6 +404,7 @@ function CanvasStandalone({
       selected={selected?.kind === 'field' && selected.id === node.fieldId}
       hasError={errorIds.has(node.fieldId)}
       dragging={dragging}
+      draggingFromLibrary={libraryDrag}
       sortableId={`standalone:${node.fieldId}`}
       sortableData={
         {
@@ -448,6 +455,7 @@ export default function Canvas({
   errorIds,
   dragging,
   draggingComponent = false,
+  libraryDrag = false,
   rightInset = 0,
   onSelectGroup,
   onSelectField,
@@ -525,6 +533,7 @@ export default function Canvas({
                   errorIds={errorIds}
                   dragging={dragging}
                   draggingComponent={draggingComponent}
+                  libraryDrag={libraryDrag}
                   onSelectGroup={onSelectGroup}
                   onSelectField={onSelectField}
                   onRemoveGroup={onRemoveGroup}
@@ -543,6 +552,7 @@ export default function Canvas({
                   selected={selected}
                   errorIds={errorIds}
                   dragging={dragging}
+                  libraryDrag={libraryDrag}
                   onSelectField={onSelectField}
                   onToggleDelete={onToggleDelete}
                   onRemoveSystem={onRemoveSystem}

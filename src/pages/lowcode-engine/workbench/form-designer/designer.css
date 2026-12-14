@@ -113,7 +113,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: -4px;
+  bottom: -1px;
   height: 3px;
   border-radius: 2px;
   background: #1677ff;
@@ -123,8 +123,8 @@
 
 /* 半宽字段按阅读顺序左右插入：竖线表示插到该字段左侧/右侧。 */
 .lc-insert-line-vertical {
-  top: -4px;
-  bottom: -4px;
+  top: -1px;
+  bottom: -1px;
   width: 3px;
   height: auto;
 }
@@ -185,4 +185,24 @@
 
 .lc-prop-sections .ant-collapse-content-box {
   padding: 0 0 8px !important;
+}
+
+/* 顶部页签：贴住工具栏底边，活动下划线落在分隔线上。 */
+.lc-workbench-tabs,
+.lc-workbench-tabs .ant-tabs-nav {
+  height: 100%;
+}
+
+.lc-workbench-tabs .ant-tabs-nav {
+  margin: 0 !important;
+}
+
+.lc-workbench-tabs .ant-tabs-nav::before {
+  display: none;
+}
+
+.lc-workbench-tabs .ant-tabs-tab {
+  display: flex;
+  align-items: center;
+  height: 100%;
 }

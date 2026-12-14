@@ -75,6 +75,8 @@ export interface CanvasFieldProps {
   hasError: boolean;
   /** 画布是否处于拖动中：用于显示插入指示线。 */
   dragging?: boolean;
+  /** 从组件库拖入时禁用 sortable 位移，避免把画布卡片挤出分组。 */
+  draggingFromLibrary?: boolean;
   /** widthRatio=100 时占满整行。 */
   fullWidth?: boolean;
   /** @dnd-kit 的 sortable id 与 data，由画布决定（组内字段 / 独立组件）。 */
@@ -300,6 +302,7 @@ export default function CanvasField({
   selected,
   hasError,
   dragging = false,
+  draggingFromLibrary = false,
   fullWidth,
   sortableId,
   sortableData,
@@ -364,8 +367,10 @@ export default function CanvasField({
       style={{
         ...CARD_STYLE,
         gridColumn: fullWidth ? '1 / -1' : undefined,
-        transform: CSS.Transform.toString(transform),
-        transition,
+        transform: draggingFromLibrary
+          ? undefined
+          : CSS.Transform.toString(transform),
+        transition: draggingFromLibrary ? undefined : transition,
         opacity: isDragging ? 0.4 : dimmed ? 0.55 : 1,
         border: `1px solid ${borderColor}`,
         boxShadow: selected
@@ -490,8 +495,8 @@ export default function CanvasField({
             className="lc-insert-line"
             style={
               dropAfter
-                ? { bottom: -4, top: 'auto' }
-                : { top: -4, bottom: 'auto' }
+                ? { bottom: -1, top: 'auto' }
+                : { top: -1, bottom: 'auto' }
             }
           />
         ) : (
@@ -499,8 +504,8 @@ export default function CanvasField({
             className="lc-insert-line lc-insert-line-vertical"
             style={
               dropAfter
-                ? { right: -4, left: 'auto' }
-                : { left: -4, right: 'auto' }
+                ? { right: -1, left: 'auto' }
+                : { left: -1, right: 'auto' }
             }
           />
         )

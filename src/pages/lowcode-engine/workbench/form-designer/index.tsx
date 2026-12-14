@@ -308,6 +308,7 @@ export default function FormDesignerTab() {
   const [selected, setSelected] = useState<Selected>(null);
   const [dragging, setDragging] = useState(false);
   const [draggingComponent, setDraggingComponent] = useState(false);
+  const [libraryDrag, setLibraryDrag] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [activeDrag, setActiveDrag] = useState<{ label: string } | null>(null);
   const [focusToken, setFocusToken] = useState(0);
@@ -634,12 +635,14 @@ export default function FormDesignerTab() {
     const data = event.active.data.current as DesignerDragData | undefined;
     setDragging(true);
     setDraggingComponent(isComponentDrag(form, data));
+    setLibraryDrag(data?.source === 'library');
     setActiveDrag({ label: dragLabel(form, data) });
   };
 
   const endDrag = () => {
     setDragging(false);
     setDraggingComponent(false);
+    setLibraryDrag(false);
     setActiveDrag(null);
   };
 
@@ -893,6 +896,7 @@ export default function FormDesignerTab() {
                 errorIds={errorIds}
                 dragging={dragging}
                 draggingComponent={draggingComponent}
+                libraryDrag={libraryDrag}
                 rightInset={rightRailVisible ? LAYOUT.rail : 0}
                 onSelectGroup={(groupId) =>
                   setSelected({ kind: 'group', id: groupId })
