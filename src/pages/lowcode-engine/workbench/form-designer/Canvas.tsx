@@ -585,6 +585,12 @@ export default function Canvas({
       sourceId,
       sourceColor,
       targetColor,
+      tag: {
+        left: anchorRect.left - rootRect.left,
+        top: anchorRect.top - rootRect.top,
+        right: anchorRect.right - rootRect.left,
+        bottom: anchorRect.bottom - rootRect.top,
+      },
       fromX: anchorRect.left + anchorRect.width / 2 - rootRect.left,
       fromY: anchorRect.bottom - rootRect.top,
     });
@@ -670,38 +676,25 @@ export default function Canvas({
                 return null;
               }
               const targetRect = target.getBoundingClientRect();
-              const source = document.querySelector(
-                `[data-field-id="${relationHover.sourceId}"]`,
-              );
-              if (!source) {
-                return null;
-              }
-              const sourceRect = source.getBoundingClientRect();
               const rootRect = root.getBoundingClientRect();
-              const sr = {
-                left: sourceRect.left - rootRect.left,
-                right: sourceRect.right - rootRect.left,
-                top: sourceRect.top - rootRect.top,
-                bottom: sourceRect.bottom - rootRect.top,
-              };
               const tr = {
                 left: targetRect.left - rootRect.left,
                 right: targetRect.right - rootRect.left,
                 top: targetRect.top - rootRect.top,
                 bottom: targetRect.bottom - rootRect.top,
               };
-              const scx = (sr.left + sr.right) / 2;
-              const scy = (sr.top + sr.bottom) / 2;
               const tcx = (tr.left + tr.right) / 2;
               const tcy = (tr.top + tr.bottom) / 2;
-              const dx = tcx - scx;
-              const dy = tcy - scy;
+              const { tag, sourceColor } = relationHover;
+              const tagCx = (tag.left + tag.right) / 2;
+              const tagCy = (tag.top + tag.bottom) / 2;
+              const dx = tcx - tagCx;
+              const dy = tcy - tagCy;
               const horizontal = Math.abs(dx) >= Math.abs(dy);
-              const { sourceColor } = relationHover;
               let sx: number;
               let sy: number;
-              let tx: number;
-              let ty: number;
+              let tipX: number;
+              let tipY: number;
               let cp1x: number;
               let cp1y: number;
               let cp2x: number;
@@ -709,42 +702,34 @@ export default function Canvas({
               let arrow: string;
               if (horizontal) {
                 const dir = dx >= 0 ? 1 : -1;
-                const yTop = Math.max(sr.top, tr.top);
-                const yBottom = Math.min(sr.bottom, tr.bottom);
-                const y =
-                  yTop <= yBottom ? (yTop + yBottom) / 2 : (scy + tcy) / 2;
-                sx = dir > 0 ? sr.right : sr.left;
-                tx = dir > 0 ? tr.left : tr.right;
-                sy = y;
-                ty = y;
-                cp1x = sx + dir * 44;
+                sx = dir > 0 ? tag.right : tag.left;
+                sy = Math.max(tag.top + 3, Math.min(tag.bottom - 3, tcy));
+                tipX = dir > 0 ? tr.left : tr.right;
+                tipY = Math.max(tr.top + 8, Math.min(tr.bottom - 8, tcy));
+                cp1x = sx + dir * 26;
                 cp1y = sy;
-                cp2x = tx - dir * 44;
-                cp2y = ty;
+                cp2x = tipX - dir * 36;
+                cp2y = tipY;
                 arrow =
                   dir > 0
-                    ? `${tx},${ty} ${tx - 7},${ty - 4} ${tx - 7},${ty + 4}`
-                    : `${tx},${ty} ${tx + 7},${ty - 4} ${tx + 7},${ty + 4}`;
+                    ? `${tipX},${tipY} ${tipX - 7},${tipY - 4} ${tipX - 7},${tipY + 4}`
+                    : `${tipX},${tipY} ${tipX + 7},${tipY - 4} ${tipX + 7},${tipY + 4}`;
               } else {
                 const dir = dy >= 0 ? 1 : -1;
-                const xLeft = Math.max(sr.left, tr.left);
-                const xRight = Math.min(sr.right, tr.right);
-                const x =
-                  xLeft <= xRight ? (xLeft + xRight) / 2 : (scx + tcx) / 2;
-                sx = x;
-                tx = x;
-                sy = dir > 0 ? sr.bottom : sr.top;
-                ty = dir > 0 ? tr.top : tr.bottom;
+                sy = dir > 0 ? tag.bottom : tag.top;
+                sx = Math.max(tag.left + 3, Math.min(tag.right - 3, tcx));
+                tipY = dir > 0 ? tr.top : tr.bottom;
+                tipX = Math.max(tr.left + 8, Math.min(tr.right - 8, tcx));
                 cp1x = sx;
-                cp1y = sy + dir * 44;
-                cp2x = tx;
-                cp2y = ty - dir * 44;
+                cp1y = sy + dir * 26;
+                cp2x = tipX;
+                cp2y = tipY - dir * 36;
                 arrow =
                   dir > 0
-                    ? `${tx},${ty} ${tx - 4},${ty - 7} ${tx + 4},${ty - 7}`
-                    : `${tx},${ty} ${tx - 4},${ty + 7} ${tx + 4},${ty + 7}`;
+                    ? `${tipX},${tipY} ${tipX - 4},${tipY - 7} ${tipX + 4},${tipY - 7}`
+                    : `${tipX},${tipY} ${tipX - 4},${tipY + 7} ${tipX + 4},${tipY + 7}`;
               }
-              const d = `M ${sx} ${sy} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${tx} ${ty}`;
+              const d = `M ${sx} ${sy} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${tipX} ${tipY}`;
               return (
                 <g key={fieldId}>
                   <path

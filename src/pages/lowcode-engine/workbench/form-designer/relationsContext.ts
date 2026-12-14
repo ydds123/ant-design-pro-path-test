@@ -6,6 +6,7 @@ export interface RelationHover {
   sourceId: string;
   sourceColor: string;
   targetColor: string;
+  tag: { left: number; top: number; right: number; bottom: number };
   fromX: number;
   fromY: number;
 }
