@@ -108,6 +108,7 @@ function GroupHeaderActions({ onRemove }: { onRemove: () => void }) {
         <Button
           type="text"
           size="small"
+          danger
           icon={<DeleteOutlined />}
           aria-label="删除分组"
           onClick={(event) => {
