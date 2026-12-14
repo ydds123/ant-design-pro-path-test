@@ -52,10 +52,7 @@ export default function ConsolePage() {
   );
 
   return (
-    <PageContainer
-      title="台账配置引擎"
-      subTitle="统一管理菜单树、涉及范围、版本与发布状态"
-    >
+    <PageContainer title="台账配置引擎">
       {userRequest.loading ? (
         <Card>
           <div style={{ padding: 48, textAlign: 'center' }}>正在加载菜单…</div>
