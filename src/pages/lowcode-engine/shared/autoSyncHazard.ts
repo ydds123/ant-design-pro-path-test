@@ -16,6 +16,7 @@ import type {
   SelectField,
 } from '../engine/types';
 
+const REQUIRED_VERSION = 9;
 const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v7:';
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
@@ -85,11 +86,16 @@ export async function autoSyncHazard(): Promise<void> {
 
 async function runAutoSync(): Promise<void> {
   const rows = await ledgerService.listConsoleTree({});
-  const targets: ID[] = [];
+  const targets: Array<{ id: ID; version: number }> = [];
   const walk = (list: typeof rows) => {
     for (const row of list) {
       if (row.name === '隐患治理' && row.ledgerId) {
-        targets.push(row.ledgerId);
+        targets.push({
+          id: row.ledgerId,
+          version: row.currentVersionLabel.startsWith('V')
+            ? Number(row.currentVersionLabel.slice(1)) || 0
+            : 0,
+        });
       }
       if (row.children) {
         walk(row.children);
@@ -98,8 +104,10 @@ async function runAutoSync(): Promise<void> {
   };
   walk(rows);
 
-  for (const ledgerId of targets) {
-    if (alreadySynced(ledgerId)) {
+  for (const target of targets) {
+    const { id: ledgerId, version } = target;
+    // 版本落后时忽略本地“已同步”标记，强制再执行一次，避免旧标记卡住。
+    if (version >= REQUIRED_VERSION && alreadySynced(ledgerId)) {
       continue;
     }
     try {
@@ -130,7 +138,7 @@ async function runAutoSync(): Promise<void> {
         !acceptGroup ||
         acceptGroup.kind !== 'group'
       ) {
-        markSynced(ledgerId);
+        console.warn('隐患治理台账分组结构不匹配，跳过自动同步', ledgerId);
         continue;
       }
 
