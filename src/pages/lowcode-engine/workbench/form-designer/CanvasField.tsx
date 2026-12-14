@@ -28,6 +28,8 @@ import {
   TreeSelect,
 } from 'antd';
 import {
+  type KeyboardEventHandler,
+  type PointerEventHandler,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
@@ -363,6 +365,12 @@ export default function CanvasField({
   return (
     <div
       ref={setNodeRef}
+      {...(listeners?.onPointerDown
+        ? {
+            onPointerDown:
+              listeners.onPointerDown as PointerEventHandler<HTMLDivElement>,
+          }
+        : {})}
       className={`lc-field-card${selected ? ' lc-selected' : ''}`}
       style={{
         ...CARD_STYLE,
@@ -387,10 +395,20 @@ export default function CanvasField({
         <button
           type="button"
           {...attributes}
-          {...listeners}
+          {...(listeners?.onKeyDown
+            ? {
+                onKeyDown:
+                  listeners.onKeyDown as KeyboardEventHandler<HTMLButtonElement>,
+              }
+            : {})}
           className="lc-drag-handle"
           aria-label={`拖动字段：${field.name}`}
           style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 24,
+            height: 24,
             background: 'transparent',
             border: 'none',
             padding: 0,
