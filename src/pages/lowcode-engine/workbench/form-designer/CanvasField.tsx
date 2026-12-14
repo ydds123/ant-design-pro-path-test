@@ -37,6 +37,7 @@ import { logicControllers } from '../../engine/rules/logicRules';
 import { sanitizeRichTextValue } from '../../engine/rules/richText';
 import type { FieldConfig } from '../../engine/types';
 import { useWorkbench } from '../WorkbenchContext';
+import { useCanvasRelations } from './relationsContext';
 
 /** 提示气泡最大宽度（R1-A 第 4 条，自拟值）。 */
 const TIP_BUBBLE_MAX_WIDTH = 360;
@@ -333,18 +334,20 @@ export default function CanvasField({
       ? field.conditionalDefaults
       : [];
   const fieldName = (id: string) => snapshot.form.fields[id]?.name;
-  const logicTargets = [
+  const logicTargetIds = [
     ...new Set(logicRules.flatMap((rule) => rule.targetFieldIds)),
-  ]
-    .map(fieldName)
-    .filter((name): name is string => Boolean(name));
-  const conditionalTargets = [
+  ];
+  const conditionalTargetIds = [
     ...new Set(
       conditionalRules.flatMap((rule) =>
         rule.assignments.map((assignment) => assignment.targetFieldId),
       ),
     ),
-  ]
+  ];
+  const logicTargets = logicTargetIds
+    .map(fieldName)
+    .filter((name): name is string => Boolean(name));
+  const conditionalTargets = conditionalTargetIds
     .map(fieldName)
     .filter((name): name is string => Boolean(name));
   const logicTip =
@@ -355,6 +358,17 @@ export default function CanvasField({
     conditionalTargets.length > 0
       ? `条件默认：为「${conditionalTargets.join('、')}」设置默认值，共 ${conditionalRules.length} 条规则`
       : `条件默认：已启用，共 ${conditionalRules.length} 条规则`;
+  const relations = useCanvasRelations();
+  const isRelationSource = relations.hover?.sourceId === field.id;
+  const isRelationTarget =
+    Boolean(relations.hover) &&
+    relations.hover?.sourceId !== field.id &&
+    (relations.hover?.ids.has(field.id) ?? false);
+  const relationColor = isRelationSource
+    ? relations.hover?.sourceColor
+    : isRelationTarget
+      ? relations.hover?.targetColor
+      : null;
 
   const cardKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (
@@ -386,10 +400,12 @@ export default function CanvasField({
         ...CARD_STYLE,
         gridColumn: fullWidth ? '1 / -1' : undefined,
         opacity: isDragging ? 0.4 : dimmed ? 0.55 : 1,
-        border: `1px solid ${borderColor}`,
-        boxShadow: selected
-          ? 'inset 3px 0 0 #1677ff, 0 0 0 2px rgba(22,119,255,0.2), 0 2px 8px rgba(0,0,0,0.08)'
-          : undefined,
+        border: `1px solid ${relationColor ?? borderColor}`,
+        boxShadow: relationColor
+          ? `0 0 0 2px ${relationColor}33`
+          : selected
+            ? 'inset 3px 0 0 #1677ff, 0 0 0 2px rgba(22,119,255,0.2), 0 2px 8px rgba(0,0,0,0.08)'
+            : undefined,
       }}
       onClick={(event) => {
         // 分组容器也绑定了选中事件：点字段时阻止冒泡，否则会选成所在分组。
@@ -452,12 +468,64 @@ export default function CanvasField({
         {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
         {logicRules.length > 0 ? (
           <Tooltip title={logicTip}>
-            <Tag color="geekblue">逻辑表单</Tag>
+            <Tag
+              color="geekblue"
+              tabIndex={0}
+              style={{ cursor: 'help' }}
+              onMouseEnter={(event) =>
+                relations.show({
+                  ids: logicTargetIds,
+                  sourceId: field.id,
+                  sourceColor: '#2f54eb',
+                  targetColor: '#13c2c2',
+                  anchor: event.currentTarget,
+                })
+              }
+              onMouseLeave={relations.hide}
+              onFocus={(event) =>
+                relations.show({
+                  ids: logicTargetIds,
+                  sourceId: field.id,
+                  sourceColor: '#2f54eb',
+                  targetColor: '#13c2c2',
+                  anchor: event.currentTarget,
+                })
+              }
+              onBlur={relations.hide}
+            >
+              逻辑表单
+            </Tag>
           </Tooltip>
         ) : null}
         {conditionalRules.length > 0 ? (
           <Tooltip title={conditionalTip}>
-            <Tag color="purple">条件默认</Tag>
+            <Tag
+              color="purple"
+              tabIndex={0}
+              style={{ cursor: 'help' }}
+              onMouseEnter={(event) =>
+                relations.show({
+                  ids: conditionalTargetIds,
+                  sourceId: field.id,
+                  sourceColor: '#722ed1',
+                  targetColor: '#13c2c2',
+                  anchor: event.currentTarget,
+                })
+              }
+              onMouseLeave={relations.hide}
+              onFocus={(event) =>
+                relations.show({
+                  ids: conditionalTargetIds,
+                  sourceId: field.id,
+                  sourceColor: '#722ed1',
+                  targetColor: '#13c2c2',
+                  anchor: event.currentTarget,
+                })
+              }
+              onBlur={relations.hide}
+            >
+              条件默认
+            </Tag>
           </Tooltip>
         ) : null}
         {controllers.length > 0 ? (

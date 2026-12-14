@@ -15,6 +15,11 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
 import { LAYOUT } from '../layout';
 import CanvasField from './CanvasField';
+import {
+  CanvasRelationsContext,
+  type RelationHover,
+  type ShowRelationsOptions,
+} from './relationsContext';
 
 /** 组内字段 / 独立组件的拖拽数据。 */
 export interface FieldDragData {
@@ -557,6 +562,34 @@ export default function Canvas({
 }: CanvasProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<Set<ID>>(new Set());
   const lastSelectedFieldRef = useRef<ID | null>(null);
+  const canvasRef = useRef<HTMLElement>(null);
+  const [relationHover, setRelationHover] = useState<RelationHover | null>(
+    null,
+  );
+
+  const showRelations = ({
+    ids,
+    sourceId,
+    sourceColor,
+    targetColor,
+    anchor,
+  }: ShowRelationsOptions) => {
+    const root = canvasRef.current;
+    if (!root) {
+      return;
+    }
+    const anchorRect = anchor.getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect();
+    setRelationHover({
+      ids: new Set(ids),
+      sourceId,
+      sourceColor,
+      targetColor,
+      fromX: anchorRect.left + anchorRect.width / 2 - rootRect.left,
+      fromY: anchorRect.bottom - rootRect.top,
+    });
+  };
+  const hideRelations = () => setRelationHover(null);
 
   // 选中的字段「发生变化」且落在已折叠分组内时自动展开；
   // 折叠本身不会改变选中字段，因此不会把刚折叠的分组又弹开。
@@ -594,68 +627,191 @@ export default function Canvas({
   };
 
   return (
-    <section
-      id="lc-canvas"
-      tabIndex={-1}
-      aria-label="表单画布"
-      style={{
-        overflow: 'auto',
-        flex: 1,
-        minHeight: 0,
-        padding: LAYOUT.pad,
-        paddingInlineEnd: LAYOUT.pad + rightInset,
+    <CanvasRelationsContext.Provider
+      value={{
+        hover: relationHover,
+        show: showRelations,
+        hide: hideRelations,
       }}
     >
-      {form.canvas.length === 0 ? (
-        <EmptyCanvasDrop dragging={dragging} />
-      ) : (
-        <>
-          {form.canvas.map((node, index) =>
-            node.kind === 'group' ? (
-              <div key={node.id}>
-                <CanvasGap index={index} dragging={dragging} />
-                <CanvasGroup
-                  node={node}
-                  index={index}
-                  form={form}
-                  selected={selected}
-                  collapsed={collapsedGroups.has(node.id)}
-                  onToggleCollapse={() => toggleGroupCollapsed(node.id)}
-                  errorIds={errorIds}
-                  dragging={dragging}
-                  draggingComponent={draggingComponent}
-                  libraryDrag={libraryDrag}
-                  dragPoint={dragPoint}
-                  onSelectGroup={onSelectGroup}
-                  onSelectField={onSelectField}
-                  onRemoveGroup={onRemoveGroup}
-                  onToggleDelete={onToggleDelete}
-                  onRemoveSystem={onRemoveSystem}
-                  onReorderField={onReorderField}
-                />
-              </div>
-            ) : (
-              <div key={node.fieldId}>
-                <CanvasGap index={index} dragging={dragging} />
-                <CanvasStandalone
-                  node={node}
-                  index={index}
-                  form={form}
-                  selected={selected}
-                  errorIds={errorIds}
-                  dragging={dragging}
-                  libraryDrag={libraryDrag}
-                  onSelectField={onSelectField}
-                  onToggleDelete={onToggleDelete}
-                  onRemoveSystem={onRemoveSystem}
-                  onReorderField={onReorderField}
-                />
-              </div>
-            ),
-          )}
-          <CanvasGap index={form.canvas.length} dragging={dragging} />
-        </>
-      )}
-    </section>
+      <section
+        ref={canvasRef}
+        id="lc-canvas"
+        tabIndex={-1}
+        aria-label="表单画布"
+        style={{
+          position: 'relative',
+          overflow: 'auto',
+          flex: 1,
+          minHeight: 0,
+          padding: LAYOUT.pad,
+          paddingInlineEnd: LAYOUT.pad + rightInset,
+        }}
+      >
+        {relationHover ? (
+          <svg
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              pointerEvents: 'none',
+              zIndex: 6,
+              overflow: 'visible',
+            }}
+          >
+            {[...relationHover.ids].map((fieldId) => {
+              const target = document.querySelector(
+                `[data-field-id="${fieldId}"]`,
+              );
+              const root = canvasRef.current;
+              if (!target || !root) {
+                return null;
+              }
+              const targetRect = target.getBoundingClientRect();
+              const source = document.querySelector(
+                `[data-field-id="${relationHover.sourceId}"]`,
+              );
+              if (!source) {
+                return null;
+              }
+              const sourceRect = source.getBoundingClientRect();
+              const rootRect = root.getBoundingClientRect();
+              const sr = {
+                left: sourceRect.left - rootRect.left,
+                right: sourceRect.right - rootRect.left,
+                top: sourceRect.top - rootRect.top,
+                bottom: sourceRect.bottom - rootRect.top,
+              };
+              const tr = {
+                left: targetRect.left - rootRect.left,
+                right: targetRect.right - rootRect.left,
+                top: targetRect.top - rootRect.top,
+                bottom: targetRect.bottom - rootRect.top,
+              };
+              const scx = (sr.left + sr.right) / 2;
+              const scy = (sr.top + sr.bottom) / 2;
+              const tcx = (tr.left + tr.right) / 2;
+              const tcy = (tr.top + tr.bottom) / 2;
+              const dx = tcx - scx;
+              const dy = tcy - scy;
+              const horizontal = Math.abs(dx) >= Math.abs(dy);
+              const { sourceColor } = relationHover;
+              let sx: number;
+              let sy: number;
+              let tx: number;
+              let ty: number;
+              let cp1x: number;
+              let cp1y: number;
+              let cp2x: number;
+              let cp2y: number;
+              let arrow: string;
+              if (horizontal) {
+                const dir = dx >= 0 ? 1 : -1;
+                const yTop = Math.max(sr.top, tr.top);
+                const yBottom = Math.min(sr.bottom, tr.bottom);
+                const y =
+                  yTop <= yBottom ? (yTop + yBottom) / 2 : (scy + tcy) / 2;
+                sx = dir > 0 ? sr.right : sr.left;
+                tx = dir > 0 ? tr.left : tr.right;
+                sy = y;
+                ty = y;
+                cp1x = sx + dir * 44;
+                cp1y = sy;
+                cp2x = tx - dir * 44;
+                cp2y = ty;
+                arrow =
+                  dir > 0
+                    ? `${tx},${ty} ${tx - 7},${ty - 4} ${tx - 7},${ty + 4}`
+                    : `${tx},${ty} ${tx + 7},${ty - 4} ${tx + 7},${ty + 4}`;
+              } else {
+                const dir = dy >= 0 ? 1 : -1;
+                const xLeft = Math.max(sr.left, tr.left);
+                const xRight = Math.min(sr.right, tr.right);
+                const x =
+                  xLeft <= xRight ? (xLeft + xRight) / 2 : (scx + tcx) / 2;
+                sx = x;
+                tx = x;
+                sy = dir > 0 ? sr.bottom : sr.top;
+                ty = dir > 0 ? tr.top : tr.bottom;
+                cp1x = sx;
+                cp1y = sy + dir * 44;
+                cp2x = tx;
+                cp2y = ty - dir * 44;
+                arrow =
+                  dir > 0
+                    ? `${tx},${ty} ${tx - 4},${ty - 7} ${tx + 4},${ty - 7}`
+                    : `${tx},${ty} ${tx - 4},${ty + 7} ${tx + 4},${ty + 7}`;
+              }
+              const d = `M ${sx} ${sy} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${tx} ${ty}`;
+              return (
+                <g key={fieldId}>
+                  <path
+                    d={d}
+                    stroke={sourceColor}
+                    strokeWidth={1.5}
+                    fill="none"
+                    strokeLinecap="round"
+                    opacity={0.9}
+                  />
+                  <polygon points={arrow} fill={sourceColor} />
+                </g>
+              );
+            })}
+          </svg>
+        ) : null}
+        {form.canvas.length === 0 ? (
+          <EmptyCanvasDrop dragging={dragging} />
+        ) : (
+          <>
+            {form.canvas.map((node, index) =>
+              node.kind === 'group' ? (
+                <div key={node.id}>
+                  <CanvasGap index={index} dragging={dragging} />
+                  <CanvasGroup
+                    node={node}
+                    index={index}
+                    form={form}
+                    selected={selected}
+                    collapsed={collapsedGroups.has(node.id)}
+                    onToggleCollapse={() => toggleGroupCollapsed(node.id)}
+                    errorIds={errorIds}
+                    dragging={dragging}
+                    draggingComponent={draggingComponent}
+                    libraryDrag={libraryDrag}
+                    dragPoint={dragPoint}
+                    onSelectGroup={onSelectGroup}
+                    onSelectField={onSelectField}
+                    onRemoveGroup={onRemoveGroup}
+                    onToggleDelete={onToggleDelete}
+                    onRemoveSystem={onRemoveSystem}
+                    onReorderField={onReorderField}
+                  />
+                </div>
+              ) : (
+                <div key={node.fieldId}>
+                  <CanvasGap index={index} dragging={dragging} />
+                  <CanvasStandalone
+                    node={node}
+                    index={index}
+                    form={form}
+                    selected={selected}
+                    errorIds={errorIds}
+                    dragging={dragging}
+                    libraryDrag={libraryDrag}
+                    onSelectField={onSelectField}
+                    onToggleDelete={onToggleDelete}
+                    onRemoveSystem={onRemoveSystem}
+                    onReorderField={onReorderField}
+                  />
+                </div>
+              ),
+            )}
+            <CanvasGap index={form.canvas.length} dragging={dragging} />
+          </>
+        )}
+      </section>
+    </CanvasRelationsContext.Provider>
   );
 }
