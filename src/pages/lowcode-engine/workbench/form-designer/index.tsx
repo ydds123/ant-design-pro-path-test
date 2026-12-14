@@ -11,6 +11,7 @@ import {
   DragOverlay,
   type DragStartEvent,
   KeyboardSensor,
+  type Modifier,
   PointerSensor,
   pointerWithin,
   rectIntersection,
@@ -223,6 +224,28 @@ function CollapsedRail({
     </section>
   );
 }
+
+/** 让 200×44 的拖拽缩略层以指针为中心（与 @dnd-kit/modifiers 的 snapCenterToCursor 同算法）。 */
+const snapThumbnailToCursor: Modifier = ({
+  activatorEvent,
+  draggingNodeRect,
+  transform,
+}) => {
+  if (!draggingNodeRect || !activatorEvent) {
+    return transform;
+  }
+  const event = activatorEvent as PointerEvent;
+  if (typeof event.clientX !== 'number' || typeof event.clientY !== 'number') {
+    return transform;
+  }
+  const offsetX = event.clientX - draggingNodeRect.left;
+  const offsetY = event.clientY - draggingNodeRect.top;
+  return {
+    ...transform,
+    x: transform.x + offsetX - draggingNodeRect.width / 2,
+    y: transform.y + offsetY - draggingNodeRect.height / 2,
+  };
+};
 
 /** 拖拽中的缩略浮层：200×44 图标 + 名称 + 阴影（F-07、布局方案 4.3）。 */
 function DragThumbnail({ label }: { label: string }) {
@@ -926,7 +949,7 @@ export default function FormDesignerTab() {
         ) : null}
       </div>
 
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={null} modifiers={[snapThumbnailToCursor]}>
         {activeDrag ? <DragThumbnail label={activeDrag.label} /> : null}
       </DragOverlay>
 

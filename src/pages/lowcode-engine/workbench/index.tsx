@@ -396,65 +396,86 @@ function WorkbenchView({
         borderBottom: '1px solid rgba(0,0,0,0.06)',
       }}
     >
-      <Tooltip title="返回控制台">
-        <Button
-          type="text"
-          size="small"
-          aria-label="返回控制台"
-          icon={<ArrowLeftOutlined />}
-          onClick={() => history.push('/lowcode-engine/console')}
-        />
-      </Tooltip>
-      <span style={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap' }}>
-        {mode === 'create' ? '新增台账' : '编辑台账'}
-      </span>
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          minWidth: 0,
+        }}
+      >
+        <Tooltip title="返回控制台">
+          <Button
+            type="text"
+            size="small"
+            aria-label="返回控制台"
+            icon={<ArrowLeftOutlined />}
+            onClick={() => history.push('/lowcode-engine/console')}
+          />
+        </Tooltip>
+        <span style={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap' }}>
+          {mode === 'create' ? '新增台账' : '编辑台账'}
+        </span>
+      </div>
       <Tabs
         size="small"
         activeKey={tab}
         onChange={(key) => gotoTab(key as WorkbenchTab)}
         items={TAB_LIST.map((item) => ({ key: item.key, label: item.tab }))}
-        style={{ flex: 1, minWidth: 0, marginBottom: 0 }}
+        style={{ flex: 'none', marginBottom: 0 }}
         tabBarStyle={{ marginBottom: 0 }}
       />
-      <Space size={12} style={{ flex: 'none' }}>
-        {lastSavedAt ? (
-          <Tooltip title={`最近保存：${lastSavedAt}`}>
-            <span
-              style={{
-                color: 'rgba(0,0,0,0.45)',
-                fontSize: 12,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              最近保存{' '}
-              {lastSavedAt.length >= 19
-                ? lastSavedAt.slice(11, 19)
-                : lastSavedAt}
-            </span>
-          </Tooltip>
-        ) : null}
-        <Button
-          key="save-draft"
-          disabled={saving}
-          icon={submitting === 'save' ? <LoadingOutlined spin /> : undefined}
-          onClick={() => {
-            void runSave();
-          }}
-        >
-          {submitting === 'save' ? '保存中…' : '保存草稿'}
-        </Button>
-        <Button
-          key="publish"
-          type="primary"
-          disabled={saving}
-          icon={submitting === 'publish' ? <LoadingOutlined spin /> : undefined}
-          onClick={() => {
-            void handlePublish();
-          }}
-        >
-          {submitting === 'publish' ? '发布中…' : '发布'}
-        </Button>
-      </Space>
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          justifyContent: 'flex-end',
+          minWidth: 0,
+        }}
+      >
+        <Space size={12} style={{ flex: 'none' }}>
+          {lastSavedAt ? (
+            <Tooltip title={`最近保存：${lastSavedAt}`}>
+              <span
+                style={{
+                  color: 'rgba(0,0,0,0.45)',
+                  fontSize: 12,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                最近保存{' '}
+                {lastSavedAt.length >= 19
+                  ? lastSavedAt.slice(11, 19)
+                  : lastSavedAt}
+              </span>
+            </Tooltip>
+          ) : null}
+          <Button
+            key="save-draft"
+            disabled={saving}
+            icon={submitting === 'save' ? <LoadingOutlined spin /> : undefined}
+            onClick={() => {
+              void runSave();
+            }}
+          >
+            {submitting === 'save' ? '保存中…' : '保存草稿'}
+          </Button>
+          <Button
+            key="publish"
+            type="primary"
+            disabled={saving}
+            icon={
+              submitting === 'publish' ? <LoadingOutlined spin /> : undefined
+            }
+            onClick={() => {
+              void handlePublish();
+            }}
+          >
+            {submitting === 'publish' ? '发布中…' : '发布'}
+          </Button>
+        </Space>
+      </div>
     </div>
   );
 
