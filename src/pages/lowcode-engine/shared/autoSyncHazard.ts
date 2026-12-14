@@ -8,13 +8,15 @@ import { nowStr } from '../engine/time';
 import type {
   CategoryNode,
   CategoryTreeField,
+  ConditionalDefaultRule,
   ConfigSnapshot,
   FieldConfig,
   ID,
+  LogicRule,
   SelectField,
 } from '../engine/types';
 
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v3:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v6:';
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
 const SOURCE_OPTIONS = [
@@ -346,6 +348,110 @@ async function runAutoSync(): Promise<void> {
           acceptTime.format = 'datetime';
           acceptTime.required = false;
         }
+        changed = true;
+      }
+
+      // ---------- 属地意见：逻辑表单 + 条件默认 ----------
+      const opinion = findByName('属地意见');
+      if (opinion?.type === 'select') {
+        const optionId = (label: string) =>
+          opinion.customOptions.find((option) => option.label === label)?.id;
+        const notHazard = optionId('隐患不属实，退回');
+        const specified = optionId('隐患属实，指定整改责任人和整改期限');
+        const immediate = optionId('隐患属实，立即整改');
+        const targetIds = [
+          '整改责任人',
+          '隐患治理期限',
+          '整改资金',
+          '整改完成日期',
+          '整改后照片',
+          '验收情况',
+          '验收人姓名',
+          '验收时间',
+        ]
+          .map((name) => findByName(name)?.id)
+          .filter((id): id is ID => Boolean(id));
+        const showRules: LogicRule[] = [];
+        if (specified) {
+          showRules.push({
+            id: `lr-${opinion.id}-specified`,
+            triggerOptionIds: [specified],
+            targetFieldIds: targetIds,
+          });
+        }
+        if (immediate) {
+          showRules.push({
+            id: `lr-${opinion.id}-immediate`,
+            triggerOptionIds: [immediate],
+            targetFieldIds: targetIds,
+          });
+        }
+        opinion.logicRules = showRules;
+
+        const createTimeId = findByName('创建时间')?.id;
+        const registTimeId = findByName('登记时间')?.id;
+        const confirmTimeId = findByName('确认时间')?.id;
+        const deadlineId = findByName('隐患治理期限')?.id;
+        const finishId = findByName('整改完成日期')?.id;
+        const acceptTimeId = findByName('验收时间')?.id;
+        const conditionalRules: ConditionalDefaultRule[] = [];
+        const pushConditional = (
+          triggerOptionId: ID | undefined,
+          assignments: ConditionalDefaultRule['assignments'],
+        ) => {
+          if (triggerOptionId && assignments.length > 0) {
+            conditionalRules.push({
+              id: `cdr-${opinion.id}-${conditionalRules.length + 1}`,
+              triggerOptionId,
+              assignments,
+            });
+          }
+        };
+        if (immediate) {
+          const assignments: ConditionalDefaultRule['assignments'] = [];
+          if (createTimeId && confirmTimeId) {
+            assignments.push({
+              targetFieldId: confirmTimeId,
+              sourceRef: { kind: 'system', key: 'createTime' },
+            });
+          }
+          if (registTimeId && deadlineId) {
+            assignments.push({
+              targetFieldId: deadlineId,
+              sourceRef: { kind: 'field', fieldId: registTimeId },
+            });
+          }
+          if (registTimeId && finishId) {
+            assignments.push({
+              targetFieldId: finishId,
+              sourceRef: { kind: 'field', fieldId: registTimeId },
+            });
+          }
+          if (confirmTimeId && acceptTimeId) {
+            assignments.push({
+              targetFieldId: acceptTimeId,
+              sourceRef: { kind: 'field', fieldId: confirmTimeId },
+            });
+          }
+          pushConditional(immediate, assignments);
+        }
+        if (specified && createTimeId && confirmTimeId) {
+          pushConditional(specified, [
+            {
+              targetFieldId: confirmTimeId,
+              sourceRef: { kind: 'system', key: 'createTime' },
+            },
+          ]);
+        }
+        if (notHazard && createTimeId && confirmTimeId) {
+          pushConditional(notHazard, [
+            {
+              targetFieldId: confirmTimeId,
+              sourceRef: { kind: 'system', key: 'createTime' },
+            },
+          ]);
+        }
+        opinion.conditionalDefaults = conditionalRules;
         changed = true;
       }
 
