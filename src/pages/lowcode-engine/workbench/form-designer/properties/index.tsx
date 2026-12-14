@@ -1,4 +1,4 @@
-import { Collapse, Form } from 'antd';
+import { Collapse, type CollapseProps, Form } from 'antd';
 import { useMemo } from 'react';
 import { canHaveRules } from '../../../engine/rules/selectSource';
 import { ledgerService } from '../../../engine/service';
@@ -12,7 +12,7 @@ import type {
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import AttachmentProps from './AttachmentProps';
 import CategoryTreeProps from './CategoryTreeProps';
-import CommonProps, { type FieldMutator, SectionTitle } from './CommonProps';
+import CommonProps, { type FieldMutator } from './CommonProps';
 import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
 import DateTimeProps from './DateTimeProps';
 import MapProps from './MapProps';
@@ -88,7 +88,25 @@ const ADVANCED_COLLAPSED_TYPES = new Set<FieldConfig['type']>([
   'customTable',
 ]);
 
-/** 选中字段后的属性编辑：基础属性常开 + 高级属性 / 条件默认折叠段（PRD 3.3）。 */
+/** 统一的分节标题：蓝色竖条 + 文案，供折叠面板使用。 */
+function sectionLabel(text: string) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+      <span
+        style={{
+          width: 3,
+          height: 14,
+          borderRadius: 2,
+          background: '#1677ff',
+          display: 'inline-block',
+        }}
+      />
+      {text}
+    </span>
+  );
+}
+
+/** 选中字段后的属性编辑：基础属性 / 高级属性 / 条件默认统一为同一种折叠分节（PRD 3.3）。 */
 export default function FieldProperties(props: FieldPropertiesProps) {
   const { field, form, onUpdateField } = props;
   // 条件默认与逻辑表单只对选择器的「自定义选项」「数据字典」开放；分类树保持原行为。
@@ -109,58 +127,61 @@ export default function FieldProperties(props: FieldPropertiesProps) {
     return 0;
   }, [field]);
 
-  return (
-    <Form layout="vertical" component="div" style={{ marginTop: 4 }}>
-      <SectionTitle>基础属性</SectionTitle>
-      <CommonProps field={field} onUpdateField={onUpdateField} />
-      {field.type === 'system' ? null : (
-        <>
-          <Collapse
-            ghost
-            size="small"
-            defaultActiveKey={
-              ADVANCED_COLLAPSED_TYPES.has(field.type) ? [] : ['advanced']
-            }
-            items={[
-              {
-                key: 'advanced',
-                label: '高级属性',
-                children: (
-                  <div style={{ paddingTop: 4 }}>
-                    <AdvancedProps {...props} />
-                  </div>
-                ),
-              },
-            ]}
-          />
-          {needsConditional ? (
-            <Collapse
-              ghost
-              size="small"
-              defaultActiveKey={[]}
-              items={[
-                {
-                  key: 'conditional',
-                  label: `条件默认（${conditionalCount}）`,
-                  children: (
-                    <div style={{ paddingTop: 4 }}>
-                      {field.type === 'select' ||
-                      field.type === 'categoryTree' ? (
-                        <ConditionalDefaultsEditor
-                          field={field}
-                          form={form}
-                          optionSources={sourcesRequest.data ?? []}
-                          onUpdateField={onUpdateField}
-                        />
-                      ) : null}
-                    </div>
-                  ),
-                },
-              ]}
+  const items: CollapseProps['items'] = [
+    {
+      key: 'basic',
+      label: sectionLabel('基础属性'),
+      children: (
+        <div style={{ paddingTop: 4 }}>
+          <CommonProps field={field} onUpdateField={onUpdateField} />
+        </div>
+      ),
+    },
+  ];
+
+  if (field.type !== 'system') {
+    items.push({
+      key: 'advanced',
+      label: sectionLabel('高级属性'),
+      children: (
+        <div style={{ paddingTop: 4 }}>
+          <AdvancedProps {...props} />
+        </div>
+      ),
+    });
+  }
+
+  if (needsConditional) {
+    items.push({
+      key: 'conditional',
+      label: sectionLabel(`条件默认（${conditionalCount}）`),
+      children: (
+        <div style={{ paddingTop: 4 }}>
+          {field.type === 'select' || field.type === 'categoryTree' ? (
+            <ConditionalDefaultsEditor
+              field={field}
+              form={form}
+              optionSources={sourcesRequest.data ?? []}
+              onUpdateField={onUpdateField}
             />
           ) : null}
-        </>
-      )}
+        </div>
+      ),
+    });
+  }
+
+  return (
+    <Form layout="vertical" component="div" style={{ marginTop: 4 }}>
+      <Collapse
+        ghost
+        size="small"
+        defaultActiveKey={
+          ADVANCED_COLLAPSED_TYPES.has(field.type)
+            ? ['basic']
+            : ['basic', 'advanced']
+        }
+        items={items}
+      />
     </Form>
   );
 }
