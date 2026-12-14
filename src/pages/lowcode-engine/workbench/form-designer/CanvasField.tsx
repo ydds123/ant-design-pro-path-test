@@ -470,6 +470,12 @@ export default function CanvasField({
         ) : null}
         {field.type === 'categoryTree' ? <Tag color="cyan">分类树</Tag> : null}
         {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
+        {(field.type === 'text' || field.type === 'textarea') &&
+        field.unique ? (
+          <Tooltip title="已开启唯一性校验：保存记录时该字段不可重复">
+            <Tag color="gold">唯一性校验</Tag>
+          </Tooltip>
+        ) : null}
         {logicRules.length > 0 ? (
           <Tooltip title={logicTip}>
             <Tag
