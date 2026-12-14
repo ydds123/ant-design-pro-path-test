@@ -13,8 +13,8 @@ import {
   TableOutlined,
 } from '@ant-design/icons';
 import { useDraggable } from '@dnd-kit/core';
-import { Card, Input, Tag, Tooltip } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { Card, Tag, Tooltip } from 'antd';
+import type { ReactNode } from 'react';
 import { SYSTEM_FIELDS } from '../../engine/constants';
 import { canvasFieldIds } from '../../engine/rules/canvasOps';
 import type { FieldType, FormConfig, SystemFieldKey } from '../../engine/types';
@@ -207,7 +207,6 @@ export default function ComponentLibrary({
   form: FormConfig;
   onAdd: (item: LibraryDragItem) => void;
 }) {
-  const [keyword, setKeyword] = useState('');
   const onCanvas = new Set(canvasFieldIds(form));
   const fields = Object.values(form.fields);
 
@@ -310,12 +309,9 @@ export default function ComponentLibrary({
     },
   ];
 
-  const keywordTrimmed = keyword.trim();
   const systemItems: LibraryItemDef[] = SYSTEM_FIELDS.filter(
-    (meta) =>
-      // 业务编号与单据编号绑定同一系统字段，表单里只保留单据编号入口。
-      meta.key !== 'businessNo' &&
-      (!keywordTrimmed || meta.label.includes(keywordTrimmed)),
+    // 业务编号与单据编号绑定同一系统字段，表单里只保留单据编号入口。
+    (meta) => meta.key !== 'businessNo',
   ).map((meta) => {
     const added = addedSystemKeys.has(meta.key);
     return {
@@ -384,34 +380,14 @@ export default function ComponentLibrary({
 
         <div style={{ height: 18 }} />
         <SectionTitle>系统默认字段</SectionTitle>
-        <Input
-          allowClear
-          size="small"
-          placeholder="按名称搜索系统默认字段"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          style={{ marginBottom: 10 }}
-        />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {systemItems.length === 0 ? (
-            <div
-              style={{
-                color: 'rgba(0,0,0,0.35)',
-                fontSize: 12,
-                padding: '8px 0',
-              }}
-            >
-              没有匹配的系统字段
-            </div>
-          ) : (
-            systemItems.map((item) => (
-              <LibraryCard
-                key={item.key}
-                item={item}
-                onActivate={() => onAdd(item.drag)}
-              />
-            ))
-          )}
+          {systemItems.map((item) => (
+            <LibraryCard
+              key={item.key}
+              item={item}
+              onActivate={() => onAdd(item.drag)}
+            />
+          ))}
         </div>
       </div>
     </Card>
