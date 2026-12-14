@@ -165,7 +165,7 @@ export function PropSwitch({
           minHeight: 32,
         }}
       >
-        <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.65)' }}>
+        <span style={{ fontSize: 13, color: 'rgba(0,0,0,0.75)' }}>
           {required ? (
             <span style={{ color: '#ff4d4f', marginInlineEnd: 4 }}>*</span>
           ) : null}

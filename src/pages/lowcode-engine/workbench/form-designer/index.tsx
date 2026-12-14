@@ -259,34 +259,42 @@ const snapThumbnailToCursor: Modifier = ({
 };
 
 /** 拖拽中的缩略浮层：200×44 图标 + 名称 + 阴影（F-07、布局方案 4.3）。 */
-function DragThumbnail({ label }: { label: string }) {
+function DragThumbnail({ label, width }: { label: string; width: number }) {
+  const previewWidth = Math.min(Math.max(width, 220), 460);
   return (
     <div
       style={{
-        width: 200,
-        height: 44,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '0 12px',
+        width: previewWidth,
+        padding: 8,
         border: '1px solid #1677ff',
         borderRadius: 8,
         background: '#fff',
-        boxShadow: '0 6px 16px rgba(0,0,0,0.16)',
-        fontSize: 13,
-        fontWeight: 500,
+        boxShadow: '0 10px 24px rgba(0,0,0,0.18)',
       }}
     >
-      <HolderOutlined style={{ color: '#1677ff' }} />
-      <span
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <HolderOutlined style={{ color: '#1677ff' }} />
+        <span
+          style={{
+            fontSize: 13,
+            fontWeight: 600,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {label}
+        </span>
+      </div>
+      <div
         style={{
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          marginTop: 8,
+          height: 32,
+          borderRadius: 6,
+          border: '1px solid #f0f0f0',
+          background: '#fafafa',
         }}
-      >
-        {label}
-      </span>
+      />
     </div>
   );
 }
@@ -310,7 +318,10 @@ export default function FormDesignerTab() {
   const [draggingComponent, setDraggingComponent] = useState(false);
   const [libraryDrag, setLibraryDrag] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [activeDrag, setActiveDrag] = useState<{ label: string } | null>(null);
+  const [activeDrag, setActiveDrag] = useState<{
+    label: string;
+    width: number;
+  } | null>(null);
   const [focusToken, setFocusToken] = useState(0);
 
   const layout = useDesignerLayout();
@@ -636,7 +647,20 @@ export default function FormDesignerTab() {
     setDragging(true);
     setDraggingComponent(isComponentDrag(form, data));
     setLibraryDrag(data?.source === 'library');
-    setActiveDrag({ label: dragLabel(form, data) });
+    const label = dragLabel(form, data);
+    const sourceCard = [
+      ...document.querySelectorAll<HTMLElement>(
+        'button[aria-label^="选中字段："]',
+      ),
+    ]
+      .find(
+        (button) => button.getAttribute('aria-label') === `选中字段：${label}`,
+      )
+      ?.closest<HTMLElement>('.lc-field-card');
+    setActiveDrag({
+      label,
+      width: sourceCard?.getBoundingClientRect().width ?? 260,
+    });
   };
 
   const endDrag = () => {
@@ -948,7 +972,9 @@ export default function FormDesignerTab() {
       </div>
 
       <DragOverlay dropAnimation={null} modifiers={[snapThumbnailToCursor]}>
-        {activeDrag ? <DragThumbnail label={activeDrag.label} /> : null}
+        {activeDrag ? (
+          <DragThumbnail label={activeDrag.label} width={activeDrag.width} />
+        ) : null}
       </DragOverlay>
 
       {previewOpen ? (
