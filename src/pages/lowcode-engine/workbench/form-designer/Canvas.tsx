@@ -1,4 +1,8 @@
-import { DeleteOutlined, HolderOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  DownOutlined,
+  HolderOutlined,
+} from '@ant-design/icons';
 import { useDroppable } from '@dnd-kit/core';
 import {
   rectSortingStrategy,
@@ -7,6 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button, Empty, Tooltip } from 'antd';
+import { useEffect, useState } from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
 import { LAYOUT } from '../layout';
 import CanvasField from './CanvasField';
@@ -127,6 +132,8 @@ interface CanvasGroupProps
   node: Extract<CanvasNode, { kind: 'group' }>;
   index: number;
   dragging: boolean;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
   onSelectGroup: (groupId: ID) => void;
   onRemoveGroup: (groupId: ID) => void;
   onToggleDelete: (fieldId: ID) => void;
@@ -138,6 +145,8 @@ function CanvasGroup({
   index,
   form,
   selected,
+  collapsed,
+  onToggleCollapse,
   errorIds,
   dragging,
   draggingComponent = false,
@@ -212,6 +221,25 @@ function CanvasGroup({
             onClick={(event) => event.stopPropagation()}
           />
         </Tooltip>
+        <Tooltip title={collapsed ? '展开分组' : '折叠分组'}>
+          <Button
+            type="text"
+            size="small"
+            aria-label={`${collapsed ? '展开' : '折叠'}分组：${node.name}`}
+            aria-expanded={!collapsed}
+            icon={<DownOutlined />}
+            style={{
+              flex: '0 0 auto',
+              paddingInline: 2,
+              transform: collapsed ? 'rotate(-90deg)' : undefined,
+              transition: 'transform 0.15s',
+            }}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleCollapse();
+            }}
+          />
+        </Tooltip>
         <button
           type="button"
           aria-label={`分组：${node.name}`}
@@ -246,6 +274,17 @@ function CanvasGroup({
             }}
           />
           <span style={{ fontSize: 16, fontWeight: 600 }}>{node.name}</span>
+          {collapsed ? (
+            <span
+              style={{
+                color: 'rgba(0,0,0,0.45)',
+                fontSize: 12,
+                fontWeight: 400,
+              }}
+            >
+              {node.fieldIds.length} 个字段
+            </span>
+          ) : null}
         </button>
         <span
           style={{
@@ -262,6 +301,7 @@ function CanvasGroup({
         ref={drop.setNodeRef}
         className="lc-field-grid"
         style={{
+          display: collapsed ? 'none' : undefined,
           padding: LAYOUT.pad,
           minHeight: 72,
           background: drop.isOver && !draggingComponent ? '#e6f4ff' : undefined,
@@ -420,6 +460,38 @@ export default function Canvas({
   onRemoveSystem,
   onReorderField,
 }: CanvasProps) {
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<ID>>(new Set());
+
+  // 选中的字段若在已折叠分组内，自动展开，避免属性面板选中了看不见的字段。
+  useEffect(() => {
+    if (selected?.kind !== 'field') {
+      return;
+    }
+    const owner = form.canvas.find(
+      (node) => node.kind === 'group' && node.fieldIds.includes(selected.id),
+    );
+    if (!owner || owner.kind !== 'group' || !collapsedGroups.has(owner.id)) {
+      return;
+    }
+    setCollapsedGroups((previous) => {
+      const next = new Set(previous);
+      next.delete(owner.id);
+      return next;
+    });
+  }, [selected, form.canvas, collapsedGroups]);
+
+  const toggleGroupCollapsed = (groupId: ID) => {
+    setCollapsedGroups((previous) => {
+      const next = new Set(previous);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  };
+
   return (
     <section
       id="lc-canvas"
@@ -446,6 +518,8 @@ export default function Canvas({
                   index={index}
                   form={form}
                   selected={selected}
+                  collapsed={collapsedGroups.has(node.id)}
+                  onToggleCollapse={() => toggleGroupCollapsed(node.id)}
                   errorIds={errorIds}
                   dragging={dragging}
                   draggingComponent={draggingComponent}
