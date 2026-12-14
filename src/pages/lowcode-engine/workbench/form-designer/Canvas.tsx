@@ -10,7 +10,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Button, Empty, Tooltip } from 'antd';
+import { Button, Empty, Tooltip, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
 import { LAYOUT } from '../layout';
@@ -275,15 +275,12 @@ function CanvasGroup({
           />
           <span style={{ fontSize: 16, fontWeight: 600 }}>{node.name}</span>
           {collapsed ? (
-            <span
-              style={{
-                color: 'rgba(0,0,0,0.45)',
-                fontSize: 12,
-                fontWeight: 400,
-              }}
+            <Typography.Text
+              type="secondary"
+              style={{ fontSize: 12, fontWeight: 400 }}
             >
               {node.fieldIds.length} 个字段
-            </span>
+            </Typography.Text>
           ) : null}
         </button>
         <span

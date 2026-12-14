@@ -11,6 +11,7 @@ import {
   Space,
   Tabs,
   Tooltip,
+  Typography,
 } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ledgerService } from '../engine/service';
@@ -437,18 +438,15 @@ function WorkbenchView({
         <Space size={12} style={{ flex: 'none' }}>
           {lastSavedAt ? (
             <Tooltip title={`最近保存：${lastSavedAt}`}>
-              <span
-                style={{
-                  color: 'rgba(0,0,0,0.45)',
-                  fontSize: 12,
-                  whiteSpace: 'nowrap',
-                }}
+              <Typography.Text
+                type="secondary"
+                style={{ fontSize: 12, whiteSpace: 'nowrap' }}
               >
                 最近保存{' '}
                 {lastSavedAt.length >= 19
                   ? lastSavedAt.slice(11, 19)
                   : lastSavedAt}
-              </span>
+              </Typography.Text>
             </Tooltip>
           ) : null}
           <Button
