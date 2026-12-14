@@ -121,6 +121,19 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   }, [menuRequest.data]);
 
   const queryActive = hasActiveQuery(submitted);
+  const treeMeta = useMemo(() => {
+    const map = new Map<string, { depth: number; last: boolean }>();
+    const walk = (rows: ConsoleRow[], depth: number) => {
+      rows.forEach((row, index) => {
+        map.set(row.key, { depth, last: index === rows.length - 1 });
+        if (row.children) {
+          walk(row.children, depth + 1);
+        }
+      });
+    };
+    walk(tree.data ?? [], 1);
+    return map;
+  }, [tree.data]);
 
   const handleFailure = (failure: unknown) => {
     if (failure instanceof ServiceError) {
@@ -210,6 +223,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
       width: 216,
       render: (_, row) => {
         const iconKey = row.menuId ? iconByMenuId.get(row.menuId) : undefined;
+        const meta = treeMeta.get(row.key);
         return (
           <span
             style={{
@@ -218,6 +232,14 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
               gap: 6,
             }}
           >
+            {meta && meta.depth > 1 ? (
+              <span
+                aria-hidden="true"
+                style={{ color: '#bfbfbf', fontSize: 12 }}
+              >
+                {meta.last ? '└' : '├'}
+              </span>
+            ) : null}
             {iconKey ? <MenuIcon iconKey={iconKey} /> : null}
             <span>{row.name}</span>
             {row.isDraftOnly || row.hasUnpublishedDraft ? (
@@ -384,7 +406,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
               expandIcon: () => null,
               indentSize: 20,
             }}
-            scroll={{ x: 860, y: 'calc(100vh - 430px)' }}
+            scroll={{ x: 860, y: 'calc(100vh - 365px)' }}
             locale={{ emptyText }}
             columns={columns}
           />
