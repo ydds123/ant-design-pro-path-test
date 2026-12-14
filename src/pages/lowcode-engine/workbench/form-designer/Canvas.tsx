@@ -688,6 +688,53 @@ export default function Canvas({
     });
   };
 
+  // 目标字段所在分组已折叠时，卡片不参与布局（尺寸为 0），
+  // 改为指向该分组头部；同一折叠分组内的多个目标只画一条线。
+  const relationTargets: Array<{
+    key: string;
+    rect: { left: number; right: number; top: number; bottom: number };
+  }> = [];
+  if (relationHover && canvasRef.current) {
+    const root = canvasRef.current;
+    const rootRect = root.getBoundingClientRect();
+    const seen = new Set<string>();
+    for (const fieldId of relationHover.ids) {
+      const owner = form.canvas.find(
+        (node): node is Extract<CanvasNode, { kind: 'group' }> =>
+          node.kind === 'group' && node.fieldIds.includes(fieldId),
+      );
+      const collapsedOwner =
+        owner && collapsedGroups.has(owner.id) ? owner : undefined;
+      const key = collapsedOwner
+        ? `group:${collapsedOwner.id}`
+        : `field:${fieldId}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      const selector = collapsedOwner
+        ? `[data-group-id="${collapsedOwner.id}"] .lc-group-head`
+        : `[data-field-id="${fieldId}"]`;
+      const target = root.querySelector(selector);
+      if (!target) {
+        continue;
+      }
+      const targetRect = target.getBoundingClientRect();
+      if (targetRect.width === 0 && targetRect.height === 0) {
+        continue;
+      }
+      relationTargets.push({
+        key,
+        rect: {
+          left: targetRect.left - rootRect.left + root.scrollLeft,
+          right: targetRect.right - rootRect.left + root.scrollLeft,
+          top: targetRect.top - rootRect.top + root.scrollTop,
+          bottom: targetRect.bottom - rootRect.top + root.scrollTop,
+        },
+      });
+    }
+  }
+
   return (
     <CanvasRelationsContext.Provider
       value={{
@@ -724,22 +771,7 @@ export default function Canvas({
               overflow: 'visible',
             }}
           >
-            {[...relationHover.ids].map((fieldId) => {
-              const target = document.querySelector(
-                `[data-field-id="${fieldId}"]`,
-              );
-              const root = canvasRef.current;
-              if (!target || !root) {
-                return null;
-              }
-              const targetRect = target.getBoundingClientRect();
-              const rootRect = root.getBoundingClientRect();
-              const tr = {
-                left: targetRect.left - rootRect.left + root.scrollLeft,
-                right: targetRect.right - rootRect.left + root.scrollLeft,
-                top: targetRect.top - rootRect.top + root.scrollTop,
-                bottom: targetRect.bottom - rootRect.top + root.scrollTop,
-              };
+            {relationTargets.map(({ key, rect: tr }) => {
               const tcx = (tr.left + tr.right) / 2;
               const tcy = (tr.top + tr.bottom) / 2;
               const { tag, sourceColor } = relationHover;
@@ -788,7 +820,7 @@ export default function Canvas({
               }
               const d = `M ${sx} ${sy} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${tipX} ${tipY}`;
               return (
-                <g key={fieldId}>
+                <g key={key}>
                   <path
                     d={d}
                     stroke={sourceColor}
