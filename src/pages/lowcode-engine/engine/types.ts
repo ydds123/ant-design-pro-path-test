@@ -482,7 +482,8 @@ export interface CategoryConfig {
   fieldId: ID | null;
   /** 仅 custom 生效 */
   structure: 'flat' | 'tree';
-  maxDepth: 'unlimited' | 2 | 3 | 4 | 5;
+  /** 1–4 层，必须明确限制（历史值统一收敛为 4 层） */
+  maxDepth: 1 | 2 | 3 | 4;
   duplicateRule: 'forbidSameLevel' | 'allow';
   countScope: 'self' | 'selfAndChildren';
   showTree: boolean;

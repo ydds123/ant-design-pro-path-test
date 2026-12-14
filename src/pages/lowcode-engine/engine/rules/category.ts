@@ -29,6 +29,16 @@ export const CATEGORY_SOURCE_INVALID_MESSAGE =
 /** 引用的选择器改为多选（PRD 5.5 原文）。 */
 export const CATEGORY_SELECT_MULTIPLE_MESSAGE = '请改选有效的单选选择器';
 
+/** 层级深度限制 1–4 层；历史数据的「不限」或 5 层统一收敛到 4 层。 */
+export function normalizeCategoryDepth(
+  maxDepth: unknown,
+): CategoryConfig['maxDepth'] {
+  if (maxDepth === 1 || maxDepth === 2 || maxDepth === 3 || maxDepth === 4) {
+    return maxDepth;
+  }
+  return 4;
+}
+
 /** 解析后的分类节点：自定义来自组件 nodes，引用来自选项来源 items。 */
 export interface ResolvedCategoryNode {
   id: ID;
@@ -212,7 +222,9 @@ export function applyCategoryConfig(
     }
   }
 
-  draft.list.category = next ? deepClone(next) : null;
+  draft.list.category = next
+    ? { ...deepClone(next), maxDepth: normalizeCategoryDepth(next.maxDepth) }
+    : null;
 }
 
 /**
@@ -520,7 +532,7 @@ export function validateCategoryForPublish(
 }
 
 function depthRank(maxDepth: CategoryConfig['maxDepth']): number {
-  return maxDepth === 'unlimited' ? Number.POSITIVE_INFINITY : maxDepth;
+  return normalizeCategoryDepth(maxDepth);
 }
 
 /** 与上一正式版本相比是否收紧（T09 据此决定是否检查存量冲突）。 */

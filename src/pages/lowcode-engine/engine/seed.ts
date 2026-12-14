@@ -1445,7 +1445,7 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
         source: 'selector',
         fieldId: FIELD.area,
         structure: 'flat',
-        maxDepth: 'unlimited',
+        maxDepth: 4,
         duplicateRule: 'allow',
         countScope: 'self',
         showTree: true,

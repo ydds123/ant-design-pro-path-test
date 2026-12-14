@@ -3,11 +3,12 @@
  * 只在配置端使用；运行端读取节点由 T08/T09 复用。
  */
 import type { CategoryNode, ConfigSnapshot, ID } from '../types';
+import { normalizeCategoryDepth } from './category';
 import { countChars, normalizeSingleLine } from './valueRules';
 
 export interface CategoryConstraints {
   structure: 'flat' | 'tree';
-  maxDepth: 'unlimited' | 2 | 3 | 4 | 5;
+  maxDepth: 1 | 2 | 3 | 4;
   duplicateRule: 'forbidSameLevel' | 'allow';
 }
 
@@ -21,11 +22,11 @@ const ORDER_STEP = 10;
 
 const DEFAULT_CONSTRAINTS: CategoryConstraints = {
   structure: 'tree',
-  maxDepth: 'unlimited',
+  maxDepth: 4,
   duplicateRule: 'forbidSameLevel',
 };
 
-/** 列表分类来源指向本字段时取其规则，否则用默认约束（有层级、不限深度、同级禁止重名）。 */
+/** 列表分类来源指向本字段时取其规则，否则用默认约束（有层级、最多 4 层、同级禁止重名）。 */
 export function categoryConstraintsFor(
   snapshot: ConfigSnapshot,
   fieldId: ID,
@@ -38,7 +39,7 @@ export function categoryConstraintsFor(
   ) {
     return {
       structure: category.structure,
-      maxDepth: category.maxDepth,
+      maxDepth: normalizeCategoryDepth(category.maxDepth),
       duplicateRule: category.duplicateRule,
     };
   }
@@ -50,9 +51,7 @@ function effectiveMaxDepth(constraints: CategoryConstraints): number {
   if (constraints.structure === 'flat') {
     return 1;
   }
-  return constraints.maxDepth === 'unlimited'
-    ? Number.POSITIVE_INFINITY
-    : constraints.maxDepth;
+  return normalizeCategoryDepth(constraints.maxDepth);
 }
 
 function childrenOf(

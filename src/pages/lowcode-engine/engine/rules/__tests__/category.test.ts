@@ -21,6 +21,7 @@ import {
   descendantIds,
   effectiveCountScope,
   matchCategory,
+  normalizeCategoryDepth,
   resolveCategoryNodes,
   validateCategoryForPublish,
 } from '../category';
@@ -352,12 +353,22 @@ describe('分类配置应用与发布校验（PRD 5.5「配置」、2.3）', () 
     ]);
   });
 
+  it('9b. normalizeCategoryDepth：只保留 1–4 层，历史不限/5 层收敛为 4 层', () => {
+    expect(normalizeCategoryDepth(1)).toBe(1);
+    expect(normalizeCategoryDepth(2)).toBe(2);
+    expect(normalizeCategoryDepth(3)).toBe(3);
+    expect(normalizeCategoryDepth(4)).toBe(4);
+    expect(normalizeCategoryDepth(5)).toBe(4);
+    expect(normalizeCategoryDepth('unlimited')).toBe(4);
+    expect(normalizeCategoryDepth(undefined)).toBe(4);
+  });
+
   it('9. categoryTightening：收紧为 true，放宽、切换来源或换组件为 false', () => {
     const base: CategoryConfig = {
       source: 'custom',
       fieldId: CUSTOM_FIELD,
       structure: 'tree',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'allow',
       countScope: 'selfAndChildren',
       showTree: true,
@@ -376,6 +387,14 @@ describe('分类配置应用与发布校验（PRD 5.5「配置」、2.3）', () 
     ).toEqual({ depth: false, duplicate: true });
 
     expect(categoryTightening({ ...base, maxDepth: 3 }, base)).toEqual({
+      depth: false,
+      duplicate: false,
+    });
+    expect(categoryTightening(base, { ...base, maxDepth: 1 })).toEqual({
+      depth: true,
+      duplicate: false,
+    });
+    expect(categoryTightening({ ...base, maxDepth: 1 }, base)).toEqual({
       depth: false,
       duplicate: false,
     });

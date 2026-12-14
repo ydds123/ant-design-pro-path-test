@@ -7,6 +7,7 @@ import {
   type CategoryAvailability,
   categoryAvailability,
   effectiveCountScope,
+  normalizeCategoryDepth,
 } from '../../engine/rules/category';
 import {
   emptyBusinessData,
@@ -22,7 +23,7 @@ const CUSTOM_TOOLTIP = '表单中没有已启用的分类树组件';
 const SELECTOR_TOOLTIP = '表单中没有已启用的单选选择器';
 const NO_SOURCE_TEXT = '请先在表单中添加分类树组件或单选选择器';
 const CUSTOM_LOCK_HINT = '选择本来源后，该组件的「必填」锁定为开启';
-const DEPTH_HINT = '设置分类的最大层级，选择「不限」表示不限制';
+const DEPTH_HINT = '设置分类的最大层级（1–4 层）';
 const FLAT_COUNT_TOOLTIP = '平铺分类只统计对应分类数据';
 const HIDE_TREE_HINT = '关闭分类树只隐藏展示，保留来源配置、字段和记录归属';
 const FIELD_REQUIRED_TEXT = '请选择引用字段';
@@ -47,18 +48,17 @@ const DEPTH_OPTIONS: Array<{
   value: CategoryConfig['maxDepth'];
   label: string;
 }> = [
-  { value: 'unlimited', label: '不限' },
+  { value: 1, label: '1 层' },
   { value: 2, label: '2 层' },
   { value: 3, label: '3 层' },
   { value: 4, label: '4 层' },
-  { value: 5, label: '5 层' },
 ];
 
 const DEFAULT_CATEGORY: CategoryConfig = {
   source: 'custom',
   fieldId: null,
   structure: 'tree',
-  maxDepth: 'unlimited',
+  maxDepth: 4,
   duplicateRule: 'forbidSameLevel',
   countScope: 'selfAndChildren',
   showTree: true,
@@ -277,6 +277,7 @@ export default function CategorySettingsDrawer({
       ...deepClone(base),
       source,
       fieldId,
+      maxDepth: normalizeCategoryDepth(base.maxDepth),
       countScope: effectiveCountScope(base, hierarchical),
     });
     customInitRef.current = current?.source === 'custom';
@@ -308,7 +309,7 @@ export default function CategorySettingsDrawer({
           source: 'custom',
           fieldId: availability.customFieldId,
           structure: 'tree',
-          maxDepth: 'unlimited',
+          maxDepth: 4,
           duplicateRule: 'forbidSameLevel',
           countScope: 'selfAndChildren',
         };
@@ -398,7 +399,7 @@ export default function CategorySettingsDrawer({
       source: local.source,
       fieldId: local.fieldId,
       structure: local.structure,
-      maxDepth: local.maxDepth,
+      maxDepth: normalizeCategoryDepth(local.maxDepth),
       duplicateRule: local.duplicateRule,
       countScope: hierarchyScope(local, hierarchical),
       showTree: local.showTree,

@@ -191,7 +191,7 @@ async function savedL2WithColumn(): Promise<LedgerFunction> {
 
 function addCategoryTree(
   snapshot: ConfigSnapshot,
-  maxDepth: 'unlimited' | 2,
+  maxDepth: 2 | 4,
   nodes: CategoryNode[],
 ): string {
   const id = 'fld-l1-category-tree';
@@ -272,7 +272,7 @@ describe('发布：确认框数据（PRD 3.5）', () => {
       source: 'selector',
       fieldId: FIELD.note,
       structure: 'flat',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'allow',
       countScope: 'self',
       showTree: true,
@@ -473,7 +473,7 @@ describe('发布校验（PRD 2.3、3.4、5.1、5.5）', () => {
     );
   });
 
-  it('2. 自定义分类从「不限」收紧为 2 层：报 5.5 文案并带完整路径', () => {
+  it('2. 自定义分类从 4 层收紧为 2 层：报 5.5 文案并带完整路径', () => {
     const nodes: CategoryNode[] = [
       { id: 'cat-a', label: '生产区域', parentId: null, order: 10 },
       { id: 'cat-b', label: 'LNG罐区', parentId: 'cat-a', order: 10 },
@@ -485,7 +485,7 @@ describe('发布校验（PRD 2.3、3.4、5.1、5.5）', () => {
     if (published.list.category) {
       published.list.category = {
         ...published.list.category,
-        maxDepth: 'unlimited',
+        maxDepth: 4,
       };
     }
     const issues = validateForPublish(inputFor(draft, { published }));

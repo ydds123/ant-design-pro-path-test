@@ -90,13 +90,29 @@ export interface OptionSource {
  * deptOrCompany 部门或者承包商；mobileCamera 移动式摄像头。
  */
 export type SelectSourceType =
-  | 'custom' | 'dict' | 'employee' | 'dept'
-  | 'analysisObject' | 'analysisUnit' | 'measure' | 'area' | 'workPermit'
-  | 'contractorPerson' | 'mixPerson' | 'contractorCompany'
-  | 'empCert' | 'contractorCert' | 'mixCert' | 'deptOrCompany' | 'mobileCamera';
+  | 'custom'
+  | 'dict'
+  | 'employee'
+  | 'dept'
+  | 'analysisObject'
+  | 'analysisUnit'
+  | 'measure'
+  | 'area'
+  | 'workPermit'
+  | 'contractorPerson'
+  | 'mixPerson'
+  | 'contractorCompany'
+  | 'empCert'
+  | 'contractorCert'
+  | 'mixCert'
+  | 'deptOrCompany'
+  | 'mobileCamera';
 
 /** 除 custom、dict、employee、dept 以外的 13 种：候选取 demo 业务数据（DemoState.platform.businessData） */
-export type BusinessSourceType = Exclude<SelectSourceType, 'custom' | 'dict' | 'employee' | 'dept'>;
+export type BusinessSourceType = Exclude<
+  SelectSourceType,
+  'custom' | 'dict' | 'employee' | 'dept'
+>;
 
 /** 自定义选项：在字段内维护 */
 export interface CustomOption {
@@ -190,7 +206,9 @@ export interface LedgerFunction {
   /** 首发后注册的正式菜单 id，改挂上级时沿用 */
   registeredMenuIds: Partial<Record<Terminal, ID>>;
   /** 首发后注册的按钮权限项 permKey，按端、按操作；关闭后重开复用 */
-  registeredButtons: Partial<Record<Terminal, Partial<Record<LedgerOpKey, string>>>>;
+  registeredButtons: Partial<
+    Record<Terminal, Partial<Record<LedgerOpKey, string>>>
+  >;
 }
 
 export interface PublishedVersion {
@@ -268,7 +286,11 @@ export type FieldBinding =
   /** 系统默认字段：只读绑定原系统字段，不建列 */
   | { kind: 'system'; systemKey: SystemFieldKey }
   /** 自定义字段：按 f_<名称哈希>_<创建时间戳> 建列，建列后列名固定 */
-  | { kind: 'column'; column: string; columnStatus: 'pending' | 'ready' | 'failed' }
+  | {
+      kind: 'column';
+      column: string;
+      columnStatus: 'pending' | 'ready' | 'failed';
+    }
   /** 不落主表列：自定义表格（明细独立存储） */
   | { kind: 'none' };
 
@@ -458,7 +480,8 @@ export interface CategoryConfig {
   fieldId: ID | null;
   /** 仅 custom 生效 */
   structure: 'flat' | 'tree';
-  maxDepth: 'unlimited' | 2 | 3 | 4 | 5;
+  /** 1–4 层，必须明确限制（历史值统一收敛为 4 层） */
+  maxDepth: 1 | 2 | 3 | 4;
   duplicateRule: 'forbidSameLevel' | 'allow';
   countScope: 'self' | 'selfAndChildren';
   showTree: boolean;

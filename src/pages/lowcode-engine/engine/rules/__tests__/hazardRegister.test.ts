@@ -140,7 +140,7 @@ function buildFixture(): Fixture {
       source: 'selector',
       fieldId: CUSTOM_REGISTRANT,
       structure: 'flat',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'forbidSameLevel',
       countScope: 'self',
       showTree: false,

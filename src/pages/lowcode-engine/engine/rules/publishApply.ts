@@ -16,6 +16,7 @@ import type {
   Role,
   Terminal,
 } from '../types';
+import { normalizeCategoryDepth } from './category';
 import { normalizeSort } from './listColumns';
 import { normalizeMultiLine } from './valueRules';
 
@@ -378,6 +379,11 @@ export function applyPublish(
     throw new Error('applyPublish 需要存在草稿的台账');
   }
   const snapshot = deepClone(ledger.draft);
+  if (snapshot.list.category) {
+    snapshot.list.category.maxDepth = normalizeCategoryDepth(
+      snapshot.list.category.maxDepth,
+    );
+  }
 
   clearPendingDeleteFields(state, ledgerId, snapshot);
 
