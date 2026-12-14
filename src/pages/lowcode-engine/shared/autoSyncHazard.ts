@@ -9,15 +9,46 @@ import type {
   CategoryNode,
   CategoryTreeField,
   ConfigSnapshot,
+  FieldConfig,
   ID,
+  SelectField,
 } from '../engine/types';
 
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v1:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v3:';
+
+/** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
+const SOURCE_OPTIONS = [
+  '日常排查',
+  '综合性排查',
+  '专业性排查',
+  '季节性排查',
+  '重点时段及节假日前排查',
+  '事故类比排查',
+  '复产复工前排查',
+  '外聘专家诊断式排查',
+  '管控措施失效',
+  '其他',
+];
+
+const MANAGE_TYPE_OPTIONS = ['即查即改', '限期整改'];
+
+const CATEGORY_OPTIONS = [
+  '其他隐患',
+  '主要负责人登记隐患',
+  '技术负责人登记隐患',
+  '操作负责人登记隐患',
+];
+
+const STATE_OPTIONS = ['整改中', '待验收', '已验收'];
 
 const TREE_NODES: Array<{ label: string; children?: string[] }> = [
-  { label: '设备设施', children: ['保温缺失', '跑冒滴漏', '电气隐患'] },
-  { label: '作业行为', children: ['违章操作', '未佩戴劳保用品'] },
-  { label: '安全管理', children: ['制度缺失', '培训不足'] },
+  { label: '安全', children: ['违章操作', '未佩戴劳保用品'] },
+  { label: '工艺' },
+  { label: '电气', children: ['电气隐患'] },
+  { label: '仪表' },
+  { label: '消防' },
+  { label: '总图' },
+  { label: '设备', children: ['保温缺失', '跑冒滴漏'] },
   { label: '其他' },
 ];
 
@@ -37,15 +68,10 @@ function markSynced(ledgerId: ID): void {
   try {
     window.localStorage.setItem(markerKey(ledgerId), '1');
   } catch {
-    // 隐私模式下写不了标记时忽略，下次仍会按配置差异判断。
+    // 隐私模式下写不了标记时忽略，下次仍按配置差异判断。
   }
 }
 
-/**
- * 演示环境自动同步：把旧版「隐患治理」台账补齐为
- * 单号 + 系统创建人/创建时间 + 分类树，并发布一次。
- * 已同步（带本地标记）或配置已完整时跳过。
- */
 let inFlight: Promise<void> | null = null;
 
 export async function autoSyncHazard(): Promise<void> {
@@ -83,99 +109,260 @@ async function runAutoSync(): Promise<void> {
       const fields = snapshot.form.fields;
       const findByName = (name: string) =>
         Object.values(fields).find((field) => field.name === name);
-      const group = snapshot.form.canvas.find(
-        (node) =>
-          node.kind === 'group' &&
-          node.fieldIds.some((id) => fields[id]?.name === '隐患名称'),
-      );
-      if (!group || group.kind !== 'group') {
+      const findGroup = (name: string) =>
+        snapshot.form.canvas.find(
+          (node) => node.kind === 'group' && node.name === name,
+        );
+
+      const register = findGroup('隐患登记');
+      const confirmGroup = findGroup('属地确认');
+      const resultGroup = findGroup('整改结果');
+      const acceptGroup = findGroup('整改验收');
+      if (
+        !register ||
+        register.kind !== 'group' ||
+        !confirmGroup ||
+        confirmGroup.kind !== 'group' ||
+        !resultGroup ||
+        resultGroup.kind !== 'group' ||
+        !acceptGroup ||
+        acceptGroup.kind !== 'group'
+      ) {
         markSynced(ledgerId);
         continue;
       }
-      let changed = false;
+
       const now = nowStr();
       let seq = Date.now();
       const nextId = () => createFieldId(Object.keys(fields), seq++);
+      let changed = false;
 
-      for (const name of ['登记人姓名', '登记时间']) {
-        const field = findByName(name);
-        if (field) {
-          delete fields[field.id];
-          group.fieldIds = group.fieldIds.filter((id) => id !== field.id);
-          changed = true;
+      const ensureField = (
+        name: string,
+        type: Exclude<FieldConfig['type'], 'system'>,
+        group: { fieldIds: ID[] },
+        at?: number,
+      ): FieldConfig => {
+        const existing = findByName(name);
+        if (existing) {
+          return existing;
         }
-      }
-      if (!findByName('隐患治理单号')) {
-        const serial = createField('serialNo', {
-          id: nextId(),
-          name: '隐患治理单号',
-          now,
-        });
-        serial.widthRatio = 100;
-        fields[serial.id] = serial;
-        group.fieldIds.unshift(serial.id);
+        const field = createField(type, { id: nextId(), name, now });
+        fields[field.id] = field;
+        const index = at === undefined ? group.fieldIds.length : at;
+        group.fieldIds.splice(index, 0, field.id);
         changed = true;
-      }
-      for (const [key, name] of [
-        ['createBy', '创建人'],
-        ['createTime', '创建时间'],
-      ] as const) {
-        if (!findByName(name)) {
-          const field = createSystemField(key, { id: nextId(), now });
-          field.widthRatio = 50;
-          fields[field.id] = field;
-          group.fieldIds.push(field.id);
-          changed = true;
-        }
-      }
-      const typeField = findByName('隐患类型');
-      if (typeField && typeField.type !== 'categoryTree') {
-        const index = group.fieldIds.indexOf(typeField.id);
-        const width = typeField.widthRatio;
-        delete fields[typeField.id];
-        const fieldId = nextId();
-        const tree = createField('categoryTree', {
-          id: fieldId,
-          name: '隐患类型',
-          now,
-        }) as CategoryTreeField;
-        tree.widthRatio = width;
-        const nodes: CategoryNode[] = [];
-        let order = 0;
-        const add = (label: string, parentId: ID | null) => {
-          const id = `cat-${fieldId}-${nodes.length + 1}`;
-          order += 10;
-          nodes.push({ id, label, parentId, order });
-          return id;
-        };
-        for (const root of TREE_NODES) {
-          const parentId = add(root.label, null);
-          for (const child of root.children ?? []) {
-            add(child, parentId);
-          }
-        }
-        tree.nodes = nodes;
-        fields[fieldId] = tree;
-        group.fieldIds.splice(
-          index >= 0 ? index : group.fieldIds.length,
-          1,
-          fieldId,
+        return field;
+      };
+
+      const optionValues = (field: SelectField, labels: string[]) => {
+        const previous = new Map(
+          field.customOptions.map((option) => [option.label, option]),
         );
+        field.sourceType = 'custom';
+        field.selectMode = 'single';
+        field.customOptions = labels.map((label, index) => ({
+          id: previous.get(label)?.id ?? `co-${field.id}-${index + 1}`,
+          label,
+          order: (index + 1) * 10,
+          enabled: true,
+        }));
+      };
+
+      // ---------- 隐患登记 ----------
+      const nameField = ensureField('隐患名称', 'text', register, 1);
+      if (nameField.type === 'text') {
+        nameField.maxLength = 100;
+        nameField.required = true;
+      }
+      const descField = ensureField('隐患描述', 'textarea', register);
+      if (descField.type === 'textarea') {
+        descField.maxLength = 1000;
+        descField.required = true;
+      }
+      ensureField('整改前照片', 'attachment', register);
+      ensureField('隐患区域（隐患位置）', 'select', register);
+      ensureField('责任部门', 'select', register);
+      ensureField('部门责任人', 'select', register);
+      ensureField('现场是否处理', 'select', register);
+
+      const siteIndex = register.fieldIds.indexOf(
+        findByName('现场是否处理')?.id ?? '',
+      );
+      const categoryField = ensureField(
+        '隐患类别',
+        'select',
+        register,
+        siteIndex >= 0 ? siteIndex + 1 : undefined,
+      ) as SelectField;
+      optionValues(categoryField, CATEGORY_OPTIONS);
+      categoryField.required = true;
+      categoryField.defaultOptionIds = [
+        categoryField.customOptions.find((item) => item.label === '其他隐患')
+          ?.id ?? categoryField.customOptions[0]?.id,
+      ].filter((id): id is string => Boolean(id));
+      changed = true;
+
+      const createById = findByName('创建人')?.id;
+      const createIndex = createById
+        ? register.fieldIds.indexOf(createById)
+        : -1;
+      const registrant = ensureField(
+        '登记人姓名',
+        'select',
+        register,
+        createIndex >= 0 ? createIndex : undefined,
+      ) as SelectField;
+      optionValues(registrant, ['金明光', '石治红', '姜伟']);
+      registrant.required = true;
+      const registTime = ensureField(
+        '登记时间',
+        'datetime',
+        register,
+        createIndex >= 0 ? createIndex + 1 : undefined,
+      );
+      if (registTime.type === 'datetime') {
+        registTime.format = 'datetime';
+        registTime.required = true;
+      }
+      if (!findByName('创建人')) {
+        const createBy = createSystemField('createBy', {
+          id: nextId(),
+          now,
+        });
+        fields[createBy.id] = createBy;
+        register.fieldIds.push(createBy.id);
+        changed = true;
+      }
+      if (!findByName('创建时间')) {
+        const createTime = createSystemField('createTime', {
+          id: nextId(),
+          now,
+        });
+        fields[createTime.id] = createTime;
+        register.fieldIds.push(createTime.id);
         changed = true;
       }
 
-      if (changed) {
-        const saved = await ledgerService.saveDraft({
-          ledgerId,
-          snapshot,
-          baseDraftRev: data.draftRev,
-        });
-        await ledgerService.publish({
-          ledgerId,
-          baseDraftRev: saved.ledger.draftRev,
-          note: '自动同步隐患治理最新配置',
-        });
+      // ---------- 属地确认 ----------
+      const measures = ensureField('控制措施', 'textarea', confirmGroup);
+      if (measures.type === 'textarea') {
+        measures.maxLength = 1000;
       }
+      const reason = ensureField('原因分析', 'textarea', confirmGroup);
+      if (reason.type === 'textarea') {
+        reason.maxLength = 1000;
+      }
+      const level = ensureField(
+        '隐患等级',
+        'select',
+        confirmGroup,
+      ) as SelectField;
+      optionValues(level, ['一般隐患', '重大隐患']);
+      level.required = true;
+      const source = ensureField(
+        '隐患来源',
+        'select',
+        confirmGroup,
+      ) as SelectField;
+      optionValues(source, SOURCE_OPTIONS);
+      source.required = true;
+      const typeField = ensureField(
+        '隐患类型',
+        'categoryTree',
+        confirmGroup,
+      ) as CategoryTreeField;
+      typeField.required = true;
+      const treeNodes: CategoryNode[] = [];
+      let order = 0;
+      const addNode = (label: string, parentId: ID | null) => {
+        const id = `cat-${typeField.id}-${treeNodes.length + 1}`;
+        order += 10;
+        treeNodes.push({ id, label, parentId, order });
+        return id;
+      };
+      for (const root of TREE_NODES) {
+        const parentId = addNode(root.label, null);
+        for (const child of root.children ?? []) {
+          addNode(child, parentId);
+        }
+      }
+      typeField.nodes = treeNodes;
+      typeField.defaultOptionIds = [];
+      typeField.logicRules = [];
+      const manageType = ensureField(
+        '治理类型',
+        'select',
+        confirmGroup,
+      ) as SelectField;
+      optionValues(manageType, MANAGE_TYPE_OPTIONS);
+      manageType.required = true;
+      ensureField('属地意见', 'select', confirmGroup);
+      ensureField('确认人员', 'select', confirmGroup);
+      ensureField('确认时间', 'datetime', confirmGroup);
+
+      // ---------- 整改结果 ----------
+      const deadline = ensureField('隐患治理期限', 'datetime', resultGroup);
+      if (deadline.type === 'datetime') {
+        deadline.format = 'datetime';
+        deadline.required = true;
+      }
+      const liable = ensureField('整改责任人', 'select', resultGroup);
+      liable.required = true;
+      const cost = ensureField('整改资金', 'number', resultGroup);
+      if (cost.type === 'number') {
+        cost.unit = '万元';
+        cost.allowDecimal = true;
+      }
+      ensureField('整改完成日期', 'datetime', resultGroup);
+      ensureField('整改后照片', 'attachment', resultGroup);
+
+      // ---------- 整改验收 ----------
+      const state = ensureField(
+        '隐患状态',
+        'select',
+        acceptGroup,
+        0,
+      ) as SelectField;
+      optionValues(state, STATE_OPTIONS);
+      state.required = true;
+      state.defaultOptionIds = [
+        state.customOptions.find((item) => item.label === '整改中')?.id,
+      ].filter((id): id is string => Boolean(id));
+      const comment = ensureField('验收情况', 'textarea', acceptGroup);
+      if (comment.type === 'textarea') {
+        comment.maxLength = 1000;
+      }
+      const acceptor = ensureField(
+        '验收人姓名',
+        'select',
+        acceptGroup,
+      ) as SelectField;
+      acceptor.required = false;
+      const acceptTime = findByName('验收人时间');
+      if (acceptTime) {
+        acceptTime.name = '验收时间';
+        if (acceptTime.type === 'datetime') {
+          acceptTime.format = 'datetime';
+          acceptTime.required = false;
+        }
+        changed = true;
+      }
+
+      if (!changed) {
+        markSynced(ledgerId);
+        continue;
+      }
+      const saved = await ledgerService.saveDraft({
+        ledgerId,
+        snapshot,
+        baseDraftRev: data.draftRev,
+      });
+      await ledgerService.publish({
+        ledgerId,
+        baseDraftRev: saved.ledger.draftRev,
+        note: '按双重预防数据交换规范对齐隐患治理字段',
+      });
       markSynced(ledgerId);
     } catch (error) {
       console.warn('隐患治理自动同步失败', ledgerId, error);
