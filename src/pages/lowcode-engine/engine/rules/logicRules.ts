@@ -4,6 +4,7 @@
  * - 多选时规则里的指定选项须全部选中才算命中；规则之间为「或」。
  */
 import type {
+  CategoryTreeField,
   FieldConfig,
   FieldValue,
   FormConfig,
@@ -14,23 +15,27 @@ import type { FormValues } from './formValues';
 import { fieldDefaultValue } from './formValues';
 import { canHaveRules, type SelectSourceCtx } from './selectSource';
 
-/** 参与逻辑表单的字段：画布上、启用、未待删除、来源允许配逻辑表单的选择器。 */
-function logicOwnerFields(form: FormConfig): SelectField[] {
-  const result: SelectField[] = [];
+type LogicOwner = SelectField | CategoryTreeField;
+
+/** 参与逻辑表单的字段：画布上、启用、未待删除、允许配逻辑表单的选择器或分类树。 */
+function logicOwnerFields(form: FormConfig): LogicOwner[] {
+  const result: LogicOwner[] = [];
   for (const node of form.canvas) {
     const fieldIds = node.kind === 'group' ? node.fieldIds : [node.fieldId];
     for (const fieldId of fieldIds) {
       const field = form.fields[fieldId];
+      const logicAllowed =
+        field?.type === 'categoryTree' ||
+        (field?.type === 'select' && canHaveRules(field.sourceType));
       if (
         field &&
-        field.type === 'select' &&
+        logicAllowed &&
         field.status === 'enabled' &&
         !field.pendingDelete &&
         !field.removedFromCanvas &&
-        canHaveRules(field.sourceType) &&
-        field.logicRules.length > 0
+        (field.logicRules?.length ?? 0) > 0
       ) {
-        result.push(field);
+        result.push(field as LogicOwner);
       }
     }
   }
@@ -65,7 +70,7 @@ export function hiddenByLogic(form: FormConfig, values: FormValues): Set<ID> {
   const hit = new Set<ID>();
   for (const owner of logicOwnerFields(form)) {
     const selected = selectedOptionIds(values[owner.id]);
-    for (const rule of owner.logicRules) {
+    for (const rule of owner.logicRules ?? []) {
       const matched =
         rule.triggerOptionIds.length > 0 &&
         rule.triggerOptionIds.every((optionId) => selected.has(optionId));
@@ -144,7 +149,7 @@ export function logicControllers(
   const result: Array<{ ownerId: ID; ownerName: string; ruleIndex: number }> =
     [];
   for (const owner of logicOwnerFields(form)) {
-    owner.logicRules.forEach((rule, index) => {
+    (owner.logicRules ?? []).forEach((rule, index) => {
       if (rule.targetFieldIds.includes(fieldId)) {
         result.push({
           ownerId: owner.id,

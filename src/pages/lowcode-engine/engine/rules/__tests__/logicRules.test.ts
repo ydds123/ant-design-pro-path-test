@@ -1,5 +1,7 @@
 import { createSeedState } from '../../seed';
 import type {
+  CategoryNode,
+  CategoryTreeField,
   FieldConfig,
   FormConfig,
   OptionSource,
@@ -72,6 +74,26 @@ function textField(
     defaultValue: '',
     unique: false,
     ...overrides,
+  };
+}
+
+function categoryTreeField(
+  id: string,
+  name: string,
+  nodes: CategoryNode[],
+  logicRules: CategoryTreeField['logicRules'],
+): CategoryTreeField {
+  return {
+    ...BASE,
+    id,
+    type: 'categoryTree',
+    name,
+    nodes,
+    defaultOptionIds: [],
+    conditionalDefaults: [],
+    logicRules,
+    requiredLockedByCategory: false,
+    requiredBeforeLock: false,
   };
 }
 
@@ -271,6 +293,38 @@ describe('applyLogicVisibility（契约 v1.2）', () => {
     expect(
       applyLogicVisibility(form, {}, next, emptySelectSourceCtx()),
     ).toEqual(next);
+  });
+
+  it('分类树节点可作为逻辑表单触发项', () => {
+    const tree = categoryTreeField(
+      'fld-category',
+      '隐患类型',
+      [
+        { id: 'cat-a', label: '设备设施', parentId: null, order: 10 },
+        { id: 'cat-b', label: '作业行为', parentId: null, order: 20 },
+      ],
+      [
+        {
+          id: 'lr-cat',
+          triggerOptionIds: ['cat-a'],
+          targetFieldIds: ['fld-target'],
+        },
+      ],
+    );
+    const target = textField('fld-target', '整改措施');
+    const form = formOf([tree, target]);
+
+    expect(
+      hiddenByLogic(form, {
+        'fld-category': refSource('category:fld-category', 'cat-a', '设备设施'),
+      }).has('fld-target'),
+    ).toBe(false);
+    expect(
+      hiddenByLogic(form, {
+        'fld-category': refSource('category:fld-category', 'cat-b', '作业行为'),
+      }).has('fld-target'),
+    ).toBe(true);
+    expect(hiddenByLogic(form, {}).has('fld-target')).toBe(true);
   });
 });
 

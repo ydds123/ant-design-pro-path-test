@@ -137,6 +137,7 @@ export function createField(
         nodes: [],
         defaultOptionIds: [],
         conditionalDefaults: [],
+        logicRules: [],
         requiredLockedByCategory: false,
         requiredBeforeLock: false,
       };

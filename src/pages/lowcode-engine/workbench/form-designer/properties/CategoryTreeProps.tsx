@@ -1,4 +1,5 @@
-import { Alert, Radio, TreeSelect } from 'antd';
+import { Alert, App, Button, Radio, Tag, TreeSelect } from 'antd';
+import { useState } from 'react';
 import {
   categoryConstraintsFor,
   findDepthConflicts,
@@ -8,13 +9,16 @@ import type {
   CategoryNode,
   CategoryTreeField,
   ConfigSnapshot,
+  FormConfig,
   ID,
 } from '../../../engine/types';
 import CategoryNodesEditor from './CategoryNodesEditor';
 import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
+import LogicRulesModal from './LogicRulesModal';
 
 export interface CategoryTreePropsProps {
   field: CategoryTreeField;
+  form: FormConfig;
   snapshot: ConfigSnapshot;
   onUpdateField: UpdateField;
 }
@@ -71,9 +75,14 @@ function ConflictAlert({
 /** 分类树组件的高级属性：自建分类节点、默认选项与存量冲突提醒（PRD 3.3、5.5）。 */
 export default function CategoryTreeProps({
   field,
+  form,
   snapshot,
   onUpdateField,
 }: CategoryTreePropsProps) {
+  const { modal } = App.useApp();
+  const [logicOpen, setLogicOpen] = useState(false);
+  const logicRules = field.logicRules ?? [];
+  const logicEnabled = logicRules.length > 0;
   const constraints = categoryConstraintsFor(snapshot, field.id);
   const depthConflicts = findDepthConflicts(field.nodes, constraints);
   const duplicateConflicts = findDuplicateConflicts(field.nodes);
@@ -88,7 +97,37 @@ export default function CategoryTreeProps({
         target.defaultOptionIds = target.defaultOptionIds.filter(
           (optionId) => !removedIds.includes(optionId),
         );
+        target.logicRules = (target.logicRules ?? [])
+          .map((rule) => ({
+            ...rule,
+            triggerOptionIds: rule.triggerOptionIds.filter(
+              (optionId) => !removedIds.includes(optionId),
+            ),
+          }))
+          .filter((rule) => rule.triggerOptionIds.length > 0);
       }
+    });
+  };
+
+  const handleLogicToggle = (next: boolean) => {
+    if (next) {
+      setLogicOpen(true);
+      return;
+    }
+    if (logicRules.length === 0) {
+      return;
+    }
+    modal.confirm({
+      title: '关闭逻辑表单',
+      content: '关闭后将清空逻辑表单规则，是否继续？',
+      okText: '关闭',
+      cancelText: '取消',
+      onOk: () =>
+        onUpdateField(field.id, (target) => {
+          if (target.type === 'categoryTree') {
+            target.logicRules = [];
+          }
+        }),
     });
   };
 
@@ -149,6 +188,45 @@ export default function CategoryTreeProps({
         </Radio.Group>
         <div style={{ ...HINT_STYLE, marginTop: 4 }}>分类树固定单选</div>
       </PropItem>
+
+      <PropItem label="是否逻辑表单" required>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Radio.Group
+            value={logicEnabled ? 'yes' : 'no'}
+            onChange={(event) =>
+              handleLogicToggle(event.target.value === 'yes')
+            }
+          >
+            <Radio value="no">否</Radio>
+            <Radio value="yes">是</Radio>
+          </Radio.Group>
+          <Button
+            size="small"
+            disabled={!logicEnabled}
+            onClick={() => setLogicOpen(true)}
+          >
+            配置
+          </Button>
+          {logicEnabled ? (
+            <Tag color="cyan">{logicRules.length} 条规则</Tag>
+          ) : null}
+        </div>
+      </PropItem>
+
+      <LogicRulesModal
+        open={logicOpen}
+        field={field}
+        form={form}
+        onCancel={() => setLogicOpen(false)}
+        onSave={(rules) => {
+          setLogicOpen(false);
+          onUpdateField(field.id, (target) => {
+            if (target.type === 'categoryTree') {
+              target.logicRules = rules;
+            }
+          });
+        }}
+      />
     </>
   );
 }

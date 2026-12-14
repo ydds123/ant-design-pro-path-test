@@ -8,6 +8,8 @@ import {
   selectCandidates,
 } from '../../../engine/rules/selectSource';
 import type {
+  CategoryNode,
+  CategoryTreeField,
   FormConfig,
   ID,
   LogicRule,
@@ -17,11 +19,38 @@ import { ERROR_STYLE } from './CommonProps';
 
 export interface LogicRulesModalProps {
   open: boolean;
-  field: SelectField;
+  field: SelectField | CategoryTreeField;
   form: FormConfig;
-  selectCtx: SelectSourceCtx;
+  selectCtx?: SelectSourceCtx;
   onCancel: () => void;
   onSave: (rules: LogicRule[]) => void;
+}
+
+/** 分类树节点按层级展开为触发选项，用全角空格表达深度。 */
+function categoryTriggerOptions(
+  nodes: CategoryNode[],
+): Array<{ value: ID; label: string }> {
+  const byParent = new Map<ID | null, CategoryNode[]>();
+  for (const node of nodes) {
+    const siblings = byParent.get(node.parentId) ?? [];
+    siblings.push(node);
+    byParent.set(node.parentId, siblings);
+  }
+  for (const siblings of byParent.values()) {
+    siblings.sort((left, right) => left.order - right.order);
+  }
+  const result: Array<{ value: ID; label: string }> = [];
+  const walk = (parentId: ID | null, depth: number) => {
+    for (const node of byParent.get(parentId) ?? []) {
+      result.push({
+        value: node.id,
+        label: `${'　'.repeat(depth)}${node.label}`,
+      });
+      walk(node.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return result;
 }
 
 function createRuleId(existing: ID[]): ID {
@@ -52,18 +81,22 @@ export default function LogicRulesModal({
 
   useEffect(() => {
     if (open) {
-      setRules(deepClone(field.logicRules));
+      setRules(deepClone(field.logicRules ?? []));
       setError(undefined);
     }
   }, [open, field.logicRules]);
 
-  const triggerOptions = useMemo(
-    () =>
-      selectCandidates(field, selectCtx)
-        .items.filter((item) => item.selectable)
-        .map((item) => ({ value: item.id, label: item.label })),
-    [field, selectCtx],
-  );
+  const triggerOptions = useMemo(() => {
+    if (field.type === 'categoryTree') {
+      return categoryTriggerOptions(field.nodes);
+    }
+    if (!selectCtx) {
+      return [];
+    }
+    return selectCandidates(field, selectCtx)
+      .items.filter((item) => item.selectable)
+      .map((item) => ({ value: item.id, label: item.label }));
+  }, [field, selectCtx]);
   const targetOptions = useMemo(
     () =>
       logicTargetCandidates(form, field.id).map((target) => ({

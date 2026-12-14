@@ -120,10 +120,13 @@ function clearPendingDeleteFields(
 
     // 逻辑表单：待删除字段从目标中移除，规则没有目标后整条移除（R3 第 5 节）。
     for (const field of Object.values(snapshot.form.fields)) {
-      if (field.type !== 'select' || field.logicRules.length === 0) {
+      if (
+        (field.type !== 'select' && field.type !== 'categoryTree') ||
+        (field.logicRules?.length ?? 0) === 0
+      ) {
         continue;
       }
-      field.logicRules = field.logicRules
+      field.logicRules = (field.logicRules ?? [])
         .map((rule) => ({
           ...rule,
           targetFieldIds: rule.targetFieldIds.filter(

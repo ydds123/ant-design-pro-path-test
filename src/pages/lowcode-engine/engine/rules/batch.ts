@@ -221,7 +221,10 @@ function neutralizeField(field: FieldConfig): FieldConfig {
   if (field.type === 'datetime' && field.logic !== 'normal') {
     return { ...field, required: false, logic: 'normal', refFieldId: null };
   }
-  if (field.type === 'select' && field.logicRules.length > 0) {
+  if (
+    (field.type === 'select' || field.type === 'categoryTree') &&
+    (field.logicRules?.length ?? 0) > 0
+  ) {
     return { ...field, required: false, logicRules: [] };
   }
   if (field.required) {

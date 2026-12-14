@@ -64,6 +64,7 @@ function AdvancedProps({
       return (
         <CategoryTreeProps
           field={field}
+          form={form}
           snapshot={snapshot}
           onUpdateField={onUpdateField}
         />

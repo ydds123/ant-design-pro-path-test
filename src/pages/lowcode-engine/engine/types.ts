@@ -396,6 +396,8 @@ export interface CategoryTreeField extends FieldBase {
   nodes: CategoryNode[];
   defaultOptionIds: ID[];
   conditionalDefaults: ConditionalDefaultRule[];
+  /** 逻辑表单规则；分类树固定单选，规则触发项为分类节点 */
+  logicRules?: LogicRule[];
   /** 被列表「自定义新增分类」引用时为 true，此时 required 锁定为 true */
   requiredLockedByCategory: boolean;
   /** 锁定前用户自己保存的必填值，解除锁定时恢复 */

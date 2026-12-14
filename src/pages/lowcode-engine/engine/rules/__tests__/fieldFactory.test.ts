@@ -116,6 +116,7 @@ describe('字段工厂（PRD 3.3「字段类型与组件」初值）', () => {
           nodes: [],
           defaultOptionIds: [],
           conditionalDefaults: [],
+          logicRules: [],
           requiredLockedByCategory: false,
           requiredBeforeLock: false,
         },

@@ -94,11 +94,12 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
       }
     }
     // 逻辑表单：源字段被删时规则一并失效，目标字段被删时规则被裁剪。
-    if (field.type === 'select') {
-      if (field.id === fieldId && field.logicRules.length > 0) {
+    const logicRules = field.logicRules ?? [];
+    if (logicRules.length > 0) {
+      if (field.id === fieldId) {
         return true;
       }
-      for (const rule of field.logicRules) {
+      for (const rule of logicRules) {
         if (rule.targetFieldIds.includes(fieldId)) {
           return true;
         }

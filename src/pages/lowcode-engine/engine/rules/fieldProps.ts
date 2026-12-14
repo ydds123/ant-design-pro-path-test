@@ -105,10 +105,10 @@ function validateCustomOptions(field: FieldConfig): string | undefined {
 
 /** 逻辑表单规则的字段级校验（第 3 节的第 1、2、4 条文案）。 */
 export function validateLogicRules(field: FieldConfig): string | undefined {
-  if (field.type !== 'select') {
+  if (field.type !== 'select' && field.type !== 'categoryTree') {
     return undefined;
   }
-  const rules = field.logicRules;
+  const rules = field.logicRules ?? [];
   if (rules.length === 0) {
     return undefined;
   }
@@ -139,6 +139,13 @@ export function validateFieldForSave(field: FieldConfig): FieldPropMessages {
       if (customError) {
         messages.customOptions = customError;
       }
+      const logicError = validateLogicRules(field);
+      if (logicError) {
+        messages.logicRules = logicError;
+      }
+      break;
+    }
+    case 'categoryTree': {
       const logicError = validateLogicRules(field);
       if (logicError) {
         messages.logicRules = logicError;
@@ -264,13 +271,14 @@ function logicTriggerMissing(
   field: FieldConfig,
   selectCtx: SelectSourceCtx,
 ): number | null {
-  if (field.type !== 'select') {
+  if (field.type !== 'select' && field.type !== 'categoryTree') {
     return null;
   }
-  const validIds = new Set(
-    selectCandidates(field, selectCtx).items.map((item) => item.id),
-  );
-  for (const [index, rule] of field.logicRules.entries()) {
+  const validIds =
+    field.type === 'select'
+      ? new Set(selectCandidates(field, selectCtx).items.map((item) => item.id))
+      : new Set(field.nodes.map((node) => node.id));
+  for (const [index, rule] of (field.logicRules ?? []).entries()) {
     if (rule.triggerOptionIds.some((optionId) => !validIds.has(optionId))) {
       return index + 1;
     }
@@ -287,10 +295,10 @@ function logicTargetMissing(
   field: FieldConfig,
   form: FormConfig,
 ): string | undefined {
-  if (field.type !== 'select') {
+  if (field.type !== 'select' && field.type !== 'categoryTree') {
     return undefined;
   }
-  for (const rule of field.logicRules) {
+  for (const rule of field.logicRules ?? []) {
     for (const targetId of rule.targetFieldIds) {
       const target = form.fields[targetId];
       if (target?.pendingDelete) {
@@ -388,6 +396,16 @@ export function validateFieldForPublish(
       );
       if (conditionalMessages.length > 0) {
         messages.conditionalDefaults = conditionalMessages.join('；');
+      }
+      const missingTrigger = logicTriggerMissing(field, selectCtx);
+      if (missingTrigger !== null) {
+        messages.logicRules = `逻辑表单第 ${missingTrigger} 条的"指定选项"已失效，请重新选择`;
+      }
+      const missingTarget = logicTargetMissing(field, form);
+      if (missingTarget) {
+        messages.logicRules = messages.logicRules
+          ? `${messages.logicRules}；${missingTarget}`
+          : missingTarget;
       }
       break;
     }

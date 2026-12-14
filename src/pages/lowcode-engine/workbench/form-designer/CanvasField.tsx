@@ -328,7 +328,10 @@ export default function CanvasField({
     .join('；');
 
   // 本字段作为“控制方”：逻辑表单隐藏谁、条件默认给谁赋值，悬浮标签可看从属关系。
-  const logicRules = field.type === 'select' ? field.logicRules : [];
+  const logicRules =
+    field.type === 'select' || field.type === 'categoryTree'
+      ? (field.logicRules ?? [])
+      : [];
   const conditionalRules =
     field.type === 'select' || field.type === 'categoryTree'
       ? field.conditionalDefaults
