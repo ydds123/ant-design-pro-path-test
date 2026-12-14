@@ -11,7 +11,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Button, Empty, Tooltip, Typography } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { CanvasNode, FormConfig, ID } from '../../engine/types';
 import { LAYOUT } from '../layout';
 import CanvasField from './CanvasField';
@@ -64,6 +64,8 @@ export interface CanvasProps {
   draggingComponent?: boolean;
   /** 正在从组件库拖入：画布卡片不做 sortable 位移，避免布局被挤出分组。 */
   libraryDrag?: boolean;
+  /** 拖动中的指针位置（视口坐标），用于绘制跟随指针的插入线。 */
+  dragPoint?: { x: number; y: number } | null;
   /** 右侧收起条覆盖画布时让出的宽度，避免字段卡被图标条压住。 */
   rightInset?: number;
   onSelectGroup: (groupId: ID) => void;
@@ -101,6 +103,87 @@ function CanvasGap({ index, dragging }: { index: number; dragging: boolean }) {
       />
     </div>
   );
+}
+
+/** 指针驱动的插入线：贴在最接近的字段边缘，代表松手后的插入位置。 */
+function dropLineForPointer(
+  node: Extract<CanvasNode, { kind: 'group' }>,
+  point: { x: number; y: number },
+): CSSProperties | null {
+  const groupEl = document.querySelector<HTMLElement>(
+    `[data-group-id="${node.id}"]`,
+  );
+  if (!groupEl) {
+    return null;
+  }
+  const groupRect = groupEl.getBoundingClientRect();
+  if (
+    point.x < groupRect.left ||
+    point.x > groupRect.right ||
+    point.y < groupRect.top ||
+    point.y > groupRect.bottom
+  ) {
+    return null;
+  }
+  let best: { dist: number; rect: DOMRect } | null = null;
+  for (const fieldId of node.fieldIds) {
+    const el = document.querySelector<HTMLElement>(
+      `[data-field-id="${fieldId}"]`,
+    );
+    if (!el) {
+      continue;
+    }
+    const rect = el.getBoundingClientRect();
+    const dist =
+      (point.x - (rect.left + rect.width / 2)) ** 2 +
+      (point.y - (rect.top + rect.height / 2)) ** 2;
+    if (!best || dist < best.dist) {
+      best = { dist, rect };
+    }
+  }
+  if (!best) {
+    return null;
+  }
+  const rect = best.rect;
+  const vertical = rect.width < 560;
+  const after = vertical
+    ? point.x > rect.left + rect.width / 2
+    : point.y > rect.top + rect.height / 2;
+  const base: CSSProperties = {
+    position: 'absolute',
+    zIndex: 4,
+    borderRadius: 2,
+    background: '#1677ff',
+    boxShadow: '0 0 0 1px rgba(22,119,255,0.15)',
+    pointerEvents: 'none',
+  };
+  if (vertical) {
+    const rightColumn = rect.left > groupRect.left + groupRect.width / 2;
+    if (after && rightColumn) {
+      // 右列字段之后 = 换到下一行：画整行横线，比贴右边缘更直观。
+      return {
+        ...base,
+        left: 8,
+        top: rect.bottom - groupRect.top - 1,
+        width: groupRect.width - 16,
+        height: 3,
+      };
+    }
+    return {
+      ...base,
+      top: rect.top - groupRect.top,
+      left: (after ? rect.right : rect.left) - groupRect.left - 1,
+      width: 3,
+      height: rect.height,
+    };
+  }
+  return {
+    ...base,
+    left: rect.left - groupRect.left,
+    top: (after ? rect.bottom : rect.top) - groupRect.top - 1,
+    width: rect.width,
+    height: 3,
+  };
 }
 
 function GroupHeaderActions({ onRemove }: { onRemove: () => void }) {
@@ -154,6 +237,7 @@ function CanvasGroup({
   dragging,
   draggingComponent = false,
   libraryDrag = false,
+  dragPoint,
   onSelectGroup,
   onRemoveGroup,
   onSelectField,
@@ -182,6 +266,10 @@ function CanvasGroup({
   });
 
   const sortableIds = node.fieldIds.map((fieldId) => `field:${fieldId}`);
+  const dropLine =
+    dragging && !draggingComponent && dragPoint
+      ? dropLineForPointer(node, dragPoint)
+      : null;
 
   return (
     <div
@@ -363,6 +451,7 @@ function CanvasGroup({
           </div>
         ) : null}
       </div>
+      {dropLine ? <span className="lc-drop-line" style={dropLine} /> : null}
     </div>
   );
 }
@@ -457,6 +546,7 @@ export default function Canvas({
   dragging,
   draggingComponent = false,
   libraryDrag = false,
+  dragPoint = null,
   rightInset = 0,
   onSelectGroup,
   onSelectField,
@@ -535,6 +625,7 @@ export default function Canvas({
                   dragging={dragging}
                   draggingComponent={draggingComponent}
                   libraryDrag={libraryDrag}
+                  dragPoint={dragPoint}
                   onSelectGroup={onSelectGroup}
                   onSelectField={onSelectField}
                   onRemoveGroup={onRemoveGroup}

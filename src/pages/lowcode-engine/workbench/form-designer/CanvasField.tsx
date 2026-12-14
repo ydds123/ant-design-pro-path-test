@@ -12,9 +12,7 @@ import {
   UndoOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
-import { useDndContext } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import {
   Button,
   DatePicker,
@@ -303,8 +301,6 @@ export default function CanvasField({
   field,
   selected,
   hasError,
-  dragging = false,
-  draggingFromLibrary = false,
   fullWidth,
   sortableId,
   sortableData,
@@ -313,27 +309,10 @@ export default function CanvasField({
   onRemove,
   onReorder,
 }: CanvasFieldProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-    isOver,
-  } = useSortable({ id: sortableId, data: sortableData });
-
-  const { active: dndActive, over: dndOver } = useDndContext();
-  const translated = dndActive?.rect.current.translated;
-  const dropAfter = !!(
-    translated &&
-    dndOver?.rect &&
-    (fullWidth
-      ? translated.top + translated.height / 2 >
-        dndOver.rect.top + dndOver.rect.height / 2
-      : translated.left + translated.width / 2 >
-        dndOver.rect.left + dndOver.rect.width / 2)
-  );
+  const { attributes, listeners, setNodeRef, isDragging } = useSortable({
+    id: sortableId,
+    data: sortableData,
+  });
 
   const { snapshot } = useWorkbench();
   const columnFailed =
@@ -376,10 +355,6 @@ export default function CanvasField({
       style={{
         ...CARD_STYLE,
         gridColumn: fullWidth ? '1 / -1' : undefined,
-        transform: draggingFromLibrary
-          ? undefined
-          : CSS.Transform.toString(transform),
-        transition: draggingFromLibrary ? undefined : transition,
         opacity: isDragging ? 0.4 : dimmed ? 0.55 : 1,
         border: `1px solid ${borderColor}`,
         boxShadow: selected
@@ -508,27 +483,6 @@ export default function CanvasField({
       <div style={{ marginTop: 8, pointerEvents: 'none' }}>
         <FieldPreview field={field} />
       </div>
-      {isOver && dragging ? (
-        fullWidth ? (
-          <span
-            className="lc-insert-line"
-            style={
-              dropAfter
-                ? { bottom: -1, top: 'auto' }
-                : { top: -1, bottom: 'auto' }
-            }
-          />
-        ) : (
-          <span
-            className="lc-insert-line lc-insert-line-vertical"
-            style={
-              dropAfter
-                ? { right: -1, left: 'auto' }
-                : { left: -1, right: 'auto' }
-            }
-          />
-        )
-      ) : null}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
   type CollisionDetection,
   DndContext,
   type DragEndEvent,
+  type DragMoveEvent,
   DragOverlay,
   type DragStartEvent,
   KeyboardSensor,
@@ -381,6 +382,9 @@ export default function FormDesignerTab() {
     label: string;
     width: number;
   } | null>(null);
+  const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(
+    null,
+  );
   const [focusToken, setFocusToken] = useState(0);
 
   const layout = useDesignerLayout();
@@ -727,6 +731,21 @@ export default function FormDesignerTab() {
     setDraggingComponent(false);
     setLibraryDrag(false);
     setActiveDrag(null);
+    setDragPoint(null);
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    const activator = event.activatorEvent as PointerEvent;
+    if (
+      typeof activator.clientX !== 'number' ||
+      typeof activator.clientY !== 'number'
+    ) {
+      return;
+    }
+    setDragPoint({
+      x: activator.clientX + event.delta.x,
+      y: activator.clientY + event.delta.y,
+    });
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -938,6 +957,7 @@ export default function FormDesignerTab() {
         },
       }}
       onDragStart={handleDragStart}
+      onDragMove={handleDragMove}
       onDragEnd={handleDragEnd}
       onDragCancel={endDrag}
     >
@@ -1018,6 +1038,7 @@ export default function FormDesignerTab() {
                 dragging={dragging}
                 draggingComponent={draggingComponent}
                 libraryDrag={libraryDrag}
+                dragPoint={dragPoint}
                 rightInset={rightRailVisible ? LAYOUT.rail : 0}
                 onSelectGroup={(groupId) =>
                   setSelected({ kind: 'group', id: groupId })
