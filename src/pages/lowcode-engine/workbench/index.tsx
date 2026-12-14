@@ -462,6 +462,9 @@ function WorkbenchView({
     }
   };
 
+  const menuName = snapshot.menu.name.trim();
+  const pageTitle = menuName || (mode === 'create' ? '新增台账' : '编辑台账');
+
   const topBar = (
     <div
       style={{
@@ -494,8 +497,17 @@ function WorkbenchView({
             onClick={() => history.push('/lowcode-engine/console')}
           />
         </Tooltip>
-        <span style={{ fontSize: 16, fontWeight: 600, whiteSpace: 'nowrap' }}>
-          {mode === 'create' ? '新增台账' : '编辑台账'}
+        <span
+          style={{
+            fontSize: 16,
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+          title={pageTitle}
+        >
+          {pageTitle}
         </span>
       </div>
       <Tabs
