@@ -261,6 +261,7 @@ function WorkbenchView({
     saveDraft,
     snapshot,
     lastSavedAt,
+    saving: savingDraft,
     updateSnapshot,
   } = useWorkbench();
   const [submitting, setSubmitting] = useState<'save' | 'publish' | null>(null);
@@ -529,19 +530,46 @@ function WorkbenchView({
         }}
       >
         <Space size={12} style={{ flex: 'none' }}>
-          {lastSavedAt ? (
-            <Tooltip title={`最近保存：${lastSavedAt}`}>
-              <Typography.Text
-                type="secondary"
-                style={{ fontSize: 12, whiteSpace: 'nowrap' }}
+          <span
+            role="status"
+            aria-live="polite"
+            style={{
+              display: 'inline-flex',
+              justifyContent: 'flex-end',
+              minWidth: 104,
+            }}
+          >
+            {savingDraft && !saving ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: 12,
+                  color: 'rgba(0,0,0,0.65)',
+                  whiteSpace: 'nowrap',
+                }}
               >
-                最近保存{' '}
-                {lastSavedAt.length >= 19
-                  ? lastSavedAt.slice(11, 19)
-                  : lastSavedAt}
-              </Typography.Text>
-            </Tooltip>
-          ) : null}
+                <LoadingOutlined spin />
+                保存中…
+              </span>
+            ) : lastSavedAt ? (
+              <Tooltip title={`最近保存：${lastSavedAt}`}>
+                <Typography.Text
+                  style={{
+                    fontSize: 12,
+                    color: 'rgba(0,0,0,0.65)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  最近保存{' '}
+                  {lastSavedAt.length >= 19
+                    ? lastSavedAt.slice(11, 19)
+                    : lastSavedAt}
+                </Typography.Text>
+              </Tooltip>
+            ) : null}
+          </span>
           <Button
             key="save-draft"
             disabled={saving}

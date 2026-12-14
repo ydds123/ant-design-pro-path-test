@@ -43,6 +43,8 @@ export interface WorkbenchContextValue {
   dirty: boolean;
   /** 最近一次成功保存草稿的时间；从未保存过为 null */
   lastSavedAt: DateTimeStr | null;
+  /** 保存草稿进行中（含自动保存），用于显示加载态 */
+  saving: boolean;
   /** ledger 不为 null 且 tableStatus === 'ready' */
   tableReady: boolean;
   /** 不可变地修改 snapshot：内部深拷贝后交给 mutator，再整体替换 */
@@ -120,6 +122,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   const [lastSavedAt, setLastSavedAt] = useState<DateTimeStr | null>(
     props.ledger?.draftSavedAt ?? null,
   );
+  const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<{ message: string } | null>(null);
 
   const snapshotRef = useRef(snapshot);
@@ -129,6 +132,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   const draftRevRef = useRef(draftRev);
   draftRevRef.current = draftRev;
   const savingRef = useRef(false);
+  const saveTokenRef = useRef(0);
 
   const latest = useRef({
     gotoTab: props.gotoTab,
@@ -303,6 +307,9 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         return null;
       }
       savingRef.current = true;
+      const token = ++saveTokenRef.current;
+      const startedAt = Date.now();
+      setSaving(true);
       const ledgerId = ledgerRef.current?.id ?? null;
       const baseDraftRev = draftRevRef.current;
       try {
@@ -323,6 +330,17 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         }
       } finally {
         savingRef.current = false;
+        // 保存很快时也让加载态至少显示 600ms，避免闪一下就消失。
+        const remain = Math.max(0, 600 - (Date.now() - startedAt));
+        if (remain > 0) {
+          window.setTimeout(() => {
+            if (saveTokenRef.current === token) {
+              setSaving(false);
+            }
+          }, remain);
+        } else {
+          setSaving(false);
+        }
       }
     },
     [applySavedResult, handleSaveError],
@@ -371,6 +389,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     draftRev,
     dirty,
     lastSavedAt,
+    saving,
     tableReady: props.ledger !== null && props.ledger.tableStatus === 'ready',
     updateSnapshot,
     saveDraft,
