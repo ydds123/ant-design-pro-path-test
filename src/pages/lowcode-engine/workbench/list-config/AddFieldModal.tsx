@@ -238,13 +238,18 @@ export default function AddFieldModal({
       >
         <Input
           allowClear
+          aria-label="搜索字段名称"
           prefix={<SearchOutlined />}
           placeholder="请输入字段名称"
           style={{ flex: 1 }}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <span style={{ color: '#8c8c8c' }}>
+        <span
+          role="status"
+          aria-live="polite"
+          style={{ color: '#595959', fontVariantNumeric: 'tabular-nums' }}
+        >
           已勾选 {selectedKeys.size}/{LIST_COLUMN_MAX}
         </span>
       </div>

@@ -88,7 +88,7 @@ function toNodes(branches: PreviewBranch[], showCount: boolean): PreviewNode[] {
           }}
         >
           <span>{branch.label}</span>
-          {showCount ? <span style={{ color: '#8c8c8c' }}>—</span> : null}
+          {showCount ? <span style={{ color: '#595959' }}>—</span> : null}
         </span>
       ),
       children: children.length > 0 ? children : undefined,
@@ -125,13 +125,13 @@ export default function CategoryPreview() {
   }
 
   if (request.loading) {
-    return <div style={{ color: '#8c8c8c' }}>正在加载…</div>;
+    return <div style={{ color: '#595959' }}>正在加载…</div>;
   }
 
   if (request.error) {
     return (
       <div>
-        <div style={{ color: '#ff4d4f' }}>{LOAD_FAILED}</div>
+        <div style={{ color: '#cf1322' }}>{LOAD_FAILED}</div>
         <Button
           type="link"
           size="small"
@@ -145,7 +145,7 @@ export default function CategoryPreview() {
   }
 
   if (!category.showTree) {
-    return <div style={{ color: '#8c8c8c' }}>{HIDDEN_TEXT}</div>;
+    return <div style={{ color: '#595959' }}>{HIDDEN_TEXT}</div>;
   }
 
   const issues = validateCategoryForPublish(snapshot, request.data ?? []);
@@ -185,6 +185,7 @@ export default function CategoryPreview() {
       ) : null}
       <Input.Search
         allowClear
+        aria-label="搜索分类"
         placeholder="请输入分类名称"
         value={keyword}
         onChange={(event) => setKeyword(event.target.value)}

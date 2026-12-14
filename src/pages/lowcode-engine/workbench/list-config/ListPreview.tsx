@@ -131,6 +131,10 @@ export default function ListPreview({
         {filterableColumns.map((column: ListColumn) => {
           const key = refKey(column.ref);
           const spec = filterSpecOf(column.ref, form);
+          const controlId = `lc-preview-filter-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+          const labelId = `${controlId}-label`;
+          const composite =
+            spec.kind === 'dateRange' || spec.kind === 'dateTimeRange';
           return (
             <Col
               xs={24}
@@ -140,10 +144,18 @@ export default function ListPreview({
               key={key}
               style={{ marginBottom: 16 }}
             >
-              <div style={LABEL_STYLE}>{spec.label}</div>
+              <label
+                id={labelId}
+                htmlFor={composite ? undefined : controlId}
+                style={{ ...LABEL_STYLE, display: 'block' }}
+              >
+                {spec.label}
+              </label>
               <FilterControl
                 spec={spec}
                 form={form}
+                controlId={composite ? undefined : controlId}
+                labelledBy={labelId}
                 value={filters[key]}
                 onChange={(value) => {
                   setFilters((previous) => ({ ...previous, [key]: value }));
@@ -221,24 +233,26 @@ export default function ListPreview({
             <Empty description={NO_COLUMN_DESC} />
           ) : (
             <>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-                {enabledToolbarOps.map((op) =>
-                  op.key === 'add' ? (
-                    <Button
-                      key={op.key}
-                      type="primary"
-                      icon={<PlusOutlined />}
-                      disabled
-                    >
-                      新增
-                    </Button>
-                  ) : (
-                    <Button key={op.key} disabled>
-                      表单批量操作
-                    </Button>
-                  ),
-                )}
-              </div>
+              {enabledToolbarOps.length > 0 ? (
+                <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                  {enabledToolbarOps.map((op) =>
+                    op.key === 'add' ? (
+                      <Button
+                        key={op.key}
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        disabled
+                      >
+                        新增
+                      </Button>
+                    ) : (
+                      <Button key={op.key} disabled>
+                        表单批量操作
+                      </Button>
+                    ),
+                  )}
+                </div>
+              ) : null}
               <Table<PreviewRow>
                 rowKey="key"
                 size="small"
@@ -278,7 +292,7 @@ function CenterHint({ text }: { text: string }) {
     <div
       style={{
         textAlign: 'center',
-        color: '#8c8c8c',
+        color: '#595959',
         padding: '24px 0',
       }}
     >

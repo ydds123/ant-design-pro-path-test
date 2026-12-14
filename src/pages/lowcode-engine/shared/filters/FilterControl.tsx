@@ -86,7 +86,7 @@ function emitIds(
 function CandidateError({ reload }: { reload: () => void }): ReactNode {
   return (
     <div style={{ marginTop: 4 }}>
-      <div style={{ color: '#ff4d4f', fontSize: 12 }}>候选加载失败</div>
+      <div style={{ color: '#cf1322', fontSize: 12 }}>候选加载失败</div>
       <Button type="link" size="small" style={{ padding: 0 }} onClick={reload}>
         重新加载
       </Button>

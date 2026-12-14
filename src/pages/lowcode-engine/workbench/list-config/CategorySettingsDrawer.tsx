@@ -29,7 +29,7 @@ const FIELD_REQUIRED_TEXT = '请选择引用字段';
 
 const LABEL_STYLE = { fontSize: 14, fontWeight: 600, marginBottom: 8 };
 const SECTION_STYLE = { marginBottom: 20 };
-const HINT_STYLE = { color: '#8c8c8c', fontSize: 12 };
+const HINT_STYLE = { color: '#595959', fontSize: 12 };
 
 type CategorySource = 'custom' | 'selector';
 
@@ -491,6 +491,7 @@ export default function CategorySettingsDrawer({
                 引用字段
               </div>
               <Select<ID, SelectorOption>
+                aria-label="引用字段"
                 style={{ width: '100%' }}
                 value={local.fieldId ?? undefined}
                 placeholder="请选择引用字段"
@@ -510,7 +511,7 @@ export default function CategorySettingsDrawer({
                     }}
                   >
                     <span>{option.data.label}</span>
-                    <span style={{ color: '#8c8c8c' }}>
+                    <span style={{ color: '#595959' }}>
                       {option.data.hierarchical ? '分级' : '平铺'}
                     </span>
                   </div>
@@ -523,7 +524,7 @@ export default function CategorySettingsDrawer({
                 onChange={(value) => handleChangeField(value)}
               />
               {fieldError ? (
-                <div style={{ color: '#ff4d4f', fontSize: 12 }}>
+                <div style={{ color: '#cf1322', fontSize: 12 }}>
                   {fieldError}
                 </div>
               ) : null}
@@ -545,9 +546,27 @@ export default function CategorySettingsDrawer({
               >
                 <span>是否层级分类</span>
                 <Tooltip title="关闭为平铺分类，只有一层">
-                  <QuestionCircleOutlined style={{ color: '#8c8c8c' }} />
+                  <button
+                    type="button"
+                    aria-label="关闭为平铺分类，只有一层"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 20,
+                      height: 20,
+                      padding: 0,
+                      border: 'none',
+                      background: 'transparent',
+                      color: '#595959',
+                      cursor: 'help',
+                    }}
+                  >
+                    <QuestionCircleOutlined aria-hidden />
+                  </button>
                 </Tooltip>
                 <Switch
+                  aria-label="是否层级分类"
                   checked={local.structure === 'tree'}
                   onChange={(checked) => {
                     patch({
@@ -567,6 +586,7 @@ export default function CategorySettingsDrawer({
                 >
                   <span style={{ whiteSpace: 'nowrap' }}>层级深度</span>
                   <Select<CategoryConfig['maxDepth']>
+                    aria-label="层级深度"
                     style={{ width: 120 }}
                     value={local.maxDepth}
                     options={DEPTH_OPTIONS}
@@ -641,6 +661,7 @@ export default function CategorySettingsDrawer({
           >
             <span>显示分类树</span>
             <Switch
+              aria-label="显示分类树"
               checked={local.showTree}
               onChange={(checked) => patch({ showTree: checked })}
             />
@@ -655,6 +676,7 @@ export default function CategorySettingsDrawer({
           >
             <span>显示统计</span>
             <Switch
+              aria-label="显示统计"
               checked={local.showCount}
               onChange={(checked) => patch({ showCount: checked })}
             />

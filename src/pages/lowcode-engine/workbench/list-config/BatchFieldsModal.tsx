@@ -125,6 +125,7 @@ export default function BatchFieldsModal({
       candidate.state !== 'available' || (terminal === 'app' && !supportApp);
     return (
       <Checkbox
+        aria-label={`${candidate.name} ${terminal === 'web' ? 'Web' : 'APP'} 端批量操作`}
         checked={selected}
         disabled={disabled}
         onChange={(event) => toggle(terminal, fieldId, event.target.checked)}
@@ -237,6 +238,7 @@ export default function BatchFieldsModal({
     >
       <Input
         allowClear
+        aria-label="搜索字段名称"
         prefix={<SearchOutlined />}
         placeholder="请输入字段名称"
         style={{ marginBottom: 12 }}

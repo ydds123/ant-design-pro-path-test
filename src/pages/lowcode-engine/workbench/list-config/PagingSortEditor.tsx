@@ -11,7 +11,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50, 100].map((value) => ({
   label: `${value} 条/页`,
 }));
 
-const HINT_STYLE = { color: '#8c8c8c', fontSize: 12, marginTop: 4 };
+const HINT_STYLE = { color: '#595959', fontSize: 12, marginTop: 4 };
 const LABEL_STYLE = {
   color: '#595959',
   fontSize: 12,
@@ -41,6 +41,7 @@ export default function PagingSortEditor({
         <Col span={12} style={{ marginBottom: 16 }}>
           <div style={LABEL_STYLE}>每页条数</div>
           <Select
+            aria-label="每页条数"
             style={{ width: '100%' }}
             value={list.pageSize}
             options={PAGE_SIZE_OPTIONS}
@@ -59,6 +60,7 @@ export default function PagingSortEditor({
         <Col span={12} style={{ marginBottom: 16 }}>
           <div style={LABEL_STYLE}>固定首列</div>
           <Checkbox
+            aria-label="固定首列"
             checked={list.fixFirstColumn}
             onChange={(event) => {
               onChange({ ...list, fixFirstColumn: event.target.checked });
@@ -70,6 +72,7 @@ export default function PagingSortEditor({
         <Col span={12} style={{ marginBottom: 16 }}>
           <div style={LABEL_STYLE}>默认排序字段</div>
           <Select
+            aria-label="默认排序字段"
             style={{ width: '100%' }}
             value={refKey(list.defaultSort.ref)}
             options={candidates.map((ref) => ({
@@ -92,6 +95,7 @@ export default function PagingSortEditor({
         <Col span={12} style={{ marginBottom: 16 }}>
           <div style={LABEL_STYLE}>排序方式</div>
           <Radio.Group
+            aria-label="排序方式"
             optionType="button"
             value={list.defaultSort.order}
             options={[
