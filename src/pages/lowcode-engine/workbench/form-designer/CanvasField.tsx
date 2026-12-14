@@ -465,6 +465,7 @@ export default function CanvasField({
             />
           </Tooltip>
         ) : null}
+        {field.type === 'categoryTree' ? <Tag color="cyan">分类树</Tag> : null}
         {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
         {logicRules.length > 0 ? (
           <Tooltip title={logicTip}>
