@@ -54,14 +54,17 @@ const SYSTEM_KEY_TYPE_LABELS: Record<string, string> = {
   version: '版本标签',
 };
 
-/** 系统默认字段 → 界面层类型标签（PRD 3.3 表的文字）。 */
+/**
+ * 系统默认字段 → 界面层类型名称（PRD 3.3 表的文字）。
+ * 标题里已经能看出是系统字段，不再重复「系统默认字段 ·」前缀。
+ */
 export function systemFieldTypeLabel(systemKey: string): string {
   const mapped = SYSTEM_KEY_TYPE_LABELS[systemKey];
   if (mapped) {
-    return `系统默认字段 · ${mapped}`;
+    return mapped;
   }
   const meta = SYSTEM_FIELDS.find((item) => item.key === systemKey);
-  return `系统默认字段 · ${WIDGET_TYPE_LABELS[meta?.widget ?? 'text']}`;
+  return WIDGET_TYPE_LABELS[meta?.widget ?? 'text'];
 }
 
 /** 右栏属性面板外壳：分组名称编辑与字段属性（PRD 3.3）。 */
