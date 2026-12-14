@@ -425,6 +425,7 @@ export default function DetailHeaderModal({
           rowKey="id"
           pagination={false}
           tableLayout="fixed"
+          scroll={{ x: 'max-content', y: 360 }}
           columns={tableColumns}
           dataSource={rows}
           locale={{

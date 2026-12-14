@@ -71,7 +71,7 @@ function OptionRow({
   } = useSortable({ id: option.id });
   const deleteButton = (
     <Tooltip title={used ? '已有记录使用该选项，只能停用' : '删除选项'}>
-      <span style={{ display: 'inline-flex' }}>
+      <span style={{ display: 'inline-flex', justifySelf: 'center' }}>
         <Button
           type="text"
           size="small"
@@ -119,6 +119,7 @@ function OptionRow({
       <Switch
         checked={option.enabled}
         aria-label={`启用选项：${option.label}`}
+        style={{ justifySelf: 'center' }}
         onChange={onToggleEnabled}
       />
       {deleteButton}
@@ -290,8 +291,8 @@ export default function CustomOptionsModal({
       >
         <span />
         <span>选项名称</span>
-        <span>启用</span>
-        <span>操作</span>
+        <span style={{ textAlign: 'center' }}>启用</span>
+        <span style={{ textAlign: 'center' }}>操作</span>
       </div>
       {items.length === 0 ? (
         <div style={{ ...HINT_STYLE, padding: '12px 0' }}>
