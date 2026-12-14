@@ -19,7 +19,14 @@ function hasValue(value: FieldValue | undefined): boolean {
   return true;
 }
 
-function fieldHasRecords(fieldId: string, records: LedgerRecord[]): boolean {
+/**
+ * 字段在未删除的记录里是否有值（0 视为有效数值）。
+ * 删除字段前用它判断：没有值可以直接删除，不必二次确认。
+ */
+export function fieldHasRecordValues(
+  fieldId: string,
+  records: LedgerRecord[],
+): boolean {
   return records.some(
     (record) => !record.deleted && hasValue(record.values[fieldId]),
   );
@@ -50,7 +57,7 @@ export function validatePublishCompat(
     if (previousUnit.length === 0 || previousUnit === field.unit.trim()) {
       continue;
     }
-    if (fieldHasRecords(field.id, records)) {
+    if (fieldHasRecordValues(field.id, records)) {
       issues.push({
         tab: 'form',
         target: field.id,

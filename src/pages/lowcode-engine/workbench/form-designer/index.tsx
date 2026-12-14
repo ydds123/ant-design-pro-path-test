@@ -42,6 +42,7 @@ import {
   createGroupId,
   defaultFieldName,
 } from '../../engine/rules/fieldFactory';
+import { fieldHasRecordValues } from '../../engine/rules/publishCompat';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
 import { nowStr } from '../../engine/time';
@@ -410,8 +411,38 @@ export default function FormDesignerTab() {
     }
   };
 
-  /** 删除 / 撤销删除：待删除可撤销；首次删除弹二次确认，可直接「保存并发布」（PRD 5.1）。 */
-  const handleToggleDelete = (fieldId: ID) => {
+  /** 本台账记录里该字段是否已有值；查询失败时按「有值」保守处理。 */
+  const fieldHasValues = async (fieldId: ID): Promise<boolean> => {
+    if (!ledger || ledger.currentVersion === 0) {
+      return false;
+    }
+    try {
+      const pageSize = 1000;
+      for (let page = 1; page <= 20; page += 1) {
+        const result = await ledgerService.queryRecords({
+          ledgerId: ledger.id,
+          terminal: 'web',
+          category: 'all',
+          filters: {},
+          sort: { refKey: 'sys:createTime', order: 'desc' },
+          page,
+          pageSize,
+        });
+        if (fieldHasRecordValues(fieldId, result.rows)) {
+          return true;
+        }
+        if (page * pageSize >= result.total) {
+          return false;
+        }
+      }
+      return true;
+    } catch {
+      return true;
+    }
+  };
+
+  /** 删除 / 撤销删除：待删除可撤销；无记录值直接删除，有值才弹二次确认（PRD 5.1）。 */
+  const handleToggleDelete = async (fieldId: ID) => {
     const field = form.fields[fieldId];
     if (!field) {
       return;
@@ -423,6 +454,13 @@ export default function FormDesignerTab() {
     if (field.pendingDelete) {
       applyForm(undoDeleteCustomField(form, fieldId));
       setSelected({ kind: 'field', id: fieldId });
+      return;
+    }
+    const hasValues = await fieldHasValues(fieldId);
+    if (!hasValues) {
+      applyForm(deleteCustomField(form, fieldId, []));
+      setSelected(null);
+      message.success(`字段「${field.name}」已删除`);
       return;
     }
     modal.confirm({
