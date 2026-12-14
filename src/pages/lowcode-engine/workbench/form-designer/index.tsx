@@ -816,6 +816,9 @@ export default function FormDesignerTab() {
           flex: 1,
           minHeight: 0,
           height: fill.height,
+          width: '100%',
+          maxWidth: 1680,
+          margin: '0 auto',
         }}
       >
         <a className="lc-skip-link" href="#lc-canvas">
