@@ -69,6 +69,8 @@ interface LibraryItemDef {
   disabled?: boolean;
   tooltip?: string;
   added?: boolean;
+  /** 当前画布中该组件的使用次数 */
+  count?: number;
 }
 
 const SECTION_TITLE_STYLE = {
@@ -181,6 +183,26 @@ function LibraryCard({
       >
         {item.label}
       </span>
+      {item.count ? (
+        <span
+          title={`画布中已使用 ${item.count} 个`}
+          style={{
+            marginInlineStart: 'auto',
+            minWidth: 20,
+            height: 18,
+            padding: '0 6px',
+            borderRadius: 9,
+            background: '#f0f0f0',
+            color: 'rgba(0,0,0,0.65)',
+            fontSize: 11,
+            lineHeight: '18px',
+            textAlign: 'center',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {item.count}
+        </span>
+      ) : null}
       {item.added ? (
         <Tag
           style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}
@@ -214,6 +236,15 @@ export default function ComponentLibrary({
     (field) => field.type === 'categoryTree' && !field.pendingDelete,
   );
   const canvasFields = fields.filter((field) => onCanvas.has(field.id));
+  // 画布实际使用次数：删除/待删除后自动减少，只统计仍在画布上的自定义字段。
+  const typeCounts = new Map<string, number>();
+  for (const field of canvasFields) {
+    if (field.type === 'system' || field.pendingDelete) {
+      continue;
+    }
+    typeCounts.set(field.type, (typeCounts.get(field.type) ?? 0) + 1);
+  }
+  const groupCount = form.canvas.filter((node) => node.kind === 'group').length;
   // 以画布上实际展示的系统字段判断「已添加」，与被移出的字段区分。
   const addedSystemKeys = new Set(
     canvasFields
@@ -348,7 +379,7 @@ export default function ComponentLibrary({
           {layoutItems.map((item) => (
             <LibraryCard
               key={item.key}
-              item={item}
+              item={{ ...item, count: groupCount }}
               onActivate={() => onAdd(item.drag)}
             />
           ))}
@@ -360,7 +391,7 @@ export default function ComponentLibrary({
           {fieldItems.map((item) => (
             <LibraryCard
               key={item.key}
-              item={item}
+              item={{ ...item, count: typeCounts.get(item.key) ?? 0 }}
               onActivate={() => onAdd(item.drag)}
             />
           ))}
@@ -372,7 +403,7 @@ export default function ComponentLibrary({
           {componentItems.map((item) => (
             <LibraryCard
               key={item.key}
-              item={item}
+              item={{ ...item, count: typeCounts.get(item.key) ?? 0 }}
               onActivate={() => onAdd(item.drag)}
             />
           ))}
