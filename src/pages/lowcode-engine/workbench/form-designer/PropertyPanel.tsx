@@ -104,6 +104,56 @@ export default function PropertyPanel({
       : selectedField?.name;
   const headerTitle = headerName ? `${headerType} · ${headerName}` : headerType;
 
+  const fieldColumn =
+    selectedField && selectedField.binding.kind === 'column'
+      ? selectedField.binding
+      : undefined;
+  const columnReady =
+    !!fieldColumn?.column && fieldColumn.columnStatus === 'ready';
+
+  let headerMeta: ReactNode = null;
+  if (selected?.kind === 'group' && selectedId) {
+    headerMeta = (
+      <Typography.Text
+        copyable={{ text: selectedId }}
+        type="secondary"
+        style={{ display: 'block', marginTop: 2, fontSize: 12 }}
+      >
+        ID：{selectedId}
+      </Typography.Text>
+    );
+  } else if (selectedField) {
+    const metaText = fieldColumn
+      ? columnReady
+        ? `列名：${fieldColumn.column}`
+        : fieldColumn.columnStatus === 'failed'
+          ? '列名：建列失败'
+          : '列名：保存草稿后生成'
+      : selectedField.binding.kind === 'none'
+        ? '列名：不落主表列'
+        : '列名：系统字段';
+    headerMeta = (
+      <Tooltip title={`字段 ID：${selectedField.id}`}>
+        {columnReady && fieldColumn ? (
+          <Typography.Text
+            copyable={{ text: fieldColumn.column }}
+            type="secondary"
+            style={{ display: 'block', marginTop: 2, fontSize: 12 }}
+          >
+            {metaText}
+          </Typography.Text>
+        ) : (
+          <Typography.Text
+            type="secondary"
+            style={{ display: 'block', marginTop: 2, fontSize: 12 }}
+          >
+            {metaText}
+          </Typography.Text>
+        )}
+      </Tooltip>
+    );
+  }
+
   // 切换字段时回到面板顶部（F-14）。
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 });
@@ -314,19 +364,7 @@ export default function PropertyPanel({
             </Tooltip>
           ) : null}
         </div>
-        {selectedId ? (
-          <Typography.Text
-            copyable={{ text: selectedId }}
-            style={{
-              display: 'block',
-              marginTop: 2,
-              color: 'rgba(0,0,0,0.45)',
-              fontSize: 12,
-            }}
-          >
-            ID：{selectedId}
-          </Typography.Text>
-        ) : null}
+        {headerMeta}
       </div>
       <div
         ref={scrollRef}
