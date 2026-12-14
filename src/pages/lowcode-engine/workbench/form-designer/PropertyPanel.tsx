@@ -3,6 +3,7 @@ import { Button, Card, Input, Tag, Tooltip, Typography } from 'antd';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { SYSTEM_FIELDS, type SystemFieldMeta } from '../../engine/constants';
 import { GROUP_NAME_MAX } from '../../engine/rules/draftValidation.form';
+import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
 import type { ConfigSnapshot, FormConfig, ID } from '../../engine/types';
 import FieldProperties, { type FieldMutator } from './properties';
 
@@ -107,6 +108,16 @@ export default function PropertyPanel({
 }: PropertyPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const selectedId = selected?.id;
+  const selectedField =
+    selected?.kind === 'field' ? form.fields[selected.id] : undefined;
+  const headerTitle =
+    selected?.kind === 'group'
+      ? '分组'
+      : selectedField
+        ? selectedField.type === 'system'
+          ? systemFieldTypeLabel(selectedField.systemKey)
+          : FIELD_TYPE_LABELS[selectedField.type]
+        : '字段属性';
 
   // 切换字段时回到面板顶部（F-14）。
   useEffect(() => {
@@ -293,7 +304,17 @@ export default function PropertyPanel({
           borderBottom: '1px solid #f0f0f0',
         }}
       >
-        字段属性
+        <span
+          title={headerTitle}
+          style={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            minWidth: 0,
+          }}
+        >
+          {headerTitle}
+        </span>
         {overlay ? (
           <Tag style={{ marginInlineStart: 0 }} color="default">
             覆盖层

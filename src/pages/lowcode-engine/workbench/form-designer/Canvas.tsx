@@ -194,6 +194,19 @@ function CanvasGroup({
           opacity: groupSortable.isDragging ? 0.5 : 1,
         }}
       >
+        <Tooltip title="拖动分组">
+          <Button
+            type="text"
+            size="small"
+            icon={<HolderOutlined />}
+            className="lc-drag-handle"
+            {...groupSortable.attributes}
+            {...groupSortable.listeners}
+            aria-label="拖动分组"
+            style={{ flex: '0 0 auto', paddingInline: 2 }}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </Tooltip>
         <button
           type="button"
           aria-label={`分组：${node.name}`}
@@ -237,18 +250,6 @@ function CanvasGroup({
             flex: '0 0 auto',
           }}
         >
-          <Tooltip title="拖动分组">
-            <Button
-              type="text"
-              size="small"
-              icon={<HolderOutlined />}
-              className="lc-drag-handle"
-              {...groupSortable.attributes}
-              {...groupSortable.listeners}
-              aria-label="拖动分组"
-              onClick={(event) => event.stopPropagation()}
-            />
-          </Tooltip>
           <GroupHeaderActions onRemove={() => onRemoveGroup(node.id)} />
         </span>
       </div>
