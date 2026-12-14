@@ -326,6 +326,36 @@ export default function CanvasField({
     .map((item) => `由「${item.ownerName}」第 ${item.ruleIndex} 条逻辑控制`)
     .join('；');
 
+  // 本字段作为“控制方”：逻辑表单隐藏谁、条件默认给谁赋值，悬浮标签可看从属关系。
+  const logicRules = field.type === 'select' ? field.logicRules : [];
+  const conditionalRules =
+    field.type === 'select' || field.type === 'categoryTree'
+      ? field.conditionalDefaults
+      : [];
+  const fieldName = (id: string) => snapshot.form.fields[id]?.name;
+  const logicTargets = [
+    ...new Set(logicRules.flatMap((rule) => rule.targetFieldIds)),
+  ]
+    .map(fieldName)
+    .filter((name): name is string => Boolean(name));
+  const conditionalTargets = [
+    ...new Set(
+      conditionalRules.flatMap((rule) =>
+        rule.assignments.map((assignment) => assignment.targetFieldId),
+      ),
+    ),
+  ]
+    .map(fieldName)
+    .filter((name): name is string => Boolean(name));
+  const logicTip =
+    logicTargets.length > 0
+      ? `逻辑表单：控制「${logicTargets.join('、')}」的显示，共 ${logicRules.length} 条规则`
+      : `逻辑表单：已启用，共 ${logicRules.length} 条规则`;
+  const conditionalTip =
+    conditionalTargets.length > 0
+      ? `条件默认：为「${conditionalTargets.join('、')}」设置默认值，共 ${conditionalRules.length} 条规则`
+      : `条件默认：已启用，共 ${conditionalRules.length} 条规则`;
+
   const cardKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     if (
       (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
@@ -420,6 +450,16 @@ export default function CanvasField({
           </Tooltip>
         ) : null}
         {field.type === 'system' ? <Tag color="blue">系统</Tag> : null}
+        {logicRules.length > 0 ? (
+          <Tooltip title={logicTip}>
+            <Tag color="geekblue">逻辑表单</Tag>
+          </Tooltip>
+        ) : null}
+        {conditionalRules.length > 0 ? (
+          <Tooltip title={conditionalTip}>
+            <Tag color="purple">条件默认</Tag>
+          </Tooltip>
+        ) : null}
         {controllers.length > 0 ? (
           <Tooltip title={controllerTip}>
             <Tag color="cyan">条件显示</Tag>
