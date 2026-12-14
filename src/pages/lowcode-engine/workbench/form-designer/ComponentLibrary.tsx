@@ -8,13 +8,12 @@ import {
   EnvironmentOutlined,
   FileTextOutlined,
   FontSizeOutlined,
-  LeftOutlined,
   NumberOutlined,
   PaperClipOutlined,
   TableOutlined,
 } from '@ant-design/icons';
 import { useDraggable } from '@dnd-kit/core';
-import { Button, Card, Input, Tag, Tooltip } from 'antd';
+import { Card, Input, Tag, Tooltip } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { SYSTEM_FIELDS } from '../../engine/constants';
 import { canvasFieldIds } from '../../engine/rules/canvasOps';
@@ -204,11 +203,9 @@ function LibraryCard({
 export default function ComponentLibrary({
   form,
   onAdd,
-  onCollapse,
 }: {
   form: FormConfig;
   onAdd: (item: LibraryDragItem) => void;
-  onCollapse?: () => void;
 }) {
   const [keyword, setKeyword] = useState('');
   const onCanvas = new Set(canvasFieldIds(form));
@@ -417,22 +414,6 @@ export default function ComponentLibrary({
           )}
         </div>
       </div>
-      {onCollapse ? (
-        <div style={{ padding: '0 12px 10px' }}>
-          <Tooltip title="收起组件库，给画布让出空间">
-            <Button
-              type="text"
-              size="small"
-              block
-              icon={<LeftOutlined />}
-              aria-label="收起组件库"
-              onClick={onCollapse}
-            >
-              收起组件库
-            </Button>
-          </Tooltip>
-        </div>
-      ) : null}
     </Card>
   );
 }

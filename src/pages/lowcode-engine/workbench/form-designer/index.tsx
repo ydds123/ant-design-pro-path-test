@@ -303,7 +303,6 @@ export default function FormDesignerTab() {
 
   const layout = useDesignerLayout();
   const fill = useFillHeight<HTMLDivElement>();
-  const leftTriggerRef = useRef<HTMLButtonElement>(null);
   const rightTriggerRef = useRef<HTMLButtonElement>(null);
 
   const form = snapshot.form;
@@ -832,33 +831,16 @@ export default function FormDesignerTab() {
             gap: LAYOUT.gap,
           }}
         >
-          {layout.leftCollapsed ? (
-            <CollapsedRail
-              side="left"
-              triggerRef={leftTriggerRef}
-              onExpand={() => {
-                layout.toggleLeft();
-                window.requestAnimationFrame(() =>
-                  leftTriggerRef.current?.focus(),
-                );
-              }}
-            />
-          ) : (
-            <section
-              aria-label="字段组件库"
-              style={{
-                width: LAYOUT.left,
-                flex: `0 0 ${LAYOUT.left}px`,
-                minHeight: 0,
-              }}
-            >
-              <ComponentLibrary
-                form={form}
-                onAdd={handleAddFromLibrary}
-                onCollapse={() => layout.toggleLeft()}
-              />
-            </section>
-          )}
+          <section
+            aria-label="字段组件库"
+            style={{
+              width: LAYOUT.left,
+              flex: `0 0 ${LAYOUT.left}px`,
+              minHeight: 0,
+            }}
+          >
+            <ComponentLibrary form={form} onAdd={handleAddFromLibrary} />
+          </section>
 
           <section
             aria-label="表单画布"
