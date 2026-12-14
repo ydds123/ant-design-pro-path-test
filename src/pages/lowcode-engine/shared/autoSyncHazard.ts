@@ -16,7 +16,7 @@ import type {
   SelectField,
 } from '../engine/types';
 
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v6:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v7:';
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
 const SOURCE_OPTIONS = [
