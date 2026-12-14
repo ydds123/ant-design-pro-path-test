@@ -1,5 +1,6 @@
-import { Alert, App, Button, Radio, Tag, TreeSelect } from 'antd';
+import { Alert, App, Button, Modal, Radio, Tag, TreeSelect } from 'antd';
 import { useState } from 'react';
+import { deepClone } from '../../../engine/clone';
 import {
   categoryConstraintsFor,
   findDepthConflicts,
@@ -81,6 +82,8 @@ export default function CategoryTreeProps({
 }: CategoryTreePropsProps) {
   const { modal } = App.useApp();
   const [logicOpen, setLogicOpen] = useState(false);
+  const [nodesOpen, setNodesOpen] = useState(false);
+  const [draftNodes, setDraftNodes] = useState<CategoryNode[]>([]);
   const logicRules = field.logicRules ?? [];
   const logicEnabled = logicRules.length > 0;
   const constraints = categoryConstraintsFor(snapshot, field.id);
@@ -131,6 +134,20 @@ export default function CategoryTreeProps({
     });
   };
 
+  const openNodes = () => {
+    setDraftNodes(deepClone(field.nodes));
+    setNodesOpen(true);
+  };
+
+  const saveNodes = () => {
+    const before = new Set(field.nodes.map((node) => node.id));
+    const removedIds = [...before].filter(
+      (id) => !draftNodes.some((node) => node.id === id),
+    );
+    handleNodesChange(draftNodes, removedIds);
+    setNodesOpen(false);
+  };
+
   return (
     <>
       <ConflictAlert
@@ -147,11 +164,10 @@ export default function CategoryTreeProps({
       </PropItem>
 
       <PropItem label="可选范围" required>
-        <CategoryNodesEditor
-          nodes={field.nodes}
-          constraints={constraints}
-          onChange={handleNodesChange}
-        />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Button onClick={openNodes}>配置分类选项</Button>
+          <span style={HINT_STYLE}>共 {field.nodes.length} 个节点</span>
+        </div>
       </PropItem>
 
       <PropItem label="默认选项">
@@ -227,6 +243,26 @@ export default function CategoryTreeProps({
           });
         }}
       />
+
+      <Modal
+        open={nodesOpen}
+        title="配置分类选项"
+        width={640}
+        okText="确定"
+        cancelText="取消"
+        onCancel={() => setNodesOpen(false)}
+        onOk={saveNodes}
+        destroyOnHidden
+      >
+        <div style={{ ...HINT_STYLE, marginBottom: 12 }}>
+          分类树固定单选；节点用于业务端选择和列表分类，层级深度受分类结构限制。
+        </div>
+        <CategoryNodesEditor
+          nodes={draftNodes}
+          constraints={constraints}
+          onChange={(nodes) => setDraftNodes(nodes)}
+        />
+      </Modal>
     </>
   );
 }
