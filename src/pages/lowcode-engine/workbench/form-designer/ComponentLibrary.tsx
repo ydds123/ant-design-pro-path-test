@@ -227,7 +227,6 @@ export default function ComponentLibrary({
   const hasSerialNo = canvasFields.some(
     (field) => field.type === 'serialNo' && !field.pendingDelete,
   );
-  const businessNoInUse = hasSerialNo || addedSystemKeys.has('businessNo');
 
   const layoutItems: LibraryItemDef[] = [
     {
@@ -268,8 +267,8 @@ export default function ComponentLibrary({
       label: '单据编号',
       icon: <BarcodeOutlined />,
       drag: { itemType: 'field', fieldType: 'serialNo' },
-      disabled: businessNoInUse,
-      tooltip: '画布只保留一个业务编号绑定',
+      disabled: hasSerialNo,
+      tooltip: '画布只保留一个单据编号',
     },
     {
       key: 'select',
@@ -316,20 +315,18 @@ export default function ComponentLibrary({
 
   const keywordTrimmed = keyword.trim();
   const systemItems: LibraryItemDef[] = SYSTEM_FIELDS.filter(
-    (meta) => !keywordTrimmed || meta.label.includes(keywordTrimmed),
+    (meta) =>
+      // 业务编号与单据编号绑定同一系统字段，表单里只保留单据编号入口。
+      meta.key !== 'businessNo' &&
+      (!keywordTrimmed || meta.label.includes(keywordTrimmed)),
   ).map((meta) => {
     const added = addedSystemKeys.has(meta.key);
-    const businessNoBlocked = meta.key === 'businessNo' && hasSerialNo;
     return {
       key: `system:${meta.key}`,
       label: meta.label,
       drag: { itemType: 'system', systemKey: meta.key },
-      disabled: added || businessNoBlocked,
-      tooltip: added
-        ? '该字段已在画布上，无需重复添加'
-        : businessNoBlocked
-          ? '画布只保留一个业务编号绑定'
-          : undefined,
+      disabled: added,
+      tooltip: added ? '该字段已在画布上，无需重复添加' : undefined,
       added,
     };
   });
