@@ -3,6 +3,14 @@ import {
   createFieldId,
   createSystemField,
 } from '../engine/rules/fieldFactory';
+import {
+  HAZARD_REGISTER_GROUP,
+  REGIST_TIME_FIELD_NAME,
+  REGISTRANT_FIELD_NAME,
+  SYSTEM_REGIST_TIME_NAME,
+  SYSTEM_REGISTRANT_NAME,
+  syncHazardRegister,
+} from '../engine/rules/hazardRegister';
 import { ledgerService } from '../engine/service';
 import { nowStr } from '../engine/time';
 import type {
@@ -14,9 +22,10 @@ import type {
   ID,
   LogicRule,
   SelectField,
+  SystemField,
 } from '../engine/types';
 
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v8:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v11:';
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
 const SOURCE_OPTIONS = [
@@ -121,8 +130,13 @@ async function runAutoSync(): Promise<void> {
         snapshot.form.canvas.find(
           (node) => node.kind === 'group' && node.name === name,
         );
+      const findSystem = (key: SystemField['systemKey']) =>
+        Object.values(fields).find(
+          (field): field is SystemField =>
+            field.type === 'system' && field.systemKey === key,
+        );
 
-      const register = findGroup('隐患登记');
+      const register = findGroup(HAZARD_REGISTER_GROUP);
       const confirmGroup = findGroup('属地确认');
       const resultGroup = findGroup('整改结果');
       const acceptGroup = findGroup('整改验收');
@@ -142,12 +156,27 @@ async function runAutoSync(): Promise<void> {
 
       const nameCheck = findByName('隐患名称');
       const opinionCheck = findByName('属地意见');
-      const registrantCheck = findByName('登记人姓名');
-      const registTimeCheck = findByName('登记时间');
+      const existingCreateBy = findSystem('createBy');
+      const existingCreateTime = findSystem('createTime');
       const ready =
         Boolean(findByName('隐患治理单号')) &&
-        registrantCheck?.type === 'select' &&
-        registTimeCheck?.type === 'datetime' &&
+        !Object.values(fields).some(
+          (field) =>
+            field.type === 'select' && field.name === REGISTRANT_FIELD_NAME,
+        ) &&
+        !Object.values(fields).some(
+          (field) =>
+            field.type === 'datetime' && field.name === REGIST_TIME_FIELD_NAME,
+        ) &&
+        existingCreateBy?.name === SYSTEM_REGISTRANT_NAME &&
+        existingCreateTime?.name === SYSTEM_REGIST_TIME_NAME &&
+        Boolean(
+          existingCreateBy && register.fieldIds.includes(existingCreateBy.id),
+        ) &&
+        Boolean(
+          existingCreateTime &&
+            register.fieldIds.includes(existingCreateTime.id),
+        ) &&
         Boolean(findByName('隐患状态')) &&
         nameCheck?.type === 'text' &&
         nameCheck.required &&
@@ -238,44 +267,32 @@ async function runAutoSync(): Promise<void> {
       ].filter((id): id is string => Boolean(id));
       changed = true;
 
-      const createById = findByName('创建人')?.id;
-      const createIndex = createById
-        ? register.fieldIds.indexOf(createById)
-        : -1;
-      const registrant = ensureField(
-        '登记人姓名',
-        'select',
-        register,
-        createIndex >= 0 ? createIndex : undefined,
-      ) as SelectField;
-      optionValues(registrant, ['金明光', '石治红', '姜伟']);
-      registrant.required = true;
-      const registTime = ensureField(
-        '登记时间',
-        'datetime',
-        register,
-        createIndex >= 0 ? createIndex + 1 : undefined,
-      );
-      if (registTime.type === 'datetime') {
-        registTime.format = 'datetime';
-        registTime.required = true;
-      }
-      if (!findByName('创建人')) {
-        const createBy = createSystemField('createBy', {
-          id: nextId(),
-          now,
-        });
-        fields[createBy.id] = createBy;
-        register.fieldIds.push(createBy.id);
+      const ensureSystem = (
+        key: 'createBy' | 'createTime',
+        name: string,
+      ): SystemField => {
+        const existing = findSystem(key);
+        if (existing) {
+          return existing;
+        }
+        const field = createSystemField(key, { id: nextId(), now });
+        field.name = name;
+        fields[field.id] = field;
+        register.fieldIds.push(field.id);
         changed = true;
-      }
-      if (!findByName('创建时间')) {
-        const createTime = createSystemField('createTime', {
-          id: nextId(),
-          now,
-        });
-        fields[createTime.id] = createTime;
-        register.fieldIds.push(createTime.id);
+        return field;
+      };
+      const createBySystem = ensureSystem('createBy', SYSTEM_REGISTRANT_NAME);
+      const createTimeSystem = ensureSystem(
+        'createTime',
+        SYSTEM_REGIST_TIME_NAME,
+      );
+      if (
+        syncHazardRegister(snapshot, {
+          createBy: createBySystem,
+          createTime: createTimeSystem,
+        })
+      ) {
         changed = true;
       }
 
@@ -421,8 +438,7 @@ async function runAutoSync(): Promise<void> {
         }
         opinion.logicRules = showRules;
 
-        const createTimeId = findByName('创建时间')?.id;
-        const registTimeId = findByName('登记时间')?.id;
+        const createTimeId = createTimeSystem.id;
         const confirmTimeId = findByName('确认时间')?.id;
         const deadlineId = findByName('隐患治理期限')?.id;
         const finishId = findByName('整改完成日期')?.id;
@@ -448,16 +464,16 @@ async function runAutoSync(): Promise<void> {
               sourceRef: { kind: 'system', key: 'createTime' },
             });
           }
-          if (registTimeId && deadlineId) {
+          if (createTimeId && deadlineId) {
             assignments.push({
               targetFieldId: deadlineId,
-              sourceRef: { kind: 'field', fieldId: registTimeId },
+              sourceRef: { kind: 'system', key: 'createTime' },
             });
           }
-          if (registTimeId && finishId) {
+          if (createTimeId && finishId) {
             assignments.push({
               targetFieldId: finishId,
-              sourceRef: { kind: 'field', fieldId: registTimeId },
+              sourceRef: { kind: 'system', key: 'createTime' },
             });
           }
           if (confirmTimeId && acceptTimeId) {
@@ -500,7 +516,7 @@ async function runAutoSync(): Promise<void> {
       await ledgerService.publish({
         ledgerId,
         baseDraftRev: saved.ledger.draftRev,
-        note: '按双重预防数据交换规范对齐隐患治理字段',
+        note: '按双重预防规范对齐隐患治理字段，登记人/登记时间改用系统字段',
       });
       markSynced(ledgerId);
     } catch (error) {
