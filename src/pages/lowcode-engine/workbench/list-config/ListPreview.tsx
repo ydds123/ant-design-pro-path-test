@@ -1,11 +1,12 @@
 import {
+  InfoCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
-import { Alert, Button, Card, Col, Empty, Pagination, Row, Table } from 'antd';
+import { Button, Card, Col, Empty, Pagination, Row, Table } from 'antd';
 import { useState } from 'react';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
@@ -165,13 +166,29 @@ export default function ListPreview({
       >
         <CategoryPreview />
       </Card>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Alert
-          type="info"
-          showIcon
-          title="预览不展示业务数据，预览中的按钮不可操作"
-          style={{ marginBottom: 16 }}
-        />
+      <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+        <span
+          style={{
+            position: 'absolute',
+            top: 14,
+            right: 16,
+            zIndex: 2,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '2px 10px',
+            borderRadius: 999,
+            border: '1px solid #91caff',
+            background: '#e6f4ff',
+            color: 'rgba(0,0,0,0.65)',
+            fontSize: 12,
+            lineHeight: '20px',
+            pointerEvents: 'none',
+          }}
+        >
+          <InfoCircleOutlined style={{ color: '#1677ff' }} />
+          预览不展示业务数据，预览中的按钮不可操作
+        </span>
         <Card title="筛选查询" style={{ marginBottom: 16 }}>
           {renderFilterBody()}
         </Card>
