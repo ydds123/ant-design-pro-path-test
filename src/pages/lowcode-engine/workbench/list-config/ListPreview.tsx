@@ -6,7 +6,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
-import { Button, Card, Col, Empty, Pagination, Row, Table, Tag } from 'antd';
+import { Button, Card, Empty, Pagination, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
@@ -129,7 +129,14 @@ export default function ListPreview({
       return <CenterHint text={NO_FILTER_TEXT} />;
     }
     return (
-      <Row gutter={16}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          gap: '12px 16px',
+        }}
+      >
         {filterableColumns.map((column: ListColumn) => {
           const key = refKey(column.ref);
           const spec = filterSpecOf(column.ref, form);
@@ -138,13 +145,13 @@ export default function ListPreview({
           const composite =
             spec.kind === 'dateRange' || spec.kind === 'dateTimeRange';
           return (
-            <Col
-              xs={24}
-              sm={12}
-              lg={8}
-              xxl={6}
+            <div
               key={key}
-              style={{ marginBottom: 16 }}
+              style={{
+                flex: '1 1 200px',
+                minWidth: 180,
+                maxWidth: 340,
+              }}
             >
               <label
                 id={labelId}
@@ -163,32 +170,18 @@ export default function ListPreview({
                   setFilters((previous) => ({ ...previous, [key]: value }));
                 }}
               />
-            </Col>
+            </div>
           );
         })}
-        <Col
-          xs={24}
-          sm={12}
-          lg={8}
-          xxl={6}
-          style={{
-            marginBottom: 16,
-            display: 'flex',
-            alignItems: 'flex-end',
-          }}
-        >
+        <div style={{ marginInlineStart: 'auto', display: 'flex', gap: 8 }}>
           <Button type="primary" icon={<SearchOutlined />} disabled>
             查询
           </Button>
-          <Button
-            icon={<ReloadOutlined />}
-            style={{ marginLeft: 8 }}
-            onClick={() => setFilters({})}
-          >
+          <Button icon={<ReloadOutlined />} onClick={() => setFilters({})}>
             重置
           </Button>
-        </Col>
-      </Row>
+        </div>
+      </div>
     );
   };
 
@@ -213,6 +206,7 @@ export default function ListPreview({
           minHeight: 0,
         }}
         styles={{
+          header: { padding: '0 16px', minHeight: 44 },
           body: {
             flex: 1,
             minHeight: 0,
@@ -263,7 +257,14 @@ export default function ListPreview({
         >
           预览不展示业务数据，预览中的按钮不可操作
         </Tag>
-        <Card title="筛选查询" style={{ flex: '0 0 auto', marginBottom: 16 }}>
+        <Card
+          title="筛选查询"
+          style={{ flex: '0 0 auto', marginBottom: 12 }}
+          styles={{
+            header: { padding: '0 16px', minHeight: 44 },
+            body: { padding: '12px 16px' },
+          }}
+        >
           {renderFilterBody()}
         </Card>
         <Card
@@ -275,9 +276,11 @@ export default function ListPreview({
             flexDirection: 'column',
           }}
           styles={{
+            header: { padding: '0 16px', minHeight: 44 },
             body: {
               flex: 1,
               minHeight: 0,
+              padding: '12px 16px',
               overflow: 'auto',
               display: 'flex',
               flexDirection: 'column',
@@ -294,7 +297,7 @@ export default function ListPreview({
           ) : (
             <>
               {enabledToolbarOps.length > 0 ? (
-                <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
                   {enabledToolbarOps.map((op) =>
                     op.key === 'add' ? (
                       <Button
@@ -327,7 +330,7 @@ export default function ListPreview({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  marginTop: 16,
+                  marginTop: 12,
                 }}
               >
                 <span>共 0 条</span>
@@ -353,7 +356,7 @@ function CenterHint({ text }: { text: string }) {
       style={{
         textAlign: 'center',
         color: '#595959',
-        padding: '24px 0',
+        padding: '16px 0',
       }}
     >
       {text}
