@@ -239,7 +239,8 @@ function WorkbenchView({
   inlineWebParentId,
 }: WorkbenchViewProps) {
   const { message } = App.useApp();
-  const { mode, ledger, dirty, tableReady, saveDraft } = useWorkbench();
+  const { mode, ledger, dirty, tableReady, saveDraft, snapshot } =
+    useWorkbench();
   const [submitting, setSubmitting] = useState<'save' | 'publish' | null>(null);
   const submittingRef = useRef(false);
   const saving = submitting !== null;
@@ -279,6 +280,25 @@ function WorkbenchView({
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
   }, [dirty]);
+
+  // 编辑中自动保存：停止改动 1.2s 后静默保存一次，意外刷新最多丢最后 1.2s 的输入。
+  useEffect(() => {
+    if (
+      mode !== 'edit' ||
+      !ledger ||
+      !tableReady ||
+      !dirty ||
+      publishLedgerId !== null
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!submittingRef.current) {
+        void saveDraft({ silent: true });
+      }
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [snapshot, mode, ledger, tableReady, dirty, publishLedgerId, saveDraft]);
 
   const runSave = async (): Promise<boolean> => {
     if (submittingRef.current) {

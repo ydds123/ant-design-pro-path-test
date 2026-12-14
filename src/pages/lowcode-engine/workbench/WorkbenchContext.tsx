@@ -45,7 +45,7 @@ export interface WorkbenchContextValue {
    * 成功返回结果并刷新 ledger / savedSnapshot / draftRev；失败按第 5 节处理并返回 null。
    * 页签内的局部「确定」也调用它（T04、T07 使用）。
    */
-  saveDraft(): Promise<SaveDraftResult | null>;
+  saveDraft(options?: { silent?: boolean }): Promise<SaveDraftResult | null>;
   /**
    * 局部「确定」用：把 mutator 应用到当前草稿的副本上并保存。
    * 成功：snapshot 与 savedSnapshot 都更新为服务端返回的草稿，返回结果。
@@ -145,7 +145,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   );
 
   const applySavedResult = useCallback(
-    (result: SaveDraftResult): SaveDraftResult => {
+    (result: SaveDraftResult, silent = false): SaveDraftResult => {
       const saved = normalizeSnapshot(
         result.ledger.draft ? result.ledger.draft : snapshotRef.current,
       );
@@ -153,10 +153,12 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
       setSavedSnapshot(deepClone(saved));
       setDraftRev(result.ledger.draftRev);
       setIssues([]);
-      if (result.tableCreated === 'failed') {
-        message.warning('草稿已保存，台账表创建失败，请重试建表。');
-      } else {
-        message.success('草稿已保存');
+      if (!silent) {
+        if (result.tableCreated === 'failed') {
+          message.warning('草稿已保存，台账表创建失败，请重试建表。');
+        } else {
+          message.success('草稿已保存');
+        }
       }
       const wasCreate = ledgerRef.current === null;
       ledgerRef.current = result.ledger;
@@ -280,7 +282,10 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   const runSave = useCallback(
     async (
       target: ConfigSnapshot,
-      options?: { failureMessage?: (reason: string) => string },
+      options?: {
+        failureMessage?: (reason: string) => string;
+        silent?: boolean;
+      },
     ): Promise<SaveDraftResult | null> => {
       if (savingRef.current) {
         return null;
@@ -295,7 +300,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
             snapshot: target,
             baseDraftRev,
           });
-          return applySavedResult(result);
+          return applySavedResult(result, options?.silent);
         } catch (error) {
           return await handleSaveError(
             error as ServiceError,
@@ -311,7 +316,10 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     [applySavedResult, handleSaveError],
   );
 
-  const saveDraft = useCallback(() => runSave(snapshotRef.current), [runSave]);
+  const saveDraft = useCallback(
+    (options?: { silent?: boolean }) => runSave(snapshotRef.current, options),
+    [runSave],
+  );
 
   const saveWith = useCallback(
     (
