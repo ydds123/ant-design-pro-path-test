@@ -1,5 +1,5 @@
 import { Alert, App, Button, Modal, Radio, Tag, TreeSelect } from 'antd';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { deepClone } from '../../../engine/clone';
 import {
   categoryConstraintsFor,
@@ -22,6 +22,8 @@ export interface CategoryTreePropsProps {
   form: FormConfig;
   snapshot: ConfigSnapshot;
   onUpdateField: UpdateField;
+  /** 高级属性内的二级分组「条件默认」，紧随默认选项之后。 */
+  conditionalSlot?: ReactNode;
 }
 
 interface TreeNode {
@@ -79,6 +81,7 @@ export default function CategoryTreeProps({
   form,
   snapshot,
   onUpdateField,
+  conditionalSlot,
 }: CategoryTreePropsProps) {
   const { modal } = App.useApp();
   const [logicOpen, setLogicOpen] = useState(false);
@@ -194,6 +197,8 @@ export default function CategoryTreeProps({
           }}
         />
       </PropItem>
+
+      {conditionalSlot}
 
       <PropItem label="选择方式">
         <Radio.Group value="single">

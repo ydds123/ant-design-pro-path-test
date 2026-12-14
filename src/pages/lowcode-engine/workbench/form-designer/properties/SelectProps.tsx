@@ -1,5 +1,5 @@
 import { App, Button, Radio, Select, Tag, Tooltip, TreeSelect } from 'antd';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import {
   SELECT_SOURCE_TYPES,
   selectSourceTypeLabel,
@@ -40,6 +40,8 @@ export interface SelectPropsProps {
   field: SelectField;
   form: FormConfig;
   onUpdateField: UpdateField;
+  /** 高级属性内的二级分组「条件默认」，紧随默认选项之后。 */
+  conditionalSlot?: ReactNode;
 }
 
 interface TreeNode {
@@ -89,6 +91,7 @@ export default function SelectProps({
   field,
   form,
   onUpdateField,
+  conditionalSlot,
 }: SelectPropsProps) {
   const { modal } = App.useApp();
   const { ledger } = useWorkbench();
@@ -423,6 +426,8 @@ export default function SelectProps({
           {defaultControl}
         </PropItem>
       ) : null}
+
+      {conditionalSlot}
 
       <PropItem label="选择方式" required warning={publishMessages.selectMode}>
         <Radio.Group

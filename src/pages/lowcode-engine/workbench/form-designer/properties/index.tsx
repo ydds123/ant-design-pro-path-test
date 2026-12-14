@@ -1,5 +1,5 @@
 import { Collapse, type CollapseProps, Form } from 'antd';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { canHaveRules } from '../../../engine/rules/selectSource';
 import { ledgerService } from '../../../engine/service';
 import type {
@@ -12,7 +12,7 @@ import type {
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import AttachmentProps from './AttachmentProps';
 import CategoryTreeProps from './CategoryTreeProps';
-import CommonProps, { type FieldMutator } from './CommonProps';
+import CommonProps, { type FieldMutator, PropGroup } from './CommonProps';
 import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
 import DateTimeProps from './DateTimeProps';
 import MapProps from './MapProps';
@@ -37,7 +37,8 @@ function AdvancedProps({
   form,
   snapshot,
   onUpdateField,
-}: FieldPropertiesProps) {
+  conditionalSlot,
+}: FieldPropertiesProps & { conditionalSlot?: ReactNode }) {
   switch (field.type) {
     case 'text':
     case 'textarea':
@@ -58,7 +59,12 @@ function AdvancedProps({
       return <SerialNoProps field={field} onUpdateField={onUpdateField} />;
     case 'select':
       return (
-        <SelectProps field={field} form={form} onUpdateField={onUpdateField} />
+        <SelectProps
+          field={field}
+          form={form}
+          onUpdateField={onUpdateField}
+          conditionalSlot={conditionalSlot}
+        />
       );
     case 'categoryTree':
       return (
@@ -67,6 +73,7 @@ function AdvancedProps({
           form={form}
           snapshot={snapshot}
           onUpdateField={onUpdateField}
+          conditionalSlot={conditionalSlot}
         />
       );
     case 'attachment':
@@ -101,13 +108,17 @@ function sectionLabel(text: string) {
   );
 }
 
-/** 选中字段后的属性编辑：基础属性 / 高级属性 / 条件默认统一为同一种折叠分节（PRD 3.3）。 */
+/** 选中字段后的属性编辑：基础属性 / 高级属性两个折叠分节；条件默认作为高级属性内的二级分组（PRD 3.3、5.4）。 */
 export default function FieldProperties(props: FieldPropertiesProps) {
   const { field, form, onUpdateField } = props;
   // 条件默认与逻辑表单只对选择器的「自定义选项」「数据字典」开放；分类树保持原行为。
   const needsConditional =
     field.type === 'categoryTree' ||
     (field.type === 'select' && canHaveRules(field.sourceType));
+  const showConditional =
+    field.type === 'categoryTree' ||
+    (field.type === 'select' &&
+      (field.sourceType === null || canHaveRules(field.sourceType)));
   const sourcesRequest = useServiceRequest<OptionSource[]>(
     () =>
       needsConditional
@@ -121,6 +132,21 @@ export default function FieldProperties(props: FieldPropertiesProps) {
     }
     return 0;
   }, [field]);
+
+  const conditionalSlot =
+    showConditional &&
+    (field.type === 'select' || field.type === 'categoryTree') ? (
+      <div style={{ marginBottom: 16 }}>
+        <PropGroup title={`条件默认（${conditionalCount}）`}>
+          <ConditionalDefaultsEditor
+            field={field}
+            form={form}
+            optionSources={sourcesRequest.data ?? []}
+            onUpdateField={onUpdateField}
+          />
+        </PropGroup>
+      </div>
+    ) : null;
 
   const items: CollapseProps['items'] = [
     {
@@ -140,26 +166,7 @@ export default function FieldProperties(props: FieldPropertiesProps) {
       label: sectionLabel('高级属性'),
       children: (
         <div style={{ paddingTop: 4 }}>
-          <AdvancedProps {...props} />
-        </div>
-      ),
-    });
-  }
-
-  if (needsConditional) {
-    items.push({
-      key: 'conditional',
-      label: sectionLabel(`条件默认（${conditionalCount}）`),
-      children: (
-        <div style={{ paddingTop: 4 }}>
-          {field.type === 'select' || field.type === 'categoryTree' ? (
-            <ConditionalDefaultsEditor
-              field={field}
-              form={form}
-              optionSources={sourcesRequest.data ?? []}
-              onUpdateField={onUpdateField}
-            />
-          ) : null}
+          <AdvancedProps {...props} conditionalSlot={conditionalSlot} />
         </div>
       ),
     });
