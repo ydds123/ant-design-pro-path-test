@@ -1,4 +1,4 @@
-import { Alert, TreeSelect } from 'antd';
+import { Alert, Radio, TreeSelect } from 'antd';
 import {
   categoryConstraintsFor,
   findDepthConflicts,
@@ -11,7 +11,7 @@ import type {
   ID,
 } from '../../../engine/types';
 import CategoryNodesEditor from './CategoryNodesEditor';
-import { PropItem, type UpdateField } from './CommonProps';
+import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
 
 export interface CategoryTreePropsProps {
   field: CategoryTreeField;
@@ -103,7 +103,11 @@ export default function CategoryTreeProps({
         items={duplicateConflicts}
       />
 
-      <PropItem label="分类选项">
+      <PropItem label="选项来源">
+        <span style={HINT_STYLE}>自定义新增，选项由配置人员维护</span>
+      </PropItem>
+
+      <PropItem label="可选范围" required>
         <CategoryNodesEditor
           nodes={field.nodes}
           constraints={constraints}
@@ -134,6 +138,16 @@ export default function CategoryTreeProps({
             });
           }}
         />
+      </PropItem>
+
+      <PropItem label="选择方式">
+        <Radio.Group value="single">
+          <Radio value="single">单选</Radio>
+          <Radio value="multiple" disabled style={{ marginInlineStart: 8 }}>
+            多选
+          </Radio>
+        </Radio.Group>
+        <div style={{ ...HINT_STYLE, marginTop: 4 }}>分类树固定单选</div>
       </PropItem>
     </>
   );
