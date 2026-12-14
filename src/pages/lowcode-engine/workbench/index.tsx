@@ -38,6 +38,9 @@ const TAB_LIST = [
 const NOT_READY_TEXT =
   '请先在菜单配置中补齐菜单名称、状态和已启用端的图标并保存';
 
+/** 刷新兜底：页面隐藏前同步备份未保存快照，下次进入时恢复。 */
+const UNSAVED_BACKUP_KEY = 'lowcode-demo:unsaved-backup:v1';
+
 /** history.block 回调收到的导航事务，只需保留 retry。 */
 interface NavTransition {
   retry(): void;
@@ -250,8 +253,16 @@ function WorkbenchView({
   inlineWebParentId,
 }: WorkbenchViewProps) {
   const { message } = App.useApp();
-  const { mode, ledger, dirty, tableReady, saveDraft, snapshot, lastSavedAt } =
-    useWorkbench();
+  const {
+    mode,
+    ledger,
+    dirty,
+    tableReady,
+    saveDraft,
+    snapshot,
+    lastSavedAt,
+    updateSnapshot,
+  } = useWorkbench();
   const [submitting, setSubmitting] = useState<'save' | 'publish' | null>(null);
   const submittingRef = useRef(false);
   const saving = submitting !== null;
@@ -292,7 +303,7 @@ function WorkbenchView({
     };
   }, [dirty]);
 
-  // 编辑中自动保存：停止改动 1.2s 后静默保存一次，意外刷新最多丢最后 1.2s 的输入。
+  // 编辑中自动保存：停止改动 0.8s 后静默保存一次，尽量缩小未保存窗口。
   useEffect(() => {
     if (
       mode !== 'edit' ||
@@ -307,9 +318,77 @@ function WorkbenchView({
       if (!submittingRef.current) {
         void saveDraft({ silent: true });
       }
-    }, 1200);
+    }, 800);
     return () => window.clearTimeout(timer);
   }, [snapshot, mode, ledger, tableReady, dirty, publishLedgerId, saveDraft]);
+
+  // 刷新兜底：页面隐藏/关闭前同步备份未保存的快照（自动保存窗口内的修改也不丢）。
+  useEffect(() => {
+    if (!ledger) {
+      return;
+    }
+    const persistBackup = () => {
+      if (!dirty) {
+        return;
+      }
+      try {
+        localStorage.setItem(
+          UNSAVED_BACKUP_KEY,
+          JSON.stringify({ ledgerId: ledger.id, at: Date.now(), snapshot }),
+        );
+      } catch {
+        // 备份失败不阻塞离开。
+      }
+    };
+    window.addEventListener('pagehide', persistBackup);
+    window.addEventListener('beforeunload', persistBackup);
+    return () => {
+      window.removeEventListener('pagehide', persistBackup);
+      window.removeEventListener('beforeunload', persistBackup);
+    };
+  }, [ledger, dirty, snapshot]);
+
+  // 进入工作台时恢复上次刷新前的未保存快照（比当前草稿新才恢复）。
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (!ledger || restoredRef.current) {
+      return;
+    }
+    restoredRef.current = true;
+    try {
+      const raw = localStorage.getItem(UNSAVED_BACKUP_KEY);
+      if (!raw) {
+        return;
+      }
+      localStorage.removeItem(UNSAVED_BACKUP_KEY);
+      const backup = JSON.parse(raw) as {
+        ledgerId?: string;
+        at?: number;
+        snapshot?: ConfigSnapshot;
+      };
+      if (
+        !backup.snapshot ||
+        backup.ledgerId !== ledger.id ||
+        typeof backup.at !== 'number'
+      ) {
+        return;
+      }
+      const savedAt = ledger.draftSavedAt
+        ? Date.parse(ledger.draftSavedAt.replace(' ', 'T'))
+        : 0;
+      if (!(backup.at > savedAt)) {
+        return;
+      }
+      updateSnapshot((draft) => {
+        draft.menu = backup.snapshot?.menu ?? draft.menu;
+        draft.form = backup.snapshot?.form ?? draft.form;
+        draft.list = backup.snapshot?.list ?? draft.list;
+      });
+      message.info('已恢复上次刷新前未保存的修改');
+    } catch {
+      // 备份损坏时忽略，按正常草稿进入。
+    }
+  }, [ledger, message, updateSnapshot]);
 
   const runSave = async (): Promise<boolean> => {
     if (submittingRef.current) {
