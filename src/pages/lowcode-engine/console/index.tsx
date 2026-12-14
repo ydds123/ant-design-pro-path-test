@@ -260,8 +260,10 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
         }
         return (
           <Space size={4}>
-            <DesktopOutlined />
-            {row.terminalsLabel === 'Web＋APP' ? <MobileOutlined /> : null}
+            {row.terminalsLabel === 'Web＋APP' ? (
+              <MobileOutlined aria-label="APP" />
+            ) : null}
+            <DesktopOutlined aria-label="Web" />
             <span>{row.terminalsLabel}</span>
           </Space>
         );
