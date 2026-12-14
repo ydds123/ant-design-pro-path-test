@@ -583,8 +583,22 @@ export default function ConditionalDefaultsEditor({
               padding: '6px 8px',
             }}
           >
-            <div style={{ fontSize: 13 }}>
-              当选择 {triggerLabel(rule.triggerOptionId)} 时
+            <div style={{ fontSize: 13, lineHeight: '22px' }}>
+              当选择{' '}
+              <span
+                style={{
+                  display: 'inline',
+                  padding: '1px 6px',
+                  borderRadius: 4,
+                  background: '#e6f4ff',
+                  color: '#1677ff',
+                  fontWeight: 500,
+                  wordBreak: 'break-word',
+                }}
+              >
+                {triggerLabel(rule.triggerOptionId)}
+              </span>{' '}
+              时
             </div>
             {rule.assignments.map((assignment) => (
               <div
