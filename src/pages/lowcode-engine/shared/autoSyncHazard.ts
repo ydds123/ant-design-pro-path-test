@@ -16,8 +16,7 @@ import type {
   SelectField,
 } from '../engine/types';
 
-const REQUIRED_VERSION = 9;
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v7:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v8:';
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
 const SOURCE_OPTIONS = [
@@ -105,9 +104,8 @@ async function runAutoSync(): Promise<void> {
   walk(rows);
 
   for (const target of targets) {
-    const { id: ledgerId, version } = target;
-    // 版本落后时忽略本地“已同步”标记，强制再执行一次，避免旧标记卡住。
-    if (version >= REQUIRED_VERSION && alreadySynced(ledgerId)) {
+    const { id: ledgerId } = target;
+    if (alreadySynced(ledgerId)) {
       continue;
     }
     try {
@@ -142,6 +140,26 @@ async function runAutoSync(): Promise<void> {
         continue;
       }
 
+      const nameCheck = findByName('隐患名称');
+      const opinionCheck = findByName('属地意见');
+      const registrantCheck = findByName('登记人姓名');
+      const registTimeCheck = findByName('登记时间');
+      const ready =
+        Boolean(findByName('隐患治理单号')) &&
+        registrantCheck?.type === 'select' &&
+        registTimeCheck?.type === 'datetime' &&
+        Boolean(findByName('隐患状态')) &&
+        nameCheck?.type === 'text' &&
+        nameCheck.required &&
+        nameCheck.maxLength === 100 &&
+        opinionCheck?.type === 'select' &&
+        (opinionCheck.logicRules?.length ?? 0) > 0 &&
+        opinionCheck.conditionalDefaults.length > 0;
+      if (ready) {
+        markSynced(ledgerId);
+        continue;
+      }
+
       const now = nowStr();
       let seq = Date.now();
       const nextId = () => createFieldId(Object.keys(fields), seq++);
@@ -154,8 +172,15 @@ async function runAutoSync(): Promise<void> {
         at?: number,
       ): FieldConfig => {
         const existing = findByName(name);
-        if (existing) {
+        if (existing?.type === type) {
           return existing;
+        }
+        if (existing) {
+          delete fields[existing.id];
+          group.fieldIds = group.fieldIds.filter(
+            (fieldId) => fieldId !== existing.id,
+          );
+          changed = true;
         }
         const field = createField(type, { id: nextId(), name, now });
         fields[field.id] = field;
