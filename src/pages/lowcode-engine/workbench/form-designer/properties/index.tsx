@@ -82,12 +82,6 @@ function AdvancedProps({
   }
 }
 
-/** 高级属性默认折叠的字段类型（R2-A 重点第 6 条）。 */
-const ADVANCED_COLLAPSED_TYPES = new Set<FieldConfig['type']>([
-  'select',
-  'customTable',
-]);
-
 /** 统一的分节标题：蓝色竖条 + 文案，供折叠面板使用。 */
 function sectionLabel(text: string) {
   return (
@@ -178,15 +172,12 @@ export default function FieldProperties(props: FieldPropertiesProps) {
       style={{ marginTop: 4 }}
     >
       <Collapse
+        key={field.id}
         ghost
         size="small"
         expandIconPosition="end"
         className="lc-prop-sections"
-        defaultActiveKey={
-          ADVANCED_COLLAPSED_TYPES.has(field.type)
-            ? ['basic']
-            : ['basic', 'advanced']
-        }
+        defaultActiveKey={items.map((item) => String(item.key))}
         items={items}
       />
     </Form>
