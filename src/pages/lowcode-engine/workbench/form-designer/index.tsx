@@ -42,6 +42,8 @@ import {
   createGroupId,
   defaultFieldName,
 } from '../../engine/rules/fieldFactory';
+import { ledgerService } from '../../engine/service';
+import type { ServiceError } from '../../engine/serviceContract';
 import { nowStr } from '../../engine/time';
 import type { FormConfig, ID } from '../../engine/types';
 import { LAYOUT, useDesignerLayout, useFillHeight } from '../layout';
@@ -256,8 +258,18 @@ function DragThumbnail({ label }: { label: string }) {
 
 /** 「表单与字段配置」页签：组件库、画布、拖拽与字段属性面板（PRD 3.3）。 */
 export default function FormDesignerTab() {
-  const { snapshot, updateSnapshot, issues, ledger, dirty } = useWorkbench();
-  const { message } = App.useApp();
+  const {
+    snapshot,
+    updateSnapshot,
+    issues,
+    ledger,
+    dirty,
+    saveWith,
+    reloadLatest,
+    reportIssues,
+    reportConflict,
+  } = useWorkbench();
+  const { message, modal } = App.useApp();
   const [selected, setSelected] = useState<Selected>(null);
   const [dragging, setDragging] = useState(false);
   const [draggingComponent, setDraggingComponent] = useState(false);
@@ -398,7 +410,7 @@ export default function FormDesignerTab() {
     }
   };
 
-  /** 删除 / 撤销删除：统一先标记待删除，发布后清除（PRD 5.1，可撤销 —— F-18）。 */
+  /** 删除 / 撤销删除：待删除可撤销；首次删除弹二次确认，可直接「保存并发布」（PRD 5.1）。 */
   const handleToggleDelete = (fieldId: ID) => {
     const field = form.fields[fieldId];
     if (!field) {
@@ -408,11 +420,49 @@ export default function FormDesignerTab() {
       handleRemoveSystem(fieldId);
       return;
     }
-    const next = field.pendingDelete
-      ? undoDeleteCustomField(form, fieldId)
-      : deleteCustomField(form, fieldId, [fieldId]);
-    applyForm(next);
-    setSelected({ kind: 'field', id: fieldId });
+    if (field.pendingDelete) {
+      applyForm(undoDeleteCustomField(form, fieldId));
+      setSelected({ kind: 'field', id: fieldId });
+      return;
+    }
+    modal.confirm({
+      title: `删除字段「${field.name}」`,
+      content: '保存并发布后，该字段将从表单中移除，历史记录里的值一并清除。',
+      okText: '保存并发布',
+      cancelText: '取消',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        const saved = await saveWith((draft) => {
+          draft.form = deleteCustomField(draft.form, fieldId, [fieldId]);
+        });
+        if (!saved) {
+          return;
+        }
+        try {
+          const preview = await ledgerService.preparePublish(saved.ledger.id);
+          const version = await ledgerService.publish({
+            ledgerId: saved.ledger.id,
+            baseDraftRev: preview.draftRev,
+            note: '',
+          });
+          message.success(`已发布 V${version.version}，字段已删除`);
+          setSelected(null);
+          await reloadLatest();
+        } catch (failure) {
+          const error = failure as ServiceError;
+          if (error.code === 'VALIDATION' && error.issues.length > 0) {
+            reportIssues(error.issues);
+            message.error('发布校验未通过，请按问题清单修正后重试');
+            return;
+          }
+          if (error.code === 'CONFLICT') {
+            reportConflict(error.message);
+            return;
+          }
+          message.error(error.message || '发布失败，请重试');
+        }
+      },
+    });
   };
 
   const handleRemoveSystem = (fieldId: ID) => {
