@@ -1,0 +1,96 @@
+/* APP 模拟器：对齐 welleyao-hse-app 安卓原生样式（main_blue #4C5EFD、tit_color #6363E4、page_bkg #F6F8FA）。 */
+
+.lc-app-screen {
+  color: #000;
+  font-size: 14px;
+}
+
+.lc-app-screen .ant-card {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  background: #fff;
+}
+
+.lc-app-screen .ant-card-head {
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.lc-app-screen .ant-card-head-title {
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #000;
+}
+
+.lc-app-screen .ant-card-body {
+  padding: 12px 12px 4px;
+}
+
+.lc-app-screen .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.lc-app-screen .ant-input,
+.lc-app-screen .ant-input-affix-wrapper,
+.lc-app-screen .ant-select-selector,
+.lc-app-screen .ant-picker,
+.lc-app-screen .ant-input-number,
+.lc-app-screen textarea.ant-input {
+  background: #f6f6f6 !important;
+  border-color: transparent !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+.lc-app-screen .ant-input-affix-wrapper .ant-input {
+  background: transparent !important;
+}
+
+.lc-app-screen .ant-input::placeholder,
+.lc-app-screen .ant-select-selection-placeholder,
+.lc-app-screen .ant-picker-input > input::placeholder {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.lc-app-screen .ant-input:focus,
+.lc-app-screen .ant-input-affix-wrapper-focused,
+.lc-app-screen .ant-picker-focused,
+.lc-app-screen .ant-select-focused .ant-select-selector {
+  border-color: #4c5efd !important;
+  box-shadow: 0 0 0 2px rgba(76, 94, 253, 0.12) !important;
+}
+
+.lc-app-screen .ant-btn-primary {
+  background: #4c5efd;
+  border-color: #4c5efd;
+  box-shadow: none;
+}
+
+.lc-app-screen .ant-btn-primary:not(:disabled):hover {
+  background: #3f4fe0;
+  border-color: #3f4fe0;
+}
+
+.lc-app-screen .ant-btn-default {
+  background: #f4f4f4;
+  border-color: transparent;
+  color: #7f7f7f;
+  box-shadow: none;
+}
+
+.lc-app-screen .ant-collapse {
+  background: transparent;
+  border: 0;
+}
+
+.lc-app-bar .ant-btn-text {
+  color: #fff;
+}
+
+.lc-app-bar .ant-btn-text:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #fff !important;
+}

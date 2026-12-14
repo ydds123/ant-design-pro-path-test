@@ -44,7 +44,7 @@ export default function AppHome() {
   };
 
   const body = (
-    <div style={{ padding: 12 }}>
+    <div style={{ padding: 8 }}>
       {loading ? (
         <div style={{ padding: '64px 0', textAlign: 'center' }}>
           <Spin />
@@ -74,35 +74,30 @@ export default function AppHome() {
       ) : null}
       {!loading && !error
         ? groups.map((group) => (
-            <div key={group.key ?? 'ungrouped'} style={{ marginBottom: 16 }}>
+            <div key={group.key ?? 'ungrouped'} style={{ marginBottom: 12 }}>
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'baseline',
                   gap: 4,
-                  marginBottom: 8,
+                  marginBottom: 6,
+                  paddingInline: 4,
                 }}
               >
                 <span
                   style={{
                     fontSize: 14,
                     fontWeight: 500,
-                    color: 'rgba(0,0,0,0.85)',
+                    color: '#000',
                   }}
                 >
                   {group.name}
                 </span>
-                <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.45)' }}>
+                <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.42)' }}>
                   {`（${group.items.length}）`}
                 </span>
               </div>
-              <div
-                style={{
-                  background: '#fff',
-                  borderRadius: 12,
-                  overflow: 'hidden',
-                }}
-              >
+              <div>
                 {group.items.map(({ menu, code }) => {
                   // A-08：置灰入口说明原因，避免用户点了没反应也不知道为什么。
                   const entry = (
@@ -119,15 +114,16 @@ export default function AppHome() {
                         alignItems: 'center',
                         gap: 12,
                         width: '100%',
-                        minHeight: 48,
-                        padding: '14px 12px',
+                        minHeight: 56,
+                        marginBottom: 8,
+                        padding: '10px 12px',
                         border: 'none',
-                        borderBottom: '1px solid #f5f5f5',
-                        background: '#fff',
+                        borderRadius: 6,
+                        background: code ? '#fff' : '#f6f6f6',
                         font: 'inherit',
                         textAlign: 'left',
                         cursor: code ? 'pointer' : 'not-allowed',
-                        color: code ? undefined : 'rgba(0,0,0,0.35)',
+                        color: code ? '#000' : 'rgba(0,0,0,0.35)',
                       }}
                     >
                       <span
@@ -137,15 +133,17 @@ export default function AppHome() {
                           justifyContent: 'center',
                           width: 36,
                           height: 36,
-                          borderRadius: 10,
-                          background: code ? '#e6f4ff' : '#f5f5f5',
-                          color: code ? '#1677ff' : 'rgba(0,0,0,0.35)',
+                          borderRadius: 6,
+                          background: code ? '#eef0ff' : '#f0f0f0',
+                          color: code ? '#4c5efd' : 'rgba(0,0,0,0.35)',
                           fontSize: 18,
                         }}
                       >
                         <MenuIcon iconKey={menu.icon} />
                       </span>
-                      <span style={{ flex: 1, minWidth: 0 }}>{menu.name}</span>
+                      <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>
+                        {menu.name}
+                      </span>
                       <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
                     </button>
                   );

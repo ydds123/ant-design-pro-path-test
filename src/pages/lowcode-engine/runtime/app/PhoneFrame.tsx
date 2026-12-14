@@ -1,6 +1,11 @@
-import { ArrowLeftOutlined } from '@ant-design/icons';
+import {
+  ArrowLeftOutlined,
+  SignalFilled,
+  WifiOutlined,
+} from '@ant-design/icons';
 import { Button, Tooltip } from 'antd';
 import type { ReactNode, UIEvent } from 'react';
+import './app.css';
 import { ICON_BUTTON_STYLE } from './touchTargets';
 
 /**
@@ -50,20 +55,9 @@ export default function PhoneFrame({
         padding: '12px 0 24px',
         overflow: 'hidden',
         borderRadius: 16,
-        background:
-          'linear-gradient(140deg, #dbeafe 0%, #ede9fe 45%, #fce7f3 100%)',
+        background: '#f2f2f4',
       }}
     >
-      <div
-        aria-hidden
-        style={{
-          position: 'absolute',
-          inset: -40,
-          background:
-            'radial-gradient(circle at 22% 28%, rgba(22,119,255,0.28), transparent 46%), radial-gradient(circle at 78% 68%, rgba(114,46,209,0.22), transparent 50%), radial-gradient(circle at 52% 92%, rgba(236,72,153,0.18), transparent 46%)',
-          filter: 'blur(18px)',
-        }}
-      />
       <div
         id={APP_PHONE_SCREEN_ID}
         style={{
@@ -75,22 +69,64 @@ export default function PhoneFrame({
           height: 'min(844px, calc(100vh - 220px))',
           minHeight: 560,
           overflow: 'hidden',
-          background: '#fff',
+          background: '#f6f8fa',
           border: '8px solid #111827',
-          borderRadius: 36,
-          boxShadow: '0 24px 64px rgba(15, 23, 42, 0.28)',
+          borderRadius: 32,
+          boxShadow: '0 20px 48px rgba(15, 23, 42, 0.22)',
         }}
       >
         <div
+          aria-hidden="true"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            height: 24,
+            flex: '0 0 24px',
+            paddingInline: 16,
+            background: '#6363e4',
+            color: '#fff',
+            fontSize: 11,
+            fontWeight: 500,
+          }}
+        >
+          <span>9:41</span>
+          <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <SignalFilled style={{ fontSize: 11 }} />
+            <WifiOutlined style={{ fontSize: 12 }} />
+            <span
+              style={{
+                width: 18,
+                height: 9,
+                border: '1px solid #fff',
+                borderRadius: 2,
+                position: 'relative',
+              }}
+            >
+              <span
+                style={{
+                  position: 'absolute',
+                  inset: 1,
+                  right: 5,
+                  background: '#fff',
+                  borderRadius: 1,
+                }}
+              />
+            </span>
+          </span>
+        </div>
+        <div
+          className="lc-app-bar"
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: 4,
-            height: 52,
-            flex: '0 0 52px',
-            paddingInline: 8,
-            borderBottom: '1px solid #f0f0f0',
-            background: '#fff',
+            height: 48,
+            flex: '0 0 48px',
+            paddingInline: 4,
+            background: '#6363e4',
             zIndex: 2,
           }}
         >
@@ -99,9 +135,9 @@ export default function PhoneFrame({
               <Button
                 type="text"
                 size="small"
-                icon={<ArrowLeftOutlined />}
+                icon={<ArrowLeftOutlined style={{ color: '#fff' }} />}
                 aria-label="返回"
-                style={ICON_BUTTON_STYLE}
+                style={{ ...ICON_BUTTON_STYLE, color: '#fff' }}
                 onClick={onBack}
               />
             </Tooltip>
@@ -118,8 +154,9 @@ export default function PhoneFrame({
               flex: 1,
               minWidth: 0,
               textAlign: 'center',
-              fontSize: 16,
-              fontWeight: 600,
+              fontSize: 17,
+              fontWeight: 500,
+              color: '#fff',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -134,17 +171,19 @@ export default function PhoneFrame({
               justifyContent: 'flex-end',
               gap: 4,
               minWidth: ICON_BUTTON_STYLE.width,
+              color: '#fff',
             }}
           >
             {extra ?? null}
           </div>
         </div>
         <div
+          className="lc-app-screen"
           style={{
             flex: 1,
             minHeight: 0,
             overflowY: 'auto',
-            background: '#f5f5f5',
+            background: '#f6f8fa',
           }}
           onScroll={onContentScroll}
         >

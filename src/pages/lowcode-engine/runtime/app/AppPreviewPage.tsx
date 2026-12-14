@@ -1,3 +1,4 @@
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
 import { Alert, App, Button, Empty, Popconfirm } from 'antd';
@@ -210,12 +211,13 @@ export default function AppPreviewPage() {
         onBack={() => navigate('/lowcode-engine/app')}
         footer={
           <div
+            className="lc-app-screen"
             style={{
               display: 'flex',
               gap: 8,
-              padding: 12,
+              padding: '8px 12px',
               background: '#fff',
-              borderTop: '1px solid #f0f0f0',
+              borderTop: '1px solid rgba(0,0,0,0.08)',
             }}
           >
             <Popconfirm
@@ -245,19 +247,34 @@ export default function AppPreviewPage() {
           </div>
         }
       >
-        <div style={{ padding: 12 }}>
+        <div style={{ padding: 8 }}>
           {/* A-09：预览身份常驻在视口顶部，滚到表单中段也不会丢失 */}
           <div
             style={{
               position: 'sticky',
               top: 0,
               zIndex: 2,
-              margin: '-12px -12px 8px',
-              padding: '12px 12px 8px',
-              background: '#f5f5f5',
+              margin: '-8px -8px 8px',
+              padding: '8px 8px 0',
+              background: '#f6f8fa',
             }}
           >
-            <Alert type="warning" showIcon title={PREVIEW_HINT} />
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '8px 10px',
+                borderRadius: 6,
+                background: '#eef0ff',
+                color: '#4c5efd',
+                fontSize: 12,
+                lineHeight: '18px',
+              }}
+            >
+              <InfoCircleOutlined />
+              <span>{PREVIEW_HINT}</span>
+            </div>
           </div>
           {loading ? (
             <div
