@@ -174,9 +174,14 @@ function CanvasGroup({
     <div
       className={`lc-group${isSelected ? ' lc-selected' : ''}`}
       style={{
-        border: `1px solid ${hasError ? '#ff4d4f' : '#f0f0f0'}`,
+        border: `1px solid ${
+          hasError ? '#ff4d4f' : isSelected ? '#1677ff' : '#f0f0f0'
+        }`,
         borderRadius: 8,
         background: '#fafafa',
+        boxShadow: isSelected
+          ? 'inset 3px 0 0 #1677ff, 0 0 0 2px rgba(22,119,255,0.2), 0 2px 8px rgba(0,0,0,0.08)'
+          : undefined,
         overflow: 'hidden',
       }}
       onClick={() => onSelectGroup(node.id)}
@@ -188,7 +193,7 @@ function CanvasGroup({
           alignItems: 'center',
           gap: 8,
           padding: '10px 12px',
-          background: isSelected ? '#e6f4ff' : '#f5f5f5',
+          background: '#f5f5f5',
           transform: CSS.Transform.toString(groupSortable.transform),
           transition: groupSortable.transition,
           opacity: groupSortable.isDragging ? 0.5 : 1,
