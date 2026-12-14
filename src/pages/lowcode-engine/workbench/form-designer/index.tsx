@@ -5,6 +5,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import {
+  type Collision,
   type CollisionDetection,
   DndContext,
   type DragEndEvent,
@@ -141,9 +142,67 @@ function droppedAfter(event: DragEndEvent, form: FormConfig): boolean {
 }
 
 const COLLISION: CollisionDetection = (args) => {
-  const hits = pointerWithin(args);
-  return hits.length > 0 ? hits : rectIntersection(args);
+  const notSelf = (hit: Collision) => hit.id !== args.active.id;
+  const hits = pointerWithin(args).filter(notSelf);
+  return hits.length > 0 ? hits : rectIntersection(args).filter(notSelf);
 };
+
+/** 悬停在分组空白处时，按指针最近的字段决定插入位置（空右格就插到同排字段之后）。 */
+function groupDropIndexAtPointer(
+  form: FormConfig,
+  groupId: ID,
+  x: number,
+  y: number,
+): number {
+  const group = form.canvas.find(
+    (node) => node.kind === 'group' && node.id === groupId,
+  );
+  if (!group || group.kind !== 'group') {
+    return 0;
+  }
+  let best: { dist: number; index: number; rect: DOMRect } | null = null;
+  for (const [index, fieldId] of group.fieldIds.entries()) {
+    const element = document.querySelector<HTMLElement>(
+      `[data-field-id="${fieldId}"]`,
+    );
+    if (!element) {
+      continue;
+    }
+    const rect = element.getBoundingClientRect();
+    const dist =
+      (x - (rect.left + rect.width / 2)) ** 2 +
+      (y - (rect.top + rect.height / 2)) ** 2;
+    if (!best || dist < best.dist) {
+      best = { dist, index, rect };
+    }
+  }
+  if (!best) {
+    return group.fieldIds.length;
+  }
+  const halfWidth = best.rect.width < 560;
+  const after = halfWidth
+    ? x > best.rect.left + best.rect.width / 2
+    : y > best.rect.top + best.rect.height / 2;
+  return best.index + (after ? 1 : 0);
+}
+
+/** 指针落在哪个分组卡片上（用于 dnd-kit 未命中 droppable 的空白区域）。 */
+function groupIdAtPoint(x: number, y: number): ID | null {
+  for (const element of document.querySelectorAll<HTMLElement>(
+    '[data-group-id]',
+  )) {
+    const rect = element.getBoundingClientRect();
+    if (
+      x >= rect.left &&
+      x <= rect.right &&
+      y >= rect.top &&
+      y <= rect.bottom
+    ) {
+      return element.dataset.groupId ?? null;
+    }
+  }
+  return null;
+}
 
 /** 拖的是否为「自带结构的组件」（自定义表格）：这类组件只能独立放置。 */
 function isComponentDrag(
@@ -676,6 +735,27 @@ export default function FormDesignerTab() {
     const drop = event.over?.data.current as CanvasDropData | undefined;
     // 拖到画布外（属性面板、页面空白）松手 = 取消，不新增（F-08）。
     if (!drag || !drop) {
+      // dnd-kit 未命中 droppable 时，若指针落在分组空白处，按几何位置落位。
+      if (drag?.source === 'field') {
+        const activator = event.activatorEvent as PointerEvent;
+        if (
+          typeof activator.clientX === 'number' &&
+          typeof activator.clientY === 'number'
+        ) {
+          const px = activator.clientX + event.delta.x;
+          const py = activator.clientY + event.delta.y;
+          const groupId = groupIdAtPoint(px, py);
+          if (groupId) {
+            applyForm(
+              moveField(form, drag.fieldId, {
+                groupId,
+                index: groupDropIndexAtPointer(form, groupId, px, py),
+              }).form,
+            );
+            return;
+          }
+        }
+      }
       return;
     }
     const after = droppedAfter(event, form);
@@ -752,7 +832,24 @@ export default function FormDesignerTab() {
       return;
     }
 
-    const target = targetOf(drop, after);
+    let target = targetOf(drop, after);
+    if (drag.source === 'field' && drop.source === 'group-container') {
+      const activator = event.activatorEvent as PointerEvent;
+      if (
+        typeof activator.clientX === 'number' &&
+        typeof activator.clientY === 'number'
+      ) {
+        target = {
+          groupId: drop.groupId,
+          index: groupDropIndexAtPointer(
+            form,
+            drop.groupId,
+            activator.clientX + event.delta.x,
+            activator.clientY + event.delta.y,
+          ),
+        };
+      }
+    }
     if (!target) {
       return;
     }

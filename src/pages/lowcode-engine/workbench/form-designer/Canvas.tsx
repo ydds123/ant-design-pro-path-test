@@ -185,6 +185,7 @@ function CanvasGroup({
 
   return (
     <div
+      data-group-id={node.id}
       className={`lc-group${isSelected ? ' lc-selected' : ''}`}
       style={{
         border: `1px solid ${

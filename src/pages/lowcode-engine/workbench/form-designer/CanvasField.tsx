@@ -365,6 +365,7 @@ export default function CanvasField({
   return (
     <div
       ref={setNodeRef}
+      data-field-id={field.id}
       {...(listeners?.onPointerDown
         ? {
             onPointerDown:
