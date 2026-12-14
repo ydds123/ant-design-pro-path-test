@@ -1,11 +1,46 @@
-import { Alert, Button, Typography } from 'antd';
+import { Alert, Button } from 'antd';
 import { useEffect, useState } from 'react';
 import { issueLabel } from '../../engine/rules/publishValidation';
+import type { ValidationIssue } from '../../engine/serviceContract';
+import type { ConfigSnapshot } from '../../engine/types';
 import { useWorkbench } from '../WorkbenchContext';
+
+/** 定位后滚动到可视区域，避免字段在画布视口外时用户看不到变化（F-17）。 */
+function revealTarget(issue: ValidationIssue, snapshot: ConfigSnapshot): void {
+  if (issue.tab !== 'form') {
+    // 其他页签的设置就在该页签上：切过去并把页面滚到顶部。
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  const { target } = issue;
+  const field = snapshot.form.fields[target];
+  const group = snapshot.form.canvas.find(
+    (node) => node.kind === 'group' && node.id === target,
+  );
+  let label: string | null = null;
+  if (field) {
+    label = `选中字段：${field.name}`;
+  } else if (group && group.kind === 'group') {
+    label = `分组：${group.name}`;
+  }
+  if (!label) {
+    return;
+  }
+  // 画布卡片用 aria-label 标识选中按钮，这里按名称找到它并模拟点击（选中字段）。
+  const found = Array.from(
+    document.querySelectorAll<HTMLElement>('[aria-label]'),
+  ).find((element) => element.getAttribute('aria-label') === label);
+  if (!found) {
+    return;
+  }
+  found.click();
+  found.scrollIntoView({ block: 'center' });
+}
 
 /**
  * 校验问题清单（PRD 3.5）：
- * 在工作台页签下方显示，逐条列出「{配置项}：{原因}」，点击跳到对应页签。
+ * 在工作台页签下方显示，逐条列出「{配置项}：{原因}」，每条带「定位」：
+ * 切到问题所在页签，表单问题直接选中并滚动到对应字段（F-17）。
  * 再次保存成功或发布成功后由 WorkbenchContext 清空。
  * 清单可收起但不会消失，收起后保留「N 项校验问题」入口，避免没有对应控件的
  * 问题（如「表格」级）关闭后再也找不到。
@@ -28,6 +63,14 @@ export default function PublishIssues() {
       ? '草稿保存校验未通过，请修正后重新保存'
       : '发布校验未通过，请修正后重新发布';
 
+  const handleLocate = (issue: ValidationIssue) => {
+    gotoTab(issue.tab ?? 'menu');
+    // 等页签切换渲染完成后再选中并滚动。
+    window.setTimeout(() => {
+      revealTarget(issue, snapshot);
+    }, 0);
+  };
+
   return (
     <Alert
       type="error"
@@ -49,14 +92,25 @@ export default function PublishIssues() {
             {issues.map((issue) => (
               <div
                 key={`${issue.tab ?? 'none'}-${issue.target}-${issue.message}`}
-                style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}
+                style={{
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: 8,
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                }}
               >
-                <Typography.Link
-                  style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}
-                  onClick={() => gotoTab(issue.tab ?? 'menu')}
-                >
+                <span style={{ flex: 1 }}>
                   {issueLabel(issue, snapshot)}：{issue.message}
-                </Typography.Link>
+                </span>
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: 'auto', flex: 'none' }}
+                  onClick={() => handleLocate(issue)}
+                >
+                  定位
+                </Button>
               </div>
             ))}
           </div>

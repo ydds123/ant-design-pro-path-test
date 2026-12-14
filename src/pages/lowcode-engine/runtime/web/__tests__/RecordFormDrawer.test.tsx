@@ -3,7 +3,11 @@ import { App } from 'antd';
 import React from 'react';
 import { ledgerService } from '../../../engine/service';
 import type { RuntimeMeta } from '../../../engine/serviceContract';
-import { __resetStoreForTest } from '../../../engine/store';
+import {
+  __resetStoreForTest,
+  getState,
+  updateState,
+} from '../../../engine/store';
 
 /**
  * 仓库 Jest 的 JSX 转换使用 classic runtime（依赖全局 React），
@@ -107,5 +111,83 @@ describe('新增抽屉的校验定位（R2-C R-16、R-17、R-18）', () => {
       (await screen.findAllByText('表单尚未保存，是否放弃本次输入？')).length,
     ).toBeGreaterThan(0);
     expect(onCancel).not.toHaveBeenCalled();
+  });
+});
+
+describe('新增抽屉的选择器默认值（FX3 第 1 节）', () => {
+  const OBJECT_FIELD = 'fld-l1-analysis-object';
+
+  /** 在 L1 正式版表单里加一个「分析对象」来源、带默认选项的选择器。 */
+  function addAnalysisObjectField(): string {
+    const item = getState().platform.businessData.analysisObject[0];
+    if (!item) {
+      throw new Error('种子缺少分析对象数据');
+    }
+    updateState((draft) => {
+      const ledger = draft.ledgers.find((row) => row.id === 'L1');
+      const version = ledger?.versions.find(
+        (row) => row.version === ledger.currentVersion,
+      );
+      if (!version) {
+        throw new Error('L1 没有正式版本');
+      }
+      version.snapshot.form.fields[OBJECT_FIELD] = {
+        id: OBJECT_FIELD,
+        type: 'select',
+        name: '分析对象',
+        status: 'enabled',
+        pendingDelete: false,
+        removedFromCanvas: false,
+        required: false,
+        widthRatio: 50,
+        tipHtml: '',
+        createdAt: '2026-12-12 09:00:00',
+        binding: {
+          kind: 'column',
+          column: 'f_a10c24_1765000000000',
+          columnStatus: 'ready',
+        },
+        sourceType: 'analysisObject',
+        sourceId: null,
+        customOptions: [],
+        personRange: null,
+        deptRange: null,
+        selectMode: 'single',
+        defaultOptionIds: [item.id],
+        conditionalDefaults: [],
+        logicRules: [],
+      };
+      const group = version.snapshot.form.canvas.find(
+        (node) => node.kind === 'group',
+      );
+      if (group && group.kind === 'group') {
+        group.fieldIds.push(OBJECT_FIELD);
+      }
+    });
+    return item.label;
+  }
+
+  it('业务数据到达后，分析对象的默认选项已带入新增表单', async () => {
+    const label = addAnalysisObjectField();
+    const nextMeta = await ledgerService.getRuntimeMeta('LDG0001', 'web');
+
+    render(
+      <App>
+        <RecordFormDrawer
+          open
+          mode="create"
+          ledgerCode="LDG0001"
+          record={null}
+          meta={nextMeta}
+          optionSources={[]}
+          displayCtx={CTX}
+          onCancel={jest.fn()}
+          onSaved={jest.fn()}
+        />
+      </App>,
+    );
+
+    // 业务数据由抽屉异步读取，值来自 initialValues 的默认选项。
+    expect(await screen.findByText(label, {}, { timeout: 5000 })).toBeTruthy();
   });
 });

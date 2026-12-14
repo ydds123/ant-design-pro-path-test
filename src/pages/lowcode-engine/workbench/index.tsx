@@ -422,14 +422,43 @@ function WorkbenchView({
           {tableReady ? (
             <FormDesignerTab />
           ) : (
-            <Alert type="info" showIcon title={NOT_READY_TEXT} />
+            <Alert
+              type="info"
+              showIcon
+              title={NOT_READY_TEXT}
+              action={
+                // F-22：阻塞提示直接给出跳转，用户不必自己找页签。
+                <Button
+                  size="small"
+                  onClick={() => {
+                    gotoTab('menu');
+                  }}
+                >
+                  去菜单配置
+                </Button>
+              }
+            />
           )}
         </div>
         <div style={{ display: tab === 'list' ? undefined : 'none' }}>
           {tableReady ? (
             <ListConfigTab />
           ) : (
-            <Alert type="info" showIcon title={NOT_READY_TEXT} />
+            <Alert
+              type="info"
+              showIcon
+              title={NOT_READY_TEXT}
+              action={
+                <Button
+                  size="small"
+                  onClick={() => {
+                    gotoTab('menu');
+                  }}
+                >
+                  去菜单配置
+                </Button>
+              }
+            />
           )}
         </div>
       </PageContainer>

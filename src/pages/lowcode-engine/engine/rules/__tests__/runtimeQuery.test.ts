@@ -49,11 +49,12 @@ beforeEach(() => {
 });
 
 describe('dataScope（PRD 2.4）', () => {
-  it('张三对 L1 有 add、view、edit、delete；王五只有 view；赵六进不去', () => {
+  it('张三对 L1 有 add、batchEdit、view、edit、delete；王五只有 view；赵六进不去', () => {
     const ledger = l1();
     expect(canEnterLedger(getState(), ledger, 'web')).toBe(true);
     expect(allowedOps(getState(), ledger, 'web')).toEqual([
       'add',
+      'batchEdit',
       'view',
       'edit',
       'delete',
@@ -82,6 +83,28 @@ describe('dataScope（PRD 2.4）', () => {
       }
     });
     expect(canEnterLedger(getState(), ledger, 'web')).toBe(false);
+  });
+
+  it('种子 L1 开启表单批量操作：张三 Web 与 APP 的 allowedOps 都含 batchEdit（FX3 第 3 节）', async () => {
+    const ledger = l1();
+    const version = ledger.versions.find(
+      (item) => item.version === ledger.currentVersion,
+    );
+    const cycle = 'fld-l1-cycle';
+    const start = 'fld-l1-start';
+    expect(version?.snapshot.list.toolbarOps).toContainEqual({
+      key: 'batchEdit',
+      enabled: true,
+    });
+    expect(version?.snapshot.list.batchWhitelist).toEqual({
+      web: [cycle, start],
+      app: [cycle, start],
+    });
+
+    const web = await ledgerService.getRuntimeMeta('LDG0001', 'web');
+    expect(web.allowedOps).toContain('batchEdit');
+    const app = await ledgerService.getRuntimeMeta('LDG0001', 'app');
+    expect(app.allowedOps).toContain('batchEdit');
   });
 
   it('正式版关闭删除后张三没有 delete', () => {

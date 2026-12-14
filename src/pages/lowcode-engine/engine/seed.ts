@@ -239,6 +239,18 @@ function webMenus(): PlatformMenu[] {
       permKey: 'ledger:LDG0001:add',
     },
     {
+      id: 'w-inspect-ledger-batch',
+      terminal: 'web',
+      parentId: 'w-inspect-ledger',
+      name: '巡检点台账-表单批量操作',
+      order: 15,
+      kind: 'button',
+      status: 'normal',
+      maintainedBy: 'engine',
+      allowChildLedger: false,
+      permKey: 'ledger:LDG0001:batchEdit',
+    },
+    {
       id: 'w-inspect-ledger-view',
       terminal: 'web',
       parentId: 'w-inspect-ledger',
@@ -454,6 +466,18 @@ function appMenus(): PlatformMenu[] {
       maintainedBy: 'engine',
       allowChildLedger: false,
       permKey: 'ledger:LDG0001:app:add',
+    },
+    {
+      id: 'a-inspect-ledger-batch',
+      terminal: 'app',
+      parentId: 'a-inspect-ledger',
+      name: '巡检点台账-表单批量操作',
+      order: 15,
+      kind: 'button',
+      status: 'normal',
+      maintainedBy: 'engine',
+      allowChildLedger: false,
+      permKey: 'ledger:LDG0001:app:batchEdit',
     },
     {
       id: 'a-inspect-ledger-view',
@@ -1091,10 +1115,12 @@ function users(): User[] {
 
 const LEDGER_BUTTONS = [
   'ledger:LDG0001:add',
+  'ledger:LDG0001:batchEdit',
   'ledger:LDG0001:view',
   'ledger:LDG0001:edit',
   'ledger:LDG0001:delete',
   'ledger:LDG0001:app:add',
+  'ledger:LDG0001:app:batchEdit',
   'ledger:LDG0001:app:view',
   'ledger:LDG0001:app:edit',
   'ledger:LDG0001:app:delete',
@@ -1402,14 +1428,19 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
       },
       toolbarOps: [
         { key: 'add', enabled: true },
-        { key: 'batchEdit', enabled: false },
+        { key: 'batchEdit', enabled: true },
       ],
       rowOps: [
         { key: 'view', enabled: true },
         { key: 'edit', enabled: true },
         { key: 'delete', enabled: true },
       ],
-      batchWhitelist: { web: [], app: [] },
+      // 演示用：两端都开启表单批量操作，白名单勾「巡检周期」「启用日期」，
+      // 进台账即可演示批量修改，无需先在工作台配置（FX3 第 3 节）。
+      batchWhitelist: {
+        web: [FIELD.cycle, FIELD.start],
+        app: [FIELD.cycle, FIELD.start],
+      },
       category: {
         source: 'selector',
         fieldId: FIELD.area,
@@ -1814,12 +1845,14 @@ function ledgers(): LedgerFunction[] {
       registeredButtons: {
         web: {
           add: 'ledger:LDG0001:add',
+          batchEdit: 'ledger:LDG0001:batchEdit',
           view: 'ledger:LDG0001:view',
           edit: 'ledger:LDG0001:edit',
           delete: 'ledger:LDG0001:delete',
         },
         app: {
           add: 'ledger:LDG0001:app:add',
+          batchEdit: 'ledger:LDG0001:app:batchEdit',
           view: 'ledger:LDG0001:app:view',
           edit: 'ledger:LDG0001:app:edit',
           delete: 'ledger:LDG0001:app:delete',

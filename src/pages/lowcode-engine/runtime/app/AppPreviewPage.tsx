@@ -11,9 +11,13 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from '../../engine/rules/formValues';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import { useDemoState } from '../../engine/store';
-import type { ID } from '../../engine/types';
+import type { ID, Role } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import PhoneFrame from './PhoneFrame';
@@ -90,9 +94,26 @@ export default function AppPreviewPage() {
   );
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
+  // 业务数据与角色：分析对象等来源的默认值与候选项都要（FX3 第 1 节）。
+  const businessReq = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const rolesReq = useServiceRequest<Role[]>(
+    () => ledgerService.listRoles(),
+    [],
+  );
 
   const snapshot = dataReq.data?.snapshot;
   const sources = sourcesReq.data;
+
+  const selectCtx: SelectSourceCtx = {
+    optionSources: sources ?? [],
+    businessData: businessReq.data ?? emptyBusinessData(),
+    users: usersReq.data ?? [],
+    depts: deptsReq.data ?? [],
+    roles: rolesReq.data ?? [],
+  };
 
   const [values, setValues] = useState<FormValues | null>(null);
   const [errors, setErrors] = useState<Record<ID, string>>({});
@@ -101,8 +122,10 @@ export default function AppPreviewPage() {
     if (!snapshot || !sources) {
       return;
     }
-    setValues(readPreview(ledgerId) ?? initialValues(snapshot.form, sources));
-  }, [snapshot, sources, ledgerId]);
+    setValues(
+      readPreview(ledgerId) ?? initialValues(snapshot.form, sources, selectCtx),
+    );
+  }, [snapshot, sources, ledgerId, businessReq.data, rolesReq.data]);
 
   useEffect(() => {
     if (!values) {
@@ -124,9 +147,16 @@ export default function AppPreviewPage() {
     dataReq.loading ||
     sourcesReq.loading ||
     usersReq.loading ||
-    deptsReq.loading;
+    deptsReq.loading ||
+    businessReq.loading ||
+    rolesReq.loading;
   const failed = Boolean(
-    dataReq.error || sourcesReq.error || usersReq.error || deptsReq.error,
+    dataReq.error ||
+      sourcesReq.error ||
+      usersReq.error ||
+      deptsReq.error ||
+      businessReq.error ||
+      rolesReq.error,
   );
 
   const reloadAll = () => {
@@ -134,6 +164,8 @@ export default function AppPreviewPage() {
     sourcesReq.reload();
     usersReq.reload();
     deptsReq.reload();
+    businessReq.reload();
+    rolesReq.reload();
   };
 
   const handleReset = () => {
@@ -141,7 +173,7 @@ export default function AppPreviewPage() {
       return;
     }
     clearPreview(ledgerId);
-    setValues(initialValues(snapshot.form, sources));
+    setValues(initialValues(snapshot.form, sources, selectCtx));
     setErrors({});
   };
 
@@ -153,6 +185,7 @@ export default function AppPreviewPage() {
     const nextErrors = validateFormValues(snapshot.form, normalized, {
       mode: 'create',
       optionSources: sources ?? [],
+      selectCtx,
     });
     setValues(normalized);
     setErrors(nextErrors);
@@ -266,6 +299,7 @@ export default function AppPreviewPage() {
                 errors={errors}
                 record={null}
                 optionSources={sources}
+                selectCtx={selectCtx}
                 ctx={displayCtx}
                 layout="app"
                 terminal="app"

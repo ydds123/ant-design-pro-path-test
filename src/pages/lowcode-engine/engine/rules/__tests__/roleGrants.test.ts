@@ -28,14 +28,15 @@ function findNode(
 }
 
 describe('grantTree', () => {
-  it('Web 树里巡检点台账下有 4 个按钮节点，key 为 permKey', () => {
+  it('Web 树里巡检点台账下有 5 个按钮节点，key 为 permKey', () => {
     const tree = grantTree(seedMenus(), 'web');
     const ledger = findNode(tree, 'w-inspect-ledger');
 
     expect(ledger?.kind).toBe('menu');
-    expect(ledger?.children).toHaveLength(4);
+    expect(ledger?.children).toHaveLength(5);
     expect(ledger?.children?.map((node) => node.key)).toEqual([
       'ledger:LDG0001:add',
+      'ledger:LDG0001:batchEdit',
       'ledger:LDG0001:view',
       'ledger:LDG0001:edit',
       'ledger:LDG0001:delete',
@@ -51,6 +52,7 @@ describe('grantTree', () => {
 
     expect(ledger?.children?.map((node) => node.key)).toEqual([
       'ledger:LDG0001:app:add',
+      'ledger:LDG0001:app:batchEdit',
       'ledger:LDG0001:app:view',
       'ledger:LDG0001:app:edit',
       'ledger:LDG0001:app:delete',

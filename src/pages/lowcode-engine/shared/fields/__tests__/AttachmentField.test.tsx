@@ -117,3 +117,28 @@ describe('AttachmentFieldView 只读预览（FX2）', () => {
     ).toBeTruthy();
   });
 });
+
+describe('附件上传按钮的 APP 触控尺寸（R2-D A-03）', () => {
+  function uploadButton(terminal: 'web' | 'app'): HTMLElement {
+    render(
+      <AttachmentField
+        field={FIELD}
+        value={[]}
+        onChange={jest.fn()}
+        optionSources={[]}
+        terminal={terminal}
+      />,
+    );
+    return screen.getByRole('button', { name: /上传文件/ });
+  }
+
+  it('APP 端上传按钮高度 44px', () => {
+    const button = uploadButton('app');
+    expect(button.style.height).toBe('44px');
+  });
+
+  it('Web 端保持 antd 默认外观（不设置行内高度）', () => {
+    const button = uploadButton('web');
+    expect(button.style.height).toBe('');
+  });
+});

@@ -278,7 +278,11 @@ function logicTriggerMissing(
   return null;
 }
 
-/** 逻辑表单目标字段是否仍可录入：画布上、启用、未待删除、非系统字段/单据编号、非本字段。 */
+/**
+ * 逻辑表单目标字段是否仍可录入：画布上、启用、非系统字段/单据编号、非本字段。
+ * 目标字段「待删除」不拦截发布：发布写入时会把该目标从规则里裁剪掉，
+ * 规则没有目标后整条删除（PRD 5.1「发布后清除关联」，FX3 第 2 节）。
+ */
 function logicTargetMissing(
   field: FieldConfig,
   form: FormConfig,
@@ -289,12 +293,14 @@ function logicTargetMissing(
   for (const rule of field.logicRules) {
     for (const targetId of rule.targetFieldIds) {
       const target = form.fields[targetId];
+      if (target?.pendingDelete) {
+        continue;
+      }
       const onCanvas = canvasFieldIds(form).includes(targetId);
       const usable =
         target &&
         target.id !== field.id &&
         target.status === 'enabled' &&
-        !target.pendingDelete &&
         !target.removedFromCanvas &&
         target.type !== 'system' &&
         target.type !== 'serialNo' &&

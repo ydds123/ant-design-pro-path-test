@@ -20,6 +20,7 @@ import type {
   PublishedVersion,
 } from '../types';
 import { run } from './core';
+import { selectSourceCtxOf } from './runtime';
 
 const NOT_FOUND_MESSAGE = '该台账已删除，请返回控制台重新选择';
 const FORBIDDEN_MESSAGE = '当前无发布权限，请核对角色授权';
@@ -120,5 +121,7 @@ function validateForPublishSafely(
     ledgers: state.ledgers,
     icons: state.platform.icons,
     optionSources: state.platform.optionSources,
+    // 完整的候选上下文：默认选项、逻辑表单指定选项按真实候选校验（FX3 第 1 节）。
+    selectCtx: selectSourceCtxOf(state),
   });
 }
