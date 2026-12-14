@@ -632,19 +632,23 @@ export default function Canvas({
     }
     const anchorRect = anchor.getBoundingClientRect();
     const rootRect = root.getBoundingClientRect();
+    // 坐标统一换算到画布内容坐标系（叠加滚动的偏移），
+    // 这样 SVG 随内容一起滚动，滚动后连线不会错位。
+    const offsetX = root.scrollLeft;
+    const offsetY = root.scrollTop;
     setRelationHover({
       ids: new Set(ids),
       sourceId,
       sourceColor,
       targetColor,
       tag: {
-        left: anchorRect.left - rootRect.left,
-        top: anchorRect.top - rootRect.top,
-        right: anchorRect.right - rootRect.left,
-        bottom: anchorRect.bottom - rootRect.top,
+        left: anchorRect.left - rootRect.left + offsetX,
+        top: anchorRect.top - rootRect.top + offsetY,
+        right: anchorRect.right - rootRect.left + offsetX,
+        bottom: anchorRect.bottom - rootRect.top + offsetY,
       },
-      fromX: anchorRect.left + anchorRect.width / 2 - rootRect.left,
-      fromY: anchorRect.bottom - rootRect.top,
+      fromX: anchorRect.left + anchorRect.width / 2 - rootRect.left + offsetX,
+      fromY: anchorRect.bottom - rootRect.top + offsetY,
     });
   };
   const hideRelations = () => setRelationHover(null);
@@ -711,9 +715,10 @@ export default function Canvas({
             aria-hidden="true"
             style={{
               position: 'absolute',
-              inset: 0,
+              top: 0,
+              left: 0,
               width: '100%',
-              height: '100%',
+              height: canvasRef.current?.scrollHeight ?? '100%',
               pointerEvents: 'none',
               zIndex: 6,
               overflow: 'visible',
@@ -730,10 +735,10 @@ export default function Canvas({
               const targetRect = target.getBoundingClientRect();
               const rootRect = root.getBoundingClientRect();
               const tr = {
-                left: targetRect.left - rootRect.left,
-                right: targetRect.right - rootRect.left,
-                top: targetRect.top - rootRect.top,
-                bottom: targetRect.bottom - rootRect.top,
+                left: targetRect.left - rootRect.left + root.scrollLeft,
+                right: targetRect.right - rootRect.left + root.scrollLeft,
+                top: targetRect.top - rootRect.top + root.scrollTop,
+                bottom: targetRect.bottom - rootRect.top + root.scrollTop,
               };
               const tcx = (tr.left + tr.right) / 2;
               const tcy = (tr.top + tr.bottom) / 2;
