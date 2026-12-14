@@ -483,7 +483,7 @@ function WorkbenchView({
     <>
       <PageContainer
         pageHeaderRender={() => topBar}
-        childrenContentStyle={{ padding: '32px 40px 32px' }}
+        childrenContentStyle={{ padding: '16px 24px' }}
       >
         <PublishIssues />
         {ledger?.tableStatus === 'failed' ? (

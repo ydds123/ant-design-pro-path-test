@@ -33,7 +33,7 @@ export const LAYOUT = {
 export const LAYOUT_STORAGE_KEY = 'lowcode-layout:v1';
 
 /** 视口底部保留的空隙，避免画布贴住浏览器底边。 */
-const VIEWPORT_BOTTOM_GAP = 36;
+const VIEWPORT_BOTTOM_GAP = 16;
 /** 填充高度的下限，保证小屏下三栏仍可用。 */
 const MIN_FILL_HEIGHT = 360;
 
