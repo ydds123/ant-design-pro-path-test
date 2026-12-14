@@ -24,7 +24,8 @@ import {
 import { fieldName, refKey } from '../engine/rules/listColumns';
 import { dedupeColumns } from '../engine/rules/uniqueness';
 import { ledgerService } from '../engine/service';
-import type { DuplicateGroup, ServiceError } from '../engine/serviceContract';
+import type { DuplicateGroup } from '../engine/serviceContract';
+import { ServiceError } from '../engine/serviceContract';
 import { useDemoState } from '../engine/store';
 import type { ID, LedgerRecord, PublishedVersion } from '../engine/types';
 import { DASH } from '../shared/format';
@@ -36,7 +37,6 @@ const OUT_OF_SCOPE_MESSAGE =
   '存在您权限范围外的重复记录，请联系拥有全部数据权限的台账配置人员处理。';
 const EMPTY_MESSAGE = '当前没有可处理的重复记录';
 const LOAD_FAILED = '重复清单加载失败，请重新查询';
-const PURGE_FAILED = '删除失败，请核对后重试';
 const STILL_DUPLICATED = '仍有重复记录，请继续清理或稍后处理';
 const CLEANED = '重复记录已清理完毕';
 
@@ -119,6 +119,10 @@ export default function DedupePage() {
   const groups = useMemo(
     () => (groupsReq.data ?? []).filter((group) => group.records.length >= 2),
     [groupsReq.data],
+  );
+  const totalDuplicateRecords = groups.reduce(
+    (sum, group) => sum + group.records.length,
+    0,
   );
   const hasOutOfScope = (groupsReq.data ?? []).some(
     (group) => group.hasOutOfScope,
@@ -208,11 +212,21 @@ export default function DedupePage() {
   }, [snapshot, fieldId, displayCtx]);
 
   const applyKeyword = () => {
-    setKeyword(keywordInput.trim());
+    const next = keywordInput.trim();
+    // 关键词没变时也要重新检查（PRD 5.3：检查或检索即刷新）。
+    if (next === keyword) {
+      groupsReq.reload();
+      return;
+    }
+    setKeyword(next);
   };
 
   const resetKeyword = () => {
     setKeywordInput('');
+    if (keyword === '') {
+      groupsReq.reload();
+      return;
+    }
     setKeyword('');
   };
 
@@ -249,8 +263,15 @@ export default function DedupePage() {
             message.success(CLEANED);
           }
         } catch (failure) {
-          const error = failure as ServiceError;
-          message.error(error.message || PURGE_FAILED);
+          if (failure instanceof ServiceError && failure.code !== 'FAILED') {
+            message.error(failure.message);
+          } else {
+            const reason =
+              failure instanceof Error && failure.message
+                ? failure.message
+                : '未知原因';
+            message.error(`删除失败：${reason}。请核对后重试`);
+          }
         } finally {
           setDeleting(false);
         }
@@ -320,7 +341,6 @@ export default function DedupePage() {
               value={keywordInput}
               disabled={deleting}
               onChange={(event) => setKeywordInput(event.target.value)}
-              onPressEnter={applyKeyword}
             />
             <Button
               type="primary"
@@ -363,6 +383,26 @@ export default function DedupePage() {
           style={{ marginBottom: 12 }}
           title={OUT_OF_SCOPE_MESSAGE}
         />
+      ) : null}
+
+      {!groupsReq.loading && !groupsReq.error && groups.length > 0 ? (
+        <div
+          style={{
+            marginBottom: 12,
+            color: 'rgba(0,0,0,0.65)',
+            fontSize: 13,
+          }}
+        >
+          检测到{' '}
+          <span style={{ color: '#1677ff', fontWeight: 600 }}>
+            {groups.length}
+          </span>{' '}
+          组重复数据，涉及{' '}
+          <span style={{ color: '#1677ff', fontWeight: 600 }}>
+            {totalDuplicateRecords}
+          </span>{' '}
+          条记录。
+        </div>
       ) : null}
 
       <Spin spinning={groupsReq.loading}>

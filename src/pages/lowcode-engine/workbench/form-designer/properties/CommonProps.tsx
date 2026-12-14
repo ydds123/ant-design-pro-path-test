@@ -18,8 +18,9 @@ import {
   countChars,
   normalizeSingleLine,
 } from '../../../engine/rules/valueRules';
-import type { FieldConfig, ID } from '../../../engine/types';
+import type { FieldConfig, ID, LedgerFunction } from '../../../engine/types';
 import RichTextEditor from '../../../shared/RichTextEditor';
+import { useWorkbench } from '../../WorkbenchContext';
 
 /** 属性面板统一的错误、发布提醒与灰字说明样式。 */
 export const ERROR_STYLE: CSSProperties = {
@@ -43,6 +44,22 @@ export const HINT_STYLE: CSSProperties = {
 
 /** 属性面板「字段名称」输入框 id：新增字段后页面据此聚焦（R2-A 重点第 2 条）。 */
 export const FIELD_NAME_INPUT_ID = 'lc-field-name-input';
+
+/** 当前正式版里该字段是否开启了唯一性（草稿刚开启、未发布时为 false）。 */
+function publishedUnique(ledger: LedgerFunction | null, fieldId: ID): boolean {
+  if (!ledger || ledger.currentVersion === 0) {
+    return false;
+  }
+  const version = ledger.versions.find(
+    (item) => item.version === ledger.currentVersion,
+  );
+  const target = version?.snapshot.form.fields[fieldId];
+  return (
+    !!target &&
+    (target.type === 'text' || target.type === 'textarea') &&
+    target.unique
+  );
+}
 
 export type FieldMutator = (field: FieldConfig) => void;
 export type UpdateField = (fieldId: ID, mutator: FieldMutator) => void;
@@ -193,11 +210,17 @@ export default function CommonProps({
   field,
   onUpdateField,
 }: CommonPropsProps) {
+  const { ledger } = useWorkbench();
   const messages = validateFieldForSave(field);
   const update = (mutator: FieldMutator) => onUpdateField(field.id, mutator);
   const isSystem = field.type === 'system';
   const categoryLocked =
     field.type === 'categoryTree' && field.requiredLockedByCategory;
+  const isTextLike = field.type === 'text' || field.type === 'textarea';
+  const uniqueChecked =
+    field.type === 'text' || field.type === 'textarea' ? field.unique : false;
+  const formalUnique = isTextLike ? publishedUnique(ledger, field.id) : false;
+  const showDedupeEntry = isTextLike && (uniqueChecked || formalUnique);
 
   return (
     <>
@@ -303,19 +326,36 @@ export default function CommonProps({
         />
       </PropItem>
 
-      {field.type === 'text' || field.type === 'textarea' ? (
-        <PropSwitch
-          label="唯一性校验"
-          checked={field.unique}
-          hint="发布后按正式规则校验，历史重复走独立入口"
-          onChange={(checked) => {
-            update((target) => {
-              if (target.type === 'text' || target.type === 'textarea') {
-                target.unique = checked;
-              }
-            });
-          }}
-        />
+      {isTextLike ? (
+        <>
+          <PropSwitch
+            label="唯一性校验"
+            checked={uniqueChecked}
+            hint="发布后按正式规则校验，历史重复走独立入口"
+            onChange={(checked) => {
+              update((target) => {
+                if (target.type === 'text' || target.type === 'textarea') {
+                  target.unique = checked;
+                }
+              });
+            }}
+          />
+          {showDedupeEntry ? (
+            <div style={{ ...HINT_STYLE, marginTop: -10, marginBottom: 16 }}>
+              {formalUnique && ledger ? (
+                <a
+                  href={`/lowcode-engine/dedupe/${ledger.id}/${field.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  处理重复数据
+                </a>
+              ) : (
+                '发布后可处理重复数据'
+              )}
+            </div>
+          ) : null}
+        </>
       ) : null}
     </>
   );
