@@ -17,6 +17,10 @@ describe('左侧菜单「业务端台账」', () => {
         name: '设备管理 / 设备检修申请',
         path: '/lowcode-engine/ledger/LDG0004',
       },
+      {
+        name: '隐患排查治理 / 隐患治理',
+        path: '/lowcode-engine/ledger/LDG0005',
+      },
     ]);
   });
 

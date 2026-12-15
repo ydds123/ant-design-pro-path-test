@@ -2,6 +2,7 @@ import {
   DownloadOutlined,
   ExperimentOutlined,
   MobileOutlined,
+  UploadOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from '@umijs/max';
 import {
@@ -18,10 +19,16 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { useState } from 'react';
+import { type ChangeEvent, useRef, useState } from 'react';
 import { SERVICE_OPS } from '../engine/constants';
 import { ledgerService } from '../engine/service';
-import { useDemoState } from '../engine/store';
+import {
+  exportStateText,
+  importStateText,
+  readBackupText,
+  useDemoState,
+} from '../engine/store';
+import { nowStr } from '../engine/time';
 import type { FaultRule } from '../engine/types';
 import InfoTip from '../shared/InfoTip';
 
@@ -34,11 +41,28 @@ const FAULT_MODES: Array<{ value: FaultRule['mode']; label: string }> = [
 
 /** 重置演示数据会丢什么（R2-C D-14：确认框要列出后果）。 */
 const RESET_CONSEQUENCES = [
-  '全部台账、草稿与正式版本',
+  '全部台账（含你自建的台账）、草稿与正式版本',
   '全部业务记录与明细',
   '失败注入规则与一次性规则的触发痕迹',
   '当前演示身份恢复为初始配置人员',
+  '建议先「导出演示数据」留底',
 ];
+
+/** 业务时区下的文件名时间片段：YYYYMMDD-HHmm。 */
+function fileStamp(): string {
+  const compact = nowStr().slice(0, 16).replace(/[-: ]/g, '');
+  return `${compact.slice(0, 8)}-${compact.slice(8, 12)}`;
+}
+
+function downloadText(filename: string, text: string): void {
+  const blob = new Blob([text], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 export default function DemoPanel() {
   const { message, modal } = App.useApp();
@@ -50,6 +74,10 @@ export default function DemoPanel() {
   const [once, setOnce] = useState(true);
   // 右下角身份标签可收起：默认显示（README D5），遮挡按钮时可隐藏（R2-C D-15）。
   const [showIdentity, setShowIdentity] = useState(true);
+  const [backupAvailable, setBackupAvailable] = useState(
+    () => readBackupText() !== null,
+  );
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const users = useDemoState((state) => state.platform.users);
   const depts = useDemoState((state) => state.platform.depts);
@@ -57,7 +85,6 @@ export default function DemoPanel() {
   const ledgers = useDemoState((state) => state.ledgers);
   const faults = useDemoState((state) => state.demo.faults);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
-  const state = useDemoState((current) => current);
 
   const userOptions = users.map((user) => {
     const dept = depts.find((item) => item.id === user.deptId);
@@ -163,16 +190,52 @@ export default function DemoPanel() {
     });
   };
 
-  const exportState = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], {
-      type: 'application/json',
-    });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'lowcode-demo-state.json';
-    anchor.click();
-    URL.revokeObjectURL(url);
+  const exportData = () => {
+    downloadText(`lowcode-demo-${fileStamp()}.json`, exportStateText());
+  };
+
+  const exportBackup = () => {
+    const backup = readBackupText();
+    if (backup === null) {
+      setBackupAvailable(false);
+      return;
+    }
+    downloadText(`lowcode-demo-backup-${fileStamp()}.json`, backup);
+  };
+
+  const pickImportFile = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleImportFile = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) {
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      modal.confirm({
+        title: '导入演示数据',
+        content:
+          '将用文件中的数据替换当前演示数据，当前数据不会保留。建议先导出。',
+        okText: '确认导入',
+        cancelText: '取消',
+        onOk: () => {
+          try {
+            importStateText(text);
+            window.location.reload();
+          } catch (failure) {
+            message.error((failure as Error).message);
+          }
+        },
+      });
+    };
+    reader.onerror = () => {
+      message.error('文件读取失败，请重试');
+    };
+    reader.readAsText(file);
   };
 
   const modeLabel = (value: FaultRule['mode']): string =>
@@ -208,7 +271,10 @@ export default function DemoPanel() {
             icon={<ExperimentOutlined />}
             tooltip={identityText}
             aria-label="演示控制"
-            onClick={() => setOpen(true)}
+            onClick={() => {
+              setBackupAvailable(readBackupText() !== null);
+              setOpen(true);
+            }}
             style={{ position: 'static', inset: 'auto' }}
           />
         </div>
@@ -410,9 +476,24 @@ export default function DemoPanel() {
           <Button danger block onClick={confirmReset}>
             重置演示数据
           </Button>
-          <Button block icon={<DownloadOutlined />} onClick={exportState}>
-            导出当前数据
+          <Button block icon={<DownloadOutlined />} onClick={exportData}>
+            导出演示数据
           </Button>
+          <Button block icon={<UploadOutlined />} onClick={pickImportFile}>
+            导入演示数据
+          </Button>
+          {backupAvailable ? (
+            <Button block icon={<DownloadOutlined />} onClick={exportBackup}>
+              导出备份
+            </Button>
+          ) : null}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            style={{ display: 'none' }}
+            onChange={handleImportFile}
+          />
         </Space>
       </Drawer>
     </>
