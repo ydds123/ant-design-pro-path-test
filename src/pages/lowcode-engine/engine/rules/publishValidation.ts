@@ -28,6 +28,7 @@ import {
   APP_TITLE_MESSAGE,
   COLUMN_INVALID_MESSAGE,
 } from './draftValidation.list';
+import { validateWorkflowForPublish } from './draftValidation.workflow';
 import { validateFormFieldsForPublish } from './fieldProps';
 import { fieldName, LIST_COLUMN_MAX, refKey } from './listColumns';
 import { validatePublishCompat } from './publishCompat';
@@ -279,6 +280,9 @@ export function validateForPublish(
       input.records ?? [],
     ),
   );
+
+  // 9. 流程与审批（v1.3、P03）：结构 publish 级与字段引用失效。
+  issues.push(...validateWorkflowForPublish(input.snapshot));
 
   return issues;
 }

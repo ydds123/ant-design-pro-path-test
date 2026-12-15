@@ -9,6 +9,7 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { publishPreviewWorkflowChanged } from '../../engine/rules/publishPreview';
 import { issueLabel } from '../../engine/rules/publishValidation';
 import { countChars, normalizeMultiLine } from '../../engine/rules/valueRules';
 import { ledgerService } from '../../engine/service';
@@ -209,6 +210,15 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
             showIcon
             style={{ marginTop: 12 }}
             title="本次更换了分类来源，记录将按新来源及所用字段中的有效值归类，无有效分类值的记录将显示在『未分类』中。"
+          />
+        ) : null}
+
+        {publishPreviewWorkflowChanged(preview) ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginTop: 12 }}
+            title="本次流程配置有变更，发布后新提交的记录按新流程审批，审批中的记录仍按原流程完成"
           />
         ) : null}
 
