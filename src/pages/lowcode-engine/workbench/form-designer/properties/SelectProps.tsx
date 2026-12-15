@@ -323,6 +323,7 @@ export default function SelectProps({
   }
 
   let rangeControl = null;
+  let rangeHint: string | undefined;
   switch (field.sourceType) {
     case 'custom':
       rangeControl = (
@@ -383,11 +384,8 @@ export default function SelectProps({
     case 'mixCert':
     case 'deptOrCompany':
     case 'mobileCamera':
-      rangeControl = (
-        <span style={HINT_STYLE}>
-          取平台{selectSourceTypeLabel(field.sourceType)}数据，无需配置
-        </span>
-      );
+      rangeControl = null;
+      rangeHint = `取平台${selectSourceTypeLabel(field.sourceType)}数据，无需配置`;
       break;
     default:
       rangeControl = <span style={HINT_STYLE}>请先选择选项来源</span>;
@@ -417,6 +415,7 @@ export default function SelectProps({
         label="可选范围"
         required={field.sourceType === 'custom' || field.sourceType === 'dict'}
         warning={publishMessages.customOptions ?? publishMessages.sourceId}
+        hint={rangeHint}
       >
         {rangeControl}
       </PropItem>

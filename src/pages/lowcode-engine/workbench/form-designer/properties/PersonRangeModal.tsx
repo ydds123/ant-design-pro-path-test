@@ -2,6 +2,7 @@ import { Button, Modal, Select, Tabs, Tag, TreeSelect } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { ledgerService } from '../../../engine/service';
 import type { Dept, ID, Role } from '../../../engine/types';
+import InfoTip from '../../../shared/InfoTip';
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { HINT_STYLE } from './CommonProps';
 
@@ -162,8 +163,19 @@ export default function PersonRangeModal({
         ]}
       />
       <div style={{ marginTop: 16 }}>
-        <div style={{ ...HINT_STYLE, marginBottom: 6 }}>
-          已选清单（部门含下级；部门与角色为「或」关系）
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            marginBottom: 6,
+            fontSize: 13,
+          }}
+        >
+          已选清单
+          <InfoTip
+            label="已选清单"
+            title="部门含下级；部门与角色为「或」关系"
+          />
         </div>
         {selected.length === 0 ? (
           <div style={HINT_STYLE}>不限</div>

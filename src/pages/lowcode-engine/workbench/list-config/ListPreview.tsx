@@ -1,18 +1,18 @@
 import {
-  InfoCircleOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
-import { Button, Card, Empty, Pagination, Table, Tag } from 'antd';
+import { Button, Card, Empty, Pagination, Table } from 'antd';
 import { useEffect, useState } from 'react';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
 import type { ListColumn } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
+import InfoTip from '../../shared/InfoTip';
 import { useFillHeight } from '../layout';
 import { useWorkbench } from '../WorkbenchContext';
 import CategoryPreview from './CategoryPreview';
@@ -243,20 +243,19 @@ export default function ListPreview({
           position: 'relative',
         }}
       >
-        <Tag
-          icon={<InfoCircleOutlined />}
-          color="blue"
+        <div
           style={{
             position: 'absolute',
             top: 14,
             right: 16,
             zIndex: 2,
-            marginInlineEnd: 0,
-            pointerEvents: 'none',
           }}
         >
-          预览不展示业务数据，预览中的按钮不可操作
-        </Tag>
+          <InfoTip
+            label="列表预览"
+            title="预览不展示业务数据，预览中的按钮不可操作"
+          />
+        </div>
         <Card
           title="筛选查询"
           style={{ flex: '0 0 auto', marginBottom: 12 }}

@@ -1,5 +1,4 @@
-import { QuestionCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Modal, Radio, Select, Switch, Tooltip } from 'antd';
+import { Alert, Button, Modal, Radio, Select, Switch } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
@@ -15,6 +14,7 @@ import {
 } from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { CategoryConfig, ID } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
 
@@ -97,21 +97,18 @@ function SourceCard({
       }}
     >
       <Radio checked={selected} disabled={disabled} onChange={() => onSelect()}>
-        {title}
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          {title}
+          <InfoTip
+            label={title}
+            title={disabled ? `${description}；${tooltip}` : description}
+            fontSize={12}
+          />
+        </span>
       </Radio>
-      <div style={{ ...HINT_STYLE, marginTop: 4, paddingLeft: 24 }}>
-        {description}
-      </div>
     </div>
   );
-  if (!disabled) {
-    return card;
-  }
-  return (
-    <Tooltip title={tooltip}>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>{card}</div>
-    </Tooltip>
-  );
+  return <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>{card}</div>;
 }
 
 function RadioOption({
@@ -129,22 +126,25 @@ function RadioOption({
 }) {
   const radio = (
     <Radio value={value} disabled={disabled}>
-      <span style={{ fontSize: 14 }}>{title}</span>
-      <div style={{ ...HINT_STYLE, marginTop: 2 }}>{description}</div>
+      <span
+        style={{
+          fontSize: 14,
+          display: 'inline-flex',
+          alignItems: 'center',
+        }}
+      >
+        {title}
+        <InfoTip
+          label={title}
+          title={
+            disabled && tooltip ? `${description}；${tooltip}` : description
+          }
+          fontSize={12}
+        />
+      </span>
     </Radio>
   );
-  if (!disabled || !tooltip) {
-    return <div style={{ marginBottom: 12 }}>{radio}</div>;
-  }
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <Tooltip title={tooltip}>
-        <span style={{ display: 'inline-block', cursor: 'not-allowed' }}>
-          {radio}
-        </span>
-      </Tooltip>
-    </div>
-  );
+  return <div style={{ marginBottom: 12 }}>{radio}</div>;
 }
 
 interface CategorySettingsDrawerProps {
@@ -476,11 +476,15 @@ export default function CategorySettingsDrawer({
 
           {local.source === 'custom' ? (
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 14 }}>
+              <div
+                style={{ fontSize: 14, display: 'flex', alignItems: 'center' }}
+              >
                 关联组件：{customFieldName ?? '—'}
-              </div>
-              <div style={{ ...HINT_STYLE, marginTop: 4 }}>
-                {CUSTOM_LOCK_HINT}
+                <InfoTip
+                  label="关联组件"
+                  title={CUSTOM_LOCK_HINT}
+                  fontSize={12}
+                />
               </div>
             </div>
           ) : null}
@@ -545,27 +549,20 @@ export default function CategorySettingsDrawer({
                   marginBottom: 12,
                 }}
               >
-                <span>是否层级分类</span>
-                <Tooltip title="关闭为平铺分类，只有一层">
-                  <button
-                    type="button"
-                    aria-label="关闭为平铺分类，只有一层"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: 20,
-                      height: 20,
-                      padding: 0,
-                      border: 'none',
-                      background: 'transparent',
-                      color: '#595959',
-                      cursor: 'help',
-                    }}
-                  >
-                    <QuestionCircleOutlined aria-hidden />
-                  </button>
-                </Tooltip>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  是否层级分类
+                  <InfoTip
+                    label="是否层级分类"
+                    title="关闭为平铺分类，只有一层"
+                    fontSize={12}
+                  />
+                </span>
                 <Switch
                   aria-label="是否层级分类"
                   checked={local.structure === 'tree'}
@@ -585,7 +582,20 @@ export default function CategorySettingsDrawer({
                     gap: 8,
                   }}
                 >
-                  <span style={{ whiteSpace: 'nowrap' }}>层级深度</span>
+                  <span
+                    style={{
+                      whiteSpace: 'nowrap',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    层级深度
+                    <InfoTip
+                      label="层级深度"
+                      title={DEPTH_HINT}
+                      fontSize={12}
+                    />
+                  </span>
                   <Select<CategoryConfig['maxDepth']>
                     aria-label="层级深度"
                     style={{ width: 120 }}
@@ -593,7 +603,6 @@ export default function CategorySettingsDrawer({
                     options={DEPTH_OPTIONS}
                     onChange={(value) => patch({ maxDepth: value })}
                   />
-                  <span style={HINT_STYLE}>{DEPTH_HINT}</span>
                 </div>
               ) : null}
             </div>
@@ -660,7 +669,14 @@ export default function CategorySettingsDrawer({
               marginBottom: 12,
             }}
           >
-            <span>显示分类树</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+              显示分类树
+              <InfoTip
+                label="显示分类树"
+                title={HIDE_TREE_HINT}
+                fontSize={12}
+              />
+            </span>
             <Switch
               aria-label="显示分类树"
               checked={local.showTree}
@@ -682,7 +698,6 @@ export default function CategorySettingsDrawer({
               onChange={(checked) => patch({ showCount: checked })}
             />
           </div>
-          <div style={HINT_STYLE}>{HIDE_TREE_HINT}</div>
         </div>
       </div>
     );

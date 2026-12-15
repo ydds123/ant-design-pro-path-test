@@ -32,6 +32,7 @@ import type {
   OptionRef,
   SelectField,
 } from '../../../engine/types';
+import InfoTip from '../../../shared/InfoTip';
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { ERROR_STYLE, HINT_STYLE } from './CommonProps';
 
@@ -259,7 +260,15 @@ export default function CustomOptionsModal({
   return (
     <Modal
       open={open}
-      title="配置选项"
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          配置选项
+          <InfoTip
+            label="配置选项"
+            title={`选项名称 1–${CUSTOM_OPTION_NAME_MAX} 字，同一字段内不能重名；拖动左侧手柄可排序。`}
+          />
+        </span>
+      }
       okText="确定"
       cancelText="取消"
       width={560}
@@ -267,17 +276,6 @@ export default function CustomOptionsModal({
       onOk={handleSave}
       destroyOnHidden
     >
-      <div
-        style={{
-          fontSize: 13,
-          color: 'rgba(0,0,0,0.65)',
-          lineHeight: '20px',
-          marginBottom: 8,
-        }}
-      >
-        选项名称 1–{CUSTOM_OPTION_NAME_MAX}{' '}
-        字，同一字段内不能重名；拖动左侧手柄可排序。
-      </div>
       <div
         style={{
           display: 'grid',

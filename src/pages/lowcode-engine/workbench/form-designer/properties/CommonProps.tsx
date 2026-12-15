@@ -23,6 +23,7 @@ import {
 import { ledgerService } from '../../../engine/service';
 import { useDemoState } from '../../../engine/store';
 import type { FieldConfig, ID, LedgerFunction } from '../../../engine/types';
+import InfoTip from '../../../shared/InfoTip';
 import RichTextEditor from '../../../shared/RichTextEditor';
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { useWorkbench } from '../../WorkbenchContext';
@@ -120,13 +121,17 @@ export function PropItem({
     : children;
   return (
     <Form.Item
-      label={label}
+      label={
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          {label}
+          {hint ? <InfoTip title={hint} label={label} /> : null}
+        </span>
+      }
       htmlFor={controlId}
       required={required}
       style={{ marginBottom: 16 }}
     >
       {control}
-      {hint ? <div style={HINT_STYLE}>{hint}</div> : null}
       {error ? <div style={ERROR_STYLE}>{error}</div> : null}
       {warning ? (
         <div style={WARNING_STYLE}>发布前需处理：{warning}</div>
@@ -187,11 +192,19 @@ export function PropSwitch({
           minHeight: 32,
         }}
       >
-        <span style={{ fontSize: 13, color: 'rgba(0,0,0,0.75)' }}>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            fontSize: 13,
+            color: 'rgba(0,0,0,0.75)',
+          }}
+        >
           {required ? (
             <span style={{ color: '#ff4d4f', marginInlineEnd: 4 }}>*</span>
           ) : null}
           {label}
+          {hint ? <InfoTip title={hint} label={label} /> : null}
         </span>
         <Switch
           aria-label={label}
@@ -200,7 +213,6 @@ export function PropSwitch({
           onChange={onChange}
         />
       </div>
-      {hint ? <div style={HINT_STYLE}>{hint}</div> : null}
     </div>
   );
 }

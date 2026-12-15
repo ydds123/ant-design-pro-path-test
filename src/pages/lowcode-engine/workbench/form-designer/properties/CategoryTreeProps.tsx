@@ -13,6 +13,7 @@ import type {
   FormConfig,
   ID,
 } from '../../../engine/types';
+import InfoTip from '../../../shared/InfoTip';
 import CategoryNodesEditor from './CategoryNodesEditor';
 import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
 import LogicRulesModal from './LogicRulesModal';
@@ -162,8 +163,8 @@ export default function CategoryTreeProps({
         items={duplicateConflicts}
       />
 
-      <PropItem label="选项来源">
-        <span style={HINT_STYLE}>自定义新增，选项由配置人员维护</span>
+      <PropItem label="选项来源" hint="选项由配置人员维护">
+        <span>自定义新增</span>
       </PropItem>
 
       <PropItem label="可选范围" required>
@@ -200,14 +201,13 @@ export default function CategoryTreeProps({
 
       {conditionalSlot}
 
-      <PropItem label="选择方式">
+      <PropItem label="选择方式" hint="分类树固定单选">
         <Radio.Group value="single">
           <Radio value="single">单选</Radio>
           <Radio value="multiple" disabled style={{ marginInlineStart: 8 }}>
             多选
           </Radio>
         </Radio.Group>
-        <div style={{ ...HINT_STYLE, marginTop: 4 }}>分类树固定单选</div>
       </PropItem>
 
       <PropItem label="是否逻辑表单" required>
@@ -251,7 +251,15 @@ export default function CategoryTreeProps({
 
       <Modal
         open={nodesOpen}
-        title="配置分类选项"
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            配置分类选项
+            <InfoTip
+              label="配置分类选项"
+              title="分类树固定单选；节点用于业务端选择和列表分类，层级深度受分类结构限制。层级通过「降级 / 升级」调整；删除父级会同时删除其下级。"
+            />
+          </span>
+        }
         width={640}
         okText="确定"
         cancelText="取消"
@@ -259,9 +267,6 @@ export default function CategoryTreeProps({
         onOk={saveNodes}
         destroyOnHidden
       >
-        <div style={{ ...HINT_STYLE, marginBottom: 12 }}>
-          分类树固定单选；节点用于业务端选择和列表分类，层级深度受分类结构限制。
-        </div>
         <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
           <CategoryNodesEditor
             nodes={draftNodes}

@@ -1,6 +1,5 @@
 import {
   DeleteOutlined,
-  InfoCircleOutlined,
   PlusOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
@@ -25,6 +24,7 @@ import type {
   ID,
   OptionSource,
 } from '../../../engine/types';
+import InfoTip from '../../../shared/InfoTip';
 import { HINT_STYLE, type UpdateField } from './CommonProps';
 
 export interface ConditionalDefaultsEditorProps {
@@ -311,16 +311,21 @@ export default function ConditionalDefaultsEditor({
     <Modal
       open={draft !== null}
       width={800}
-      title="条件默认配置"
+      title={
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          条件默认配置
+          <InfoTip
+            label="条件默认配置"
+            title="设置选择不同选项时，自动为指定字段赋默认值。"
+          />
+        </span>
+      }
       okText="确定"
       cancelText="取消"
       onOk={confirmDraft}
       onCancel={closeConfig}
       destroyOnHidden
     >
-      <div style={{ ...HINT_STYLE, marginBottom: 12 }}>
-        设置选择不同选项时，自动为指定字段赋默认值。
-      </div>
       <Button
         type="primary"
         icon={<PlusOutlined />}
@@ -363,12 +368,11 @@ export default function ConditionalDefaultsEditor({
           </span>
           <span style={{ flex: 1, display: 'inline-flex', gap: 4 }}>
             影响字段
-            <Tooltip title="影响字段为空时，自动填入默认值字段的当前值；已有值保持不变">
-              <InfoCircleOutlined
-                aria-label="影响字段说明"
-                style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}
-              />
-            </Tooltip>
+            <InfoTip
+              label="影响字段"
+              title="影响字段为空时，自动填入默认值字段的当前值；已有值保持不变"
+              fontSize={12}
+            />
           </span>
           <span style={{ flex: 1 }}>默认值</span>
           <span

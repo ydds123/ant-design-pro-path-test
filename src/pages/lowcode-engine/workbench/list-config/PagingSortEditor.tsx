@@ -1,17 +1,17 @@
-import { Checkbox, Col, Radio, Row, Select, Typography } from 'antd';
+import { Checkbox, Col, Radio, Row, Select } from 'antd';
 import {
   fieldName,
   refKey,
   sortCandidates,
 } from '../../engine/rules/listColumns';
 import type { FormConfig, ListConfig } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50, 100].map((value) => ({
   value,
   label: `${value} 条/页`,
 }));
 
-const HINT_STYLE = { color: '#595959', fontSize: 12, marginTop: 4 };
 const LABEL_STYLE = {
   color: '#595959',
   fontSize: 12,
@@ -39,7 +39,12 @@ export default function PagingSortEditor({
       </div>
       <Row gutter={24}>
         <Col span={12} style={{ marginBottom: 16 }}>
-          <div style={LABEL_STYLE}>每页条数</div>
+          <div
+            style={{ ...LABEL_STYLE, display: 'flex', alignItems: 'center' }}
+          >
+            每页条数
+            <InfoTip label="每页条数" title="默认 50 条" fontSize={12} />
+          </div>
           <Select
             aria-label="每页条数"
             style={{ width: '100%' }}
@@ -49,13 +54,18 @@ export default function PagingSortEditor({
               onChange({ ...list, pageSize: value });
             }}
           />
-          <div style={HINT_STYLE}>默认 50 条</div>
         </Col>
         <Col span={12} style={{ marginBottom: 16 }}>
-          <div style={LABEL_STYLE}>固定表头</div>
-          <Typography.Text type="secondary">
-            表格数据区纵向滚动时表头固定
-          </Typography.Text>
+          <div
+            style={{ ...LABEL_STYLE, display: 'flex', alignItems: 'center' }}
+          >
+            固定表头
+            <InfoTip
+              label="固定表头"
+              title="表格数据区纵向滚动时表头固定"
+              fontSize={12}
+            />
+          </div>
         </Col>
         <Col span={12} style={{ marginBottom: 16 }}>
           <div style={LABEL_STYLE}>固定首列</div>

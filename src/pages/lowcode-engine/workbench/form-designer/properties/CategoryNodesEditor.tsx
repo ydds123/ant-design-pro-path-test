@@ -31,7 +31,7 @@ import {
   renameCategoryNode,
 } from '../../../engine/rules/categoryNodes';
 import type { CategoryNode, ID } from '../../../engine/types';
-import { ERROR_STYLE, HINT_STYLE } from './CommonProps';
+import { ERROR_STYLE } from './CommonProps';
 
 export interface CategoryNodesEditorProps {
   nodes: CategoryNode[];
@@ -344,10 +344,6 @@ export default function CategoryNodesEditor({
           onExpand={(keys) => setExpandedKeys(keys.map(String))}
         />
       )}
-
-      <span style={HINT_STYLE}>
-        层级通过「降级 / 升级」调整；删除父级会同时删除其下级。
-      </span>
     </div>
   );
 }

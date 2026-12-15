@@ -23,6 +23,7 @@ import { SERVICE_OPS } from '../engine/constants';
 import { ledgerService } from '../engine/service';
 import { useDemoState } from '../engine/store';
 import type { FaultRule } from '../engine/types';
+import InfoTip from '../shared/InfoTip';
 
 const FAULT_MODES: Array<{ value: FaultRule['mode']; label: string }> = [
   { value: 'fail', label: '失败' },
@@ -297,7 +298,15 @@ export default function DemoPanel() {
             />
           </Form.Item>
           <Form.Item
-            label="仅生效一次"
+            label={
+              <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                仅生效一次
+                <InfoTip
+                  label="仅生效一次"
+                  title="「仅一次」的规则触发后自动移除，不会留在列表里。"
+                />
+              </span>
+            }
             htmlFor="demo-fault-once"
             style={{ marginBottom: 8 }}
           >
@@ -365,18 +374,22 @@ export default function DemoPanel() {
               </div>
             ))
           )}
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            「仅一次」的规则触发后自动移除，不会留在列表里。
-          </Typography.Text>
         </Space>
         <Divider />
 
         <Typography.Title level={5}>模拟他人操作</Typography.Title>
         <Form layout="vertical" component={false}>
           <Form.Item
-            label="有草稿的台账"
+            label={
+              <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                有草稿的台账
+                <InfoTip
+                  label="有草稿的台账"
+                  title="选择一个有草稿的台账，模拟另一位配置人员保存了一次。"
+                />
+              </span>
+            }
             htmlFor="demo-bump-draft"
-            extra="选择一个有草稿的台账，模拟另一位配置人员保存了一次。"
           >
             <Select
               id="demo-bump-draft"

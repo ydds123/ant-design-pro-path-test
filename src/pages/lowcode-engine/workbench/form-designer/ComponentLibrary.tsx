@@ -18,6 +18,7 @@ import type { ReactNode } from 'react';
 import { SYSTEM_FIELDS } from '../../engine/constants';
 import { canvasFieldIds } from '../../engine/rules/canvasOps';
 import type { FieldType, FormConfig, SystemFieldKey } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 
 export type LibraryFieldType = Exclude<FieldType, 'system'>;
 
@@ -368,9 +369,16 @@ export default function ComponentLibrary({
       style={{ height: '100%' }}
     >
       <div style={{ padding: '14px 14px 0' }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>字段组件库</div>
-        <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, marginTop: 2 }}>
-          拖拽到画布，或点击卡片添加
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            fontSize: 15,
+            fontWeight: 600,
+          }}
+        >
+          字段组件库
+          <InfoTip label="字段组件库" title="拖拽到画布，或点击卡片添加" />
         </div>
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: 14 }}>

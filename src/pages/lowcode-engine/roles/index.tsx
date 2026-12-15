@@ -28,6 +28,7 @@ import {
 import { ledgerService } from '../engine/service';
 import { useDemoState } from '../engine/store';
 import type { Role } from '../engine/types';
+import InfoTip from '../shared/InfoTip';
 import { useServiceRequest } from '../shared/useServiceRequest';
 
 const READONLY_TIP = '仅权限管理员可以修改授权，请在演示面板切换到赵六';
@@ -254,8 +255,19 @@ export default function RolesPage() {
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ color: 'rgba(0,0,0,0.65)' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              color: 'rgba(0,0,0,0.65)',
+            }}
+          >
             {`已授权 ${grantedMenus} 个菜单 / ${grantedButtons} 个按钮`}
+            <InfoTip
+              label="菜单与按钮授权"
+              title="已停用的菜单授权后也不生效。"
+              fontSize={12}
+            />
           </span>
           <Button
             size="small"
@@ -288,9 +300,6 @@ export default function RolesPage() {
             toggleNode(treeKeys, keys);
           }}
         />
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          已停用的菜单授权后也不生效。
-        </Typography.Text>
       </div>
     );
   };
@@ -346,7 +355,18 @@ export default function RolesPage() {
                 {selectedRole && draft ? (
                   <>
                     <Typography.Title level={5} style={{ marginTop: 0 }}>
-                      {selectedRole.name}
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                        }}
+                      >
+                        {selectedRole.name}
+                        <InfoTip
+                          label="角色授权"
+                          title="保存前的修改只在本页生效；切换角色或离开页面会丢弃。"
+                        />
+                      </span>
                     </Typography.Title>
                     <Tabs
                       items={[
@@ -397,10 +417,6 @@ export default function RolesPage() {
                         </Checkbox>
                       ))}
                     </Space>
-                    <Divider />
-                    <Typography.Text type="secondary">
-                      保存前的修改只在本页生效；切换角色或离开页面会丢弃。
-                    </Typography.Text>
                   </>
                 ) : (
                   <Empty description="暂无角色" />

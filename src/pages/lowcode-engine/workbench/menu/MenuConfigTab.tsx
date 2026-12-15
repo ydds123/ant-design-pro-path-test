@@ -27,6 +27,7 @@ import type {
   PlatformMenu,
   Terminal,
 } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
@@ -54,12 +55,6 @@ const NUMBER_STYLE = {
 const SECTION_STYLE = { display: 'flex', gap: 24, padding: '20px 24px' };
 const SECTION_LEFT_STYLE = { width: '33%', minWidth: 200 };
 const SECTION_TITLE_STYLE = { fontSize: 16, fontWeight: 600 };
-const SECTION_DESC_STYLE = {
-  color: '#8c8c8c',
-  fontSize: 12,
-  marginTop: 4,
-  lineHeight: '20px',
-};
 const HELP_STYLE = { color: '#ff4d4f', fontSize: 12, marginTop: 4 };
 
 /** 把本端全量菜单树转成 TreeSelect 的树，按钮权限项不出现。 */
@@ -117,8 +112,16 @@ function Section({ index, title, description, children }: SectionProps) {
         <Space align="start" size={8}>
           <span style={NUMBER_STYLE}>{index}</span>
           <div>
-            <div style={SECTION_TITLE_STYLE}>{title}</div>
-            <div style={SECTION_DESC_STYLE}>{description}</div>
+            <div
+              style={{
+                ...SECTION_TITLE_STYLE,
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              {title}
+              <InfoTip label={title} title={description} fontSize={12} />
+            </div>
           </div>
         </Space>
       </div>
@@ -358,11 +361,15 @@ export default function MenuConfigTab({
           description="选择功能配置方式，决定后续的配置内容。"
         >
           <Radio checked disabled>
-            独立配置
+            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+              独立配置
+              <InfoTip
+                label="独立配置"
+                title="从零创建功能，需配置菜单及相关信息"
+                fontSize={12}
+              />
+            </span>
           </Radio>
-          <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 4 }}>
-            从零创建功能，需配置菜单及相关信息
-          </div>
         </Section>
         <Divider style={{ margin: 0 }} />
         <Section
@@ -373,22 +380,30 @@ export default function MenuConfigTab({
           <Row gutter={16}>
             <Col span={12}>
               <Checkbox checked disabled>
-                Web（必选）
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  Web（必选）
+                  <InfoTip
+                    label="Web"
+                    title="用于PC端的台账管理"
+                    fontSize={12}
+                  />
+                </span>
               </Checkbox>
-              <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 4 }}>
-                用于PC端的台账管理
-              </div>
             </Col>
             <Col span={12}>
               <Checkbox
                 checked={menu.supportApp}
                 onChange={(event) => toggleSupportApp(event.target.checked)}
               >
-                APP
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  APP
+                  <InfoTip
+                    label="APP"
+                    title="用于移动端的台账管理，启用后需配置APP端菜单信息"
+                    fontSize={12}
+                  />
+                </span>
               </Checkbox>
-              <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 4 }}>
-                用于移动端的台账管理，启用后需配置APP端菜单信息
-              </div>
             </Col>
           </Row>
         </Section>

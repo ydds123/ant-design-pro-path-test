@@ -10,7 +10,6 @@ import {
 } from '../../../engine/rules/valueRules';
 import type { FormConfig, NumberField } from '../../../engine/types';
 import {
-  HINT_STYLE,
   PropGroup,
   PropItem,
   PropSwitch,
@@ -112,6 +111,7 @@ export default function NumberProps({
           label="默认值"
           error={messages.defaultValue}
           warning={publishMessages.defaultValue}
+          hint={`取值范围：${numberRangeText(field)}`}
         >
           <InputNumber
             controls={false}
@@ -125,9 +125,6 @@ export default function NumberProps({
             }}
           />
         </PropItem>
-        <div style={{ ...HINT_STYLE, marginTop: 0 }}>
-          取值范围：{numberRangeText(field)}
-        </div>
       </PropGroup>
     </>
   );
