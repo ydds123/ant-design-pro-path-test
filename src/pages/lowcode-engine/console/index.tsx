@@ -253,18 +253,40 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '支持端',
       dataIndex: 'terminalsLabel',
-      width: 112,
+      width: 140,
       render: (_, row) => {
         if (!row.terminalsLabel) {
           return null;
         }
+        const hasApp = row.terminalsLabel === 'Web＋APP';
         return (
-          <Space size={4}>
-            {row.terminalsLabel === 'Web＋APP' ? (
-              <MobileOutlined aria-label="APP" />
+          <Space size={8}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                <DesktopOutlined />
+              </span>
+              <span>Web</span>
+            </span>
+            {hasApp ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                  <MobileOutlined />
+                </span>
+                <span>APP</span>
+              </span>
             ) : null}
-            <DesktopOutlined aria-label="Web" />
-            <span>{row.terminalsLabel}</span>
           </Space>
         );
       },
