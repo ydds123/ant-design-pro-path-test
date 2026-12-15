@@ -1,5 +1,6 @@
 /**
- * 低代码引擎 demo · 数据契约（v1.3，由 Claude 维护；v1.2 重构选择器；v1.3 新增流程与审批）
+ * 低代码引擎 demo · 数据契约（v1.4，由 Claude 维护；v1.2 重构选择器；v1.3 新增流程与审批；
+ *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
  * 规则：
  * 1. 本文件是全部任务共用的唯一类型来源。T01 原样复制到
@@ -300,8 +301,10 @@ export interface WorkflowEdge {
 }
 
 export interface WorkflowConfig {
-  /** 未启用时运行端保持无审批的现状 */
-  enabled: boolean;
+  /**
+   * v1.4 删除 enabled：是否启用审批只看 menu.involveApproval。
+   * involveApproval 为否时，nodes、edges 原样保留（改回「是」后恢复），不参与校验。
+   */
   /** 数组顺序即画布顺序；恰好一个 start */
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
@@ -369,6 +372,12 @@ export interface MenuConfig {
   appParentId: ID | null;
   webIcon: string | null;
   appIcon: string | null;
+  /**
+   * v1.4：菜单配置基础信息「是否涉及审批」（是／否，默认否）。
+   * 唯一的审批开关：否时运行端无审批（记录 sys.status 为 null），流程页签只显示引导；
+   * 是时发布要通过流程校验并注册提交、审批、审批记录按钮。
+   */
+  involveApproval: boolean;
 }
 
 // ------------------------------------------------------------
@@ -723,8 +732,12 @@ export interface FaultRule {
 }
 
 export interface DemoState {
-  /** 结构版本，结构不兼容时提示重置。v1.2 为 2，v1.3 为 3 */
-  schemaVersion: 3;
+  /**
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4。
+   * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
+   * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
+   */
+  schemaVersion: 4;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
