@@ -187,3 +187,16 @@
 - 报告「待 Claude 确认」：9 条（方案 A/B 选择、待办范围、退回/撤回状态语义、审批中编辑删除规则、办理人来源与审批动作范围、流程按钮权限项、契约副本差异、现有平台不确定项、Dept.leaderId）
 - 合并过程：无冲突；无依赖变更；仅新增 3 个文档文件（`research/workflow-existing.md`、`research/workflow-integration.md`、`reports/R4.md`）
 - 清理：lowcode-R4 工作区已移除，远端分支保留
+
+## P1（P01 契约 v1.3、流程纯函数、L4 演示种子）
+
+- 合并提交：`f9b0b874`，起点 `8ab64745`
+- verify --full：76 套件 / 526 用例，含生产构建，全绿
+- 冒烟（演示面板「重置演示数据」后，schemaVersion=3，L1=25 条、L2/L3 为种子草稿、L4=6 条）：
+  - L1 巡检点台账 Web 列表正常（分类计数与 25 条记录）；L2、L3 为未发布草稿（无 Web 运行路由），L1～L4 的表单设计器均正常打开；L4 设备检修申请 Web 列表正常
+  - L4 出现在左侧「设备管理」下（「设备管理 / 设备检修申请」）；APP 首页正常打开，显示「巡检点台账」「设备检修申请」
+  - 浏览器页面无错误态；console 未见运行时异常
+- antd lint：本波改动/新建文件 deprecated 0；全目录 3 条存量既有 warning（`LowcodeWrapper` Spin tip、`ConditionalDefaultsEditor` Alert message、`properties/index` Collapse expandIconPosition），非本波引入
+- 报告「待 Claude 确认」：6 条
+- 合并过程：无冲突；无依赖变更；35 个文件（契约同步、流程规则与测试、seed v3/L4、演示用户与部门负责人）
+- 清理：lowcode-P01 工作区已移除，远端分支保留；开发服务器已停止
