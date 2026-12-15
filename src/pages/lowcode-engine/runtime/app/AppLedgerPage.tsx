@@ -26,6 +26,7 @@ import {
   formatSystemValue,
 } from '../../engine/rules/fieldDisplay';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   FilterValue,
@@ -39,12 +40,18 @@ import type {
   ID,
   LedgerRecord,
 } from '../../engine/types';
-import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import { batchSelectBlockReason } from '../../shared/workflow/operations';
+import StatusTag from '../../shared/workflow/StatusTag';
 import AppBatchPanel from './AppBatchPanel';
 import AppFilterDrawer, { type AppFilterEntry } from './AppFilterDrawer';
 import AppRecordForm, { type AppRecordFormMode } from './AppRecordForm';
+import {
+  appCardRecordOps,
+  buildAppFilterEntries,
+  isStatusColumnRef,
+} from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
 import {
   BLOCK_BUTTON_STYLE,
@@ -58,6 +65,7 @@ const LOADING_TEXT = '正在加载台账…';
 const FIRST_FAIL_TEXT = '卡片加载失败，请重试';
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
+const EMPTY_TODO = '暂无待我审批的记录';
 const NO_MORE_TEXT = '没有更多了';
 const APPEND_FAIL_TEXT = '加载更多失败，请重试';
 
@@ -104,6 +112,7 @@ export default function AppLedgerPage() {
   const meta = metaReq.data;
   const snapshot = meta?.version.snapshot;
   const optionSources = sourcesReq.data ?? [];
+  const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
 
   const displayCtx: DisplayCtx = useMemo(
     () => ({
@@ -122,18 +131,26 @@ export default function AppLedgerPage() {
     [snapshot],
   );
 
-  const filterEntries = useMemo<AppFilterEntry[]>(() => {
-    if (!snapshot) {
-      return [];
-    }
-    return snapshot.list.columns
-      .filter((column) => column.filterable)
-      .map((column) => ({
-        key: refKey(column.ref),
-        spec: filterSpecOf(column.ref, snapshot.form),
-      }))
-      .filter((entry) => entry.spec.kind !== 'none');
-  }, [snapshot]);
+  const filterEntries = useMemo<AppFilterEntry[]>(
+    () => (snapshot ? buildAppFilterEntries(snapshot) : []),
+    [snapshot],
+  );
+
+  const configuredRowOps = useMemo(
+    () =>
+      snapshot
+        ? snapshot.list.rowOps
+            .filter(
+              (item) =>
+                item.enabled &&
+                (item.key === 'view' ||
+                  item.key === 'edit' ||
+                  item.key === 'delete'),
+            )
+            .map((item) => item.key as 'view' | 'edit' | 'delete')
+        : [],
+    [snapshot],
+  );
 
   const resolved = useMemo(
     () => (snapshot ? resolveCategoryNodes(snapshot, optionSources) : null),
@@ -141,6 +158,7 @@ export default function AppLedgerPage() {
   );
 
   const [category, setCategory] = useState('all');
+  const [todoOnly, setTodoOnly] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<
     Record<string, FilterValue>
   >({});
@@ -175,6 +193,7 @@ export default function AppLedgerPage() {
 
   const filtersKey = JSON.stringify(appliedFilters);
   const sortKey = sort ? `${sort.refKey}:${sort.order}` : '';
+  const effectiveTodoOnly = todoOnly && approvalInvolved;
 
   // 首批：条件变化或刷新时清空已加载卡片，重新读取第一页。
   useEffect(() => {
@@ -200,6 +219,7 @@ export default function AppLedgerPage() {
         sort,
         page: 1,
         pageSize: APP_BATCH_SIZE,
+        todoOnly: effectiveTodoOnly || undefined,
       })
       .then(
         (page) => {
@@ -225,6 +245,7 @@ export default function AppLedgerPage() {
     category,
     filtersKey,
     sortKey,
+    effectiveTodoOnly,
     reloadTick,
     currentUserId,
   ]);
@@ -252,6 +273,7 @@ export default function AppLedgerPage() {
         sort,
         page: nextPage,
         pageSize: APP_BATCH_SIZE,
+        todoOnly: effectiveTodoOnly || undefined,
       })
       .then(
         (page) => {
@@ -273,7 +295,16 @@ export default function AppLedgerPage() {
           setAppendLoading(false);
         },
       );
-  }, [snapshot, meta, sort, firstLoading, loadedPage, category, filtersKey]);
+  }, [
+    snapshot,
+    meta,
+    sort,
+    firstLoading,
+    loadedPage,
+    category,
+    filtersKey,
+    effectiveTodoOnly,
+  ]);
 
   const refresh = () => setReloadTick((value) => value + 1);
 
@@ -288,8 +319,6 @@ export default function AppLedgerPage() {
   const allowedOps = meta?.allowedOps ?? [];
   const canAdd = allowedOps.includes('add');
   const canView = allowedOps.includes('view');
-  const canEdit = allowedOps.includes('edit');
-  const canDelete = allowedOps.includes('delete');
   const batchFields = useMemo(
     () =>
       snapshot ? effectiveBatchFields(snapshot.form, snapshot.list, 'app') : [],
@@ -408,9 +437,16 @@ export default function AppLedgerPage() {
   }
 
   const emptyText =
-    category === 'all' && Object.keys(appliedFilters).length === 0
-      ? EMPTY_ALL
-      : EMPTY_FILTERED;
+    effectiveTodoOnly &&
+    category === 'all' &&
+    Object.keys(appliedFilters).length === 0
+      ? EMPTY_TODO
+      : category === 'all' && Object.keys(appliedFilters).length === 0
+        ? EMPTY_ALL
+        : EMPTY_FILTERED;
+  const selectableIds = rows
+    .filter((row) => batchSelectBlockReason(row.sys.status) === null)
+    .map((row) => row.id);
   const batchBar = batchMode ? (
     <div
       style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}
@@ -419,7 +455,7 @@ export default function AppLedgerPage() {
       <span style={{ flex: 1 }} />
       <Button
         style={TEXT_BUTTON_STYLE}
-        onClick={() => setSelectedIds(rows.map((row) => row.id))}
+        onClick={() => setSelectedIds(selectableIds)}
       >
         全选
       </Button>
@@ -451,15 +487,22 @@ export default function AppLedgerPage() {
         const titleText = titleColumn
           ? columnText(record, titleColumn.ref, snapshot.form, displayCtx)
           : DASH;
+        const rowOps = appCardRecordOps({
+          involveApproval: approvalInvolved,
+          status: record.sys.status,
+          allowedOps,
+          configuredRowOps,
+        });
+        const batchBlockedReason = batchSelectBlockReason(record.sys.status);
         const menuItems: Array<{
           key: string;
           label: string;
           danger?: boolean;
         }> = [];
-        if (canEdit) {
+        if (rowOps.edit) {
           menuItems.push({ key: 'edit', label: '编辑' });
         }
-        if (canDelete) {
+        if (rowOps.delete) {
           menuItems.push({ key: 'delete', label: '删除', danger: true });
         }
         return (
@@ -478,9 +521,11 @@ export default function AppLedgerPage() {
                     minWidth: 32,
                     minHeight: 32,
                   }}
+                  title={batchBlockedReason ?? undefined}
                 >
                   <Checkbox
                     checked={selectedIds.includes(record.id)}
+                    disabled={Boolean(batchBlockedReason)}
                     aria-label={`选择 ${titleText}`}
                     onClick={(event) => event.stopPropagation()}
                     onChange={() => toggleSelected(record.id)}
@@ -499,7 +544,9 @@ export default function AppLedgerPage() {
                 }
                 onClick={() => {
                   if (batchMode) {
-                    toggleSelected(record.id);
+                    if (!batchBlockedReason) {
+                      toggleSelected(record.id);
+                    }
                     return;
                   }
                   if (canView) {
@@ -548,12 +595,10 @@ export default function AppLedgerPage() {
                   const isVersion =
                     column.ref.kind === 'system' &&
                     column.ref.key === 'version';
-                  const text = columnText(
-                    record,
-                    column.ref,
-                    snapshot.form,
-                    displayCtx,
-                  );
+                  const isStatus = isStatusColumnRef(column.ref);
+                  const text = isStatus
+                    ? ''
+                    : columnText(record, column.ref, snapshot.form, displayCtx);
                   const expandKey = `${record.id}:${key}`;
                   const chars = Array.from(text);
                   const long = chars.length > 20;
@@ -572,7 +617,9 @@ export default function AppLedgerPage() {
                       }}
                     >
                       <span style={{ flex: '0 0 auto' }}>{`${label}：`}</span>
-                      {isVersion ? (
+                      {isStatus ? (
+                        <StatusTag status={record.sys.status} />
+                      ) : isVersion ? (
                         record.sys.version === null ||
                         record.sys.version === undefined ? (
                           <span>{text}</span>
@@ -700,6 +747,25 @@ export default function AppLedgerPage() {
         extra={
           batchMode ? null : (
             <Space size={4}>
+              {approvalInvolved ? (
+                <Button
+                  type="text"
+                  aria-pressed={effectiveTodoOnly}
+                  style={{
+                    ...TEXT_BUTTON_STYLE,
+                    paddingInline: 8,
+                    background: effectiveTodoOnly
+                      ? 'rgba(255,255,255,0.24)'
+                      : undefined,
+                  }}
+                  onClick={() => {
+                    setTodoOnly((value) => !value);
+                    clearSelection();
+                  }}
+                >
+                  待我审批
+                </Button>
+              ) : null}
               {showFilter ? (
                 <Tooltip title="筛选">
                   <Button

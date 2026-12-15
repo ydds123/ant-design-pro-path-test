@@ -162,6 +162,11 @@ export default [
         hideInMenu: true,
       },
       {
+        path: '/lowcode-engine/app/workflow/todo',
+        component: './lowcode-engine/runtime/app/AppTodoPage',
+        hideInMenu: true,
+      },
+      {
         path: '/lowcode-engine/app/ledger/:code',
         component: './lowcode-engine/runtime/app/AppLedgerPage',
         hideInMenu: true,

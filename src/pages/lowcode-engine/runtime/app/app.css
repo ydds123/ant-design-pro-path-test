@@ -94,3 +94,33 @@
   background: rgba(255, 255, 255, 0.16) !important;
   color: #fff !important;
 }
+
+/* P06：APP 外框内审批面板的触控尺寸（R2-D A-03：主要按钮 ≥44px）。 */
+.lc-app-approval .ant-btn {
+  min-height: 44px;
+}
+
+/* P06：审批记录在手机外框内完整显示：表格按外框宽度等分列并允许换行，不产生横向滚动。 */
+.lc-app-timeline .ant-table-content {
+  overflow: visible !important;
+}
+
+.lc-app-timeline .ant-table-content > table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed !important;
+}
+
+.lc-app-timeline .ant-table-content colgroup col {
+  width: auto !important;
+}
+
+.lc-app-timeline .ant-table-thead > tr > th,
+.lc-app-timeline .ant-table-tbody > tr > td {
+  width: auto !important;
+  padding: 4px 2px !important;
+  white-space: normal !important;
+  word-break: break-all;
+  font-size: 11px !important;
+  line-height: 1.3;
+}
