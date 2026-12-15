@@ -12,6 +12,16 @@ import type {
   SelectField,
 } from '../types';
 
+/** 200 条演示数据使用 4 组重复的隐患名称，便于验证重复数据清理（每组约 50 条）。 */
+const HAZARD_NAME_GROUPS = [
+  '现场安全隐患',
+  '设备设施隐患',
+  '作业行为隐患',
+  '管理缺陷隐患',
+];
+/** 旧版生成的唯一名称（`<分类>-001`），用于静默改名为 4 组重复名称。 */
+const LEGACY_GENERATED_NAME = /-\d{3}$/;
+
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -131,11 +141,41 @@ export function seedHazardDemoRecords(
   const existing = state.records.filter(
     (record) => record.ledgerId === ledgerId && !record.deleted,
   ).length;
+
+  const nameField = fieldByName(snapshot, '隐患名称');
+  if (nameField?.type === 'text') {
+    const legacyGenerated = state.records
+      .filter(
+        (record) =>
+          record.ledgerId === ledgerId &&
+          !record.deleted &&
+          typeof record.values[nameField.id] === 'string' &&
+          LEGACY_GENERATED_NAME.test(String(record.values[nameField.id])),
+      )
+      .slice()
+      .sort((left, right) => Number(left.id) - Number(right.id));
+    if (legacyGenerated.length > 0) {
+      const nextNames = new Map(
+        legacyGenerated.map((record, index) => [
+          record.id,
+          HAZARD_NAME_GROUPS[index % HAZARD_NAME_GROUPS.length],
+        ]),
+      );
+      updateState((draft) => {
+        for (const record of draft.records) {
+          const nextName = nextNames.get(record.id);
+          if (nextName) {
+            record.values[nameField.id] = nextName;
+          }
+        }
+      });
+    }
+  }
+
   if (existing >= targetCount) {
     return 0;
   }
 
-  const nameField = fieldByName(snapshot, '隐患名称');
   const descField = fieldByName(snapshot, '隐患描述');
   const levelField = selectFieldByName(snapshot, '隐患等级');
   const sourceField = selectFieldByName(snapshot, '隐患来源');
@@ -247,7 +287,8 @@ export function seedHazardDemoRecords(
       const updateTime = `${updateDate} ${pad2(9 + (index % 8))}:${pad2((index * 11) % 60)}:00`;
 
       const values: Record<ID, FieldValue> = {
-        [nameField.id]: `${leaf.label}-${String(sequenceNo).padStart(3, '0')}`,
+        [nameField.id]:
+          HAZARD_NAME_GROUPS[sequenceNo % HAZARD_NAME_GROUPS.length],
         [descField.id]: `${area ? `${area.label}` : '现场'}${leaf.label}，已登记并安排整改。`,
         [levelField.id]: asRef(level),
         [sourceField.id]: asRef(pickOption(options.source, index)),
