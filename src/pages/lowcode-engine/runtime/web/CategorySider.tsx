@@ -282,10 +282,12 @@ export default function CategorySider({
       >
         {keyword.trim().length > 0 && visibleBranches.length === 0 ? (
           <div
+            role="status"
             style={{
               color: '#595959',
-              padding: '4px 8px 8px',
+              padding: '12px 8px',
               fontSize: 13,
+              textAlign: 'center',
             }}
           >
             未找到匹配分类
