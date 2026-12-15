@@ -97,6 +97,21 @@
   background-color: transparent;
 }
 
+/* antd v6 用 ::before 绘制展开按钮悬停底：24×24 且贴顶，
+   在 32px 高的行里视觉偏上，看起来不像居中；统一去掉，改由整行 hover 反馈。 */
+.lc-category-tree.ant-tree .lc-category-item .lc-category-switcher::before,
+.lc-category-tree.ant-tree
+  .lc-category-item
+  .lc-category-switcher:focus::before,
+.lc-category-tree.ant-tree
+  .lc-category-item
+  .lc-category-switcher:hover::before,
+.lc-category-tree.ant-tree
+  .lc-category-item
+  .lc-category-switcher:active::before {
+  background-color: transparent;
+}
+
 .lc-category-item:hover .lc-category-switcher {
   color: #0958d9;
 }
