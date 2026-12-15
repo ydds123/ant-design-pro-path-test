@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v1.2，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData）
+ * 低代码引擎 demo · 假后端接口契约（v1.3，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -27,6 +27,13 @@ import type {
   User,
   Dept,
   FaultRule,
+  AttachmentValue,
+  FormConfig,
+  WorkflowAction,
+  WorkflowConfig,
+  WorkflowInstance,
+  WorkflowNode,
+  WorkflowTask,
 } from './types';
 
 export type ServiceErrorCode =
@@ -40,7 +47,7 @@ export type ServiceErrorCode =
 
 /** 校验问题定位：页签 / 字段 / 列 / 配置项 */
 export interface ValidationIssue {
-  tab?: 'menu' | 'form' | 'list';
+  tab?: 'menu' | 'form' | 'list' | 'workflow';
   /** 定位目标，如 fieldId、'webParentId'、'list.columns'、'list.category' */
   target: string;
   message: string;
@@ -141,6 +148,8 @@ export interface RecordQuery {
   sort: { refKey: string; order: 'desc' | 'asc' };
   page: number;
   pageSize: number;
+  /** v1.3：只看当前用户有待办任务的记录（「待我审批」）；不传视为 false */
+  todoOnly?: boolean;
 }
 
 export interface RecordPage {
@@ -177,6 +186,40 @@ export interface DuplicateGroup {
 // ------------------------------------------------------------
 // 服务总接口
 // ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// 流程与审批（v1.3）
+// ------------------------------------------------------------
+
+export interface TodoItem {
+  task: WorkflowTask;
+  instance: WorkflowInstance;
+  ledgerId: ID;
+  ledgerName: string;
+  ledgerCode: string;
+  recordId: ID;
+  /** 记录摘要：APP 主标题字段的显示值，没有则为记录 ID */
+  recordLabel: string;
+}
+
+export interface WorkflowDetail {
+  instances: WorkflowInstance[];
+  tasks: WorkflowTask[];
+  actions: WorkflowAction[];
+  /** key 为实例 id */
+  definitions: Record<ID, WorkflowConfig>;
+}
+
+export interface ApprovalForm {
+  task: WorkflowTask;
+  instance: WorkflowInstance;
+  record: LedgerRecord;
+  /** 实例启动版本的表单 */
+  form: FormConfig;
+  node: Extract<WorkflowNode, { kind: 'approval' }>;
+  /** 可退回的目标：start 与本实例已完成的审批节点 */
+  backTargets: Array<{ nodeId: ID; nodeName: string }>;
+}
 
 export interface LedgerService {
   // ---- 平台底座【T01】----
@@ -262,6 +305,24 @@ export interface LedgerService {
     cells: Record<ID, unknown>;
     terminal: Terminal;
   }): Promise<BatchResultItem[]>;
+
+  // ---- 流程与审批【P04】（v1.3）----
+  /** 提交审批：记录须为 null／draft／back／cancel 状态；selectedAssignees 为「发起人自选」节点的选人 */
+  submitRecord(input: { ledgerId: ID; recordId: ID; terminal: Terminal; selectedAssignees: Record<ID, ID[]> }): Promise<LedgerRecord>;
+  /** 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验 */
+  approveTask(input: { taskId: ID; terminal: Terminal; baseRev: number; values: Record<ID, FieldValue>; comment: string; attachments: AttachmentValue[] }): Promise<LedgerRecord>;
+  /** 退回：targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */
+  backTask(input: { taskId: ID; terminal: Terminal; targetNodeId: ID; comment: string; attachments: AttachmentValue[] }): Promise<LedgerRecord>;
+  /** 撤回：仅发起人，实例 running 时 */
+  withdrawInstance(input: { instanceId: ID; terminal: Terminal; comment: string }): Promise<LedgerRecord>;
+  /** 终止：仅当前办理人 */
+  terminateTask(input: { taskId: ID; terminal: Terminal; comment: string; attachments: AttachmentValue[] }): Promise<LedgerRecord>;
+  /** 当前用户的待办；ledgerId 为空时返回全部台账 */
+  listTodo(input: { ledgerId: ID | null; terminal: Terminal }): Promise<TodoItem[]>;
+  /** 记录的流程详情：全部实例、任务、审批记录，以及各实例启动版本的流程配置 */
+  getWorkflowDetail(ledgerId: ID, recordId: ID): Promise<WorkflowDetail>;
+  /** 审批表单：实例启动版本的表单、当前节点字段权限、记录 */
+  getApprovalForm(taskId: ID): Promise<ApprovalForm>;
 
   // ---- 唯一性与重复清理【T13】----
   listDuplicateGroups(ledgerId: ID, fieldId: ID, keyword?: string): Promise<DuplicateGroup[]>;
