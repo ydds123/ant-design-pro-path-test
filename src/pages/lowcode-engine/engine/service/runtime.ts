@@ -17,10 +17,12 @@ import { currentSnapshotOf } from '../rules/publishPreview';
 import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { runSaveRules } from '../rules/recordSave';
 import type { SelectSourceCtx } from '../rules/selectSource';
+import { normalizeSystemFieldNames } from '../rules/systemFieldNames';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
 import type {
+  ConfigSnapshot,
   CustomTableField,
   DemoState,
   FieldConfig,
@@ -56,12 +58,19 @@ export function selectSourceCtxOf(state: DemoState): SelectSourceCtx {
   };
 }
 
+/** 正式版快照只读归一：旧系统字段默认名展示为当前命名，不修改存储数据。 */
+function withNormalizedFieldNames(snapshot: ConfigSnapshot): ConfigSnapshot {
+  const form = normalizeSystemFieldNames(snapshot.form);
+  return form === snapshot.form ? snapshot : { ...snapshot, form };
+}
+
 /** 当前正式版快照；台账不存在或未发布时返回 null。 */
 function publishedSnapshot(ledger: ReturnType<typeof findLedger>) {
   if (!ledger) {
     return null;
   }
-  return currentSnapshotOf(ledger);
+  const snapshot = currentSnapshotOf(ledger);
+  return snapshot ? withNormalizedFieldNames(snapshot) : null;
 }
 
 /** 可见、可录入的字段，按画布顺序（与表单校验的范围一致）。 */
@@ -173,7 +182,10 @@ export const runtimeService: Pick<
       }
       return {
         ledger,
-        version,
+        version: {
+          ...version,
+          snapshot: withNormalizedFieldNames(version.snapshot),
+        },
         terminal,
         allowedOps: allowedOps(state, ledger, terminal),
       };

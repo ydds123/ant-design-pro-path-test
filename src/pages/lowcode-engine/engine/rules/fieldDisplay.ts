@@ -17,7 +17,7 @@ import type {
 export interface DisplayCtx {
   users: User[];
   depts: Dept[];
-  /** 台账当前正式版本号，用于「版本」字段 */
+  /** 台账当前正式版本号，用于「数据版本」字段 */
   currentVersion: number;
 }
 
@@ -140,6 +140,20 @@ function deptName(depts: Dept[], id: string): string {
   return dept ? dept.name : DASH;
 }
 
+/**
+ * 数据版本：记录最后一次保存时对应的配置版本号（V1、V2……），
+ * 并标出相对当前正式配置是「当前」还是「历史」。未写入时显示「—」。
+ */
+export function dataVersionLabel(
+  version: number | null | undefined,
+  currentVersion: number,
+): string {
+  if (version === null || version === undefined || version <= 0) {
+    return DASH;
+  }
+  return `V${version} · ${version === currentVersion ? '当前' : '历史'}`;
+}
+
 /** 系统字段的显示文本；record 为 null（新增表单）时全部返回「—」。 */
 export function formatSystemValue(
   key: SystemFieldKey,
@@ -174,12 +188,7 @@ export function formatSystemValue(
       // 本期无审批流程，始终显示「—」（PRD 2.6）。
       return DASH;
     case 'version':
-      if (record.sys.version === null || record.sys.version === undefined) {
-        return DASH;
-      }
-      return record.sys.version === ctx.currentVersion
-        ? '当前版本'
-        : '历史版本';
+      return dataVersionLabel(record.sys.version, ctx.currentVersion);
     default:
       return DASH;
   }

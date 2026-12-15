@@ -875,7 +875,7 @@ describe('发布问题清单的配置项名称（PRD 3.5）', () => {
     expect(label(FIELD.name)).toBe('巡检点名称');
     expect(label(FIELD.group)).toBe('基本信息');
     expect(label(`column:f:${FIELD.name}`)).toBe('列表列 · 巡检点名称');
-    expect(label('column:sys:version')).toBe('列表列 · 版本');
+    expect(label('column:sys:version')).toBe('列表列 · 数据版本');
     expect(label('list.columns')).toBe('列与显示');
     expect(label('list.appTitle')).toBe('APP 列表样式');
     expect(label('list.category')).toBe('分类树');

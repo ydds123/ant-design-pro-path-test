@@ -86,7 +86,8 @@ export interface SystemFieldMeta {
 
 /**
  * 可加入列表／卡片的 12 个系统字段，顺序与 PRD 2.6 表一致。
- * 「修改时间」在界面统一显示为「最近更新时间」；「版本」不可筛选。
+ * 「修改时间」在界面显示为「最近编辑时间」；「版本」作为记录保存时的
+ * 配置版本，在界面显示为「数据版本」，不可筛选。
  */
 export const SYSTEM_FIELDS: SystemFieldMeta[] = [
   { key: 'id', label: '记录 ID', filterable: true, widget: 'text' },
@@ -102,7 +103,7 @@ export const SYSTEM_FIELDS: SystemFieldMeta[] = [
   },
   {
     key: 'updateTime',
-    label: '最近更新时间',
+    label: '最近编辑时间',
     filterable: true,
     widget: 'datetime',
   },
@@ -120,7 +121,12 @@ export const SYSTEM_FIELDS: SystemFieldMeta[] = [
     filterable: true,
     widget: 'text',
   },
-  { key: 'version', label: '版本', filterable: false, widget: 'version' },
+  {
+    key: 'version',
+    label: '数据版本',
+    filterable: false,
+    widget: 'version',
+  },
 ];
 
 /**

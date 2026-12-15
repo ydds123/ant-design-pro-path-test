@@ -120,8 +120,16 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
           });
           continue;
         }
+        const changed = submittedIds.some(
+          (fieldId) =>
+            JSON.stringify(record.values[fieldId]) !==
+            JSON.stringify(values[fieldId]),
+        );
         results.push({ targetId: recordId, ok: true });
-        commits.push(recordId);
+        // 值与现值完全相同不算实际变更：数据版本、最近编辑时间和 rev 保持不变（PRD 2.6）。
+        if (changed) {
+          commits.push(recordId);
+        }
       }
 
       if (commits.length > 0 && user) {

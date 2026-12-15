@@ -8,7 +8,7 @@ import ColumnsEditor from './ColumnsEditor';
 import PagingSortEditor from './PagingSortEditor';
 import ToolbarOpsEditor from './ToolbarOpsEditor';
 
-const SORT_FALLBACK_TEXT = '默认排序字段已失效，已改为最近更新时间降序';
+const SORT_FALLBACK_TEXT = '默认排序字段已失效，已改为最近编辑时间降序';
 
 interface ListSettingsDrawerProps {
   open: boolean;

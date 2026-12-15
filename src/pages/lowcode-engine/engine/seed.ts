@@ -1302,7 +1302,7 @@ function l1Fields(withNote: boolean): Record<string, FieldConfig> {
     [FIELD.updateTime]: {
       id: FIELD.updateTime,
       type: 'system',
-      name: '最近更新时间',
+      name: '最近编辑时间',
       status: 'enabled',
       pendingDelete: false,
       removedFromCanvas: false,

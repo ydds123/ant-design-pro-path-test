@@ -1,7 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import React from 'react';
-import { createField } from '../../engine/rules/fieldFactory';
+import {
+  createField,
+  createSystemField,
+} from '../../engine/rules/fieldFactory';
 import type {
   ConfigSnapshot,
   ListConfig,
@@ -98,6 +101,26 @@ describe('载入旧草稿静默归一（R2 裁定）', () => {
     const twice = normalizeSnapshot(once);
     expect(JSON.stringify(twice)).toBe(JSON.stringify(once));
     expect(twice.form.fields['fld-table'].name).toBe('明细');
+  });
+
+  it('历史系统字段默认名「版本」「最近更新时间」归一到「数据版本」「最近编辑时间」，自定义名保留', () => {
+    const snapshot = legacySnapshot();
+    snapshot.form.fields['fld-version'] = {
+      ...createSystemField('version', { id: 'fld-version', now: NOW }),
+      name: '版本',
+    };
+    snapshot.form.fields['fld-update'] = {
+      ...createSystemField('updateTime', { id: 'fld-update', now: NOW }),
+      name: '最近更新时间',
+    };
+    snapshot.form.fields['fld-custom'] = {
+      ...createSystemField('version', { id: 'fld-custom', now: NOW }),
+      name: '自定义版本名',
+    };
+    const next = normalizeSnapshot(snapshot);
+    expect(next.form.fields['fld-version'].name).toBe('数据版本');
+    expect(next.form.fields['fld-update'].name).toBe('最近编辑时间');
+    expect(next.form.fields['fld-custom'].name).toBe('自定义版本名');
   });
 
   it('工作台载入后 snapshot 与 savedSnapshot 同为归一结果，不显示未保存', () => {
