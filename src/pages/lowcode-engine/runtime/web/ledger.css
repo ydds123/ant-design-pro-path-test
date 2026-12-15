@@ -90,10 +90,10 @@
   outline-offset: -2px;
 }
 
-.lc-category-item .lc-category-switcher,
-.lc-category-item .lc-category-switcher:hover,
-.lc-category-item .lc-category-switcher:focus,
-.lc-category-item .lc-category-switcher:active {
+.lc-category-tree.ant-tree .lc-category-item .lc-category-switcher,
+.lc-category-tree.ant-tree .lc-category-item .lc-category-switcher:focus,
+.lc-category-tree.ant-tree .lc-category-item .lc-category-switcher:hover,
+.lc-category-tree.ant-tree .lc-category-item .lc-category-switcher:active {
   background-color: transparent;
 }
 
