@@ -13,6 +13,7 @@ import { currentSnapshotOf } from '../rules/publishPreview';
 import {
   advance,
   applyFieldPermissions,
+  isApprovalInvolved,
   resolveAssignees,
   taskPassed,
   writeback,
@@ -53,6 +54,7 @@ const NOT_FOUND_LEDGER = '台账不存在或尚未发布';
 const NOT_FOUND_RECORD = '记录已删除';
 const NOT_FOUND_TASK = '任务不存在或已处理';
 const CONFLICT_TASK = '该任务已处理，请刷新后查看';
+const NOT_ASSIGNEE = '你不是当前办理人，无法处理该任务';
 const CONFLICT_RECORD = '记录已更新，请刷新并核对后再保存';
 const VALIDATION_SUBMIT = '请修正表单中的错误后再提交';
 const VALIDATION_WORKFLOW = '流程配置有误，请联系管理员';
@@ -331,8 +333,8 @@ export const workflowService: Pick<
       const ledger = findLedger(state, input.ledgerId);
       const snapshot = currentSnapshotOfLedger(ledger);
       const config = snapshot.workflow;
-      if (!config.enabled) {
-        throw new ServiceError('VALIDATION', '该台账未启用审批流程');
+      if (!isApprovalInvolved(snapshot)) {
+        throw new ServiceError('VALIDATION', '该台账不涉及审批');
       }
       ensureCanOperate(
         state,
@@ -561,12 +563,13 @@ export const workflowService: Pick<
       if (!canSeeRecord(state, record)) {
         throw new ServiceError('FORBIDDEN', FORBIDDEN_ACCESS);
       }
-      if (
-        task.status !== 'pending' ||
-        !task.assigneeIds.includes(user.id) ||
-        task.approvedByIds.includes(user.id) ||
-        instance.status !== 'running'
-      ) {
+      if (task.status !== 'pending' || instance.status !== 'running') {
+        throw new ServiceError('CONFLICT', CONFLICT_TASK);
+      }
+      if (!task.assigneeIds.includes(user.id)) {
+        throw new ServiceError('FORBIDDEN', NOT_ASSIGNEE);
+      }
+      if (task.approvedByIds.includes(user.id)) {
         throw new ServiceError('CONFLICT', CONFLICT_TASK);
       }
       if (input.baseRev !== record.rev) {
@@ -845,12 +848,13 @@ export const workflowService: Pick<
       if (!canSeeRecord(state, record)) {
         throw new ServiceError('FORBIDDEN', FORBIDDEN_ACCESS);
       }
-      if (
-        task.status !== 'pending' ||
-        !task.assigneeIds.includes(user.id) ||
-        task.approvedByIds.includes(user.id) ||
-        instance.status !== 'running'
-      ) {
+      if (task.status !== 'pending' || instance.status !== 'running') {
+        throw new ServiceError('CONFLICT', CONFLICT_TASK);
+      }
+      if (!task.assigneeIds.includes(user.id)) {
+        throw new ServiceError('FORBIDDEN', NOT_ASSIGNEE);
+      }
+      if (task.approvedByIds.includes(user.id)) {
         throw new ServiceError('CONFLICT', CONFLICT_TASK);
       }
 
@@ -1125,10 +1129,7 @@ export const workflowService: Pick<
         throw new ServiceError('CONFLICT', CONFLICT_TASK);
       }
       if (!task.assigneeIds.includes(user.id)) {
-        throw new ServiceError(
-          'FORBIDDEN',
-          '当前用户不是该任务的办理人，无法终止',
-        );
+        throw new ServiceError('FORBIDDEN', NOT_ASSIGNEE);
       }
       const now = nowStr();
 
@@ -1268,11 +1269,18 @@ export const workflowService: Pick<
   getWorkflowDetail(ledgerId, recordId) {
     return run('getWorkflowDetail', () => {
       const state = getState();
-      const user = currentUserOf(state);
+      currentUserOf(state);
       const ledger = findLedger(state, ledgerId);
       const record = findLiveRecord(state, ledger.id, recordId);
+      const forbiddenMessage = '当前无权查看该记录的审批记录';
       if (!canSeeRecord(state, record)) {
-        throw new ServiceError('FORBIDDEN', FORBIDDEN_ACCESS);
+        throw new ServiceError('FORBIDDEN', forbiddenMessage);
+      }
+      const hasApprovalRecordPerm = (['web', 'app'] as const).some((terminal) =>
+        allowedOps(state, ledger, terminal).includes('approvalRecord'),
+      );
+      if (!hasApprovalRecordPerm) {
+        throw new ServiceError('FORBIDDEN', forbiddenMessage);
       }
       const instances = state.workflowInstances
         .filter(
@@ -1292,17 +1300,6 @@ export const workflowService: Pick<
               : 1,
         );
       const instanceIds = new Set(instances.map((instance) => instance.id));
-      const hasApprovalRecordPerm = (['web', 'app'] as const).some((terminal) =>
-        allowedOps(state, ledger, terminal).includes('approvalRecord'),
-      );
-      const isAssignee = state.workflowTasks.some(
-        (task) =>
-          instanceIds.has(task.instanceId) &&
-          task.assigneeIds.includes(user.id),
-      );
-      if (!hasApprovalRecordPerm && !isAssignee) {
-        throw new ServiceError('FORBIDDEN', '当前无权查看审批记录');
-      }
       const tasks = state.workflowTasks
         .filter((task) => instanceIds.has(task.instanceId))
         .slice()
@@ -1330,7 +1327,7 @@ export const workflowService: Pick<
         );
         definitions[instance.id] = published
           ? deepClone(published.snapshot.workflow)
-          : { enabled: false, nodes: [], edges: [] };
+          : { nodes: [], edges: [] };
       }
       return { instances, tasks, actions, definitions };
     });

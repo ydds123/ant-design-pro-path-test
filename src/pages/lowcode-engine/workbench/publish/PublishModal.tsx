@@ -9,9 +9,10 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
-import { publishPreviewWorkflowChanged } from '../../engine/rules/publishPreview';
+import { currentSnapshotOf } from '../../engine/rules/publishPreview';
 import { issueLabel } from '../../engine/rules/publishValidation';
 import { countChars, normalizeMultiLine } from '../../engine/rules/valueRules';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   PublishPreview,
@@ -32,7 +33,7 @@ export interface PublishModalProps {
 /** 发布确认框（PRD 3.5，原型 rId156）。 */
 export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
   const { message } = App.useApp();
-  const { snapshot, reportIssues, reloadLatest, reportConflict } =
+  const { snapshot, ledger, reportIssues, reloadLatest, reportConflict } =
     useWorkbench();
   const request = useServiceRequest(
     () => ledgerService.preparePublish(ledgerId),
@@ -45,6 +46,12 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
   const preview: PublishPreview | undefined = request.data;
   const noteLength = countChars(normalizeMultiLine(note));
   const noteTooLong = noteLength > NOTE_MAX;
+  const published = ledger ? currentSnapshotOf(ledger) : null;
+  const closingApproval =
+    preview?.workflowChanged === true &&
+    published !== null &&
+    isApprovalInvolved(published) &&
+    !isApprovalInvolved(snapshot);
 
   const finishPublished = (version: number) => {
     message.success(`已发布 V${version}`);
@@ -213,12 +220,16 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
           />
         ) : null}
 
-        {publishPreviewWorkflowChanged(preview) ? (
+        {preview.workflowChanged ? (
           <Alert
             type="info"
             showIcon
             style={{ marginTop: 12 }}
-            title="本次流程配置有变更，发布后新提交的记录按新流程审批，审批中的记录仍按原流程完成"
+            title={
+              closingApproval
+                ? '本次发布关闭审批，发布后新增的记录无需审批'
+                : '本次流程配置有变更，发布后新提交的记录按新流程审批，审批中的记录仍按原流程完成'
+            }
           />
         ) : null}
 

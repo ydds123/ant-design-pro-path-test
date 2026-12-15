@@ -466,7 +466,6 @@ describe('advance 流程推进', () => {
 
   it('构造环返回错误', () => {
     const cycle: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 's', kind: 'start', name: '开始' },
         { id: 'c', kind: 'condition', name: '分支' },
@@ -514,7 +513,6 @@ describe('advance 流程推进', () => {
 
   it('无路可走返回错误', () => {
     const broken: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 's', kind: 'start', name: '开始' },
         {
@@ -688,7 +686,6 @@ describe('applyFieldPermissions 审批表单字段权限', () => {
 
 function baseWorkflow(): WorkflowConfig {
   return {
-    enabled: true,
     nodes: [
       { id: 'n-start', kind: 'start', name: '开始' },
       {
@@ -752,15 +749,14 @@ function hasIssue(
 }
 
 describe('validateWorkflowStructure 结构校验', () => {
-  it('合法流程两级都无问题；enabled=false 返回空', () => {
+  it('合法流程两级都无问题；不涉及审批时返回空', () => {
     const result = validateWorkflowStructure(baseWorkflow(), baseForm());
     expect(result.save).toEqual([]);
     expect(result.publish).toEqual([]);
 
     const disabled = baseWorkflow();
-    disabled.enabled = false;
     disabled.nodes[0].name = '';
-    expect(validateWorkflowStructure(disabled, baseForm())).toEqual({
+    expect(validateWorkflowStructure(disabled, baseForm(), false)).toEqual({
       save: [],
       publish: [],
     });
@@ -932,7 +928,6 @@ describe('validateWorkflowStructure 结构校验', () => {
 
   it('分支节点的非默认出线缺条件或默认出线不是恰好 1 条', () => {
     const config: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 'n-start', kind: 'start', name: '开始' },
         { id: 'n-cond', kind: 'condition', name: '条件分支' },
@@ -1087,7 +1082,7 @@ describe('defaultWorkflow 与 defaultFieldPermissions', () => {
     const ids = ['n1', 'n2', 'n3', 'e1', 'e2'];
     let index = 0;
     const workflow = defaultWorkflow(form, () => ids[index++] ?? 'x');
-    expect(workflow.enabled).toBe(true);
+    expect('enabled' in workflow).toBe(false);
     expect(workflow.nodes.map((node) => node.kind)).toEqual([
       'start',
       'approval',
@@ -1153,8 +1148,8 @@ describe('defaultWorkflow 与 defaultFieldPermissions', () => {
     expect(
       perms.some(
         (perm) =>
-          perm.ref.kind === 'field' &&
-          perm.ref.fieldId === sysField.id &&
+          perm.ref.kind === 'system' &&
+          perm.ref.key === sysField.systemKey &&
           perm.editable === false,
       ),
     ).toBe(true);
@@ -1261,7 +1256,7 @@ describe('L4 演示种子一致性', () => {
     const l4 = seed.ledgers.find((item) => item.id === 'L4');
     expect(l4?.code).toBe('LDG0004');
     expect(l4?.currentVersion).toBe(1);
-    expect(l4?.versions[0]?.snapshot.workflow.enabled).toBe(true);
+    expect(l4?.versions[0]?.snapshot.menu.involveApproval).toBe(true);
     expect(seed.sequences.ledgerCode).toBe(5);
     expect(l4?.registeredMenuIds).toEqual({
       web: 'w-equip-repair',
@@ -1305,7 +1300,7 @@ describe('L4 演示种子一致性', () => {
     expect(itDept?.leaderId).toBe('u-sunqi');
   });
 
-  it('其他台账流程未启用，所有快照均含 workflow 字段', () => {
+  it('其他台账不涉及审批，所有快照均含 workflow 字段', () => {
     for (const ledger of seed.ledgers) {
       const snapshots = [
         ...(ledger.draft ? [ledger.draft] : []),
@@ -1314,7 +1309,7 @@ describe('L4 演示种子一致性', () => {
       for (const snapshot of snapshots) {
         expect(snapshot.workflow).toBeDefined();
         if (ledger.id !== 'L4') {
-          expect(snapshot.workflow.enabled).toBe(false);
+          expect(snapshot.menu.involveApproval).toBe(false);
           expect(snapshot.workflow.nodes).toEqual([]);
           expect(snapshot.workflow.edges).toEqual([]);
         }

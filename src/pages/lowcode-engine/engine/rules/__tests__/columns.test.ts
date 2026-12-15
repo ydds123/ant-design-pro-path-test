@@ -29,6 +29,7 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
       appParentId: null,
       webIcon: 'BuildOutlined',
       appIcon: null,
+      involveApproval: false,
     },
     form: {
       canvas: [
@@ -61,7 +62,7 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }
 

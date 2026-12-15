@@ -7,15 +7,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
-import {
-  Alert,
-  Button,
-  Result,
-  Skeleton,
-  Switch,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Button, Result, Skeleton, Tooltip, Typography } from 'antd';
 import {
   type RefObject,
   useCallback,
@@ -27,6 +19,7 @@ import {
 import type { SelectSourceCtx } from '../../engine/rules/selectSource';
 import {
   defaultWorkflow,
+  isApprovalInvolved,
   validateWorkflowStructure,
 } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
@@ -34,6 +27,7 @@ import type { ValidationIssue } from '../../engine/serviceContract';
 import type { ID, WorkflowConfig, WorkflowNode } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { LAYOUT, useDesignerLayout, useFillHeight } from '../layout';
+import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
 import EdgeConditionModal from './EdgeConditionModal';
 import FieldPermissionModal from './FieldPermissionModal';
@@ -48,6 +42,7 @@ import {
   removeNode,
   resolveIssueTarget,
   updateEdgeCondition,
+  WORKFLOW_LOCATE_EVENT,
   type WorkflowNodeKind,
 } from './ops';
 import WorkflowCanvas from './WorkflowCanvas';
@@ -105,9 +100,10 @@ function CollapsedRail({
  * 左栏节点类型、中栏流程画布、右栏属性面板，配置即时写入工作台快照。
  */
 export default function WorkflowTab() {
-  const { snapshot, updateSnapshot, issues } = useWorkbench();
+  const { snapshot, updateSnapshot, issues, gotoTab } = useWorkbench();
   const workflow = snapshot.workflow;
   const form = snapshot.form;
+  const involved = isApprovalInvolved(snapshot);
 
   const platformRequest = useServiceRequest<SelectSourceCtx>(async () => {
     const [optionSources, businessData, depts, users, roles] =
@@ -138,14 +134,14 @@ export default function WorkflowTab() {
   const workflowRef = useRef(workflow);
   workflowRef.current = workflow;
 
-  // 首次打开且节点为空：开启「启用审批流程」并用默认流程初始化。
+  // 涉及审批且节点为空（如旧数据迁移）时用默认流程初始化。
   const initializedRef = useRef(false);
   useEffect(() => {
     if (initializedRef.current) {
       return;
     }
     initializedRef.current = true;
-    if (workflow.nodes.length !== 0) {
+    if (!involved || workflow.nodes.length !== 0) {
       return;
     }
     updateSnapshot((draft) => {
@@ -157,12 +153,12 @@ export default function WorkflowTab() {
         createWorkflowIdGen(draft.workflow),
       );
     });
-  }, [workflow.nodes.length, updateSnapshot]);
+  }, [involved, workflow.nodes.length, updateSnapshot]);
 
   // 画布上方：validateWorkflowStructure 的 publish 级问题清单。
   const validation = useMemo(
-    () => validateWorkflowStructure(workflow, form),
-    [workflow, form],
+    () => validateWorkflowStructure(workflow, form, involved),
+    [workflow, form, involved],
   );
 
   // 保存 / 发布回传的 workflow 页签问题（P03 接入后出现）。
@@ -208,9 +204,15 @@ export default function WorkflowTab() {
     return map;
   }, [liveIssues, workflow]);
 
-  const openOverlayIfNarrow = useCallback(() => {
+  const openPropertyPanel = useCallback(() => {
     const current = layoutRef.current;
-    if (current.narrow && !current.rightOverlayOpen) {
+    if (current.narrow) {
+      if (!current.rightOverlayOpen) {
+        current.toggleRight();
+      }
+      return;
+    }
+    if (current.rightCollapsed) {
       current.toggleRight();
     }
   }, []);
@@ -225,7 +227,8 @@ export default function WorkflowTab() {
       if (location.kind === 'node') {
         setSelectedEdgeId(null);
         setSelectedNodeId(location.id);
-        openOverlayIfNarrow();
+        setConditionEdgeId(null);
+        openPropertyPanel();
         window.setTimeout(() => {
           document
             .getElementById(`wf-node-${location.id}`)
@@ -240,14 +243,27 @@ export default function WorkflowTab() {
       if (edge) {
         setSelectedNodeId(edge.sourceId);
       }
+      setConditionEdgeId(location.id);
       window.setTimeout(() => {
         document
           .getElementById(`wf-edge-${location.id}`)
           ?.scrollIntoView({ block: 'center' });
       }, 0);
     },
-    [openOverlayIfNarrow],
+    [openPropertyPanel],
   );
+
+  // 问题清单点「定位」：选中目标节点并打开属性面板，或打开连线条件弹窗。
+  useEffect(() => {
+    const onLocate = (event: Event) => {
+      const target = (event as CustomEvent<string>).detail;
+      if (typeof target === 'string') {
+        locateTarget(target);
+      }
+    };
+    window.addEventListener(WORKFLOW_LOCATE_EVENT, onLocate);
+    return () => window.removeEventListener(WORKFLOW_LOCATE_EVENT, onLocate);
+  }, [locateTarget]);
 
   // 保存 / 发布校验失败时，自动选中并定位第一条能定位到节点或连线的 workflow 问题。
   useEffect(() => {
@@ -280,9 +296,9 @@ export default function WorkflowTab() {
     (nodeId: ID) => {
       setSelectedNodeId(nodeId);
       setSelectedEdgeId(null);
-      openOverlayIfNarrow();
+      openPropertyPanel();
     },
-    [openOverlayIfNarrow],
+    [openPropertyPanel],
   );
 
   const selectEdge = useCallback((edgeId: ID) => {
@@ -293,17 +309,11 @@ export default function WorkflowTab() {
     }
   }, []);
 
-  const handleToggleEnabled = (checked: boolean) => {
-    updateSnapshot((draft) => {
-      if (checked && draft.workflow.nodes.length === 0) {
-        draft.workflow = defaultWorkflow(
-          draft.form,
-          createWorkflowIdGen(draft.workflow),
-        );
-        return;
-      }
-      draft.workflow.enabled = checked;
-    });
+  const goMenuApproval = () => {
+    gotoTab('menu');
+    window.setTimeout(() => {
+      focusInvolveApprovalField();
+    }, 0);
   };
 
   const handleAddNode = (kind: WorkflowNodeKind) => {
@@ -319,7 +329,7 @@ export default function WorkflowTab() {
     });
     setSelectedNodeId(result.nodeId);
     setSelectedEdgeId(null);
-    openOverlayIfNarrow();
+    openPropertyPanel();
     window.setTimeout(() => {
       const card = document.getElementById(`wf-node-${result.nodeId}`);
       card?.scrollIntoView({ block: 'nearest' });
@@ -422,6 +432,21 @@ export default function WorkflowTab() {
     }
   };
 
+  if (!involved) {
+    return (
+      <Result
+        status="info"
+        title="当前台账不涉及审批"
+        subTitle="如需审批，请在菜单配置中把『是否涉及审批』改为『是』"
+        extra={
+          <Button type="primary" onClick={goMenuApproval}>
+            去菜单配置
+          </Button>
+        }
+      />
+    );
+  }
+
   if (!platformRequest.data) {
     if (platformRequest.error && !platformRequest.loading) {
       return (
@@ -489,29 +514,10 @@ export default function WorkflowTab() {
         style={{ height: fill.height }}
       >
         <div className="lc-wf-toolbar" style={{ marginBottom: 12 }}>
-          <span
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}
-          >
-            <Switch
-              checked={workflow.enabled}
-              aria-label="启用审批流程"
-              onChange={handleToggleEnabled}
-            />
-            <span style={{ fontSize: 14, fontWeight: 600 }}>启用审批流程</span>
-          </span>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             流程配置随台账草稿保存、随台账版本发布，发布后新提交的记录按此流程审批
           </Typography.Text>
         </div>
-
-        {!workflow.enabled ? (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 12 }}
-            title="关闭后发布，新记录不再走审批，审批中的记录仍按原流程完成"
-          />
-        ) : null}
 
         <div className="lc-wf-main">
           <section

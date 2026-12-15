@@ -22,6 +22,7 @@ import type {
 import { normalizeCategoryDepth } from './category';
 import { normalizeSort } from './listColumns';
 import { normalizeMultiLine } from './valueRules';
+import { isApprovalInvolved } from './workflow';
 
 /** 流程启用时自动注册的按钮权限项（PRD 2.4、3.5，契约 v1.3）。 */
 const WORKFLOW_BUTTON_OPS: LedgerOpKey[] = [
@@ -34,14 +35,11 @@ function isWorkflowOp(op: LedgerOpKey): boolean {
   return op === 'submit' || op === 'approve' || op === 'approvalRecord';
 }
 
-function isOpEnabled(
-  list: ConfigSnapshot['list'],
-  workflow: WorkflowConfig,
-  op: LedgerOpKey,
-): boolean {
+function isOpEnabled(snapshot: ConfigSnapshot, op: LedgerOpKey): boolean {
   if (isWorkflowOp(op)) {
-    return workflow.enabled;
+    return isApprovalInvolved(snapshot);
   }
+  const { list } = snapshot;
   const switches =
     op === 'add' || op === 'batchEdit' ? list.toolbarOps : list.rowOps;
   return switches.some((item) => item.key === op && item.enabled);
@@ -341,7 +339,7 @@ function registerButtons(
   snapshot: ConfigSnapshot,
   menuIds: { web: ID | null; app: ID | null },
 ): ButtonRegistrationResult {
-  const { menu, list, workflow } = snapshot;
+  const { menu, list } = snapshot;
   const menuName = menu.name.trim();
   const newButtonPermKeys: string[] = [];
   const operations = operationOrder(list);
@@ -356,7 +354,7 @@ function registerButtons(
       ...(ledger.registeredButtons[terminal] ?? {}),
     };
     for (const op of operations) {
-      const enabled = isOpEnabled(list, workflow, op);
+      const enabled = isOpEnabled(snapshot, op);
       const permKey = registered[op];
       if (permKey) {
         const button = state.platform.menus.find(

@@ -11,7 +11,6 @@ import {
   buildPublishPreview,
   currentSnapshotOf,
   pendingDeleteImpacts,
-  publishPreviewWorkflowChanged,
   workflowChanged,
 } from '../publishPreview';
 import {
@@ -193,14 +192,14 @@ describe('保存草稿：流程结构校验（P03 第 1 节）', () => {
     expect(saved.ledger.draft).not.toBeNull();
   });
 
-  it('workflow.enabled=false 时结构问题不阻止保存', async () => {
+  it('不涉及审批时结构问题不阻止保存', async () => {
     const data = await ledgerService.openWorkbench({
       mode: 'edit',
       ledgerId: 'L1',
     });
     const snapshot = deepClone(data.snapshot);
+    snapshot.menu.involveApproval = false;
     snapshot.workflow = {
-      enabled: false,
       nodes: [
         {
           id: 'n1',
@@ -221,7 +220,7 @@ describe('保存草稿：流程结构校验（P03 第 1 节）', () => {
       snapshot,
       baseDraftRev: data.draftRev,
     });
-    expect(saved.ledger.draft?.workflow.enabled).toBe(false);
+    expect(saved.ledger.draft?.menu.involveApproval).toBe(false);
   });
 });
 
@@ -375,9 +374,9 @@ describe('发布校验：流程字段引用（P03 第 2 节）', () => {
     });
   });
 
-  it('workflow.enabled=false 时不做字段引用校验', () => {
+  it('不涉及审批时不做字段引用校验', () => {
     const snapshot = formalSnapshot('L4');
-    snapshot.workflow.enabled = false;
+    snapshot.menu.involveApproval = false;
     disableField(snapshot, L4_FIELD.level);
     expect(
       workflowIssues(validateForPublish(validationInput(snapshot))),
@@ -573,8 +572,9 @@ describe('按钮注册（P03 第 4 节）', () => {
   }
 
   it('首次启用流程并发布：两端注册三个按钮并自动授权；关闭流程停用；再开启复用 id', async () => {
-    // 开启流程并发布。
+    // 开启审批并发布。
     let draftRev = await saveL1((snapshot) => {
+      snapshot.menu.involveApproval = true;
       snapshot.workflow = simpleWorkflow(snapshot.form);
     });
     await ledgerService.publish({
@@ -620,10 +620,10 @@ describe('按钮注册（P03 第 4 节）', () => {
       }
     }
 
-    // 关闭流程再发布：三个按钮停用，id 与注册记录保留。
+    // 关闭审批再发布：三个按钮停用，id 与注册记录保留。
     const rolesBeforeDisable = deepClone(getState().platform.roles);
     draftRev = await saveL1((snapshot) => {
-      snapshot.workflow.enabled = false;
+      snapshot.menu.involveApproval = false;
     });
     await ledgerService.publish({
       ledgerId: 'L1',
@@ -637,9 +637,9 @@ describe('按钮注册（P03 第 4 节）', () => {
     }
     expect(getState().platform.roles).toEqual(rolesBeforeDisable);
 
-    // 再次开启：复用原按钮 id，不重复创建，也不重新授权。
+    // 再次开启：复用原按钮 id，不重复创建，也不重新授权，节点和连线保留。
     draftRev = await saveL1((snapshot) => {
-      snapshot.workflow.enabled = true;
+      snapshot.menu.involveApproval = true;
     });
     await ledgerService.publish({
       ledgerId: 'L1',
@@ -657,9 +657,9 @@ describe('按钮注册（P03 第 4 节）', () => {
     expect(getState().platform.roles).toEqual(rolesBeforeDisable);
   });
 
-  it('首发未启用流程：不注册流程三个按钮', async () => {
+  it('首发不涉及审批：不注册流程三个按钮', async () => {
     const snapshot = formalSnapshot('L1');
-    expect(snapshot.workflow.enabled).toBe(false);
+    expect(snapshot.menu.involveApproval).toBe(false);
     const ledgers = getLedger('L1');
     expect(ledgers.registeredButtons.web?.submit).toBeUndefined();
     expect(buttonOf('ledger:LDG0001:submit')).toBeUndefined();
@@ -713,15 +713,16 @@ describe('发布确认框：流程变更提示与流程影响（P03 第 3 节）
     __resetStoreForTest();
   });
 
-  it('首发未启用流程：无变更提示；首发启用流程：提示变更', async () => {
+  it('首发不涉及审批：无变更提示；首发涉及审批：提示变更', async () => {
     const l2Before = await ledgerService.preparePublish('L2');
-    expect(publishPreviewWorkflowChanged(l2Before)).toBe(false);
+    expect(l2Before.workflowChanged).toBe(false);
 
     const data = await ledgerService.openWorkbench({
       mode: 'edit',
       ledgerId: 'L2',
     });
     const snapshot = deepClone(data.snapshot);
+    snapshot.menu.involveApproval = true;
     snapshot.workflow = simpleWorkflow(snapshot.form);
     await ledgerService.saveDraft({
       ledgerId: 'L2',
@@ -729,23 +730,24 @@ describe('发布确认框：流程变更提示与流程影响（P03 第 3 节）
       baseDraftRev: data.draftRev,
     });
     const l2Enabled = await ledgerService.preparePublish('L2');
-    expect(publishPreviewWorkflowChanged(l2Enabled)).toBe(true);
+    expect(l2Enabled.workflowChanged).toBe(true);
   });
 
   it('已有正式版：流程未变不提示，流程变化（含关闭）提示', async () => {
-    // L1 正式版 workflow 为空流程：草稿保持原样。
+    // L1 正式版不涉及审批：草稿保持原样。
     stageDraft('L1', (snapshot) => {
       snapshot.list.pageSize = 20;
     });
     const unchanged = await ledgerService.preparePublish('L1');
-    expect(publishPreviewWorkflowChanged(unchanged)).toBe(false);
+    expect(unchanged.workflowChanged).toBe(false);
 
-    // 开启流程：变化。
+    // 开启审批：变化。
     const data = await ledgerService.openWorkbench({
       mode: 'edit',
       ledgerId: 'L1',
     });
     const enabledSnapshot = deepClone(data.snapshot);
+    enabledSnapshot.menu.involveApproval = true;
     enabledSnapshot.workflow = simpleWorkflow(enabledSnapshot.form);
     await ledgerService.saveDraft({
       ledgerId: 'L1',
@@ -753,14 +755,14 @@ describe('发布确认框：流程变更提示与流程影响（P03 第 3 节）
       baseDraftRev: data.draftRev,
     });
     const enabled = await ledgerService.preparePublish('L1');
-    expect(publishPreviewWorkflowChanged(enabled)).toBe(true);
+    expect(enabled.workflowChanged).toBe(true);
 
-    // L4 正式版流程启用：仅改节点名称时提示；仅改草稿其它配置时不提示。
+    // L4 正式版涉及审批：仅改节点名称时提示；仅改草稿其它配置时不提示。
     stageDraft('L4', (snapshot) => {
       snapshot.list.pageSize = 20;
     });
     const l4Unchanged = await ledgerService.preparePublish('L4');
-    expect(publishPreviewWorkflowChanged(l4Unchanged)).toBe(false);
+    expect(l4Unchanged.workflowChanged).toBe(false);
 
     stageDraft('L4', (snapshot) => {
       const end = snapshot.workflow.nodes.find(
@@ -771,17 +773,23 @@ describe('发布确认框：流程变更提示与流程影响（P03 第 3 节）
       }
     });
     const l4Changed = await ledgerService.preparePublish('L4');
-    expect(publishPreviewWorkflowChanged(l4Changed)).toBe(true);
+    expect(l4Changed.workflowChanged).toBe(true);
 
-    // 关闭流程也算流程配置变化。
+    // 「是 → 否」改变审批行为，算流程变更；前后都不涉及审批时编辑流程不算变更。
     const published = formalSnapshot('L4');
     const closed = deepClone(published);
-    closed.workflow.enabled = false;
+    closed.menu.involveApproval = false;
     expect(workflowChanged(published, closed)).toBe(true);
     expect(workflowChanged(published, published)).toBe(false);
+
+    const bothOff = deepClone(published);
+    bothOff.menu.involveApproval = false;
+    const editedOff = deepClone(bothOff);
+    editedOff.workflow.nodes[0].name = '开始改名';
+    expect(workflowChanged(bothOff, editedOff)).toBe(false);
   });
 
-  it('buildPublishPreview 在子类型上携带 workflowChanged', () => {
+  it('buildPublishPreview 直接使用契约上的 workflowChanged', () => {
     const ledger: LedgerFunction = {
       ...deepClone(getLedger('L1')),
       draft: deepClone(formalSnapshot('L1')),

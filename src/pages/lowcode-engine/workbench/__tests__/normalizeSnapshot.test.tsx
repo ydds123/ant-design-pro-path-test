@@ -23,6 +23,7 @@ const MENU: MenuConfig = {
   appParentId: null,
   webIcon: null,
   appIcon: null,
+  involveApproval: false,
 };
 
 const LIST: ListConfig = {
@@ -75,7 +76,7 @@ function legacySnapshot(): ConfigSnapshot {
       },
     },
     list: LIST,
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }
 

@@ -428,7 +428,6 @@ describe('submitRecord 与 L4 全链路', () => {
       const startId = 'wf-direct-start';
       const endId = 'wf-direct-end';
       version.snapshot.workflow = {
-        enabled: true,
         nodes: [
           { id: startId, kind: 'start', name: '开始' },
           { id: endId, kind: 'end', name: '通过', result: 'approved' },
@@ -478,7 +477,6 @@ describe('submitRecord 与 L4 全链路', () => {
         return;
       }
       version.snapshot.workflow = {
-        enabled: true,
         nodes: [
           { id: 'wf-direct-start', kind: 'start', name: '开始' },
           {
@@ -554,7 +552,6 @@ function configureAllRatioWorkflow(): void {
       },
     ];
     version.snapshot.workflow = {
-      enabled: true,
       nodes,
       edges: [
         {
@@ -964,7 +961,7 @@ describe('withdrawInstance 与 terminateTask', () => {
     expect(repeat.message).toBe('该任务已处理，请刷新后查看');
   });
 
-  it('非办理人审批返回 CONFLICT；baseRev 不一致返回 CONFLICT', async () => {
+  it('非办理人审批返回 FORBIDDEN「你不是当前办理人，无法处理该任务」；baseRev 不一致返回 CONFLICT', async () => {
     switchUser('u-lisi');
     const notAssignee = await capture(
       ledgerService.approveTask({
@@ -976,8 +973,8 @@ describe('withdrawInstance 与 terminateTask', () => {
         attachments: [],
       }),
     );
-    expect(notAssignee.code).toBe('CONFLICT');
-    expect(notAssignee.message).toBe('该任务已处理，请刷新后查看');
+    expect(notAssignee.code).toBe('FORBIDDEN');
+    expect(notAssignee.message).toBe('你不是当前办理人，无法处理该任务');
 
     switchUser('u-sunqi');
     const conflict = await capture(
@@ -1137,19 +1134,20 @@ describe('listTodo 与审批记录查询权限', () => {
     expect(wangwuTodo).toEqual([]);
   });
 
-  it('getWorkflowDetail：有 approvalRecord 或有任一任务办理人身份才可查看', async () => {
-    // 张三有 approvalRecord 按钮权限，可查看。
+  it('getWorkflowDetail：需同时满足数据范围与 approvalRecord 按钮权限', async () => {
+    // 张三在数据范围内且有 approvalRecord 按钮权限，可查看。
     const allowed = await ledgerService.getWorkflowDetail('L4', '10027');
     expect(allowed.instances.length).toBeGreaterThan(0);
 
-    // 赵六无业务菜单与按钮权限，也不是办理人，被拒。
+    // 赵六无业务菜单与按钮权限，被拒。
     switchUser('u-zhaoliu');
     const denied = await capture(
       ledgerService.getWorkflowDetail('L4', '10027'),
     );
     expect(denied.code).toBe('FORBIDDEN');
+    expect(denied.message).toBe('当前无权查看该记录的审批记录');
 
-    // 孙七去掉 approvalRecord 权限后，作为任务办理人仍可查看。
+    // 孙七去掉 approvalRecord 权限后，即使作为任务办理人也无权查看。
     switchUser('u-sunqi');
     updateState((draft) => {
       const role = draft.platform.roles.find((item) => item.id === 'r-biz-all');
@@ -1159,8 +1157,11 @@ describe('listTodo 与审批记录查询权限', () => {
         );
       }
     });
-    const asAssignee = await ledgerService.getWorkflowDetail('L4', '10027');
-    expect(asAssignee.tasks.length).toBeGreaterThan(0);
+    const asAssignee = await capture(
+      ledgerService.getWorkflowDetail('L4', '10027'),
+    );
+    expect(asAssignee.code).toBe('FORBIDDEN');
+    expect(asAssignee.message).toBe('当前无权查看该记录的审批记录');
   });
 
   it('getApprovalForm：非任务办理人被拒', async () => {

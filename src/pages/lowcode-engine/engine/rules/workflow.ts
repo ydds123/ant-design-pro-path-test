@@ -6,6 +6,7 @@ import { deepClone } from '../clone';
 import type { ValidationIssue } from '../serviceContract';
 import type {
   AssigneeRule,
+  ConfigSnapshot,
   Dept,
   FieldRef,
   FieldValue,
@@ -34,6 +35,14 @@ import {
 export const WORKFLOW_CONDITION_MAX = 10;
 
 const NODE_NAME_MAX = 20;
+
+/**
+ * v1.4：台账是否涉及审批只看菜单配置「是否涉及审批」（正式版快照或草稿快照）。
+ * 原来读流程配置旧开关的地方一律改用它。
+ */
+export function isApprovalInvolved(snapshot: ConfigSnapshot): boolean {
+  return snapshot.menu.involveApproval === true;
+}
 
 function isOptionRefItem(item: unknown): item is OptionRef {
   return (
@@ -91,7 +100,7 @@ export function defaultWorkflow(
       isDefault: false,
     },
   ];
-  return { enabled: true, nodes, edges };
+  return { nodes, edges };
 }
 
 /**
@@ -105,8 +114,12 @@ export function defaultFieldPermissions(
   for (const item of visibleFormLayout(form)) {
     const fields = item.kind === 'group' ? item.fields : [item.field];
     for (const field of fields) {
+      const ref: FieldRef =
+        field.type === 'system'
+          ? { kind: 'system', key: field.systemKey }
+          : { kind: 'field', fieldId: field.id };
       permissions.push({
-        ref: { kind: 'field', fieldId: field.id },
+        ref,
         visible: true,
         editable: false,
         required: false,
@@ -626,13 +639,14 @@ function reachableFromStarts(
 /**
  * 结构校验：分两级返回。
  * save 级阻止保存；publish 级只拦发布（publish 同时包含 save 级问题）。
- * enabled=false 时两级都返回空。
+ * involved=false（菜单配置「是否涉及审批」为否）时两级都返回空。
  */
 export function validateWorkflowStructure(
   config: WorkflowConfig,
   form: FormConfig,
+  involved = true,
 ): { save: ValidationIssue[]; publish: ValidationIssue[] } {
-  if (!config.enabled) {
+  if (!involved) {
     return { save: [], publish: [] };
   }
   void form;

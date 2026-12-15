@@ -31,6 +31,7 @@ import {
   removeEdge,
   removeNode,
   resolveIssueTarget,
+  rowsToPermissions,
   selectedOptionId,
   selectFieldsWithSource,
   updateEdgeCondition,
@@ -176,7 +177,6 @@ function seqGen(prefix = 'new'): () => string {
 
 function baseWorkflow(): WorkflowConfig {
   return {
-    enabled: true,
     nodes: [
       { id: 'start', kind: 'start', name: '开始' },
       approvalNode('a1', '部门审批'),
@@ -194,26 +194,29 @@ function baseWorkflow(): WorkflowConfig {
 describe('节点增删与自动接线', () => {
   const form = makeForm([textField('f-device', '检修设备')]);
 
-  it('在选中审批节点之后新增审批节点并自动接成链路', () => {
+  it('新增节点一律插在最后一个结束节点之前，原进入结束节点的连线改接到新节点', () => {
     const result = addNode(baseWorkflow(), form, 'approval', 'a1', seqGen('n'));
     expect(result.nodeId).toBe('n-1');
     expect(result.workflow.nodes.map((node) => node.id)).toEqual([
       'start',
       'a1',
-      'n-1',
       'a2',
+      'n-1',
       'end',
     ]);
     const edgeMap = new Map(
       result.workflow.edges.map((edge) => [edge.id, edge]),
     );
-    expect(edgeMap.get('e2')?.targetId).toBe('n-1');
+    // 原本指向结束节点的 e3 改接到新节点，再补一条「新节点 → 结束」
+    expect(edgeMap.get('e3')?.targetId).toBe('n-1');
+    expect(edgeMap.get('e1')?.targetId).toBe('a1');
+    expect(edgeMap.get('e2')?.targetId).toBe('a2');
     const added = result.workflow.edges.filter((edge) =>
       result.edgeIds.includes(edge.id),
     );
     expect(added).toHaveLength(1);
     expect(added[0].sourceId).toBe('n-1');
-    expect(added[0].targetId).toBe('a2');
+    expect(added[0].targetId).toBe('end');
     const addedNode = result.workflow.nodes.find((node) => node.id === 'n-1');
     expect(addedNode).toMatchObject({
       kind: 'approval',
@@ -226,29 +229,29 @@ describe('节点增删与自动接线', () => {
       expect(addedNode.fieldPermissions).toEqual(defaultFieldPermissions(form));
     }
     // 原流程不被修改
-    expect(baseWorkflow().edges[1].targetId).toBe('a2');
+    expect(baseWorkflow().edges[2].targetId).toBe('end');
   });
 
-  it('未选中节点时接在开始节点之后', () => {
+  it('未选中节点时同样插在结束节点之前', () => {
     const result = addNode(baseWorkflow(), form, 'approval', null, seqGen('n'));
     expect(result.nodeId).toBe('n-1');
     expect(result.workflow.nodes.map((node) => node.id)).toEqual([
       'start',
-      'n-1',
       'a1',
       'a2',
+      'n-1',
       'end',
     ]);
-    const startEdges = result.workflow.edges.filter(
-      (edge) => edge.id === 'e1' || edge.id === 'n-2',
-    );
-    expect(startEdges.find((edge) => edge.id === 'e1')?.targetId).toBe('n-1');
-    expect(startEdges.find((edge) => edge.id === 'n-2')?.targetId).toBe('a1');
+    expect(
+      result.workflow.edges.find((edge) => edge.id === 'e3')?.targetId,
+    ).toBe('n-1');
+    expect(
+      result.workflow.edges.find((edge) => edge.sourceId === 'n-1')?.targetId,
+    ).toBe('end');
   });
 
-  it('在条件分支后新增节点时追加一条新分支', () => {
+  it('多个连线进入结束节点时全部改接到新节点', () => {
     const workflow: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 'start', kind: 'start', name: '开始' },
         { id: 'cond', kind: 'condition', name: '是否重大' },
@@ -257,45 +260,33 @@ describe('节点增删与自动接线', () => {
       ],
       edges: [
         makeEdge('e1', 'start', 'cond'),
-        makeEdge('e2', 'cond', 'a1', {
-          condition: {
-            match: 'all',
-            rules: [
-              {
-                ref: { kind: 'field', fieldId: 'f-device' },
-                op: 'eq',
-                value: 'x',
-              },
-            ],
-          },
-        }),
-        makeEdge('e3', 'cond', 'end', { isDefault: true }),
+        makeEdge('e2', 'cond', 'a1'),
+        makeEdge('e3', 'a1', 'end'),
+        makeEdge('e4', 'cond', 'end', { isDefault: true }),
       ],
     };
     const result = addNode(workflow, form, 'approval', 'cond', seqGen('n'));
     expect(result.workflow.nodes.map((node) => node.id)).toEqual([
       'start',
       'cond',
-      'n-1',
       'a1',
+      'n-1',
       'end',
     ]);
-    // 原有两条分支不变
+    const endIncoming = result.workflow.edges.filter(
+      (edge) => edge.targetId === 'end',
+    );
+    expect(endIncoming).toHaveLength(1);
+    expect(endIncoming[0].sourceId).toBe('n-1');
     expect(
-      result.workflow.edges.filter((edge) => edge.sourceId === 'cond'),
-    ).toHaveLength(3);
-    const branch = result.workflow.edges.find(
-      (edge) => edge.sourceId === 'cond' && edge.targetId === 'n-1',
-    );
-    expect(branch).toMatchObject({ condition: null, isDefault: false });
-    // 新节点自动接到第一个结束节点
-    const continuation = result.workflow.edges.find(
-      (edge) => edge.sourceId === 'n-1',
-    );
-    expect(continuation?.targetId).toBe('end');
+      result.workflow.edges.find((edge) => edge.id === 'e3')?.targetId,
+    ).toBe('n-1');
+    expect(
+      result.workflow.edges.find((edge) => edge.id === 'e4')?.targetId,
+    ).toBe('n-1');
   });
 
-  it('在结束节点之后新增节点时重连进入结束节点的连线', () => {
+  it('选中结束节点新增节点也插到结束节点之前', () => {
     const result = addNode(
       baseWorkflow(),
       form,
@@ -307,8 +298,8 @@ describe('节点增删与自动接线', () => {
       'start',
       'a1',
       'a2',
-      'end',
       'n-1',
+      'end',
     ]);
     const incomingEnd = result.workflow.edges.find((edge) => edge.id === 'e3');
     expect(incomingEnd?.targetId).toBe('n-1');
@@ -319,7 +310,6 @@ describe('节点增删与自动接线', () => {
 
   it('节点默认名称重名时追加序号', () => {
     const workflow: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 'start', kind: 'start', name: '开始' },
         approvalNode('a1', '审批节点'),
@@ -349,7 +339,6 @@ describe('节点增删与自动接线', () => {
 
   it('删除多出线的条件分支时移除全部相连连线，不跨分支桥接', () => {
     const workflow: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 'start', kind: 'start', name: '开始' },
         { id: 'cond', kind: 'condition', name: '是否重大' },
@@ -395,7 +384,6 @@ describe('出线增删改与排序', () => {
 
   it('出线排序只在同一来源节点的出线之间交换，不改变其他来源出线的相对顺序', () => {
     const workflow: WorkflowConfig = {
-      enabled: true,
       nodes: [
         { id: 'start', kind: 'start', name: '开始' },
         { id: 'cond', kind: 'condition', name: '条件' },
@@ -620,6 +608,43 @@ describe('字段权限联动规则', () => {
       [true, false, false],
       [true, false, false],
     ]);
+  });
+
+  it('系统字段权限按 system 写法保存，读取时兼容旧 field 引用', () => {
+    const form = makeForm([
+      textField('f-device', '检修设备'),
+      systemField('sys-status', 'status', '状态'),
+    ]);
+    const legacy: NodeFieldPermission[] = [
+      {
+        ref: { kind: 'field', fieldId: 'f-device' },
+        visible: true,
+        editable: false,
+        required: false,
+      },
+      {
+        ref: { kind: 'field', fieldId: 'sys-status' },
+        visible: true,
+        editable: false,
+        required: false,
+      },
+    ];
+    const built = buildPermissionRows(form, legacy);
+    expect(built.rows[1].ref).toEqual({ kind: 'system', key: 'status' });
+    const saved = rowsToPermissions(built.rows, built.extras);
+    expect(saved[1].ref).toEqual({ kind: 'system', key: 'status' });
+    expect(
+      saved.some(
+        (perm) =>
+          perm.ref.kind === 'field' && perm.ref.fieldId === 'sys-status',
+      ),
+    ).toBe(false);
+
+    // 按默认规则回填时系统字段同样写 system 写法。
+    expect(buildPermissionRows(form, []).rows[1].ref).toEqual({
+      kind: 'system',
+      key: 'status',
+    });
   });
 
   it('权限摘要统计可见、可编辑、必填', () => {

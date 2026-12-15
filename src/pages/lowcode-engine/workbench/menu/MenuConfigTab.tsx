@@ -19,6 +19,7 @@ import {
   isMountableParent,
   suggestAppParent,
 } from '../../engine/rules/menuParent';
+import { defaultWorkflow } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   ConfigSnapshot,
@@ -31,6 +32,8 @@ import InfoTip from '../../shared/InfoTip';
 import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
+import { createWorkflowIdGen } from '../workflow/ops';
+import { INVOLVE_APPROVAL_ANCHOR_ID } from './involveApprovalAnchor';
 
 interface MenuTreeNode {
   value: string;
@@ -230,6 +233,19 @@ export default function MenuConfigTab({
     }
   };
 
+  const handleInvolveApprovalChange = (value: string) => {
+    const involved = value === 'yes';
+    update((draft) => {
+      draft.menu.involveApproval = involved;
+      if (involved && draft.workflow.nodes.length === 0) {
+        draft.workflow = defaultWorkflow(
+          draft.form,
+          createWorkflowIdGen(draft.workflow),
+        );
+      }
+    });
+  };
+
   const menuLoadError = (reload: () => void): ReactNode => (
     <div>
       菜单加载失败，请重新加载{' '}
@@ -413,6 +429,49 @@ export default function MenuConfigTab({
           title="基础信息"
           description="以下信息在所选支持端中通用。"
         >
+          <Row gutter={16}>
+            <Col span={12}>
+              <div id={INVOLVE_APPROVAL_ANCHOR_ID}>
+                <Field
+                  label={
+                    <span
+                      style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      是否涉及审批
+                      <InfoTip
+                        label="是否涉及审批"
+                        title="选『是』后在『流程与审批』页签配置流程，发布后新增的记录需要提交审批"
+                        fontSize={12}
+                      />
+                    </span>
+                  }
+                  errorId={
+                    issueOf('involveApproval')
+                      ? 'menu-involve-approval-error'
+                      : undefined
+                  }
+                  error={issueOf('involveApproval')}
+                >
+                  <Radio.Group
+                    aria-label="是否涉及审批"
+                    value={menu.involveApproval ? 'yes' : 'no'}
+                    aria-invalid={issueOf('involveApproval') ? true : undefined}
+                    aria-describedby={
+                      issueOf('involveApproval')
+                        ? 'menu-involve-approval-error'
+                        : undefined
+                    }
+                    onChange={(event) =>
+                      handleInvolveApprovalChange(String(event.target.value))
+                    }
+                  >
+                    <Radio value="yes">是</Radio>
+                    <Radio value="no">否</Radio>
+                  </Radio.Group>
+                </Field>
+              </div>
+            </Col>
+          </Row>
           <Row gutter={16}>
             <Col span={12}>
               <Field

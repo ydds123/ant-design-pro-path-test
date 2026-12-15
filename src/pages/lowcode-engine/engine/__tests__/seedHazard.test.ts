@@ -64,8 +64,8 @@ describe('种子 L5「隐患治理」', () => {
         .map((icon) => icon.key),
     );
     expect(appIcons.has('AlertOutlined')).toBe(true);
+    expect(snapshot.menu.involveApproval).toBe(false);
     expect(snapshot.workflow).toEqual({
-      enabled: false,
       nodes: [],
       edges: [],
     });

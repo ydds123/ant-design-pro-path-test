@@ -82,6 +82,9 @@ export const CONDITION_OP_LABELS: Record<'eq' | 'ne', string> = {
   ne: '不等于',
 };
 
+/** 问题清单「定位」到流程页签时的浏览器事件名，detail 为 issue.target。 */
+export const WORKFLOW_LOCATE_EVENT = 'lowcode-engine:locate-workflow';
+
 export const ASSIGNEE_RULE_LABELS: Record<AssigneeRule['kind'], string> = {
   users: '指定人员',
   roles: '角色',
@@ -233,12 +236,10 @@ function addEdgeTo(
 }
 
 /**
- * 在选中节点之后新增节点并自动接线（immutable）：
- * - 未选中（或选中节点已不存在）时接在开始节点之后；没有开始节点时接在最后一个节点之后；
- * - 审批 / 抄送 / 开始节点：把原有出线改为「原节点 → 新节点 → 原目标」；
- *   没有出线时新建「原节点 → 新节点」，新节点不是结束时再接到第一个结束节点；
- * - 条件分支：新增一条分支出线「条件分支 → 新节点」，新节点不是结束时再接到第一个结束节点；
- * - 结束节点：把进入结束节点的第一条连线改为指向新节点，再补「新节点 → 结束节点」。
+ * 新增节点并自动接线（immutable，P02-6 裁定）：
+ * - 一律插到最后一个结束节点之前：原来指向该结束节点的连线改接到新节点，
+ *   再补一条「新节点 → 结束」；不再提供在结束节点之后添加的入口；
+ * - 没有结束节点时沿用按选中节点追加并接线（未选中接在开始节点之后）。
  */
 export function addNode(
   workflow: WorkflowConfig,
@@ -251,6 +252,19 @@ export function addNode(
   const nodeId = idGen();
   const newNode = createDefaultNode(kind, form, nodeId, next.nodes);
   const edgeIds: ID[] = [];
+
+  const lastEnd = [...next.nodes].reverse().find((node) => node.kind === 'end');
+  if (lastEnd) {
+    const insertIndex = next.nodes.findIndex((node) => node.id === lastEnd.id);
+    next.nodes.splice(insertIndex, 0, newNode);
+    for (const edge of next.edges) {
+      if (edge.targetId === lastEnd.id && edge.sourceId !== nodeId) {
+        edge.targetId = nodeId;
+      }
+    }
+    addEdgeTo(next, nodeId, lastEnd.id, idGen, edgeIds);
+    return { workflow: next, nodeId, edgeIds };
+  }
 
   let anchor = afterNodeId
     ? next.nodes.find((node) => node.id === afterNodeId)
@@ -271,31 +285,8 @@ export function addNode(
     return { workflow: next, nodeId, edgeIds };
   }
 
-  const endNode = next.nodes.find(
-    (node) => node.kind === 'end' && node.id !== nodeId,
-  );
-
-  if (anchor.kind === 'end') {
-    const incoming = next.edges.find(
-      (edge) => edge.targetId === anchor.id && edge.sourceId !== nodeId,
-    );
-    if (incoming) {
-      incoming.targetId = nodeId;
-      addEdgeTo(next, nodeId, anchor.id, idGen, edgeIds);
-    } else {
-      addEdgeTo(next, anchor.id, nodeId, idGen, edgeIds);
-      if (newNode.kind !== 'end' && endNode) {
-        addEdgeTo(next, nodeId, endNode.id, idGen, edgeIds);
-      }
-    }
-    return { workflow: next, nodeId, edgeIds };
-  }
-
   if (anchor.kind === 'condition') {
     addEdgeTo(next, anchor.id, nodeId, idGen, edgeIds);
-    if (newNode.kind !== 'end' && endNode) {
-      addEdgeTo(next, nodeId, endNode.id, idGen, edgeIds);
-    }
     return { workflow: next, nodeId, edgeIds };
   }
 
@@ -307,9 +298,6 @@ export function addNode(
     addEdgeTo(next, nodeId, oldTarget, idGen, edgeIds);
   } else {
     addEdgeTo(next, anchor.id, nodeId, idGen, edgeIds);
-    if (newNode.kind !== 'end' && endNode) {
-      addEdgeTo(next, nodeId, endNode.id, idGen, edgeIds);
-    }
   }
 
   return { workflow: next, nodeId, edgeIds };
@@ -479,6 +467,9 @@ export function permissionRefKey(ref: FieldRef): string {
 }
 
 export function permissionRefOfField(field: FieldConfig): FieldRef {
+  if (field.type === 'system') {
+    return { kind: 'system', key: field.systemKey };
+  }
   return { kind: 'field', fieldId: field.id };
 }
 
