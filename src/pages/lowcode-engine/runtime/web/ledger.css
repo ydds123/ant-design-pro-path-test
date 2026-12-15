@@ -20,7 +20,9 @@
   background: transparent;
 }
 
-.lc-category-tree .ant-tree-treenode {
+/* 基于 antd Tree v6 semantic classNames（item/itemTitle/itemSwitcher）定制，
+   不再大面积覆盖内部结构类名。 */
+.lc-category-item {
   width: 100%;
   padding: 1px 0;
   align-items: center;
@@ -28,54 +30,53 @@
   transition: background-color 150ms ease;
 }
 
-.lc-category-tree .ant-tree-treenode:hover {
+.lc-category-item:hover {
   background-color: rgba(0, 0, 0, 0.04);
 }
 
-.lc-category-tree .ant-tree-treenode-selected,
-.lc-category-tree .ant-tree-treenode-selected:hover {
+.lc-category-item.ant-tree-treenode-selected,
+.lc-category-item.ant-tree-treenode-selected:hover {
   background-color: #e6f4ff;
 }
 
-.lc-category-tree .ant-tree-node-content-wrapper {
+.lc-category-item .ant-tree-node-content-wrapper {
   display: flex;
   align-items: center;
   min-width: 0;
-  min-height: 30px;
+  min-height: 32px;
   padding: 0 8px 0 4px;
-  line-height: 30px;
+  line-height: 32px;
   background-color: transparent;
 }
 
-.lc-category-tree .ant-tree-node-content-wrapper:hover,
-.lc-category-tree .ant-tree-node-content-wrapper.ant-tree-node-selected,
-.lc-category-tree .ant-tree-node-content-wrapper.ant-tree-node-selected:hover {
+.lc-category-item .ant-tree-node-content-wrapper:hover,
+.lc-category-item .ant-tree-node-content-wrapper.ant-tree-node-selected,
+.lc-category-item .ant-tree-node-content-wrapper.ant-tree-node-selected:hover {
   background-color: transparent;
 }
 
-.lc-category-tree .ant-tree-treenode-selected .ant-tree-node-content-wrapper {
-  color: #1677ff;
+.lc-category-item.ant-tree-treenode-selected .ant-tree-node-content-wrapper {
+  color: #0958d9;
 }
 
-.lc-category-tree .ant-tree-treenode-selected .lc-category-count {
-  color: #1677ff;
+.lc-category-item.ant-tree-treenode-selected .lc-category-count {
+  color: #0958d9;
 }
 
-.lc-category-tree .ant-tree-node-content-wrapper:focus-visible {
+.lc-category-item .ant-tree-node-content-wrapper:focus-visible {
   outline: 2px solid #1677ff;
   outline-offset: -2px;
 }
 
-.lc-category-tree .ant-tree-title {
+.lc-category-title {
   flex: 1;
   min-width: 0;
   display: block;
 }
 
-/* 沿用 antd Tree 原生 switcher，用 flex 保证图标在 24×30 区域内水平垂直居中；去掉悬停灰底。 */
-.lc-category-tree .ant-tree-switcher {
+.lc-category-switcher {
   width: 24px;
-  height: 30px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -84,27 +85,27 @@
   background-color: transparent;
 }
 
-.lc-category-tree .ant-tree-switcher:focus-visible {
+.lc-category-switcher:focus-visible {
   outline: 2px solid #1677ff;
   outline-offset: -2px;
 }
 
-.lc-category-tree .ant-tree-treenode .ant-tree-switcher,
-.lc-category-tree .ant-tree-treenode .ant-tree-switcher:hover,
-.lc-category-tree .ant-tree-treenode .ant-tree-switcher:focus,
-.lc-category-tree .ant-tree-treenode .ant-tree-switcher:active {
+.lc-category-item .lc-category-switcher,
+.lc-category-item .lc-category-switcher:hover,
+.lc-category-item .lc-category-switcher:focus,
+.lc-category-item .lc-category-switcher:active {
   background-color: transparent;
 }
 
-.lc-category-tree .ant-tree-treenode .ant-tree-switcher:hover {
-  color: #1677ff;
+.lc-category-item:hover .lc-category-switcher {
+  color: #0958d9;
 }
 
-.lc-category-tree .ant-tree-treenode-selected .ant-tree-switcher {
-  color: #1677ff;
+.lc-category-item.ant-tree-treenode-selected .lc-category-switcher {
+  color: #0958d9;
 }
 
-.lc-category-tree.ant-tree .ant-tree-switcher .ant-tree-switcher-icon {
+.lc-category-switcher .ant-tree-switcher-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -115,6 +116,12 @@
 
 .lc-category-tree .ant-tree-indent-unit {
   width: 16px;
+}
+
+.lc-category-tree .ant-tree-list:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .lc-runtime-table .ant-table-wrapper,
@@ -154,7 +161,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lc-category-tree .ant-tree-treenode {
+  .lc-category-item {
     transition: none;
   }
 }

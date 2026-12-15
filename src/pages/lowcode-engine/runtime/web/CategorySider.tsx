@@ -171,13 +171,21 @@ export default function CategorySider({
           {branch.label}
         </span>
         {loading && showCount ? (
-          <Spin size="small" />
+          <Spin
+            size="small"
+            style={{
+              flex: '0 0 auto',
+              width: 24,
+              display: 'inline-flex',
+              justifyContent: 'flex-end',
+            }}
+          />
         ) : count !== null ? (
           <span
             className="lc-category-count"
             style={{
               flex: '0 0 auto',
-              minWidth: 18,
+              minWidth: 24,
               textAlign: 'right',
               fontSize: 12,
               color: '#595959',
@@ -293,7 +301,12 @@ export default function CategorySider({
               <DownOutlined rotate={node.expanded ? 0 : -90} />
             )
           }
-          className="lc-category-tree"
+          classNames={{
+            root: 'lc-category-tree',
+            item: 'lc-category-item',
+            itemTitle: 'lc-category-title',
+            itemSwitcher: 'lc-category-switcher',
+          }}
           selectedKeys={[selected]}
           expandedKeys={expandedKeys}
           onExpand={(keys) => setExpandedKeys(keys.map(String))}
