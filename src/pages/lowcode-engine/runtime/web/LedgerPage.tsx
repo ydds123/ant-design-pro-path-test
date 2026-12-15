@@ -654,8 +654,8 @@ export default function LedgerPage() {
 
   return (
     <PageContainer
-      title={snapshot.menu.name}
-      childrenContentStyle={{ padding: '16px 24px' }}
+      pageHeaderRender={() => null}
+      childrenContentStyle={{ padding: '12px 24px 16px' }}
     >
       <div
         ref={fill.ref}

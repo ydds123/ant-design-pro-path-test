@@ -56,6 +56,101 @@ function flatten(items: CategoryTreeItem[], depth = 0): FlatNode[] {
   return result;
 }
 
+interface CategoryRowProps {
+  label: string;
+  depth: number;
+  active: boolean;
+  count: string | null;
+  loading: boolean;
+  showCount: boolean;
+  onSelect: () => void;
+}
+
+/** 单行分类：扁平行样式，悬停/聚焦有明确反馈，长名称省略并保留 title。 */
+function CategoryRow({
+  label,
+  depth,
+  active,
+  count,
+  loading,
+  showCount,
+  onSelect,
+}: CategoryRowProps) {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <button
+      type="button"
+      role="treeitem"
+      aria-level={depth + 1}
+      aria-selected={active}
+      aria-current={active ? 'true' : undefined}
+      className="lc-category-row"
+      onClick={onSelect}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        width: '100%',
+        minHeight: 28,
+        border: 'none',
+        font: 'inherit',
+        fontSize: 13,
+        textAlign: 'left',
+        padding: `4px 8px 4px ${8 + depth * 14}px`,
+        borderRadius: 6,
+        cursor: 'pointer',
+        lineHeight: '20px',
+        background: active
+          ? '#e6f4ff'
+          : hovered
+            ? 'rgba(0, 0, 0, 0.04)'
+            : 'transparent',
+        color: active
+          ? '#1677ff'
+          : depth === 0
+            ? 'rgba(0, 0, 0, 0.88)'
+            : 'rgba(0, 0, 0, 0.75)',
+        fontWeight: active || depth === 0 ? 500 : 400,
+      }}
+    >
+      <span
+        title={label}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {label}
+      </span>
+      {loading && showCount ? (
+        // 加载中整列统一占位，避免只有「全部」有加载态（R-02）。
+        <Spin size="small" />
+      ) : count !== null ? (
+        <span
+          style={{
+            flex: '0 0 auto',
+            minWidth: 18,
+            textAlign: 'right',
+            fontSize: 12,
+            color: active ? '#1677ff' : '#595959',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 /**
  * 分类侧栏（PRD 5.5）：宽 240，「全部」在最上、「未分类」在最下，节点按来源顺序；
  * 显示计数时先显示加载状态，实际为 0 才显示 0。
@@ -88,64 +183,18 @@ export default function CategorySider({
   const countText = (key: string) =>
     showCount && !loading && !error ? String(countsByKey.get(key) ?? 0) : null;
 
-  const row = (key: string, label: string, depth: number) => {
-    const active = selected === key;
-    return (
-      <button
-        key={key}
-        type="button"
-        role="treeitem"
-        aria-level={depth + 1}
-        aria-selected={active}
-        aria-current={active ? 'true' : undefined}
-        className="lc-category-row"
-        onClick={() => onSelect(key)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          width: '100%',
-          border: 'none',
-          font: 'inherit',
-          textAlign: 'left',
-          padding: `6px 8px 6px ${8 + depth * 16}px`,
-          borderRadius: 6,
-          cursor: 'pointer',
-          lineHeight: '20px',
-        }}
-      >
-        <span
-          title={label}
-          style={{
-            flex: 1,
-            minWidth: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {label}
-        </span>
-        {loading && showCount ? (
-          // 加载中整列统一占位，避免只有「全部」有加载态（R-02）。
-          <Spin size="small" />
-        ) : countText(key) !== null ? (
-          <span
-            style={{
-              flex: '0 0 auto',
-              minWidth: 20,
-              textAlign: 'right',
-              color: active ? '#1677ff' : '#595959',
-              fontVariantNumeric: 'tabular-nums',
-            }}
-          >
-            {countText(key)}
-          </span>
-        ) : null}
-      </button>
-    );
-  };
+  const row = (key: string, label: string, depth: number) => (
+    <CategoryRow
+      key={key}
+      label={label}
+      depth={depth}
+      active={selected === key}
+      count={countText(key)}
+      loading={loading}
+      showCount={showCount}
+      onSelect={() => onSelect(key)}
+    />
+  );
 
   return (
     <Card
@@ -163,7 +212,7 @@ export default function CategorySider({
         body: {
           flex: 1,
           minHeight: 0,
-          padding: 12,
+          padding: '10px 12px 12px',
           display: 'flex',
           flexDirection: 'column',
         },
@@ -203,6 +252,7 @@ export default function CategorySider({
           flex: 1,
           minHeight: 0,
           overflowY: 'auto',
+          paddingRight: 4,
           display: 'flex',
           flexDirection: 'column',
           gap: 2,

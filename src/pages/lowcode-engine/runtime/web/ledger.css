@@ -1,21 +1,5 @@
 .lc-category-row {
-  background-color: transparent;
-  color: inherit;
   transition: background-color 150ms ease;
-}
-
-.lc-category-row:hover {
-  background-color: rgba(0, 0, 0, 0.04);
-}
-
-.lc-category-row[aria-selected="true"] {
-  background-color: #e6f4ff;
-  color: #1677ff;
-  font-weight: 500;
-}
-
-.lc-category-row[aria-selected="true"]:hover {
-  background-color: #e6f4ff;
 }
 
 .lc-category-row:focus-visible {
