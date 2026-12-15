@@ -1,3 +1,25 @@
+.lc-category-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
+}
+
+.lc-category-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.lc-category-scroll::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 4px;
+}
+
+.lc-category-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.lc-category-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 .lc-category-tree .ant-tree-treenode {
   width: 100%;
   padding: 1px 0;
@@ -5,10 +27,13 @@
 }
 
 .lc-category-tree .ant-tree-node-content-wrapper {
+  display: flex;
+  align-items: center;
   min-width: 0;
-  padding: 0 4px;
+  min-height: 30px;
+  padding: 0 8px 0 4px;
   border-radius: 6px;
-  line-height: 26px;
+  line-height: 30px;
   transition: background-color 150ms ease;
 }
 
@@ -36,16 +61,19 @@
 }
 
 .lc-category-tree .ant-tree-title {
+  flex: 1;
+  min-width: 0;
   display: block;
-  width: 100%;
 }
 
 .lc-category-tree .ant-tree-switcher {
+  width: 20px;
+  line-height: 30px;
   color: rgba(0, 0, 0, 0.45);
 }
 
 .lc-category-tree .ant-tree-indent-unit {
-  width: 14px;
+  width: 16px;
 }
 
 .lc-runtime-table .ant-table-wrapper,

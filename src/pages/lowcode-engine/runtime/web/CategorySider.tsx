@@ -65,6 +65,23 @@ function filterBranches(
   return result;
 }
 
+/** 目标节点所在路径上的祖先 key（不含目标自身）；目标不在树中时返回空数组。 */
+function ancestorKeys(branches: SiderBranch[], targetKey: string): string[] {
+  const walk = (items: SiderBranch[], trail: string[]): string[] | null => {
+    for (const item of items) {
+      if (item.key === targetKey) {
+        return trail;
+      }
+      const found = walk(item.children, [...trail, item.key]);
+      if (found) {
+        return found;
+      }
+    }
+    return null;
+  };
+  return walk(branches, []) ?? [];
+}
+
 /** 所有有子节点的 key，用于默认展开和搜索后展开命中路径。 */
 function parentKeys(branches: SiderBranch[]): string[] {
   const keys: string[] = [];
@@ -108,12 +125,18 @@ export default function CategorySider({
     [branches, keyword],
   );
   const [expandedKeys, setExpandedKeys] = useState<string[]>(() =>
-    parentKeys(branches),
+    ancestorKeys(branches, selected),
   );
 
+  // 默认只展开当前选中节点的路径，避免长树一次铺开；搜索时展开全部命中分支。
+  // 用户手动展开其他分支时不因切换分类而被收起。
   useEffect(() => {
-    setExpandedKeys(parentKeys(visibleBranches));
-  }, [visibleBranches]);
+    setExpandedKeys(
+      keyword.trim().length > 0
+        ? parentKeys(visibleBranches)
+        : ancestorKeys(branches, selected),
+    );
+  }, [branches, keyword, visibleBranches]);
 
   // 读取失败或尚未完成时不显示计数，避免把「失败 / 加载中」显示成 0（PRD 2.5）。
   const countText = (key: string) =>
@@ -241,6 +264,7 @@ export default function CategorySider({
         </div>
       ) : null}
       <div
+        className="lc-category-scroll"
         style={{
           flex: 1,
           minHeight: 0,
@@ -264,7 +288,6 @@ export default function CategorySider({
           blockNode
           selectable
           virtual={false}
-          showLine={{ showLeafIcon: false }}
           className="lc-category-tree"
           selectedKeys={[selected]}
           expandedKeys={expandedKeys}
@@ -273,6 +296,12 @@ export default function CategorySider({
           onSelect={(keys) => {
             const next = keys[0];
             if (typeof next === 'string') {
+              const path = ancestorKeys(branches, next);
+              if (path.length > 0) {
+                setExpandedKeys((previous) =>
+                  Array.from(new Set([...previous, ...path])),
+                );
+              }
               onSelect(next);
             }
           }}
