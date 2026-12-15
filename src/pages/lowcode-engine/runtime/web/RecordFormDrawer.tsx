@@ -12,8 +12,13 @@ import {
   emptyBusinessData,
   type SelectSourceCtx,
 } from '../../engine/rules/selectSource';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
-import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
+import type {
+  RuntimeMeta,
+  ServiceError,
+  ValidationIssue,
+} from '../../engine/serviceContract';
 import type {
   FieldValue,
   ID,
@@ -28,6 +33,7 @@ import {
   validationCountText,
 } from '../../shared/formErrors';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import SubmitDialog from '../../shared/workflow/SubmitDialog';
 
 export type RecordFormMode = 'create' | 'edit';
 
@@ -42,6 +48,8 @@ export interface RecordFormDrawerProps {
   meta: RuntimeMeta;
   optionSources: OptionSource[];
   displayCtx: DisplayCtx;
+  /** 外部校验（如提交前校验）失败时带入的字段错误，用于定位字段 */
+  initialErrors?: Record<ID, string>;
   onCancel: () => void;
   onSaved: (record: LedgerRecord, mode: RecordFormMode) => void;
   onMetaUpdated?: (meta: RuntimeMeta) => void;
@@ -70,6 +78,7 @@ export default function RecordFormDrawer({
   meta,
   optionSources,
   displayCtx,
+  initialErrors,
   onCancel,
   onSaved,
   onMetaUpdated,
@@ -79,7 +88,9 @@ export default function RecordFormDrawer({
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<ID, string>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState<'save' | 'saveSubmit' | null>(null);
+  const [pendingSubmit, setPendingSubmit] = useState<LedgerRecord | null>(null);
+  const submitting = saving !== null || pendingSubmit !== null;
   const [configUpdated, setConfigUpdated] = useState(false);
   // 打开时的初始值，用于关闭时判断是否有未保存输入（R-18）。
   const [baseline, setBaseline] = useState('{}');
@@ -109,8 +120,9 @@ export default function RecordFormDrawer({
       return;
     }
     setRuntime(meta);
-    setErrors({});
-    setSubmitting(false);
+    setErrors(initialErrors ?? {});
+    setSaving(null);
+    setPendingSubmit(null);
     setConfigUpdated(false);
     const next = record
       ? { ...record.values }
@@ -178,7 +190,10 @@ export default function RecordFormDrawer({
     });
   };
 
-  const handleSave = async () => {
+  const handleSave = async (submitAfter: boolean) => {
+    if (submitting) {
+      return;
+    }
     const normalized = normalizeFormValues(form, values, mode);
     const localErrors = validateFormValues(form, normalized, {
       mode,
@@ -190,7 +205,7 @@ export default function RecordFormDrawer({
       revealErrors(localErrors);
       return;
     }
-    setSubmitting(true);
+    setSaving(submitAfter ? 'saveSubmit' : 'save');
     try {
       const saved = await ledgerService.saveRecord({
         ledgerId: runtime.ledger.id,
@@ -199,16 +214,20 @@ export default function RecordFormDrawer({
         values: normalized,
         terminal: 'web',
       });
-      if (mode === 'create') {
-        if (hasVisibleSerialNo(form) && saved.sys.businessNo === null) {
-          message.warning('记录已保存，业务编号未生成。');
-        } else {
-          message.success('创建成功');
-        }
+      if (submitAfter) {
+        setPendingSubmit(saved);
       } else {
-        message.success('保存成功');
+        if (mode === 'create') {
+          if (hasVisibleSerialNo(form) && saved.sys.businessNo === null) {
+            message.warning('记录已保存，业务编号未生成。');
+          } else {
+            message.success('创建成功');
+          }
+        } else {
+          message.success('保存成功');
+        }
+        onSaved(saved, mode);
       }
-      onSaved(saved, mode);
     } catch (failure) {
       const error = failure as ServiceError;
       if (error.code === 'VALIDATION') {
@@ -248,62 +267,143 @@ export default function RecordFormDrawer({
         );
       }
     } finally {
-      setSubmitting(false);
+      setSaving(null);
     }
   };
 
+  const finishPendingSubmit = (submitted?: LedgerRecord) => {
+    const target = submitted ?? pendingSubmit;
+    setPendingSubmit(null);
+    if (target) {
+      onSaved(target, mode);
+    }
+  };
+
+  /** 提交校验失败时回到编辑表单并定位到出错字段（P05 失败处理）。 */
+  const handleSubmitFieldIssues = (issues: ValidationIssue[]) => {
+    const next: Record<ID, string> = {};
+    const formFields = runtime.version.snapshot.form.fields;
+    for (const issue of issues) {
+      if (issue.tab === 'form' && formFields[issue.target]) {
+        next[issue.target] = issue.message;
+      }
+    }
+    setPendingSubmit(null);
+    if (Object.keys(next).length === 0) {
+      return;
+    }
+    setErrors(next);
+    setTimeout(() => {
+      const count = Object.values(next).filter(Boolean).length;
+      if (count > 0) {
+        message.error(validationCountText(count));
+      }
+      const first = firstErrorFieldId(next);
+      if (first) {
+        revealField(bodyRef.current, first);
+      }
+    }, 0);
+  };
+
   const errorCount = Object.values(errors).filter(Boolean).length;
+  const approvalInvolved = isApprovalInvolved(runtime.version.snapshot);
+  const canSaveAndSubmit =
+    approvalInvolved && runtime.allowedOps.includes('submit');
+
+  // 外部带入字段错误时，等表单渲染完成后定位到第一个出错字段。
+  useEffect(() => {
+    if (!open || !initialErrors) {
+      return;
+    }
+    const count = Object.values(initialErrors).filter(Boolean).length;
+    if (count === 0) {
+      return;
+    }
+    setTimeout(() => {
+      revealErrors(initialErrors);
+    }, 0);
+  }, [open, record?.id, initialErrors]);
 
   return (
-    <Drawer
-      open={open}
-      size={800}
-      title={`${mode === 'create' ? '新增' : '编辑'}${menuName}记录`}
-      onClose={requestClose}
-      mask={{ closable: false }}
-      // 提交中不允许关闭，避免用户误以为已取消（R-17）。
-      closable={!submitting}
-      keyboard={!submitting}
-      footer={
-        <Space style={{ float: 'right' }}>
-          <Button onClick={requestClose} disabled={submitting}>
-            取消
-          </Button>
-          <Button type="primary" loading={submitting} onClick={handleSave}>
-            {submitting ? '保存中…' : '保存'}
-          </Button>
-        </Space>
-      }
-    >
-      {configUpdated ? (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title="台账配置已更新，已按新版表单重新显示，请核对后重新保存"
+    <>
+      <Drawer
+        open={open}
+        size={800}
+        title={`${mode === 'create' ? '新增' : '编辑'}${menuName}记录`}
+        onClose={requestClose}
+        mask={{ closable: false }}
+        // 提交中不允许关闭，避免用户误以为已取消（R-17）。
+        closable={!submitting}
+        keyboard={!submitting}
+        footer={
+          <Space style={{ float: 'right' }}>
+            <Button onClick={requestClose} disabled={submitting}>
+              取消
+            </Button>
+            <Button
+              type="primary"
+              loading={saving === 'save'}
+              disabled={submitting && saving !== 'save'}
+              onClick={() => void handleSave(false)}
+            >
+              {saving === 'save' ? '保存中…' : '保存'}
+            </Button>
+            {canSaveAndSubmit ? (
+              <Button
+                type="primary"
+                loading={saving === 'saveSubmit'}
+                disabled={submitting && saving !== 'saveSubmit'}
+                onClick={() => void handleSave(true)}
+              >
+                {saving === 'saveSubmit' ? '保存中…' : '保存并提交'}
+              </Button>
+            ) : null}
+          </Space>
+        }
+      >
+        {configUpdated ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title="台账配置已更新，已按新版表单重新显示，请核对后重新保存"
+          />
+        ) : null}
+        {errorCount > 0 ? (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginBottom: 16 }}
+            title={validationCountText(errorCount)}
+          />
+        ) : null}
+        <div ref={bodyRef}>
+          <FormRenderer
+            form={form}
+            mode={mode}
+            values={values}
+            onChange={handleChange}
+            errors={errors}
+            record={record}
+            optionSources={optionSources}
+            selectCtx={selectCtx}
+            ctx={displayCtx}
+          />
+        </div>
+      </Drawer>
+      {pendingSubmit ? (
+        <SubmitDialog
+          open
+          ledgerId={runtime.ledger.id}
+          recordId={pendingSubmit.id}
+          workflow={runtime.version.snapshot.workflow}
+          terminal="web"
+          onCancel={() => finishPendingSubmit()}
+          onSubmitted={(submitted) => finishPendingSubmit(submitted)}
+          onRefresh={() => onRefresh?.()}
+          onFieldIssues={handleSubmitFieldIssues}
         />
       ) : null}
-      {errorCount > 0 ? (
-        <Alert
-          type="error"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title={validationCountText(errorCount)}
-        />
-      ) : null}
-      <div ref={bodyRef}>
-        <FormRenderer
-          form={form}
-          mode={mode}
-          values={values}
-          onChange={handleChange}
-          errors={errors}
-          record={record}
-          optionSources={optionSources}
-          selectCtx={selectCtx}
-          ctx={displayCtx}
-        />
-      </div>
-    </Drawer>
+    </>
   );
 }

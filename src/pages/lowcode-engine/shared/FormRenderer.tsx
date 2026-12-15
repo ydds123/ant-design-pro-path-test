@@ -70,6 +70,11 @@ export interface FormRendererProps {
   layout?: 'web' | 'app';
   /** 运行端，透传给字段控件（如附件强制拍照）。默认 web。 */
   terminal?: Terminal;
+  /**
+   * 审批模式只读覆盖（P05）：编辑模式下这些字段按只读展示，
+   * 其余字段仍可编辑。用于节点字段权限中「可见但不可编辑」的字段。
+   */
+  readOnlyFieldIds?: ID[];
 }
 
 /** 从记录与显示上下文推导条件默认可用的系统字段值（PRD 5.4）。 */
@@ -108,6 +113,8 @@ interface FieldBlockProps {
   terminal: Terminal;
   /** 本渲染实例的 id 前缀：同一页面里详情与抽屉同时存在时避免 id 冲突。 */
   idPrefix: string;
+  /** 审批模式只读覆盖：即使 mode=edit 也按查看态展示。 */
+  readOnly?: boolean;
 }
 
 function FieldBlock({
@@ -122,16 +129,19 @@ function FieldBlock({
   ctx,
   terminal,
   idPrefix,
+  readOnly = false,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
-  const withStar = mode !== 'view' && field.required;
-  const labelable = mode !== 'view' && LABELABLE_TYPES.has(field.type);
+  const fieldMode = readOnly && mode !== 'view' ? 'view' : mode;
+  const withStar = fieldMode !== 'view' && field.required;
+  const labelable = fieldMode !== 'view' && LABELABLE_TYPES.has(field.type);
   // HTML id 不能含空白与引号；useId 已保证实例前缀唯一。
   const uid = `${idPrefix}-${field.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
   const labelId = `label-${uid}`;
   const controlId = `control-${uid}`;
   const errorId = `error-${uid}`;
-  const labelColor = mode === 'view' ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.85)';
+  const labelColor =
+    fieldMode === 'view' ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.85)';
   const editProps = {
     controlId: labelable ? controlId : undefined,
     describedBy: error ? errorId : undefined,
@@ -163,7 +173,7 @@ function FieldBlock({
         )}
         <TipIcon html={field.tipHtml} />
       </div>
-      {mode === 'view' ? (
+      {fieldMode === 'view' ? (
         <entry.View
           field={field}
           value={value}
@@ -239,6 +249,7 @@ export default function FormRenderer({
   sysValues,
   layout = 'web',
   terminal = 'web',
+  readOnlyFieldIds,
 }: FormRendererProps) {
   const appLayout = layout === 'app';
   const formUid = useId();
@@ -339,6 +350,7 @@ export default function FormRenderer({
       ctx={ctx}
       terminal={terminal}
       idPrefix={formUid}
+      readOnly={readOnlyFieldIds?.includes(field.id) ?? false}
     />
   );
 

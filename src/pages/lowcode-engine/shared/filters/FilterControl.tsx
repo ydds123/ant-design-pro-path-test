@@ -26,6 +26,7 @@ import type {
 } from '../../engine/types';
 import { useServiceRequest } from '../useServiceRequest';
 import type { FilterSpec } from './filterSpec';
+import { WORKFLOW_STATUS_FILTER_OPTIONS } from './statusOptions';
 
 export interface FilterControlProps {
   spec: FilterSpec;
@@ -245,7 +246,7 @@ function DateRangeControl({
   );
 }
 
-/** 状态：本期没有枚举值，候选为空。 */
+/** 状态：六种流程状态枚举，多选，值为 WorkflowStatusKey。 */
 function EnumControl({
   spec,
   value,
@@ -264,7 +265,7 @@ function EnumControl({
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
       value={ids}
-      options={[]}
+      options={WORKFLOW_STATUS_FILTER_OPTIONS}
       notFoundContent="暂无可选项"
       onChange={(next: string[]) => emitIds(next, onChange)}
     />
