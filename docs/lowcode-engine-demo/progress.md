@@ -174,3 +174,16 @@
 - 报告「待 Claude 确认」：4 条（非表单页签定位只切页签、R2 的 F-17 画布节点 id 缺失导致滚动无效、V1 快照也开了批量白名单、APP 上传/拍照口径）
 - 合并过程：无冲突；无依赖变更；34 个文件（服务端选择器 ctx、发布校验、种子批量白名单、APP 触控尺寸、问题定位）
 - 清理：FX3 工作区已移除，远端分支保留
+
+## R4（流程与审批配置调研）
+
+- 合并提交：`70a39390`（R4），起点 `65d2e5e4`（R4 任务规格）
+- 任务类型：单任务调研波次，只写文档、不改代码；报告 `docs/lowcode-engine-demo/reports/R4.md`（提交 `8efe5108`）
+- verify（任务规格指定不带 `--full`）：TypeScript 0 错误、Biome lint 通过、Jest 75 套件 / 480 用例全绿；按任务规格未运行生产构建
+- 文档检查：
+  - `docs/lowcode-engine-demo/research/workflow-existing.md` 存在，第 1～7 节齐全（总体、核心数据结构、配置端、运行端、权限、对外接口、不确定项；另含参考文件清单）
+  - `docs/lowcode-engine-demo/research/workflow-integration.md` 存在，第 1～6 节齐全（数据结构、配置端、运行端、契约改动清单、对 PRD 的影响、工作量估计；另含结论摘要、方案对比与待确认决策）
+  - 两份文档均为只读调研 E:\HSE\welleyao-hse-plus 与 E:\HSE\welleyao-hse-web 后产出，未改 E:\HSE 与本仓库代码
+- 报告「待 Claude 确认」：9 条（方案 A/B 选择、待办范围、退回/撤回状态语义、审批中编辑删除规则、办理人来源与审批动作范围、流程按钮权限项、契约副本差异、现有平台不确定项、Dept.leaderId）
+- 合并过程：无冲突；无依赖变更；仅新增 3 个文档文件（`research/workflow-existing.md`、`research/workflow-integration.md`、`reports/R4.md`）
+- 清理：lowcode-R4 工作区已移除，远端分支保留
