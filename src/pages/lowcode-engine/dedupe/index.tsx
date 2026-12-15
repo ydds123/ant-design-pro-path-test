@@ -494,7 +494,7 @@ function DedupeBody({
             </span>
             {groupSelected > 0 ? (
               <span style={{ color: '#1677ff', fontSize: 13 }}>
-                {`已选 ${groupSelected} 条`}
+                {`本组已选 ${groupSelected} 条`}
               </span>
             ) : null}
           </button>
@@ -636,7 +636,7 @@ export function DedupeModal({
           }}
         >
           <span style={{ color: '#595959' }}>
-            {`已选 ${state.selected.length} 条`}
+            {`共已选 ${state.selected.length} 条`}
           </span>
           <Space>
             <Button disabled={state.deleting} onClick={onCancel}>
@@ -698,7 +698,7 @@ export default function DedupePage() {
             flexWrap: 'wrap',
           }}
         >
-          <span>{`已选 ${state.selected.length} 条`}</span>
+          <span>{`共已选 ${state.selected.length} 条`}</span>
           <Button
             danger
             type="primary"
