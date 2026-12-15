@@ -171,11 +171,34 @@ function matchSystem(
         value.kind === 'text' &&
         containsText(record.sys.businessNo, value.keyword)
       );
-    case 'status':
-    case 'taskNodeName':
-    case 'taskAssignee':
-      // 本期无审批流程，三个系统字段恒为空：填写任一条件均无匹配（PRD 2.7）。
+    case 'status': {
+      const status = record.sys.status;
+      if (status === null) {
+        return false;
+      }
+      if (value.kind === 'options') {
+        return value.ids.includes(status);
+      }
+      if (value.kind === 'exact') {
+        return status === normalizeSingleLine(value.value);
+      }
       return false;
+    }
+    case 'taskNodeName':
+      return (
+        value.kind === 'text' &&
+        containsText(record.sys.taskNodeName, value.keyword)
+      );
+    case 'taskAssignee': {
+      if (value.kind !== 'options') {
+        return false;
+      }
+      const assignees = record.sys.taskAssignee;
+      if (!assignees || assignees.length === 0) {
+        return false;
+      }
+      return assignees.some((userId) => value.ids.includes(userId));
+    }
     case 'version':
       return false;
     default:

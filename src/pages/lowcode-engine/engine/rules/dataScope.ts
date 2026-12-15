@@ -11,6 +11,8 @@ import type {
   Role,
   Terminal,
   User,
+  WorkflowStatusKey,
+  WorkflowTask,
 } from '../types';
 
 function currentUser(state: DemoState): User | undefined {
@@ -123,7 +125,76 @@ export function allowedOps(
       result.push(op);
     }
   }
+  // 流程三项不在列表开关里配置：启用审批的台账发布时自动注册按钮权限项（P03），
+  // 按已注册、已授权且按钮正常的权限项判断。
+  const workflowOps: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
+  if (snapshot.workflow.enabled) {
+    for (const op of workflowOps) {
+      if (seen.has(op)) {
+        continue;
+      }
+      const permKey = ledger.registeredButtons[terminal]?.[op];
+      if (!permKey || !granted.has(permKey)) {
+        continue;
+      }
+      if (buttons.some((button) => button.permKey === permKey)) {
+        seen.add(op);
+        result.push(op);
+      }
+    }
+  }
   return result;
+}
+
+/**
+ * 记录流程状态限制（P-通用说明第 1 节决定 4）：
+ * 审批中禁止普通编辑、删除、批量；已通过、已终止只读。可操作时返回 null。
+ */
+export function recordWorkflowBlockMessage(
+  status: WorkflowStatusKey | null,
+): string | null {
+  if (status === 'waiting') {
+    return '记录正在审批中，请先撤回';
+  }
+  if (status === 'finish' || status === 'termination') {
+    return '记录已办结，不能修改';
+  }
+  return null;
+}
+
+/** 任务是否为某用户的待办：pending、办理人含该用户、且该用户尚未同意。 */
+export function isPendingTaskForUser(
+  task: WorkflowTask,
+  userId: string,
+): boolean {
+  return (
+    task.status === 'pending' &&
+    task.assigneeIds.includes(userId) &&
+    !task.approvedByIds.includes(userId)
+  );
+}
+
+/** 记录是否有当前用户的待办任务（运行中实例下的待办任务）。 */
+export function recordHasTodo(
+  state: DemoState,
+  recordId: string,
+  userId: string,
+): boolean {
+  const runningIds = new Set(
+    state.workflowInstances
+      .filter(
+        (instance) =>
+          instance.recordId === recordId && instance.status === 'running',
+      )
+      .map((instance) => instance.id),
+  );
+  if (runningIds.size === 0) {
+    return false;
+  }
+  return state.workflowTasks.some(
+    (task) =>
+      runningIds.has(task.instanceId) && isPendingTaskForUser(task, userId),
+  );
 }
 
 /** 某个部门及其全部下级部门 id（防环）。 */
