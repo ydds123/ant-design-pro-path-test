@@ -200,3 +200,13 @@
 - 报告「待 Claude 确认」：6 条
 - 合并过程：无冲突；无依赖变更；35 个文件（契约同步、流程规则与测试、seed v3/L4、演示用户与部门负责人）
 - 清理：lowcode-P01 工作区已移除，远端分支保留；开发服务器已停止
+
+## P2（P02 流程设计页签、P03 流程发布校验与改版、P04 审批引擎）
+
+- 合并提交：`fbd76a66`（P04）→ `0af8c7b0`（P03）→ `69058893`（P02）；拉取 P2 评审文档合并 `ede44916`；起点 `7747848c`
+- verify --full：P04 后 78 套件 / 570 用例；P03 后 79 套件 / 596 用例；P02 后 80 套件 / 618 用例；拉取 P2 评审文档后重跑仍为 80 套件 / 618 用例；均含生产构建，全绿
+- 冒烟：重置演示数据后 L4 种子 `appIcon: 'BuildOutlined'` 不在 APP 图标库，保存 L4 草稿被「菜单配置：所选图标已不可用，请重新选择」拦截，阻塞 P02「保存草稿后刷新仍在」与 P03 第 5 条「停用检修等级后发布并定位」；按 `reviews/P2-review.md` 由 FX5 界面验收重跑，P2 冒烟以 FX5 为准
+- antd lint：本波改动/新建文件 deprecated 0；全目录仍为 3 条既有 warning（`LowcodeWrapper` Spin tip、`ConditionalDefaultsEditor` Alert message、`properties/index` Collapse expandIconPosition）
+- 报告「待 Claude 确认」：P02 6 条、P03 6 条、P04 5 条；共 17 条已由 `reviews/P2-review.md` 裁定，新增 FX4（数据迁移与隐患治理保留）、FX5（是否涉及审批与 P2 裁定）
+- 合并过程：三次合并均无冲突；无依赖变更；P02/P03/P04 改动文件与测试均在可改范围内；P04 报告「明细保存、批改拦截」⚠️ 由 FX5 补做
+- 清理：lowcode-P02 / lowcode-P03 / lowcode-P04 工作区已移除，远端分支保留
