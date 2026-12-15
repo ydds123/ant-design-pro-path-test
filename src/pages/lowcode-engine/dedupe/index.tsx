@@ -1,3 +1,4 @@
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useParams } from '@umijs/max';
 import {
@@ -5,6 +6,7 @@ import {
   App,
   Button,
   Card,
+  Checkbox,
   Empty,
   Input,
   Modal,
@@ -40,6 +42,21 @@ const EMPTY_MESSAGE = '当前没有可处理的重复记录';
 const LOAD_FAILED = '重复清单加载失败，请重新查询';
 const STILL_DUPLICATED = '仍有重复记录，请继续清理或稍后处理';
 const CLEANED = '重复记录已清理完毕';
+
+interface DedupeRecordRow {
+  kind: 'record';
+  key: string;
+  groupKey: string;
+  record: LedgerRecord;
+}
+
+interface DedupeGroupRow {
+  kind: 'group';
+  key: string;
+  group: DuplicateGroup;
+}
+
+type DedupeRow = DedupeRecordRow | DedupeGroupRow;
 
 /** 文本超过 20 字显示前 20 字加「…」，悬浮显示全文（与 Web 正式列表一致）。 */
 function LongText({ text }: { text: string }) {
@@ -147,20 +164,27 @@ function useDedupeState(ledgerId: string, fieldId: string) {
     [usersReq.data, deptsReq.data, latestVersion],
   );
 
-  const columns: TableColumnsType<LedgerRecord> = useMemo(() => {
+  const columns: TableColumnsType<DedupeRow> = useMemo(() => {
     if (!snapshot) {
       return [];
     }
     return dedupeColumns(snapshot, fieldId).map((column) => {
       const key = refKey(column.ref);
       const title = fieldName(column.ref, snapshot.form);
+      const onCell = (row: DedupeRow) =>
+        row.kind === 'group' ? { colSpan: 0 } : {};
       if (column.ref.kind === 'system') {
         const systemKey = column.ref.key;
         return {
           key,
           title,
           width: column.width,
-          render: (_value: unknown, record: LedgerRecord) => {
+          onCell,
+          render: (_value: unknown, row: DedupeRow) => {
+            if (row.kind === 'group') {
+              return null;
+            }
+            const record = row.record;
             const text = formatSystemValue(systemKey, record, displayCtx);
             if (systemKey === 'version') {
               if (
@@ -190,10 +214,12 @@ function useDedupeState(ledgerId: string, fieldId: string) {
         key,
         title,
         width: column.width,
-        render: (_value: unknown, record: LedgerRecord): ReactNode => {
-          if (!field) {
-            return DASH;
+        onCell,
+        render: (_value: unknown, row: DedupeRow): ReactNode => {
+          if (row.kind === 'group' || !field) {
+            return row.kind === 'group' ? null : DASH;
           }
+          const record = row.record;
           return (
             <LongText
               text={formatFieldValue(
@@ -293,6 +319,7 @@ function useDedupeState(ledgerId: string, fieldId: string) {
     resetKeyword,
     selected,
     setKeywordInput,
+    setSelected,
     toggleGroup,
     totalDuplicateRecords,
     userReq,
@@ -302,7 +329,14 @@ function useDedupeState(ledgerId: string, fieldId: string) {
 
 type DedupeState = ReturnType<typeof useDedupeState>;
 
-function DedupeBody({ state }: { state: DedupeState }) {
+function DedupeBody({
+  state,
+  tableScrollY,
+}: {
+  state: DedupeState;
+  tableScrollY: number | string;
+}) {
+  const [collapsedKeys, setCollapsedKeys] = useState<string[]>([]);
   const {
     applyKeyword,
     canDedupe,
@@ -316,7 +350,7 @@ function DedupeBody({ state }: { state: DedupeState }) {
     resetKeyword,
     selected,
     setKeywordInput,
-    toggleGroup,
+    setSelected,
     totalDuplicateRecords,
     userReq,
   } = state;
@@ -362,6 +396,128 @@ function DedupeBody({ state }: { state: DedupeState }) {
       sum + (typeof column.width === 'number' ? column.width : 160),
     0,
   );
+
+  const rows: DedupeRow[] = [];
+  for (const group of groups) {
+    const groupKey = `${group.value}-${group.records[0]?.id ?? ''}`;
+    rows.push({ kind: 'group', key: `g:${groupKey}`, group });
+    if (!collapsedKeys.includes(groupKey)) {
+      for (const record of group.records) {
+        rows.push({
+          kind: 'record',
+          key: `r:${groupKey}:${record.id}`,
+          groupKey,
+          record,
+        });
+      }
+    }
+  }
+  const visibleIds = rows
+    .filter((row): row is DedupeRecordRow => row.kind === 'record')
+    .map((row) => row.record.id);
+  const visibleSet = new Set(visibleIds);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
+  const someVisibleSelected =
+    visibleIds.some((id) => selected.includes(id)) && !allVisibleSelected;
+
+  const toggleGroupCollapsed = (groupKey: string) => {
+    setCollapsedKeys((previous) =>
+      previous.includes(groupKey)
+        ? previous.filter((key) => key !== groupKey)
+        : [...previous, groupKey],
+    );
+  };
+  const toggleVisible = (checked: boolean) => {
+    setSelected((previous) =>
+      checked
+        ? Array.from(new Set([...previous, ...visibleIds]))
+        : previous.filter((id) => !visibleSet.has(id)),
+    );
+  };
+  const toggleRecord = (id: ID, checked: boolean) => {
+    setSelected((previous) =>
+      checked
+        ? Array.from(new Set([...previous, id]))
+        : previous.filter((item) => item !== id),
+    );
+  };
+
+  const selectionColumn: TableColumnsType<DedupeRow>[number] = {
+    key: '__select',
+    width: 48,
+    title: (
+      <Checkbox
+        aria-label="全选当前可见重复记录"
+        checked={allVisibleSelected}
+        indeterminate={someVisibleSelected}
+        disabled={deleting || rows.length === 0}
+        onChange={(event) => toggleVisible(event.target.checked)}
+      />
+    ),
+    onCell: (row) =>
+      row.kind === 'group'
+        ? {
+            colSpan: columns.length + 1,
+            style: { background: '#f0f5ff', padding: '6px 8px' },
+          }
+        : {},
+    render: (_value: unknown, row: DedupeRow) => {
+      if (row.kind === 'group') {
+        const groupKey = `${row.group.value}-${row.group.records[0]?.id ?? ''}`;
+        const collapsed = collapsedKeys.includes(groupKey);
+        const groupSelected = row.group.records.filter((record) =>
+          selected.includes(record.id),
+        ).length;
+        return (
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            onClick={() => toggleGroupCollapsed(groupKey)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              border: 'none',
+              background: 'none',
+              padding: 0,
+              font: 'inherit',
+              color: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            {collapsed ? <RightOutlined /> : <DownOutlined />}
+            <span style={{ fontWeight: 600 }}>
+              {`重复值：${row.group.value}`}
+            </span>
+            <span style={{ color: '#595959', fontSize: 13 }}>
+              {`共 ${row.group.records.length} 条`}
+            </span>
+            {groupSelected > 0 ? (
+              <span style={{ color: '#1677ff', fontSize: 13 }}>
+                {`已选 ${groupSelected} 条`}
+              </span>
+            ) : null}
+          </button>
+        );
+      }
+      return (
+        <Checkbox
+          aria-label={`选择记录 ${row.record.id}`}
+          checked={selected.includes(row.record.id)}
+          disabled={deleting}
+          onChange={(event) =>
+            toggleRecord(row.record.id, event.target.checked)
+          }
+        />
+      );
+    },
+  };
+
+  const tableColumns: TableColumnsType<DedupeRow> = [
+    selectionColumn,
+    ...columns,
+  ];
 
   return (
     <>
@@ -446,30 +602,20 @@ function DedupeBody({ state }: { state: DedupeState }) {
             <Empty description={EMPTY_MESSAGE} />
           </Card>
         ) : (
-          groups.map((group) => (
-            <Card
-              key={`${group.value}-${group.records[0]?.id ?? ''}`}
-              size="small"
-              style={{ marginBottom: 12 }}
-              title={`重复值：${group.value}　共 ${group.records.length} 条`}
-            >
-              <Table<LedgerRecord>
-                rowKey="id"
-                size="small"
-                columns={columns}
-                dataSource={group.records}
-                pagination={false}
-                scroll={{ x: Math.max(totalWidth, 640) }}
-                rowSelection={{
-                  selectedRowKeys: group.records
-                    .filter((record) => selected.includes(record.id))
-                    .map((record) => record.id),
-                  onChange: (keys) => toggleGroup(group, keys),
-                  getCheckboxProps: () => ({ disabled: deleting }),
-                }}
-              />
-            </Card>
-          ))
+          <Table<DedupeRow>
+            rowKey="key"
+            size="small"
+            columns={tableColumns}
+            dataSource={rows}
+            pagination={false}
+            scroll={{ x: Math.max(totalWidth + 48, 700), y: tableScrollY }}
+            onRow={(row) => ({
+              style:
+                row.kind === 'record' && selected.includes(row.record.id)
+                  ? { background: '#e6f4ff' }
+                  : undefined,
+            })}
+          />
         )}
       </Spin>
     </>
@@ -491,7 +637,7 @@ export function DedupeModal({
     <Modal
       open
       centered
-      width={1300}
+      width={1340}
       title={TITLE}
       destroyOnHidden
       onCancel={() => {
@@ -499,7 +645,7 @@ export function DedupeModal({
           onCancel();
         }
       }}
-      styles={{ body: { maxHeight: '68vh', overflowY: 'auto', paddingTop: 8 } }}
+      styles={{ body: { padding: '8px 24px 12px' } }}
       footer={
         <div
           style={{
@@ -532,7 +678,7 @@ export function DedupeModal({
       <div style={{ marginBottom: 8, color: '#595959', fontSize: 13 }}>
         {`${state.ledgerName} · ${state.dedupeFieldName}`}
       </div>
-      <DedupeBody state={state} />
+      <DedupeBody state={state} tableScrollY="calc(66vh - 210px)" />
     </Modal>
   );
 }
@@ -556,7 +702,7 @@ export default function DedupePage() {
       title={TITLE}
       subTitle={`${state.ledgerName} · ${state.dedupeFieldName}`}
     >
-      <DedupeBody state={state} />
+      <DedupeBody state={state} tableScrollY="calc(100vh - 420px)" />
       {ready ? (
         <div
           style={{
