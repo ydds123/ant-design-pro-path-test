@@ -40,7 +40,7 @@ import { loadListState, saveListState } from './listState';
 import RecordFormDrawer, { type RecordFormMode } from './RecordFormDrawer';
 
 const VERSION_TIP =
-  '记录最后保存时的配置版本；「当前」＝已按最新配置保存，「历史」＝配置更新后尚未重存。';
+  '主数据最后保存时的配置版本；「当前」＝已按最新配置保存，「历史」＝配置更新后尚未重存。';
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
 
