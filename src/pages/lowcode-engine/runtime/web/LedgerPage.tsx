@@ -7,9 +7,7 @@ import {
   Button,
   Card,
   Checkbox,
-  Col,
   Result,
-  Row,
   Space,
   Table,
   type TableColumnsType,
@@ -34,10 +32,12 @@ import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import { useFillHeight } from '../../workbench/layout';
 import BatchEditModal from './BatchEditModal';
 import CategorySider from './CategorySider';
 import { loadListState, saveListState } from './listState';
 import RecordFormDrawer, { type RecordFormMode } from './RecordFormDrawer';
+import './ledger.css';
 
 const VERSION_TIP =
   '主数据最后保存时的配置版本；「当前」＝已按最新配置保存，「历史」＝配置更新后尚未重存。';
@@ -106,6 +106,25 @@ export default function LedgerPage() {
   const [expandedFilters, setExpandedFilters] = useState(false);
   // 演示身份切换后，入口、数据范围与操作权限都要重新读取。
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const fill = useFillHeight<HTMLDivElement>();
+  const [tableEl, setTableEl] = useState<HTMLDivElement | null>(null);
+  const [tableAreaHeight, setTableAreaHeight] = useState(0);
+
+  // 表格区域填满列表卡片，按实际高度计算固定表头后的滚动区高度。
+  useEffect(() => {
+    if (!tableEl) {
+      return;
+    }
+    const update = () => setTableAreaHeight(tableEl.clientHeight);
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(tableEl);
+    return () => observer.disconnect();
+  }, [tableEl]);
 
   const metaReq = useServiceRequest(
     () => ledgerService.getRuntimeMeta(code, 'web'),
@@ -634,8 +653,20 @@ export default function LedgerPage() {
     .filter((row): row is LedgerRecord => Boolean(row));
 
   return (
-    <PageContainer title={snapshot.menu.name}>
-      <div style={{ display: 'flex', alignItems: 'flex-start' }}>
+    <PageContainer
+      title={snapshot.menu.name}
+      childrenContentStyle={{ padding: '16px 24px' }}
+    >
+      <div
+        ref={fill.ref}
+        style={{
+          display: 'flex',
+          alignItems: 'stretch',
+          gap: 16,
+          height: fill.height,
+          minHeight: 0,
+        }}
+      >
         {categoryConfig?.showTree && resolved ? (
           <CategorySider
             resolved={resolved}
@@ -652,12 +683,21 @@ export default function LedgerPage() {
             }}
           />
         ) : null}
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            minHeight: 0,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
           {optionFailed ? (
             <Alert
               type="warning"
               showIcon
-              style={{ marginBottom: 16 }}
               title="选项来源或人员、部门数据加载失败，筛选与显示可能不完整"
               action={
                 <Button size="small" onClick={optionReload}>
@@ -667,27 +707,40 @@ export default function LedgerPage() {
             />
           ) : null}
           {filterEntries.length > 0 ? (
-            <Card size="small" style={{ marginBottom: 16 }}>
+            <Card
+              title="筛选查询"
+              styles={{
+                header: { padding: '0 16px', minHeight: 44 },
+                body: { padding: '12px 16px' },
+              }}
+            >
               <form
                 onSubmit={(event) => {
                   event.preventDefault();
                   handleQuery();
                 }}
               >
-                <Row gutter={[16, 12]}>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'flex-end',
+                    gap: '12px 16px',
+                  }}
+                >
                   {visibleFilterEntries.map((entry) => {
                     const controlId = `lc-filter-${entry.key}`;
                     const labelId = `${controlId}-label`;
                     const errorId = `${controlId}-error`;
                     const error = filterErrors[entry.key];
                     return (
-                      <Col
+                      <div
                         key={entry.key}
-                        xs={24}
-                        sm={12}
-                        md={8}
-                        xl={6}
-                        xxl={6}
+                        style={{
+                          flex: '1 1 200px',
+                          minWidth: 180,
+                          maxWidth: 340,
+                        }}
                       >
                         <label
                           id={labelId}
@@ -731,7 +784,7 @@ export default function LedgerPage() {
                             id={errorId}
                             role="alert"
                             style={{
-                              color: '#ff4d4f',
+                              color: '#cf1322',
                               fontSize: 12,
                               marginTop: 4,
                             }}
@@ -739,98 +792,117 @@ export default function LedgerPage() {
                             {error}
                           </div>
                         ) : null}
-                      </Col>
+                      </div>
                     );
                   })}
-                </Row>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginTop: 16,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {filterEntries.length > 4 ? (
-                    <Button
-                      htmlType="button"
-                      onClick={() => setExpandedFilters((value) => !value)}
-                    >
-                      {expandedFilters ? '收起条件' : '展开更多'}
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="primary"
-                    htmlType="submit"
-                    loading={initialized && queryReq.loading}
+                  <div
+                    style={{
+                      marginInlineStart: 'auto',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
                   >
-                    查询
-                  </Button>
-                  <Button htmlType="button" onClick={handleReset}>
-                    重置
-                  </Button>
+                    {filterEntries.length > 4 ? (
+                      <Button
+                        htmlType="button"
+                        onClick={() => setExpandedFilters((value) => !value)}
+                      >
+                        {expandedFilters ? '收起条件' : '展开更多'}
+                      </Button>
+                    ) : null}
+                    <Button
+                      type="primary"
+                      htmlType="submit"
+                      loading={initialized && queryReq.loading}
+                    >
+                      查询
+                    </Button>
+                    <Button htmlType="button" onClick={handleReset}>
+                      重置
+                    </Button>
+                  </div>
                 </div>
               </form>
             </Card>
           ) : null}
 
-          <Card size="small">
-            <div
-              style={{
-                marginBottom: 12,
+          <Card
+            title="列表数据"
+            style={{
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+            styles={{
+              header: { padding: '0 16px', minHeight: 44 },
+              body: {
+                flex: 1,
+                minHeight: 0,
+                padding: '12px 16px',
                 display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                flexWrap: 'wrap',
-              }}
-            >
-              {!batchMode && allowedOpKeys.includes('add') ? (
-                <Button type="primary" onClick={openCreate}>
-                  新增
-                </Button>
-              ) : null}
-              {!batchMode && canBatch ? (
-                <Button
-                  onClick={() => {
-                    setBatchMode(true);
-                    setSelectedIds([]);
-                  }}
-                >
-                  表单批量操作
-                </Button>
-              ) : null}
-              {batchMode ? (
-                <>
-                  <span>{`已选 ${selectedIds.length} / 本页 ${pageRows.length} 条`}</span>
-                  <Checkbox
-                    checked={allPageSelected}
-                    indeterminate={somePageSelected}
-                    onChange={(event) =>
-                      setSelectedIds(
-                        event.target.checked
-                          ? pageRows.map((row) => row.id)
-                          : [],
-                      )
-                    }
-                  >
-                    全选本页
-                  </Checkbox>
+                flexDirection: 'column',
+              },
+            }}
+            extra={
+              <Space size={8} wrap>
+                {!batchMode && allowedOpKeys.includes('add') ? (
+                  <Button type="primary" onClick={openCreate}>
+                    新增
+                  </Button>
+                ) : null}
+                {!batchMode && canBatch ? (
                   <Button
                     onClick={() => {
-                      setBatchMode(false);
+                      setBatchMode(true);
                       setSelectedIds([]);
                     }}
                   >
-                    取消批量
+                    表单批量操作
                   </Button>
-                  <Button type="primary" onClick={openBatchEdit}>
-                    批量修改
-                  </Button>
-                </>
-              ) : null}
-            </div>
+                ) : null}
+                {batchMode ? (
+                  <>
+                    <span
+                      style={{
+                        color: '#595959',
+                        fontSize: 13,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {`已选 ${selectedIds.length} / 本页 ${pageRows.length} 条`}
+                    </span>
+                    <Checkbox
+                      checked={allPageSelected}
+                      indeterminate={somePageSelected}
+                      onChange={(event) =>
+                        setSelectedIds(
+                          event.target.checked
+                            ? pageRows.map((row) => row.id)
+                            : [],
+                        )
+                      }
+                    >
+                      全选本页
+                    </Checkbox>
+                    <Button
+                      onClick={() => {
+                        setBatchMode(false);
+                        setSelectedIds([]);
+                      }}
+                    >
+                      取消批量
+                    </Button>
+                    <Button type="primary" onClick={openBatchEdit}>
+                      批量修改
+                    </Button>
+                  </>
+                ) : null}
+              </Space>
+            }
+          >
             {queryReq.error ? (
               // 失败时只留失败态，不能同时显示「暂无台账记录」（R-06）。
               <Alert
@@ -845,39 +917,45 @@ export default function LedgerPage() {
                 }
               />
             ) : (
-              <Table<LedgerRecord>
-                rowKey="id"
-                columns={columns}
-                dataSource={pageRows}
-                rowSelection={
-                  batchMode
-                    ? {
-                        selectedRowKeys: selectedIds,
-                        onChange: (keys) =>
-                          setSelectedIds(keys.map((key) => String(key))),
-                      }
-                    : undefined
-                }
-                loading={
-                  queryReq.loading
-                    ? { spinning: true, description: '正在加载台账…' }
-                    : false
-                }
-                onChange={handleTableChange}
-                scroll={{
-                  x: Math.max(totalWidth, 800),
-                  y: 'calc(100vh - 380px)',
-                }}
-                locale={{ emptyText }}
-                pagination={{
-                  current: page,
-                  pageSize,
-                  total: queryReq.data?.total ?? 0,
-                  showSizeChanger: true,
-                  pageSizeOptions: [10, 20, 50, 100],
-                  showTotal: (total) => `共 ${total} 条`,
-                }}
-              />
+              <div
+                ref={setTableEl}
+                className="lc-runtime-table"
+                style={{ flex: 1, minHeight: 0 }}
+              >
+                <Table<LedgerRecord>
+                  rowKey="id"
+                  columns={columns}
+                  dataSource={pageRows}
+                  rowSelection={
+                    batchMode
+                      ? {
+                          selectedRowKeys: selectedIds,
+                          onChange: (keys) =>
+                            setSelectedIds(keys.map((key) => String(key))),
+                        }
+                      : undefined
+                  }
+                  loading={
+                    queryReq.loading
+                      ? { spinning: true, description: '正在加载台账…' }
+                      : false
+                  }
+                  onChange={handleTableChange}
+                  scroll={{
+                    x: Math.max(totalWidth, 800),
+                    y: Math.max(120, tableAreaHeight - 96),
+                  }}
+                  locale={{ emptyText }}
+                  pagination={{
+                    current: page,
+                    pageSize,
+                    total: queryReq.data?.total ?? 0,
+                    showSizeChanger: true,
+                    pageSizeOptions: [10, 20, 50, 100],
+                    showTotal: (total) => `共 ${total} 条`,
+                  }}
+                />
+              </div>
             )}
           </Card>
         </div>

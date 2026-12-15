@@ -1,4 +1,5 @@
-import { Button, Input, Spin } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
+import { Button, Card, Input, Spin } from 'antd';
 import React, { useMemo, useState } from 'react';
 import {
   buildCategoryTree,
@@ -97,6 +98,7 @@ export default function CategorySider({
         aria-level={depth + 1}
         aria-selected={active}
         aria-current={active ? 'true' : undefined}
+        className="lc-category-row"
         onClick={() => onSelect(key)}
         style={{
           display: 'flex',
@@ -110,14 +112,14 @@ export default function CategorySider({
           padding: `6px 8px 6px ${8 + depth * 16}px`,
           borderRadius: 6,
           cursor: 'pointer',
-          background: active ? '#e6f4ff' : undefined,
-          color: active ? '#1677ff' : undefined,
           lineHeight: '20px',
         }}
       >
         <span
           title={label}
           style={{
+            flex: 1,
+            minWidth: 0,
             overflow: 'hidden',
             textOverflow: 'ellipsis',
             whiteSpace: 'nowrap',
@@ -131,7 +133,10 @@ export default function CategorySider({
         ) : countText(key) !== null ? (
           <span
             style={{
-              color: 'rgba(0,0,0,0.45)',
+              flex: '0 0 auto',
+              minWidth: 20,
+              textAlign: 'right',
+              color: active ? '#1677ff' : '#595959',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -143,19 +148,30 @@ export default function CategorySider({
   };
 
   return (
-    <div
+    <Card
+      size="small"
+      title="分类树"
       style={{
-        width: 240,
         flex: '0 0 240px',
-        border: '1px solid #f0f0f0',
-        borderRadius: 8,
-        padding: 12,
-        marginInlineEnd: 16,
-        alignSelf: 'flex-start',
+        width: 240,
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+      }}
+      styles={{
+        header: { padding: '0 16px', minHeight: 44 },
+        body: {
+          flex: 1,
+          minHeight: 0,
+          padding: 12,
+          display: 'flex',
+          flexDirection: 'column',
+        },
       }}
     >
       <Input
         allowClear
+        prefix={<SearchOutlined style={{ color: 'rgba(0,0,0,0.45)' }} />}
         aria-label="分类名称"
         placeholder="请输入分类名称"
         value={keyword}
@@ -163,11 +179,19 @@ export default function CategorySider({
         style={{ marginBottom: 8 }}
       />
       {error ? (
-        <div style={{ marginBottom: 8 }} data-testid="category-counts-error">
-          <div style={{ color: '#ff4d4f', fontSize: 13 }}>
+        <div
+          style={{
+            marginBottom: 8,
+            padding: '8px 10px',
+            borderRadius: 6,
+            background: '#fff2f0',
+          }}
+          data-testid="category-counts-error"
+        >
+          <div style={{ color: '#cf1322', fontSize: 13 }}>
             加载失败，请重新加载
           </div>
-          <Button size="small" style={{ marginTop: 4 }} onClick={onReload}>
+          <Button size="small" style={{ marginTop: 6 }} onClick={onReload}>
             重新加载
           </Button>
         </div>
@@ -175,17 +199,24 @@ export default function CategorySider({
       <div
         role="tree"
         aria-label="分类"
-        style={{ maxHeight: 'calc(100vh - 320px)', overflowY: 'auto' }}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 2,
+        }}
       >
         {row('all', '全部', 0)}
         {nodes.length === 0 && keyword.trim().length > 0 ? (
-          <div style={{ color: 'rgba(0,0,0,0.45)', padding: '8px' }}>
+          <div style={{ color: '#595959', padding: 8, fontSize: 13 }}>
             未找到匹配分类
           </div>
         ) : null}
         {nodes.map((node) => row(node.key, node.label, node.depth + 1))}
         {row('uncategorized', '未分类', 0)}
       </div>
-    </div>
+    </Card>
   );
 }
