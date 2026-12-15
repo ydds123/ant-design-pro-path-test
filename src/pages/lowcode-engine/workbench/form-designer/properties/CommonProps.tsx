@@ -1,11 +1,13 @@
-import { Form, Input, Radio, Switch } from 'antd';
+import { Button, Form, Input, Radio, Switch } from 'antd';
 import {
   type CSSProperties,
   cloneElement,
   isValidElement,
   type ReactNode,
   useId,
+  useState,
 } from 'react';
+import { DedupeModal } from '../../../dedupe';
 import {
   FIELD_NAME_MAX,
   validateFieldForSave,
@@ -211,6 +213,7 @@ export default function CommonProps({
   onUpdateField,
 }: CommonPropsProps) {
   const { ledger } = useWorkbench();
+  const [dedupeOpen, setDedupeOpen] = useState(false);
   const messages = validateFieldForSave(field);
   const update = (mutator: FieldMutator) => onUpdateField(field.id, mutator);
   const isSystem = field.type === 'system';
@@ -343,19 +346,27 @@ export default function CommonProps({
           {showDedupeEntry ? (
             <div style={{ ...HINT_STYLE, marginTop: -10, marginBottom: 16 }}>
               {formalUnique && ledger ? (
-                <a
-                  href={`/lowcode-engine/dedupe/${ledger.id}/${field.id}`}
-                  target="_blank"
-                  rel="noreferrer"
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: 'auto' }}
+                  onClick={() => setDedupeOpen(true)}
                 >
                   处理重复数据
-                </a>
+                </Button>
               ) : (
                 '发布后可处理重复数据'
               )}
             </div>
           ) : null}
         </>
+      ) : null}
+      {dedupeOpen && ledger ? (
+        <DedupeModal
+          ledgerId={ledger.id}
+          fieldId={field.id}
+          onCancel={() => setDedupeOpen(false)}
+        />
       ) : null}
     </>
   );

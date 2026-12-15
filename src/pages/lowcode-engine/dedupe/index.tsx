@@ -7,6 +7,7 @@ import {
   Card,
   Empty,
   Input,
+  Modal,
   Result,
   Space,
   Spin,
@@ -66,12 +67,8 @@ function LongText({ text }: { text: string }) {
   );
 }
 
-/** 处理重复数据（PRD 5.3，原型 rId208）。 */
-export default function DedupePage() {
-  const { ledgerId = '', fieldId = '' } = useParams<{
-    ledgerId: string;
-    fieldId: string;
-  }>();
+/** 处理重复数据的状态与动作：页面与浮窗共用（PRD 5.3，原型 rId208）。 */
+function useDedupeState(ledgerId: string, fieldId: string) {
   const { message, modal } = App.useApp();
   // 演示身份切换后，清理权限与重复清单都要按新身份重新读取。
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
@@ -279,39 +276,84 @@ export default function DedupePage() {
     });
   };
 
+  return {
+    canDedupe,
+    columns,
+    dedupeFieldName,
+    deleting,
+    displayCtx,
+    groups,
+    groupsReq,
+    handlePurge,
+    hasOutOfScope,
+    historyReq,
+    keyword,
+    keywordInput,
+    ledgerName,
+    resetKeyword,
+    selected,
+    setKeywordInput,
+    toggleGroup,
+    totalDuplicateRecords,
+    userReq,
+    applyKeyword,
+  };
+}
+
+type DedupeState = ReturnType<typeof useDedupeState>;
+
+function DedupeBody({ state }: { state: DedupeState }) {
+  const {
+    applyKeyword,
+    canDedupe,
+    columns,
+    deleting,
+    groups,
+    groupsReq,
+    hasOutOfScope,
+    historyReq,
+    keywordInput,
+    resetKeyword,
+    selected,
+    setKeywordInput,
+    toggleGroup,
+    totalDuplicateRecords,
+    userReq,
+  } = state;
+
   if (userReq.error) {
     return (
-      <PageContainer title={TITLE}>
-        <Result
-          status="error"
-          title={userReq.error.message}
-          extra={<Button onClick={() => userReq.reload()}>重新加载</Button>}
-        />
-      </PageContainer>
+      <Result
+        status="error"
+        title={userReq.error.message}
+        extra={<Button onClick={() => userReq.reload()}>重新加载</Button>}
+      />
     );
   }
   if (userReq.loading) {
-    return <PageContainer title={TITLE} loading />;
-  }
-  if (!canDedupe) {
     return (
-      <PageContainer title={TITLE}>
-        <Result status="403" title={FORBIDDEN_MESSAGE} />
-      </PageContainer>
+      <div style={{ padding: 32, textAlign: 'center' }}>
+        <Spin />
+      </div>
     );
   }
+  if (!canDedupe) {
+    return <Result status="403" title={FORBIDDEN_MESSAGE} />;
+  }
   if (historyReq.loading) {
-    return <PageContainer title={TITLE} loading />;
+    return (
+      <div style={{ padding: 32, textAlign: 'center' }}>
+        <Spin />
+      </div>
+    );
   }
   if (historyReq.error) {
     return (
-      <PageContainer title={TITLE}>
-        <Result
-          status="error"
-          title={historyReq.error.message}
-          extra={<Button onClick={() => historyReq.reload()}>重新加载</Button>}
-        />
-      </PageContainer>
+      <Result
+        status="error"
+        title={historyReq.error.message}
+        extra={<Button onClick={() => historyReq.reload()}>重新加载</Button>}
+      />
     );
   }
 
@@ -322,42 +364,34 @@ export default function DedupePage() {
   );
 
   return (
-    <PageContainer
-      title={TITLE}
-      subTitle={`${ledgerName} · ${dedupeFieldName}`}
-    >
-      <Card size="small" style={{ marginBottom: 16 }}>
+    <>
+      <Card size="small" style={{ marginBottom: 12 }}>
         <form
+          style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}
           onSubmit={(event) => {
             event.preventDefault();
             applyKeyword();
           }}
         >
-          <Space wrap>
-            <Input
-              style={{ width: 280 }}
-              aria-label="重复值关键词"
-              placeholder="请输入关键词"
-              value={keywordInput}
-              disabled={deleting}
-              onChange={(event) => setKeywordInput(event.target.value)}
-            />
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={groupsReq.loading}
-              disabled={deleting}
-            >
-              检查
-            </Button>
-            <Button
-              htmlType="button"
-              onClick={resetKeyword}
-              disabled={deleting}
-            >
-              重置
-            </Button>
-          </Space>
+          <Input
+            style={{ width: 280 }}
+            aria-label="重复值关键词"
+            placeholder="请输入关键词"
+            value={keywordInput}
+            disabled={deleting}
+            onChange={(event) => setKeywordInput(event.target.value)}
+          />
+          <Button
+            type="primary"
+            htmlType="submit"
+            loading={groupsReq.loading}
+            disabled={deleting}
+          >
+            检查
+          </Button>
+          <Button htmlType="button" onClick={resetKeyword} disabled={deleting}>
+            重置
+          </Button>
         </form>
       </Card>
 
@@ -416,7 +450,7 @@ export default function DedupePage() {
             <Card
               key={`${group.value}-${group.records[0]?.id ?? ''}`}
               size="small"
-              style={{ marginBottom: 16 }}
+              style={{ marginBottom: 12 }}
               title={`重复值：${group.value}　共 ${group.records.length} 条`}
             >
               <Table<LedgerRecord>
@@ -438,33 +472,118 @@ export default function DedupePage() {
           ))
         )}
       </Spin>
+    </>
+  );
+}
 
-      {/* 吸底操作条：破坏性操作的作用范围常显（R2-C D-03）。 */}
-      <div
-        style={{
-          position: 'sticky',
-          bottom: 0,
-          zIndex: 2,
-          marginTop: 8,
-          padding: '12px 0',
-          background: '#fff',
-          borderTop: '1px solid #f0f0f0',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-          flexWrap: 'wrap',
-        }}
-      >
-        <span>{`已选 ${selected.length} 条`}</span>
-        <Button
-          danger
-          type="primary"
-          disabled={selected.length === 0 || deleting}
-          onClick={handlePurge}
+/** 处理重复数据浮窗（PRD 5.3 原型 rId208）：从字段属性面板打开。 */
+export function DedupeModal({
+  ledgerId,
+  fieldId,
+  onCancel,
+}: {
+  ledgerId: ID;
+  fieldId: ID;
+  onCancel: () => void;
+}) {
+  const state = useDedupeState(ledgerId, fieldId);
+  return (
+    <Modal
+      open
+      centered
+      width={1300}
+      title={TITLE}
+      destroyOnHidden
+      onCancel={() => {
+        if (!state.deleting) {
+          onCancel();
+        }
+      }}
+      styles={{ body: { maxHeight: '68vh', overflowY: 'auto', paddingTop: 8 } }}
+      footer={
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
         >
-          {deleting ? '处理中…' : '永久删除'}
-        </Button>
+          <span style={{ color: '#595959' }}>
+            {`已选 ${state.selected.length} 条`}
+          </span>
+          <Space>
+            <Button disabled={state.deleting} onClick={onCancel}>
+              取消
+            </Button>
+            <Button
+              danger
+              type="primary"
+              disabled={state.selected.length === 0 || state.deleting}
+              onClick={state.handlePurge}
+            >
+              {state.deleting ? '处理中…' : '永久删除'}
+            </Button>
+          </Space>
+        </div>
+      }
+    >
+      <div style={{ marginBottom: 8, color: '#595959', fontSize: 13 }}>
+        {`${state.ledgerName} · ${state.dedupeFieldName}`}
       </div>
+      <DedupeBody state={state} />
+    </Modal>
+  );
+}
+
+/** 重复清理页（PRD 5.3，原型 rId208）：保留直达路由，字段属性面板默认用浮窗打开。 */
+export default function DedupePage() {
+  const { ledgerId = '', fieldId = '' } = useParams<{
+    ledgerId: string;
+    fieldId: string;
+  }>();
+  const state = useDedupeState(ledgerId, fieldId);
+  const ready =
+    !state.userReq.loading &&
+    !state.userReq.error &&
+    state.canDedupe &&
+    !state.historyReq.loading &&
+    !state.historyReq.error;
+
+  return (
+    <PageContainer
+      title={TITLE}
+      subTitle={`${state.ledgerName} · ${state.dedupeFieldName}`}
+    >
+      <DedupeBody state={state} />
+      {ready ? (
+        <div
+          style={{
+            position: 'sticky',
+            bottom: 0,
+            zIndex: 2,
+            marginTop: 8,
+            padding: '12px 0',
+            background: '#fff',
+            borderTop: '1px solid #f0f0f0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span>{`已选 ${state.selected.length} 条`}</span>
+          <Button
+            danger
+            type="primary"
+            disabled={state.selected.length === 0 || state.deleting}
+            onClick={state.handlePurge}
+          >
+            {state.deleting ? '处理中…' : '永久删除'}
+          </Button>
+        </div>
+      ) : null}
     </PageContainer>
   );
 }
