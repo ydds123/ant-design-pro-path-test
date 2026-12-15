@@ -28,12 +28,14 @@ import {
   WorkbenchProvider,
   type WorkbenchTab,
 } from './WorkbenchContext';
+import WorkflowTab from './workflow';
 
-const TAB_KEYS: WorkbenchTab[] = ['menu', 'form', 'list'];
+const TAB_KEYS: WorkbenchTab[] = ['menu', 'form', 'list', 'workflow'];
 const TAB_LIST = [
   { key: 'menu', tab: '菜单配置' },
   { key: 'form', tab: '表单与字段配置' },
   { key: 'list', tab: '页面与列表配置' },
+  { key: 'workflow', tab: '流程与审批' },
 ];
 const NOT_READY_TEXT =
   '请先在菜单配置中补齐菜单名称、状态和已启用端的图标并保存';
@@ -675,6 +677,29 @@ function WorkbenchView({
             />
           )}
         </div>
+        {tab === 'workflow' ? (
+          <div>
+            {tableReady ? (
+              <WorkflowTab />
+            ) : (
+              <Alert
+                type="info"
+                showIcon
+                title={NOT_READY_TEXT}
+                action={
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      gotoTab('menu');
+                    }}
+                  >
+                    去菜单配置
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        ) : null}
       </PageContainer>
 
       {publishLedgerId ? (
