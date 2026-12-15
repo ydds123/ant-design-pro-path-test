@@ -1,4 +1,9 @@
-import { allowedOps, canEnterLedger, canSeeRecord } from '../rules/dataScope';
+import {
+  allowedOps,
+  canEnterLedger,
+  canSeeRecord,
+  recordWorkflowBlockMessage,
+} from '../rules/dataScope';
 import { validateDetailRows } from '../rules/detailTable';
 import { currentSnapshotOf } from '../rules/publishPreview';
 import {
@@ -139,6 +144,10 @@ export const detailService: Pick<
       ) {
         throw new ServiceError('FORBIDDEN', SAVE_FORBIDDEN);
       }
+      const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+      if (blockMessage) {
+        throw new ServiceError('FORBIDDEN', blockMessage);
+      }
       const { field } = findDetailField(ledger, input.fieldId);
 
       const errors = validateDetailRows(
@@ -212,6 +221,7 @@ export const detailService: Pick<
       }
       const ledger = findLedger(state, record.ledgerId);
       const { field } = findDetailField(ledger, input.fieldId);
+      const blockMessage = recordWorkflowBlockMessage(record.sys.status);
 
       const user = state.platform.users.find(
         (item) => item.id === state.demo.currentUserId,
@@ -242,6 +252,14 @@ export const detailService: Pick<
             targetId: rowId,
             ok: false,
             message: BATCH_PERMISSION,
+          });
+          continue;
+        }
+        if (blockMessage) {
+          results.push({
+            targetId: rowId,
+            ok: false,
+            message: blockMessage,
           });
           continue;
         }

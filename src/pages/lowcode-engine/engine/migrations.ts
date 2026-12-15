@@ -25,12 +25,12 @@ import type {
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
 function emptyWorkflow(): WorkflowConfig {
-  return { enabled: false, nodes: [], edges: [] };
+  return { nodes: [], edges: [] };
 }
 
 function patchSnapshot(snapshot: ConfigSnapshot | null | undefined): void {
@@ -212,9 +212,39 @@ function migrateV2ToV3(state: DemoState): DemoState {
   return state;
 }
 
+/** v1.3 的流程配置带有 enabled，v1.4 改为菜单上的 involveApproval。 */
+type LegacyWorkflowConfig = WorkflowConfig & { enabled?: boolean };
+
+function migrateSnapshotV3ToV4(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  const legacy = snapshot.workflow as LegacyWorkflowConfig | undefined;
+  if (snapshot.menu) {
+    snapshot.menu.involveApproval = legacy?.enabled === true;
+  }
+  if (legacy && 'enabled' in legacy) {
+    delete legacy.enabled;
+  }
+}
+
+/** v3 → v4：审批开关移到菜单配置，删除流程配置里的旧 enabled 字段，不改其他内容。 */
+function migrateV3ToV4(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV3ToV4(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV3ToV4(version.snapshot);
+    }
+  }
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
+    3: migrateV3ToV4,
   };
 
 // ============================================================

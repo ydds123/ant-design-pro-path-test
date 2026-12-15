@@ -161,13 +161,14 @@ function buildFixture(): Fixture {
         appParentId: null,
         webIcon: null,
         appIcon: null,
+        involveApproval: false,
       },
       form: {
         canvas,
         fields: Object.fromEntries(fields.map((item) => [item.id, item])),
       },
       list,
-      workflow: { enabled: false, nodes: [], edges: [] },
+      workflow: { nodes: [], edges: [] },
     },
   };
 }

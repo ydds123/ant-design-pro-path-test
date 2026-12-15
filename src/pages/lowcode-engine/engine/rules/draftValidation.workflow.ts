@@ -16,7 +16,7 @@ import type {
 } from '../types';
 import { canvasFieldIds } from './canvasOps';
 import { fieldName } from './listColumns';
-import { validateWorkflowStructure } from './workflow';
+import { isApprovalInvolved, validateWorkflowStructure } from './workflow';
 
 /** 字段引用失效文案（PRD 5.1 延伸，任务 P03 规格原文）。 */
 export function fieldPermissionRefMessage(
@@ -150,7 +150,7 @@ export function workflowFieldRefIssues(
   snapshot: ConfigSnapshot,
 ): ValidationIssue[] {
   const { workflow: config, form } = snapshot;
-  if (!config.enabled) {
+  if (!isApprovalInvolved(snapshot)) {
     return [];
   }
   const canvas = new Set(canvasFieldIds(form));
@@ -224,11 +224,15 @@ function issueKey(issue: ValidationIssue): string {
   return `${issue.tab ?? ''}|${issue.target}|${issue.message}`;
 }
 
-/** 保存草稿校验：结构 save 级问题（enabled=false 时返回空）。 */
+/** 保存草稿校验：结构 save 级问题（不涉及审批时返回空）。 */
 export function validateWorkflowForSave(
   snapshot: ConfigSnapshot,
 ): ValidationIssue[] {
-  return validateWorkflowStructure(snapshot.workflow, snapshot.form).save;
+  return validateWorkflowStructure(
+    snapshot.workflow,
+    snapshot.form,
+    isApprovalInvolved(snapshot),
+  ).save;
 }
 
 /**
@@ -238,12 +242,13 @@ export function validateWorkflowForSave(
 export function validateWorkflowForPublish(
   snapshot: ConfigSnapshot,
 ): ValidationIssue[] {
-  if (!snapshot.workflow.enabled) {
+  if (!isApprovalInvolved(snapshot)) {
     return [];
   }
   const { save, publish } = validateWorkflowStructure(
     snapshot.workflow,
     snapshot.form,
+    isApprovalInvolved(snapshot),
   );
   const saveKeys = new Set(save.map(issueKey));
   const structureIssues = publish.filter(

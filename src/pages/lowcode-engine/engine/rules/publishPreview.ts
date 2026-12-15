@@ -13,22 +13,7 @@ import type {
   ListColumn,
   WorkflowConfig,
 } from '../types';
-
-/**
- * 发布确认框数据 + 流程变更标记。
- * 契约 PublishPreview 暂无 workflowChanged 字段（契约不可改），
- * 这里用子类型携带，页面通过 publishPreviewWorkflowChanged 读取。
- */
-export interface PublishPreviewWithWorkflow extends PublishPreview {
-  workflowChanged: boolean;
-}
-
-/** 读取流程配置是否有变更；兼容不含该字段的旧预览对象。 */
-export function publishPreviewWorkflowChanged(
-  preview: PublishPreview,
-): boolean {
-  return 'workflowChanged' in preview && preview.workflowChanged === true;
-}
+import { isApprovalInvolved } from './workflow';
 
 /** 当前正式版快照；从未发布或版本缺失时返回 null。 */
 export function currentSnapshotOf(
@@ -269,23 +254,32 @@ function jsonEqual(a: unknown, b: unknown): boolean {
 }
 
 /**
- * 流程配置相对当前正式版是否有变化：
- * 首发时草稿启用了流程视为有变化；已有正式版时比较整份 workflow。
+ * 流程变更标记（契约 v1.4）：
+ * - 首发且涉及审批 → true；
+ * - 是否涉及审批改变（是→否 / 否→是）→ true；
+ * - 前后都涉及审批且流程配置有差异 → true；
+ * - 前后都不涉及审批 → 恒为 false（这时编辑流程不提示）。
  */
 export function workflowChanged(
   published: ConfigSnapshot | null,
   draft: ConfigSnapshot,
 ): boolean {
+  const after = isApprovalInvolved(draft);
   if (!published) {
-    return draft.workflow.enabled;
+    return after;
+  }
+  const before = isApprovalInvolved(published);
+  if (before !== after) {
+    return true;
+  }
+  if (!before) {
+    return false;
   }
   return !jsonEqual(published.workflow, draft.workflow);
 }
 
 /** 组装 PublishPreview；ledger.draft 必须存在。 */
-export function buildPublishPreview(
-  ledger: LedgerFunction,
-): PublishPreviewWithWorkflow {
+export function buildPublishPreview(ledger: LedgerFunction): PublishPreview {
   const draft = ledger.draft;
   if (!draft) {
     throw new Error('buildPublishPreview 需要草稿');

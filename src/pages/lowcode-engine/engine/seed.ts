@@ -1609,6 +1609,7 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
       appParentId: 'a-inspect',
       webIcon: 'ScheduleOutlined',
       appIcon: 'ScheduleOutlined',
+      involveApproval: false,
     },
     form: {
       canvas: [
@@ -1670,7 +1671,7 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
         showCount: true,
       },
     },
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }
 
@@ -1703,6 +1704,7 @@ function l2Draft(): ConfigSnapshot {
       appParentId: null,
       webIcon: 'BuildOutlined',
       appIcon: null,
+      involveApproval: false,
     },
     form: {
       canvas: [
@@ -1756,7 +1758,7 @@ function l2Draft(): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }
 
@@ -1770,6 +1772,7 @@ function l3Draft(): ConfigSnapshot {
       appParentId: null,
       webIcon: 'AlertOutlined',
       appIcon: null,
+      involveApproval: false,
     },
     form: {
       canvas: [
@@ -2046,7 +2049,7 @@ function l3Draft(): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }
 
@@ -2133,7 +2136,6 @@ function l4Workflow(): WorkflowConfig {
     },
   ];
   return {
-    enabled: true,
     nodes,
     edges: [
       {
@@ -2313,6 +2315,7 @@ function l4Snapshot(): ConfigSnapshot {
       appParentId: 'a-equip',
       webIcon: 'BuildOutlined',
       appIcon: 'ToolOutlined',
+      involveApproval: true,
     },
     form: {
       canvas: [
@@ -3372,7 +3375,7 @@ function l4WorkflowActions(): WorkflowAction[] {
 
 export function createSeedState(): DemoState {
   const state: DemoState = {
-    schemaVersion: 3,
+    schemaVersion: 4,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),

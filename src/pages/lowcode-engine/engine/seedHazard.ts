@@ -839,6 +839,7 @@ export function buildHazardSeedSnapshot(): ConfigSnapshot {
       appParentId: 'a-hazard',
       webIcon: 'AlertOutlined',
       appIcon: 'AlertOutlined',
+      involveApproval: false,
     },
     form: {
       canvas: [
@@ -969,6 +970,6 @@ export function buildHazardSeedSnapshot(): ConfigSnapshot {
         showCount: true,
       },
     },
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }

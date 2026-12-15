@@ -67,6 +67,37 @@ export const CATEGORY_DEPTH_CONFLICT_MESSAGE =
 export const CATEGORY_DUPLICATE_CONFLICT_MESSAGE =
   '下列分类在同级重名，请修正重名或撤回规则修改';
 
+const APPROVAL_CLOSURE_MESSAGE = (count: number): string =>
+  `还有 ${count} 条记录在审批中或已退回，请处理完成后再关闭审批`;
+
+/** 正式版涉及审批、草稿改成「否」时，还有未结束实例则拦截发布。 */
+function approvalClosureIssues(
+  input: PublishValidationInput,
+): ValidationIssue[] {
+  if (!input.published?.menu.involveApproval) {
+    return [];
+  }
+  if (input.snapshot.menu.involveApproval) {
+    return [];
+  }
+  const count = (input.records ?? []).filter(
+    (record) =>
+      !record.deleted &&
+      record.ledgerId === input.ledger.id &&
+      (record.sys.status === 'waiting' || record.sys.status === 'back'),
+  ).length;
+  if (count === 0) {
+    return [];
+  }
+  return [
+    {
+      tab: 'menu',
+      target: 'involveApproval',
+      message: APPROVAL_CLOSURE_MESSAGE(count),
+    },
+  ];
+}
+
 function isSystemVersion(ref: FieldRef): boolean {
   return ref.kind === 'system' && ref.key === 'version';
 }
@@ -284,6 +315,9 @@ export function validateForPublish(
   // 9. 流程与审批（v1.3、P03）：结构 publish 级与字段引用失效。
   issues.push(...validateWorkflowForPublish(input.snapshot));
 
+  // 10. 关闭审批时仍有审批中或已退回的记录（v1.4、FX5）。
+  issues.push(...approvalClosureIssues(input));
+
   return issues;
 }
 
@@ -300,6 +334,7 @@ const MENU_TARGETS = new Set([
   'name',
   'webIcon',
   'appIcon',
+  'involveApproval',
 ]);
 
 /** 把 `f:<id>` / `sys:<key>` 还原成 FieldRef。 */

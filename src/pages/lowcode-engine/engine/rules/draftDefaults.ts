@@ -14,6 +14,7 @@ export function createEmptySnapshot(webParentId: ID | null): ConfigSnapshot {
       appParentId: null,
       webIcon: null,
       appIcon: null,
+      involveApproval: false,
     },
     form: {
       canvas: [],
@@ -39,6 +40,6 @@ export function createEmptySnapshot(webParentId: ID | null): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
-    workflow: { enabled: false, nodes: [], edges: [] },
+    workflow: { nodes: [], edges: [] },
   };
 }

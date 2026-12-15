@@ -2,6 +2,7 @@
  * 运行端权限（PRD 2.4）：进入台账、可用操作、记录数据范围。纯函数，不依赖 React。
  * 菜单与按钮权限来自模拟平台的「菜单管理」「角色管理」，配置开关取当前正式版快照。
  */
+
 import type {
   DemoState,
   Dept,
@@ -14,6 +15,7 @@ import type {
   WorkflowStatusKey,
   WorkflowTask,
 } from '../types';
+import { isApprovalInvolved } from './workflow';
 
 function currentUser(state: DemoState): User | undefined {
   return state.platform.users.find(
@@ -128,7 +130,7 @@ export function allowedOps(
   // 流程三项不在列表开关里配置：启用审批的台账发布时自动注册按钮权限项（P03），
   // 按已注册、已授权且按钮正常的权限项判断。
   const workflowOps: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
-  if (snapshot.workflow.enabled) {
+  if (isApprovalInvolved(snapshot)) {
     for (const op of workflowOps) {
       if (seen.has(op)) {
         continue;

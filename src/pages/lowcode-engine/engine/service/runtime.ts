@@ -24,6 +24,7 @@ import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { runSaveRules } from '../rules/recordSave';
 import type { SelectSourceCtx } from '../rules/selectSource';
 import { normalizeSystemFieldNames } from '../rules/systemFieldNames';
+import { isApprovalInvolved } from '../rules/workflow';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
@@ -466,7 +467,7 @@ export const runtimeService: Pick<
             updateTime: now,
             businessNo: rules.sysPatch.businessNo ?? null,
             version: ledger.currentVersion,
-            status: snapshot.workflow.enabled ? 'draft' : null,
+            status: isApprovalInvolved(snapshot) ? 'draft' : null,
             taskNodeName: null,
             taskAssignee: null,
             workflowInstanceId: null,

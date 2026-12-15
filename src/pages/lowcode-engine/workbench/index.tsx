@@ -386,6 +386,7 @@ function WorkbenchView({
         draft.menu = backup.snapshot?.menu ?? draft.menu;
         draft.form = backup.snapshot?.form ?? draft.form;
         draft.list = backup.snapshot?.list ?? draft.list;
+        draft.workflow = backup.snapshot?.workflow ?? draft.workflow;
       });
       message.info('已恢复上次刷新前未保存的修改');
     } catch {

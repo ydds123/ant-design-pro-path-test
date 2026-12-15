@@ -15,6 +15,7 @@ describe('新建台账的空白快照（PRD 3.2 / 3.4）', () => {
         appParentId: null,
         webIcon: null,
         appIcon: null,
+        involveApproval: false,
       },
       form: {
         canvas: [],
@@ -40,7 +41,7 @@ describe('新建台账的空白快照（PRD 3.2 / 3.4）', () => {
         batchWhitelist: { web: [], app: [] },
         category: null,
       },
-      workflow: { enabled: false, nodes: [], edges: [] },
+      workflow: { nodes: [], edges: [] },
     });
   });
 

@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react';
 import { issueLabel } from '../../engine/rules/publishValidation';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type { ConfigSnapshot } from '../../engine/types';
+import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
+import { WORKFLOW_LOCATE_EVENT } from '../workflow/ops';
 
 /** 定位后滚动到可视区域，避免字段在画布视口外时用户看不到变化（F-17）。 */
 function revealTarget(issue: ValidationIssue, snapshot: ConfigSnapshot): void {
@@ -67,6 +69,18 @@ export default function PublishIssues() {
     gotoTab(issue.tab ?? 'menu');
     // 等页签切换渲染完成后再选中并滚动。
     window.setTimeout(() => {
+      if (issue.tab === 'workflow') {
+        window.dispatchEvent(
+          new CustomEvent<string>(WORKFLOW_LOCATE_EVENT, {
+            detail: issue.target,
+          }),
+        );
+        return;
+      }
+      if (issue.tab === 'menu' && issue.target === 'involveApproval') {
+        focusInvolveApprovalField();
+        return;
+      }
       revealTarget(issue, snapshot);
     }, 0);
   };

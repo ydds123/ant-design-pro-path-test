@@ -121,7 +121,7 @@ describe('allowedOps 流程三项', () => {
         (item) => item.version === ledger.currentVersion,
       );
       if (version) {
-        version.snapshot.workflow.enabled = false;
+        version.snapshot.menu.involveApproval = false;
       }
     });
     const ops = allowedOps(getState(), l4(), 'web');
