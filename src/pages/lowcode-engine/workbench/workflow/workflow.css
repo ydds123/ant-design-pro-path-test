@@ -1,0 +1,309 @@
+/* 流程与审批页签局部样式：只用在本目录组件上，类名统一 lc-wf- 前缀。 */
+
+.lc-wf-focusable:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+/* 三栏外层容器：右栏收起条与覆盖层相对它定位。 */
+.lc-wf-layout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.lc-wf-main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+}
+
+/* 画布节点卡片。 */
+.lc-wf-node-card {
+  position: relative;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+  padding: 10px 12px 8px;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.lc-wf-node-card + .lc-wf-node-card {
+  margin-top: 12px;
+}
+
+.lc-wf-node-card.lc-wf-selected {
+  border-color: #1677ff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
+}
+
+.lc-wf-node-card.lc-wf-selected::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #1677ff;
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+  pointer-events: none;
+}
+
+.lc-wf-node-card.lc-wf-error {
+  border-color: #ff4d4f;
+  background: #fffafa;
+}
+
+.lc-wf-node-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lc-wf-node-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.lc-wf-node-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.lc-wf-node-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.lc-wf-node-error {
+  margin-top: 6px;
+  padding: 2px 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: #cf1322;
+}
+
+/* 卡片下方的出线列表。 */
+.lc-wf-edges {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #f0f0f0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lc-wf-edge-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.lc-wf-edge-row.lc-wf-edge-selected {
+  background: rgba(22, 119, 255, 0.08);
+}
+
+.lc-wf-edge-row.lc-wf-edge-error {
+  background: #fff1f0;
+}
+
+.lc-wf-edge-condition {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #1677ff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lc-wf-edge-arrow {
+  flex: none;
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.lc-wf-edge-target {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lc-wf-edge-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+}
+
+.lc-wf-edge-error-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: #cf1322;
+  padding-inline-start: 4px;
+}
+
+/* 右栏收起条与覆盖层（与表单设计器一致的 44px / 380px）。 */
+.lc-wf-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 0;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.lc-wf-overlay-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+/* 顶部启用开关与关闭提示。 */
+.lc-wf-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* 属性面板表单标签。 */
+.lc-wf-label {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
+  margin-bottom: 6px;
+}
+
+.lc-wf-label-required::before {
+  content: "*";
+  color: #ff4d4f;
+  margin-inline-end: 4px;
+}
+
+.lc-wf-section {
+  margin-top: 16px;
+}
+
+.lc-wf-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.85);
+  margin-bottom: 8px;
+}
+
+.lc-wf-section-title::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: #1677ff;
+  margin-inline-end: 6px;
+}
+
+.lc-wf-section-title-text {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.lc-wf-rule-row {
+  position: relative;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  background: #fafafa;
+  padding: 8px;
+  margin-bottom: 8px;
+}
+
+.lc-wf-rule-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.lc-wf-rule-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lc-wf-hint {
+  font-size: 12px;
+  line-height: 18px;
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.lc-wf-error-text {
+  font-size: 12px;
+  line-height: 18px;
+  color: #cf1322;
+  margin-top: 6px;
+}
+
+.lc-wf-issue-banner {
+  margin-bottom: 10px;
+  padding: 6px 8px;
+  background: #fff1f0;
+  border: 1px solid #ffccc7;
+  border-radius: 6px;
+  color: #cf1322;
+  font-size: 12px;
+  line-height: 18px;
+}
