@@ -8,6 +8,7 @@ import type {
 import { validateFormForSave } from './draftValidation.form';
 import { validateListForSave } from './draftValidation.list';
 import { validateMenuForSave } from './draftValidation.menu';
+import { validateWorkflowForSave } from './draftValidation.workflow';
 
 export interface DraftValidationInput {
   snapshot: ConfigSnapshot;
@@ -19,7 +20,7 @@ export interface DraftValidationInput {
   icons?: Parameters<typeof validateMenuForSave>[0]['icons'];
 }
 
-/** 保存草稿的汇总校验入口：依次合并菜单、表单、列表三部分的问题。 */
+/** 保存草稿的汇总校验入口：依次合并菜单、表单、列表、流程与审批四部分的问题。 */
 export function validateDraftForSave(
   input: DraftValidationInput,
 ): ValidationIssue[] {
@@ -27,5 +28,6 @@ export function validateDraftForSave(
     ...validateMenuForSave(input),
     ...validateFormForSave(input),
     ...validateListForSave(input),
+    ...validateWorkflowForSave(input.snapshot),
   ];
 }

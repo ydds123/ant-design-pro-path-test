@@ -4,13 +4,31 @@
  */
 import type { PublishPreview } from '../serviceContract';
 import type {
+  AssigneeRule,
   ConfigSnapshot,
   FieldConfig,
   FormConfig,
   ID,
   LedgerFunction,
   ListColumn,
+  WorkflowConfig,
 } from '../types';
+
+/**
+ * 发布确认框数据 + 流程变更标记。
+ * 契约 PublishPreview 暂无 workflowChanged 字段（契约不可改），
+ * 这里用子类型携带，页面通过 publishPreviewWorkflowChanged 读取。
+ */
+export interface PublishPreviewWithWorkflow extends PublishPreview {
+  workflowChanged: boolean;
+}
+
+/** 读取流程配置是否有变更；兼容不含该字段的旧预览对象。 */
+export function publishPreviewWorkflowChanged(
+  preview: PublishPreview,
+): boolean {
+  return 'workflowChanged' in preview && preview.workflowChanged === true;
+}
 
 /** 当前正式版快照；从未发布或版本缺失时返回 null。 */
 export function currentSnapshotOf(
@@ -109,9 +127,54 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
   return false;
 }
 
+function assigneeUsesField(rule: AssigneeRule, fieldId: ID): boolean {
+  if (rule.kind === 'formField') {
+    return rule.fieldId === fieldId;
+  }
+  return (
+    rule.kind === 'deptLeader' &&
+    rule.from === 'formField' &&
+    rule.fieldId === fieldId
+  );
+}
+
+/** 流程配置是否引用该字段：节点字段权限、出线条件、办理人规则。 */
+function workflowReferencesField(
+  workflow: WorkflowConfig,
+  fieldId: ID,
+): boolean {
+  for (const node of workflow.nodes) {
+    if (node.kind === 'approval') {
+      if (
+        node.fieldPermissions.some(
+          (permission) =>
+            permission.ref.kind === 'field' &&
+            permission.ref.fieldId === fieldId,
+        )
+      ) {
+        return true;
+      }
+      if (node.assigneeRules.some((rule) => assigneeUsesField(rule, fieldId))) {
+        return true;
+      }
+    } else if (
+      node.kind === 'cc' &&
+      node.recipients.some((rule) => assigneeUsesField(rule, fieldId))
+    ) {
+      return true;
+    }
+  }
+  return workflow.edges.some(
+    (edge) =>
+      edge.condition?.rules.some(
+        (rule) => rule.ref.kind === 'field' && rule.ref.fieldId === fieldId,
+      ) ?? false,
+  );
+}
+
 /**
  * 待删除字段会影响到的配置，按 PRD 3.5 的顺序：
- * 表单、列表、筛选、APP 卡片、排序、批量、联动、分类。
+ * 表单、列表、筛选、APP 卡片、排序、批量、联动、分类、流程。
  */
 export function pendingDeleteImpacts(
   snapshot: ConfigSnapshot,
@@ -147,6 +210,9 @@ export function pendingDeleteImpacts(
   if (snapshot.list.category?.fieldId === fieldId) {
     impacts.push('分类');
   }
+  if (workflowReferencesField(snapshot.workflow, fieldId)) {
+    impacts.push('流程');
+  }
   return impacts;
 }
 
@@ -172,8 +238,54 @@ function categorySourceChanged(
   );
 }
 
+function jsonEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (
+    a === null ||
+    b === null ||
+    typeof a !== 'object' ||
+    typeof b !== 'object'
+  ) {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    return a.every((item, index) => jsonEqual(item, b[index]));
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
+  return leftKeys.every(
+    (key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]),
+  );
+}
+
+/**
+ * 流程配置相对当前正式版是否有变化：
+ * 首发时草稿启用了流程视为有变化；已有正式版时比较整份 workflow。
+ */
+export function workflowChanged(
+  published: ConfigSnapshot | null,
+  draft: ConfigSnapshot,
+): boolean {
+  if (!published) {
+    return draft.workflow.enabled;
+  }
+  return !jsonEqual(published.workflow, draft.workflow);
+}
+
 /** 组装 PublishPreview；ledger.draft 必须存在。 */
-export function buildPublishPreview(ledger: LedgerFunction): PublishPreview {
+export function buildPublishPreview(
+  ledger: LedgerFunction,
+): PublishPreviewWithWorkflow {
   const draft = ledger.draft;
   if (!draft) {
     throw new Error('buildPublishPreview 需要草稿');
@@ -190,5 +302,6 @@ export function buildPublishPreview(ledger: LedgerFunction): PublishPreview {
       impacts: pendingDeleteImpacts(draft, field.id),
     })),
     draftRev: ledger.draftRev,
+    workflowChanged: workflowChanged(published, draft),
   };
 }

@@ -6,6 +6,7 @@
 import { deepClone } from '../clone';
 import { LEDGER_OP_LABELS } from '../constants';
 import type {
+  AssigneeRule,
   ConfigSnapshot,
   DateTimeStr,
   DemoState,
@@ -16,20 +17,47 @@ import type {
   PublishedVersion,
   Role,
   Terminal,
+  WorkflowConfig,
 } from '../types';
 import { normalizeCategoryDepth } from './category';
 import { normalizeSort } from './listColumns';
 import { normalizeMultiLine } from './valueRules';
 
-function isOpEnabled(list: ConfigSnapshot['list'], op: LedgerOpKey): boolean {
+/** 流程启用时自动注册的按钮权限项（PRD 2.4、3.5，契约 v1.3）。 */
+const WORKFLOW_BUTTON_OPS: LedgerOpKey[] = [
+  'submit',
+  'approve',
+  'approvalRecord',
+];
+
+function isWorkflowOp(op: LedgerOpKey): boolean {
+  return op === 'submit' || op === 'approve' || op === 'approvalRecord';
+}
+
+function isOpEnabled(
+  list: ConfigSnapshot['list'],
+  workflow: WorkflowConfig,
+  op: LedgerOpKey,
+): boolean {
+  if (isWorkflowOp(op)) {
+    return workflow.enabled;
+  }
   const switches =
     op === 'add' || op === 'batchEdit' ? list.toolbarOps : list.rowOps;
   return switches.some((item) => item.key === op && item.enabled);
 }
 
-/** 本台账的全部操作，保持工具栏、行操作的顺序。 */
+/** 本台账的全部操作：工具栏、行操作，最后追加流程三项。 */
 function operationOrder(list: ConfigSnapshot['list']): LedgerOpKey[] {
-  return [...list.toolbarOps, ...list.rowOps].map((item) => item.key);
+  const ops: LedgerOpKey[] = [...list.toolbarOps, ...list.rowOps].map(
+    (item) => item.key,
+  );
+  for (const op of WORKFLOW_BUTTON_OPS) {
+    if (!ops.includes(op)) {
+      ops.push(op);
+    }
+  }
+  return ops;
 }
 
 function opPermKey(terminal: Terminal, code: string, op: LedgerOpKey): string {
@@ -47,6 +75,54 @@ function nextOrder(
     .filter((menu) => menu.terminal === terminal && menu.parentId === parentId)
     .reduce((value, menu) => Math.max(value, menu.order), 0);
   return max + 10;
+}
+
+/** 办理人规则是否引用待删除字段（表单字段取人 / 部门负责人取字段）。 */
+function assigneeUsesDeletedField(
+  rule: AssigneeRule,
+  deleted: Set<ID>,
+): boolean {
+  if (rule.kind === 'formField') {
+    return deleted.has(rule.fieldId);
+  }
+  return (
+    rule.kind === 'deptLeader' &&
+    rule.from === 'formField' &&
+    rule.fieldId !== null &&
+    deleted.has(rule.fieldId)
+  );
+}
+
+/** 流程中引用待删除字段的字段权限、条件行与办理人规则自动裁剪（PRD 5.1 延伸）。 */
+function trimWorkflowPendingDelete(
+  workflow: WorkflowConfig,
+  deleted: Set<ID>,
+): void {
+  for (const node of workflow.nodes) {
+    if (node.kind === 'approval') {
+      node.fieldPermissions = node.fieldPermissions.filter(
+        (permission) =>
+          permission.ref.kind !== 'field' ||
+          !deleted.has(permission.ref.fieldId),
+      );
+      node.assigneeRules = node.assigneeRules.filter(
+        (rule) => !assigneeUsesDeletedField(rule, deleted),
+      );
+    } else if (node.kind === 'cc') {
+      node.recipients = node.recipients.filter(
+        (rule) => !assigneeUsesDeletedField(rule, deleted),
+      );
+    }
+  }
+  for (const edge of workflow.edges) {
+    if (!edge.condition) {
+      continue;
+    }
+    const rules = edge.condition.rules.filter(
+      (rule) => rule.ref.kind !== 'field' || !deleted.has(rule.ref.fieldId),
+    );
+    edge.condition = rules.length > 0 ? { ...edge.condition, rules } : null;
+  }
 }
 
 /** 1. 清除待删除字段及其关联配置、历史值（PRD 5.1）。 */
@@ -128,6 +204,9 @@ function clearPendingDeleteFields(
         }))
         .filter((rule) => rule.targetFieldIds.length > 0);
     }
+
+    // 流程：字段权限移除、条件行移除、表单字段取人规则移除（PRD 5.1 延伸）。
+    trimWorkflowPendingDelete(snapshot.workflow, deleted);
 
     const recordIds = new Set(
       state.records
@@ -262,7 +341,7 @@ function registerButtons(
   snapshot: ConfigSnapshot,
   menuIds: { web: ID | null; app: ID | null },
 ): ButtonRegistrationResult {
-  const { menu, list } = snapshot;
+  const { menu, list, workflow } = snapshot;
   const menuName = menu.name.trim();
   const newButtonPermKeys: string[] = [];
   const operations = operationOrder(list);
@@ -277,7 +356,7 @@ function registerButtons(
       ...(ledger.registeredButtons[terminal] ?? {}),
     };
     for (const op of operations) {
-      const enabled = isOpEnabled(list, op);
+      const enabled = isOpEnabled(list, workflow, op);
       const permKey = registered[op];
       if (permKey) {
         const button = state.platform.menus.find(
