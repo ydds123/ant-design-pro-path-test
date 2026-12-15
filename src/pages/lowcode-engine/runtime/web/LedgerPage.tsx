@@ -40,7 +40,7 @@ import { loadListState, saveListState } from './listState';
 import RecordFormDrawer, { type RecordFormMode } from './RecordFormDrawer';
 
 const VERSION_TIP =
-  '数据版本：记录最后一次保存时对应的配置版本号；「当前」表示已按当前正式配置保存，「历史」表示配置已更新、该记录尚未按新配置保存。最近编辑时间是记录内容最后修改的时间，与数据版本含义不同。';
+  '记录最后保存时的配置版本；「当前」＝已按最新配置保存，「历史」＝配置更新后尚未重存。';
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
 
@@ -438,7 +438,7 @@ export default function LedgerPage() {
               <Tooltip title={VERSION_TIP}>
                 <button
                   type="button"
-                  aria-label="数据版本说明：当前与历史数据版本的区别"
+                  aria-label="数据版本说明"
                   style={{
                     border: 'none',
                     background: 'none',
