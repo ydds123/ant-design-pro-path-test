@@ -708,13 +708,13 @@ export default function LedgerPage() {
           ) : null}
           {filterEntries.length > 0 ? (
             <Card
-              title="筛选查询"
+              aria-label="筛选查询"
               styles={{
-                header: { padding: '0 16px', minHeight: 44 },
                 body: { padding: '12px 16px' },
               }}
             >
               <form
+                aria-label="筛选查询"
                 onSubmit={(event) => {
                   event.preventDefault();
                   handleQuery();
@@ -829,7 +829,7 @@ export default function LedgerPage() {
           ) : null}
 
           <Card
-            title="列表数据"
+            aria-label="列表数据"
             style={{
               flex: 1,
               minHeight: 0,
@@ -837,7 +837,6 @@ export default function LedgerPage() {
               flexDirection: 'column',
             }}
             styles={{
-              header: { padding: '0 16px', minHeight: 44 },
               body: {
                 flex: 1,
                 minHeight: 0,
@@ -846,63 +845,69 @@ export default function LedgerPage() {
                 flexDirection: 'column',
               },
             }}
-            extra={
-              <Space size={8} wrap>
-                {!batchMode && allowedOpKeys.includes('add') ? (
-                  <Button type="primary" onClick={openCreate}>
-                    新增
-                  </Button>
-                ) : null}
-                {!batchMode && canBatch ? (
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+                marginBottom: 12,
+              }}
+            >
+              {!batchMode && allowedOpKeys.includes('add') ? (
+                <Button type="primary" onClick={openCreate}>
+                  新增
+                </Button>
+              ) : null}
+              {!batchMode && canBatch ? (
+                <Button
+                  onClick={() => {
+                    setBatchMode(true);
+                    setSelectedIds([]);
+                  }}
+                >
+                  表单批量操作
+                </Button>
+              ) : null}
+              {batchMode ? (
+                <>
+                  <span
+                    style={{
+                      color: '#595959',
+                      fontSize: 13,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {`已选 ${selectedIds.length} / 本页 ${pageRows.length} 条`}
+                  </span>
+                  <Checkbox
+                    checked={allPageSelected}
+                    indeterminate={somePageSelected}
+                    onChange={(event) =>
+                      setSelectedIds(
+                        event.target.checked
+                          ? pageRows.map((row) => row.id)
+                          : [],
+                      )
+                    }
+                  >
+                    全选本页
+                  </Checkbox>
                   <Button
                     onClick={() => {
-                      setBatchMode(true);
+                      setBatchMode(false);
                       setSelectedIds([]);
                     }}
                   >
-                    表单批量操作
+                    取消批量
                   </Button>
-                ) : null}
-                {batchMode ? (
-                  <>
-                    <span
-                      style={{
-                        color: '#595959',
-                        fontSize: 13,
-                        fontVariantNumeric: 'tabular-nums',
-                      }}
-                    >
-                      {`已选 ${selectedIds.length} / 本页 ${pageRows.length} 条`}
-                    </span>
-                    <Checkbox
-                      checked={allPageSelected}
-                      indeterminate={somePageSelected}
-                      onChange={(event) =>
-                        setSelectedIds(
-                          event.target.checked
-                            ? pageRows.map((row) => row.id)
-                            : [],
-                        )
-                      }
-                    >
-                      全选本页
-                    </Checkbox>
-                    <Button
-                      onClick={() => {
-                        setBatchMode(false);
-                        setSelectedIds([]);
-                      }}
-                    >
-                      取消批量
-                    </Button>
-                    <Button type="primary" onClick={openBatchEdit}>
-                      批量修改
-                    </Button>
-                  </>
-                ) : null}
-              </Space>
-            }
-          >
+                  <Button type="primary" onClick={openBatchEdit}>
+                    批量修改
+                  </Button>
+                </>
+              ) : null}
+            </div>
             {queryReq.error ? (
               // 失败时只留失败态，不能同时显示「暂无台账记录」（R-06）。
               <Alert

@@ -105,7 +105,7 @@ function CategoryRow({
         borderRadius: 6,
         cursor: 'pointer',
         lineHeight: '20px',
-        background: active
+        backgroundColor: active
           ? '#e6f4ff'
           : hovered
             ? 'rgba(0, 0, 0, 0.04)'
@@ -199,7 +199,6 @@ export default function CategorySider({
   return (
     <Card
       size="small"
-      title="分类树"
       style={{
         flex: '0 0 240px',
         width: 240,
@@ -208,11 +207,10 @@ export default function CategorySider({
         minHeight: 0,
       }}
       styles={{
-        header: { padding: '0 16px', minHeight: 44 },
         body: {
           flex: 1,
           minHeight: 0,
-          padding: '10px 12px 12px',
+          padding: 12,
           display: 'flex',
           flexDirection: 'column',
         },
