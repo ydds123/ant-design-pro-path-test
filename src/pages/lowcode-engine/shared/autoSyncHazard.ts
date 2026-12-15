@@ -27,7 +27,7 @@ import type {
   SystemField,
 } from '../engine/types';
 
-const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v15:';
+const MARKER_PREFIX = 'lowcode:auto-sync:hazard:v16:';
 const DEMO_RECORD_COUNT = 200;
 
 /** 按《危险化学品企业双重预防机制数字化建设数据交换规范》表 6 对齐的枚举。 */
@@ -231,7 +231,7 @@ async function runAutoSync(): Promise<void> {
         typeCheck?.type === 'categoryTree' &&
         typeCheck.nodes.some((node) => node.label === '受限空间违规');
       if (ready) {
-        seedHazardDemoRecords(ledgerId, DEMO_RECORD_COUNT);
+        seedHazardDemoRecords(ledgerId, DEMO_RECORD_COUNT, { reset: true });
         markSynced(ledgerId);
         continue;
       }
@@ -575,7 +575,7 @@ async function runAutoSync(): Promise<void> {
       }
 
       if (!changed) {
-        seedHazardDemoRecords(ledgerId, DEMO_RECORD_COUNT);
+        seedHazardDemoRecords(ledgerId, DEMO_RECORD_COUNT, { reset: true });
         markSynced(ledgerId);
         continue;
       }
@@ -589,7 +589,7 @@ async function runAutoSync(): Promise<void> {
         baseDraftRev: saved.ledger.draftRev,
         note: '按双重预防规范对齐隐患治理字段，登记人/登记时间改用系统字段',
       });
-      seedHazardDemoRecords(ledgerId, DEMO_RECORD_COUNT);
+      seedHazardDemoRecords(ledgerId, DEMO_RECORD_COUNT, { reset: true });
       markSynced(ledgerId);
     } catch (error) {
       console.warn('隐患治理自动同步失败', ledgerId, error);

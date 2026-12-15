@@ -124,11 +124,14 @@ function categoryLeaves(field: CategoryTreeField): CategoryTreeField['nodes'] {
 /**
  * 给「隐患治理」补齐指定数量的演示记录（只在不足时补，重复调用不会重复造）。
  * 记录直接按当前正式版字段结构生成，分类均落在末级节点上。
+ * 传入 reset 时先清空本台账演示记录再重建，保证恢复为最新的 200 条 4 组重复数据。
  */
 export function seedHazardDemoRecords(
   ledgerId: ID,
   targetCount: number,
+  seedConfig?: { reset?: boolean },
 ): number {
+  const reset = seedConfig?.reset === true;
   const state = getState();
   const ledger = state.ledgers.find((item) => item.id === ledgerId);
   if (!ledger) {
@@ -172,7 +175,7 @@ export function seedHazardDemoRecords(
     }
   }
 
-  if (existing >= targetCount) {
+  if (!reset && existing >= targetCount) {
     return 0;
   }
 
@@ -240,9 +243,25 @@ export function seedHazardDemoRecords(
     if (!targetLedger) {
       return;
     }
-    const currentCount = draft.records.filter(
+    let currentCount = draft.records.filter(
       (record) => record.ledgerId === ledgerId && !record.deleted,
     ).length;
+    if (reset) {
+      const removedIds = new Set(
+        draft.records
+          .filter((record) => record.ledgerId === ledgerId)
+          .map((record) => record.id),
+      );
+      draft.records = draft.records.filter(
+        (record) => record.ledgerId !== ledgerId,
+      );
+      if (removedIds.size > 0) {
+        draft.detailRows = draft.detailRows.filter(
+          (row) => !removedIds.has(row.recordId),
+        );
+      }
+      currentCount = 0;
+    }
     if (currentCount >= targetCount) {
       return;
     }
