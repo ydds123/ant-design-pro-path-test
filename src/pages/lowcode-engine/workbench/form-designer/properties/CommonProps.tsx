@@ -20,8 +20,11 @@ import {
   countChars,
   normalizeSingleLine,
 } from '../../../engine/rules/valueRules';
+import { ledgerService } from '../../../engine/service';
+import { useDemoState } from '../../../engine/store';
 import type { FieldConfig, ID, LedgerFunction } from '../../../engine/types';
 import RichTextEditor from '../../../shared/RichTextEditor';
+import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { useWorkbench } from '../../WorkbenchContext';
 
 /** 属性面板统一的错误、发布提醒与灰字说明样式。 */
@@ -213,6 +216,7 @@ export default function CommonProps({
   onUpdateField,
 }: CommonPropsProps) {
   const { ledger } = useWorkbench();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [dedupeOpen, setDedupeOpen] = useState(false);
   const messages = validateFieldForSave(field);
   const update = (mutator: FieldMutator) => onUpdateField(field.id, mutator);
@@ -224,6 +228,35 @@ export default function CommonProps({
     field.type === 'text' || field.type === 'textarea' ? field.unique : false;
   const formalUnique = isTextLike ? publishedUnique(ledger, field.id) : false;
   const showDedupeEntry = isTextLike && (uniqueChecked || formalUnique);
+  const dedupeReq = useServiceRequest(
+    () =>
+      formalUnique && ledger
+        ? ledgerService.listDuplicateGroups(ledger.id, field.id)
+        : Promise.resolve([]),
+    [formalUnique, ledger?.id, field.id, currentUserId],
+  );
+  const duplicateGroups = (dedupeReq.data ?? []).filter(
+    (group) => group.records.length >= 2,
+  );
+  const duplicateTotal = duplicateGroups.reduce(
+    (sum, group) => sum + group.records.length,
+    0,
+  );
+  let dedupeSummary: string | null = null;
+  if (formalUnique && ledger && !dedupeReq.error) {
+    if (dedupeReq.data !== undefined) {
+      dedupeSummary =
+        duplicateGroups.length > 0
+          ? `检测到 ${duplicateGroups.length} 组重复数据，涉及 ${duplicateTotal} 条记录。`
+          : '当前没有可处理的重复记录';
+    } else if (dedupeReq.loading) {
+      dedupeSummary = '正在统计重复数据…';
+    }
+  }
+  const closeDedupe = () => {
+    setDedupeOpen(false);
+    dedupeReq.reload();
+  };
 
   return (
     <>
@@ -346,14 +379,23 @@ export default function CommonProps({
           {showDedupeEntry ? (
             <div style={{ ...HINT_STYLE, marginTop: -10, marginBottom: 16 }}>
               {formalUnique && ledger ? (
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ padding: 0, height: 'auto' }}
-                  onClick={() => setDedupeOpen(true)}
-                >
-                  处理重复数据
-                </Button>
+                <>
+                  <div>
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: 'auto' }}
+                      onClick={() => setDedupeOpen(true)}
+                    >
+                      处理重复数据
+                    </Button>
+                  </div>
+                  {dedupeSummary ? (
+                    <div style={{ marginTop: 4, color: 'rgba(0,0,0,0.65)' }}>
+                      {dedupeSummary}
+                    </div>
+                  ) : null}
+                </>
               ) : (
                 '发布后可处理重复数据'
               )}
@@ -365,7 +407,7 @@ export default function CommonProps({
         <DedupeModal
           ledgerId={ledger.id}
           fieldId={field.id}
-          onCancel={() => setDedupeOpen(false)}
+          onCancel={closeDedupe}
         />
       ) : null}
     </>

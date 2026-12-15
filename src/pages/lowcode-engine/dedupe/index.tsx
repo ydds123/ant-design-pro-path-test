@@ -351,7 +351,6 @@ function DedupeBody({
     selected,
     setKeywordInput,
     setSelected,
-    totalDuplicateRecords,
     userReq,
   } = state;
 
@@ -573,26 +572,6 @@ function DedupeBody({
           style={{ marginBottom: 12 }}
           title={OUT_OF_SCOPE_MESSAGE}
         />
-      ) : null}
-
-      {!groupsReq.loading && !groupsReq.error && groups.length > 0 ? (
-        <div
-          style={{
-            marginBottom: 12,
-            color: 'rgba(0,0,0,0.65)',
-            fontSize: 13,
-          }}
-        >
-          检测到{' '}
-          <span style={{ color: '#1677ff', fontWeight: 600 }}>
-            {groups.length}
-          </span>{' '}
-          组重复数据，涉及{' '}
-          <span style={{ color: '#1677ff', fontWeight: 600 }}>
-            {totalDuplicateRecords}
-          </span>{' '}
-          条记录。
-        </div>
       ) : null}
 
       <Spin spinning={groupsReq.loading}>
