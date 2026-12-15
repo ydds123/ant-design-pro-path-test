@@ -1,3 +1,11 @@
+import {
+  buildHazardDemoRecords,
+  buildHazardSeedSnapshot,
+  HAZARD_SEED_APP_MENU_ID,
+  HAZARD_SEED_LEDGER_CODE,
+  HAZARD_SEED_LEDGER_ID,
+  HAZARD_SEED_WEB_MENU_ID,
+} from './seedHazard';
 import type {
   AssigneeRule,
   BusinessSourceType,
@@ -34,6 +42,7 @@ const L1_ID = 'L1';
 const L2_ID = 'L2';
 const L3_ID = 'L3';
 const L4_ID = 'L4';
+const L5_ID = HAZARD_SEED_LEDGER_ID;
 
 const FIELD = {
   name: 'fld-l1-name',
@@ -132,6 +141,37 @@ function l4Buttons(terminal: Terminal, menuId: string): PlatformMenu[] {
     allowChildLedger: false,
     permKey:
       terminal === 'web' ? `ledger:LDG0004:${op}` : `ledger:LDG0004:app:${op}`,
+  }));
+}
+
+const L5_BUTTON_OPS: Array<{
+  op: LedgerOpKey;
+  name: string;
+  order: number;
+}> = [
+  { op: 'add', name: '新增', order: 10 },
+  { op: 'batchEdit', name: '表单批量操作', order: 15 },
+  { op: 'view', name: '查看', order: 20 },
+  { op: 'edit', name: '编辑', order: 30 },
+  { op: 'delete', name: '删除', order: 40 },
+];
+
+/** L5「隐患治理」的按钮权限项（流程未启用，仅列表里的五项操作）。 */
+function l5Buttons(terminal: Terminal, menuId: string): PlatformMenu[] {
+  return L5_BUTTON_OPS.map(({ op, name, order }) => ({
+    id: `${menuId}-${op}`,
+    terminal,
+    parentId: menuId,
+    name: `隐患治理-${name}`,
+    order,
+    kind: 'button',
+    status: 'normal',
+    maintainedBy: 'engine',
+    allowChildLedger: false,
+    permKey:
+      terminal === 'web'
+        ? `ledger:${HAZARD_SEED_LEDGER_CODE}:${op}`
+        : `ledger:${HAZARD_SEED_LEDGER_CODE}:app:${op}`,
   }));
 }
 
@@ -424,6 +464,22 @@ function webMenus(): PlatformMenu[] {
       counterpartId: 'a-hazard-plan',
     },
     {
+      id: HAZARD_SEED_WEB_MENU_ID,
+      terminal: 'web',
+      parentId: 'w-hazard',
+      name: '隐患治理',
+      order: 20,
+      kind: 'menu',
+      status: 'normal',
+      maintainedBy: 'engine',
+      ledgerId: L5_ID,
+      allowChildLedger: true,
+      supportTerminals: ['web', 'app'],
+      icon: 'AlertOutlined',
+      counterpartId: HAZARD_SEED_APP_MENU_ID,
+    },
+    ...l5Buttons('web', HAZARD_SEED_WEB_MENU_ID),
+    {
       id: 'w-health',
       terminal: 'web',
       parentId: null,
@@ -622,7 +678,7 @@ function appMenus(): PlatformMenu[] {
       maintainedBy: 'engine',
       ledgerId: L4_ID,
       allowChildLedger: true,
-      icon: 'BuildOutlined',
+      icon: 'ToolOutlined',
       counterpartId: 'w-equip-repair',
     },
     ...l4Buttons('app', 'a-equip-repair'),
@@ -650,6 +706,21 @@ function appMenus(): PlatformMenu[] {
       allowChildLedger: false,
       counterpartId: 'w-hazard-plan',
     },
+    {
+      id: HAZARD_SEED_APP_MENU_ID,
+      terminal: 'app',
+      parentId: 'a-hazard',
+      name: '隐患治理',
+      order: 20,
+      kind: 'menu',
+      status: 'normal',
+      maintainedBy: 'engine',
+      ledgerId: L5_ID,
+      allowChildLedger: true,
+      icon: 'AlertOutlined',
+      counterpartId: HAZARD_SEED_WEB_MENU_ID,
+    },
+    ...l5Buttons('app', HAZARD_SEED_APP_MENU_ID),
     {
       id: 'a-mine',
       terminal: 'app',
@@ -1178,6 +1249,11 @@ function depts(): Dept[] {
   ];
 }
 
+/** 供结构迁移复用部门种子（负责人映射）。 */
+export function createSeedDepartments(): Dept[] {
+  return depts();
+}
+
 function users(): User[] {
   return [
     {
@@ -1252,6 +1328,16 @@ const LEDGER_BUTTONS = [
   'ledger:LDG0004:app:submit',
   'ledger:LDG0004:app:approve',
   'ledger:LDG0004:app:approvalRecord',
+  'ledger:LDG0005:add',
+  'ledger:LDG0005:batchEdit',
+  'ledger:LDG0005:view',
+  'ledger:LDG0005:edit',
+  'ledger:LDG0005:delete',
+  'ledger:LDG0005:app:add',
+  'ledger:LDG0005:app:batchEdit',
+  'ledger:LDG0005:app:view',
+  'ledger:LDG0005:app:edit',
+  'ledger:LDG0005:app:delete',
 ];
 
 function roles(): Role[] {
@@ -1262,12 +1348,14 @@ function roles(): Role[] {
     'w-inspect-ledger',
     'w-equip-repair',
     'w-hazard-plan',
+    HAZARD_SEED_WEB_MENU_ID,
     'w-health-factor',
     'a-permit-mgr',
     'a-inspect-task',
     'a-inspect-ledger',
     'a-equip-repair',
     'a-hazard-plan',
+    HAZARD_SEED_APP_MENU_ID,
   ];
   return [
     {
@@ -2224,7 +2312,7 @@ function l4Snapshot(): ConfigSnapshot {
       webParentId: 'w-equip-mgr',
       appParentId: 'a-equip',
       webIcon: 'BuildOutlined',
-      appIcon: 'BuildOutlined',
+      appIcon: 'ToolOutlined',
     },
     form: {
       canvas: [
@@ -2310,6 +2398,48 @@ function l4Snapshot(): ConfigSnapshot {
       category: null,
     },
     workflow: l4Workflow(),
+  };
+}
+
+function hazardLedger(): LedgerFunction {
+  return {
+    id: L5_ID,
+    code: HAZARD_SEED_LEDGER_CODE,
+    createdAt: '2026-12-12 09:00:00',
+    tableStatus: 'ready',
+    tableName: `ldg_${HAZARD_SEED_LEDGER_CODE.toLowerCase()}`,
+    draft: null,
+    draftRev: 1,
+    currentVersion: 1,
+    versions: [
+      {
+        version: 1,
+        snapshot: buildHazardSeedSnapshot(),
+        publishedAt: '2026-12-12 09:30:00',
+        publishedBy: 'u-zhangsan',
+        note: '首次上线隐患治理',
+      },
+    ],
+    registeredMenuIds: {
+      web: HAZARD_SEED_WEB_MENU_ID,
+      app: HAZARD_SEED_APP_MENU_ID,
+    },
+    registeredButtons: {
+      web: {
+        add: `ledger:${HAZARD_SEED_LEDGER_CODE}:add`,
+        batchEdit: `ledger:${HAZARD_SEED_LEDGER_CODE}:batchEdit`,
+        view: `ledger:${HAZARD_SEED_LEDGER_CODE}:view`,
+        edit: `ledger:${HAZARD_SEED_LEDGER_CODE}:edit`,
+        delete: `ledger:${HAZARD_SEED_LEDGER_CODE}:delete`,
+      },
+      app: {
+        add: `ledger:${HAZARD_SEED_LEDGER_CODE}:app:add`,
+        batchEdit: `ledger:${HAZARD_SEED_LEDGER_CODE}:app:batchEdit`,
+        view: `ledger:${HAZARD_SEED_LEDGER_CODE}:app:view`,
+        edit: `ledger:${HAZARD_SEED_LEDGER_CODE}:app:edit`,
+        delete: `ledger:${HAZARD_SEED_LEDGER_CODE}:app:delete`,
+      },
+    },
   };
 }
 
@@ -2418,6 +2548,7 @@ function ledgers(): LedgerFunction[] {
         },
       },
     },
+    hazardLedger(),
   ];
 }
 
@@ -3240,7 +3371,7 @@ function l4WorkflowActions(): WorkflowAction[] {
 // ============================================================
 
 export function createSeedState(): DemoState {
-  return {
+  const state: DemoState = {
     schemaVersion: 3,
     platform: {
       menus: [...webMenus(), ...appMenus()],
@@ -3258,11 +3389,28 @@ export function createSeedState(): DemoState {
     workflowTasks: l4WorkflowTasks(),
     workflowActions: l4WorkflowActions(),
     serialCounters: {},
-    sequences: { recordId: 10031, ledgerCode: 4, generic: 0 },
+    sequences: { recordId: 10031, ledgerCode: 5, generic: 0 },
     demo: {
       currentUserId: 'u-zhangsan',
       latencyMs: [300, 600],
       faults: [],
     },
   };
+  const hazard = state.ledgers.find((ledger) => ledger.id === L5_ID);
+  const hazardSnapshot = hazard?.versions[0]?.snapshot;
+  if (hazard && hazardSnapshot) {
+    const built = buildHazardDemoRecords({
+      state,
+      ledger: hazard,
+      snapshot: hazardSnapshot,
+      startIndex: 0,
+      count: 200,
+      startSequence: state.sequences.recordId,
+    });
+    if (built) {
+      state.records.push(...built.records);
+      state.sequences.recordId = built.nextSequence;
+    }
+  }
+  return state;
 }

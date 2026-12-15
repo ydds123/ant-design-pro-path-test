@@ -1262,7 +1262,7 @@ describe('L4 演示种子一致性', () => {
     expect(l4?.code).toBe('LDG0004');
     expect(l4?.currentVersion).toBe(1);
     expect(l4?.versions[0]?.snapshot.workflow.enabled).toBe(true);
-    expect(seed.sequences.ledgerCode).toBe(4);
+    expect(seed.sequences.ledgerCode).toBe(5);
     expect(l4?.registeredMenuIds).toEqual({
       web: 'w-equip-repair',
       app: 'a-equip-repair',
