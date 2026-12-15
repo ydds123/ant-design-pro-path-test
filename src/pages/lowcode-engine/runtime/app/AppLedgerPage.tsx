@@ -573,7 +573,21 @@ export default function AppLedgerPage() {
                     >
                       <span style={{ flex: '0 0 auto' }}>{`${label}：`}</span>
                       {isVersion ? (
-                        <Tag style={{ marginInlineEnd: 0 }}>{text}</Tag>
+                        record.sys.version === null ||
+                        record.sys.version === undefined ? (
+                          <span>{text}</span>
+                        ) : (
+                          <Tag
+                            color={
+                              record.sys.version === displayCtx.currentVersion
+                                ? 'blue'
+                                : undefined
+                            }
+                            style={{ marginInlineEnd: 0 }}
+                          >
+                            {text}
+                          </Tag>
+                        )
                       ) : long && !open ? (
                         <span
                           style={{

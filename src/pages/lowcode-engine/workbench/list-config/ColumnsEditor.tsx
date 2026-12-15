@@ -276,7 +276,7 @@ export default function ColumnsEditor({
             }}
           />
         );
-        if (!hasOtherTitle) {
+        if (!hasOtherTitle || isVersion) {
           return select;
         }
         return <Tooltip title={APP_TITLE_OCCUPIED}>{select}</Tooltip>;

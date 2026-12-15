@@ -47,7 +47,10 @@ export function appCardColumns(
       continue;
     }
     if (column.appStyle === 'title') {
-      if (!title) {
+      // 「版本」只可作副标题，不能作 APP 主标题（PRD 2.6、3.4）。
+      const isVersion =
+        column.ref.kind === 'system' && column.ref.key === 'version';
+      if (!title && !isVersion) {
         title = column;
       }
       continue;
