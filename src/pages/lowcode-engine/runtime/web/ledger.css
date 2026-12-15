@@ -67,9 +67,30 @@
 }
 
 .lc-category-tree .ant-tree-switcher {
-  width: 20px;
+  width: 24px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: #595959;
   line-height: 30px;
-  color: rgba(0, 0, 0, 0.45);
+  transition: color 150ms ease;
+}
+
+.lc-category-tree .ant-tree-switcher-icon {
+  font-size: 11px;
+  color: inherit;
+}
+
+.lc-category-tree .ant-tree-treenode .ant-tree-switcher:hover {
+  background-color: transparent;
+  color: #1677ff;
+}
+
+.lc-category-tree .ant-tree-switcher:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: -2px;
 }
 
 .lc-category-tree .ant-tree-indent-unit {

@@ -1,4 +1,4 @@
-import { SearchOutlined } from '@ant-design/icons';
+import { DownOutlined, SearchOutlined } from '@ant-design/icons';
 import { Button, Card, Input, Spin, Tree } from 'antd';
 import React, { type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
@@ -288,6 +288,11 @@ export default function CategorySider({
           blockNode
           selectable
           virtual={false}
+          switcherIcon={(node) =>
+            node.isLeaf ? null : (
+              <DownOutlined rotate={node.expanded ? 0 : -90} />
+            )
+          }
           className="lc-category-tree"
           selectedKeys={[selected]}
           expandedKeys={expandedKeys}
