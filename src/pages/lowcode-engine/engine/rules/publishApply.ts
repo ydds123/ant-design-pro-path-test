@@ -4,6 +4,7 @@
  * 直接修改 state，由 service 在 updateState 回调里调用。
  */
 import { deepClone } from '../clone';
+import { LEDGER_OP_LABELS } from '../constants';
 import type {
   ConfigSnapshot,
   DateTimeStr,
@@ -19,15 +20,6 @@ import type {
 import { normalizeCategoryDepth } from './category';
 import { normalizeSort } from './listColumns';
 import { normalizeMultiLine } from './valueRules';
-
-/** 操作名称（PRD 3.4、3.5）。 */
-const OP_NAMES: Record<LedgerOpKey, string> = {
-  add: '新增',
-  batchEdit: '表单批量操作',
-  view: '查看',
-  edit: '编辑',
-  delete: '删除',
-};
 
 function isOpEnabled(list: ConfigSnapshot['list'], op: LedgerOpKey): boolean {
   const switches =
@@ -294,7 +286,7 @@ function registerButtons(
         if (button) {
           button.status = enabled ? 'normal' : 'disabled';
           button.parentId = menuId;
-          button.name = `${menuName}-${OP_NAMES[op]}`;
+          button.name = `${menuName}-${LEDGER_OP_LABELS[op]}`;
           continue;
         }
         if (!enabled) {
@@ -309,7 +301,7 @@ function registerButtons(
         id: `${menuId}-${op}`,
         terminal,
         parentId: menuId,
-        name: `${menuName}-${OP_NAMES[op]}`,
+        name: `${menuName}-${LEDGER_OP_LABELS[op]}`,
         order: nextOrder(state.platform.menus, terminal, menuId),
         kind: 'button',
         status: 'normal',

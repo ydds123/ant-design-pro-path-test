@@ -8,6 +8,7 @@ import { platformService } from './platform';
 import { publishService } from './publish';
 import { runtimeService } from './runtime';
 import { workbenchService } from './workbench';
+import { workflowService } from './workflow';
 
 /**
  * 假后端总出口：页面只认这个对象，不直接访问 localStorage 或 store。
@@ -23,4 +24,5 @@ export const ledgerService: LedgerService = {
   ...batchService,
   ...detailService,
   ...dedupeService,
+  ...workflowService,
 };

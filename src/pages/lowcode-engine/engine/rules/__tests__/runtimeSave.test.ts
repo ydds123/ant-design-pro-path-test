@@ -119,7 +119,7 @@ describe('saveRecord（PRD 2.6、4.1）', () => {
       values,
       terminal: 'web',
     });
-    expect(saved.id).toBe('10026');
+    expect(saved.id).toBe('10032');
     expect(saved.values[NAME]).toBe('新增巡检点');
     expect(saved.sys.createDeptId).toBe('d-it');
     expect(saved.sys.updateDeptId).toBe('d-it');
@@ -133,7 +133,7 @@ describe('saveRecord（PRD 2.6、4.1）', () => {
     expect(saved.sys.version).toBe(2);
     expect(saved.deleted).toBe(false);
     expect(saved.rev).toBe(1);
-    expect(getState().sequences.recordId).toBe(10026);
+    expect(getState().sequences.recordId).toBe(10032);
   });
 
   it('编辑一个字段后更新 updateBy、updateTime、version、rev，createTime 不变', async () => {

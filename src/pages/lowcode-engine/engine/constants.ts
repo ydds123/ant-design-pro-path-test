@@ -1,5 +1,10 @@
 import type { LedgerService } from './serviceContract';
-import type { SelectSourceType, SystemFieldKey } from './types';
+import type {
+  LedgerOpKey,
+  SelectSourceType,
+  SystemFieldKey,
+  WorkflowStatusKey,
+} from './types';
 
 /** localStorage 唯一存储键。 */
 export const STORAGE_KEY = 'lowcode-demo:v1';
@@ -69,6 +74,28 @@ export const SELECT_SOURCE_TYPES: SelectSourceTypeOption[] = [
   { type: 'deptOrCompany', label: '部门或者承包商选择器' },
   { type: 'mobileCamera', label: '移动式摄像头' },
 ];
+
+/** 台账操作的中文名（PRD 3.4、3.5；流程三项启用审批并发布时自动注册）。 */
+export const LEDGER_OP_LABELS: Record<LedgerOpKey, string> = {
+  add: '新增',
+  batchEdit: '表单批量操作',
+  view: '查看',
+  edit: '编辑',
+  delete: '删除',
+  submit: '提交',
+  approve: '审批',
+  approvalRecord: '审批记录',
+};
+
+/** 记录流程状态的界面文字（契约 v1.3）。 */
+export const WORKFLOW_STATUS_LABELS: Record<WorkflowStatusKey, string> = {
+  draft: '草稿',
+  waiting: '审批中',
+  back: '已退回',
+  cancel: '已撤回',
+  finish: '已通过',
+  termination: '已终止',
+};
 
 /** 来源类型的中文名；未命中时返回类型本身。 */
 export function selectSourceTypeLabel(type: SelectSourceType | null): string {
@@ -183,6 +210,15 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   // 重复清理
   listDuplicateGroups: '读取重复分组',
   purgeDuplicateRecords: '清理重复记录',
+  // 流程与审批
+  submitRecord: '提交审批',
+  approveTask: '同意',
+  backTask: '退回',
+  withdrawInstance: '撤回',
+  terminateTask: '终止',
+  listTodo: '读取待办',
+  getWorkflowDetail: '读取审批记录',
+  getApprovalForm: '读取审批表单',
   // 伪操作
   createTable: '建表',
   createColumn: '建列',

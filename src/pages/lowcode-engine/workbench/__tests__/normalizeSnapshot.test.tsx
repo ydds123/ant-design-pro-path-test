@@ -75,6 +75,7 @@ function legacySnapshot(): ConfigSnapshot {
       },
     },
     list: LIST,
+    workflow: { enabled: false, nodes: [], edges: [] },
   };
 }
 

@@ -1,4 +1,5 @@
 import type {
+  AssigneeRule,
   BusinessSourceType,
   ConfigSnapshot,
   DemoState,
@@ -6,14 +7,23 @@ import type {
   FieldConfig,
   IconOption,
   LedgerFunction,
+  LedgerOpKey,
   LedgerRecord,
   ListColumn,
+  NodeFieldPermission,
   OptionItem,
+  OptionRef,
   OptionSource,
   PlatformMenu,
   PublishedVersion,
   Role,
+  Terminal,
   User,
+  WorkflowAction,
+  WorkflowConfig,
+  WorkflowInstance,
+  WorkflowNode,
+  WorkflowTask,
 } from './types';
 
 // ============================================================
@@ -23,6 +33,7 @@ import type {
 const L1_ID = 'L1';
 const L2_ID = 'L2';
 const L3_ID = 'L3';
+const L4_ID = 'L4';
 
 const FIELD = {
   name: 'fld-l1-name',
@@ -66,6 +77,63 @@ const L3_COLUMN = {
   rectifyDate: 'f_5f27c6_1765400700000',
   superviseUnit: 'f_7b14d8_1765500060000',
 } as const;
+
+const L4_FIELD = {
+  device: 'fld-l4-device',
+  level: 'fld-l4-level',
+  planDate: 'fld-l4-plan-date',
+  content: 'fld-l4-content',
+  remark: 'fld-l4-remark',
+} as const;
+
+const L4_COLUMN = {
+  device: 'f_5e8a21_1765600000000',
+  level: 'f_8b3c54_1765600060000',
+  planDate: 'f_2d7f90_1765600120000',
+  content: 'f_6a19e4_1765600180000',
+  remark: 'f_0c47b2_1765600240000',
+} as const;
+
+const L4_WORKFLOW_NODE = {
+  start: 'wf-l4-start',
+  dept: 'wf-l4-dept',
+  condition: 'wf-l4-cond',
+  equip: 'wf-l4-equip',
+  cc: 'wf-l4-cc',
+  end: 'wf-l4-end',
+} as const;
+
+const L4_BUTTON_OPS: Array<{
+  op: LedgerOpKey;
+  name: string;
+  order: number;
+}> = [
+  { op: 'add', name: '新增', order: 10 },
+  { op: 'batchEdit', name: '表单批量操作', order: 15 },
+  { op: 'view', name: '查看', order: 20 },
+  { op: 'edit', name: '编辑', order: 30 },
+  { op: 'delete', name: '删除', order: 40 },
+  { op: 'submit', name: '提交', order: 50 },
+  { op: 'approve', name: '审批', order: 60 },
+  { op: 'approvalRecord', name: '审批记录', order: 70 },
+];
+
+/** L4「设备检修申请」的按钮权限项（含流程三项）。 */
+function l4Buttons(terminal: Terminal, menuId: string): PlatformMenu[] {
+  return L4_BUTTON_OPS.map(({ op, name, order }) => ({
+    id: `${menuId}-${op}`,
+    terminal,
+    parentId: menuId,
+    name: `设备检修申请-${name}`,
+    order,
+    kind: 'button',
+    status: 'normal',
+    maintainedBy: 'engine',
+    allowChildLedger: false,
+    permKey:
+      terminal === 'web' ? `ledger:LDG0004:${op}` : `ledger:LDG0004:app:${op}`,
+  }));
+}
 
 // ============================================================
 // 菜单
@@ -313,6 +381,22 @@ function webMenus(): PlatformMenu[] {
       supportTerminals: ['web'],
     },
     {
+      id: 'w-equip-repair',
+      terminal: 'web',
+      parentId: 'w-equip-mgr',
+      name: '设备检修申请',
+      order: 10,
+      kind: 'menu',
+      status: 'normal',
+      maintainedBy: 'engine',
+      ledgerId: L4_ID,
+      allowChildLedger: true,
+      supportTerminals: ['web', 'app'],
+      icon: 'BuildOutlined',
+      counterpartId: 'a-equip-repair',
+    },
+    ...l4Buttons('web', 'w-equip-repair'),
+    {
       id: 'w-hazard',
       terminal: 'web',
       parentId: null,
@@ -527,6 +611,21 @@ function appMenus(): PlatformMenu[] {
       allowChildLedger: true,
       counterpartId: 'w-equip',
     },
+    {
+      id: 'a-equip-repair',
+      terminal: 'app',
+      parentId: 'a-equip',
+      name: '设备检修申请',
+      order: 10,
+      kind: 'menu',
+      status: 'normal',
+      maintainedBy: 'engine',
+      ledgerId: L4_ID,
+      allowChildLedger: true,
+      icon: 'BuildOutlined',
+      counterpartId: 'w-equip-repair',
+    },
+    ...l4Buttons('app', 'a-equip-repair'),
     {
       id: 'a-hazard',
       terminal: 'app',
@@ -1034,6 +1133,7 @@ function depts(): Dept[] {
       parentId: null,
       order: 10,
       enabled: true,
+      leaderId: null,
     },
     {
       id: 'd-equip',
@@ -1041,6 +1141,7 @@ function depts(): Dept[] {
       parentId: 'd-root',
       order: 10,
       enabled: true,
+      leaderId: 'u-lisi',
     },
     {
       id: 'd-prod',
@@ -1048,6 +1149,7 @@ function depts(): Dept[] {
       parentId: 'd-root',
       order: 20,
       enabled: true,
+      leaderId: 'u-lisi2',
     },
     {
       id: 'd-power',
@@ -1055,6 +1157,7 @@ function depts(): Dept[] {
       parentId: 'd-prod',
       order: 10,
       enabled: true,
+      leaderId: 'u-wangwu',
     },
     {
       id: 'd-safe',
@@ -1062,6 +1165,7 @@ function depts(): Dept[] {
       parentId: 'd-root',
       order: 30,
       enabled: true,
+      leaderId: 'u-zhaoliu',
     },
     {
       id: 'd-it',
@@ -1069,6 +1173,7 @@ function depts(): Dept[] {
       parentId: 'd-root',
       order: 40,
       enabled: true,
+      leaderId: 'u-sunqi',
     },
   ];
 }
@@ -1110,6 +1215,13 @@ function users(): User[] {
       roleIds: ['r-admin'],
       enabled: true,
     },
+    {
+      id: 'u-sunqi',
+      name: '孙七',
+      deptId: 'd-it',
+      roleIds: ['r-biz-all'],
+      enabled: true,
+    },
   ];
 }
 
@@ -1124,6 +1236,22 @@ const LEDGER_BUTTONS = [
   'ledger:LDG0001:app:view',
   'ledger:LDG0001:app:edit',
   'ledger:LDG0001:app:delete',
+  'ledger:LDG0004:add',
+  'ledger:LDG0004:batchEdit',
+  'ledger:LDG0004:view',
+  'ledger:LDG0004:edit',
+  'ledger:LDG0004:delete',
+  'ledger:LDG0004:submit',
+  'ledger:LDG0004:approve',
+  'ledger:LDG0004:approvalRecord',
+  'ledger:LDG0004:app:add',
+  'ledger:LDG0004:app:batchEdit',
+  'ledger:LDG0004:app:view',
+  'ledger:LDG0004:app:edit',
+  'ledger:LDG0004:app:delete',
+  'ledger:LDG0004:app:submit',
+  'ledger:LDG0004:app:approve',
+  'ledger:LDG0004:app:approvalRecord',
 ];
 
 function roles(): Role[] {
@@ -1132,11 +1260,13 @@ function roles(): Role[] {
     'w-monitor',
     'w-inspect-task',
     'w-inspect-ledger',
+    'w-equip-repair',
     'w-hazard-plan',
     'w-health-factor',
     'a-permit-mgr',
     'a-inspect-task',
     'a-inspect-ledger',
+    'a-equip-repair',
     'a-hazard-plan',
   ];
   return [
@@ -1452,6 +1582,7 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
         showCount: true,
       },
     },
+    workflow: { enabled: false, nodes: [], edges: [] },
   };
 }
 
@@ -1537,6 +1668,7 @@ function l2Draft(): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
+    workflow: { enabled: false, nodes: [], edges: [] },
   };
 }
 
@@ -1826,6 +1958,358 @@ function l3Draft(): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
+    workflow: { enabled: false, nodes: [], edges: [] },
+  };
+}
+
+function l4LevelValue(level: 'general' | 'major'): OptionRef[] {
+  return [
+    {
+      sourceId: `custom:${L4_FIELD.level}`,
+      id: level === 'major' ? 'co-l4-major' : 'co-l4-general',
+      label: level === 'major' ? '重大' : '一般',
+    },
+  ];
+}
+
+function l4FieldPermissions(
+  editableRemark: boolean,
+  remarkRequired: boolean,
+): NodeFieldPermission[] {
+  return [
+    { fieldId: L4_FIELD.device, editable: false, required: false },
+    { fieldId: L4_FIELD.level, editable: false, required: false },
+    { fieldId: L4_FIELD.planDate, editable: false, required: false },
+    { fieldId: L4_FIELD.content, editable: false, required: false },
+    {
+      fieldId: L4_FIELD.remark,
+      editable: editableRemark,
+      required: remarkRequired,
+    },
+  ].map((item) => ({
+    ref: { kind: 'field', fieldId: item.fieldId },
+    visible: true,
+    editable: item.editable,
+    required: item.required,
+  }));
+}
+
+function l4Workflow(): WorkflowConfig {
+  const deptRules: AssigneeRule[] = [
+    { kind: 'deptLeader', from: 'initiatorDept', fieldId: null },
+  ];
+  const equipRules: AssigneeRule[] = [{ kind: 'users', userIds: ['u-lisi'] }];
+  const ccRules: AssigneeRule[] = [{ kind: 'users', userIds: ['u-zhaoliu'] }];
+  const nodes: WorkflowNode[] = [
+    {
+      id: L4_WORKFLOW_NODE.start,
+      kind: 'start',
+      name: '开始',
+    },
+    {
+      id: L4_WORKFLOW_NODE.dept,
+      kind: 'approval',
+      name: '部门负责人审批',
+      assigneeRules: deptRules,
+      mode: 'any',
+      ratio: null,
+      fieldPermissions: l4FieldPermissions(true, false),
+      allowBack: true,
+    },
+    {
+      id: L4_WORKFLOW_NODE.condition,
+      kind: 'condition',
+      name: '是否重大检修',
+    },
+    {
+      id: L4_WORKFLOW_NODE.equip,
+      kind: 'approval',
+      name: '设备部审批',
+      assigneeRules: equipRules,
+      mode: 'any',
+      ratio: null,
+      fieldPermissions: l4FieldPermissions(true, true),
+      allowBack: true,
+    },
+    {
+      id: L4_WORKFLOW_NODE.cc,
+      kind: 'cc',
+      name: '通知安环部',
+      recipients: ccRules,
+    },
+    {
+      id: L4_WORKFLOW_NODE.end,
+      kind: 'end',
+      name: '通过',
+      result: 'approved',
+    },
+  ];
+  return {
+    enabled: true,
+    nodes,
+    edges: [
+      {
+        id: 'wfe-l4-start-dept',
+        sourceId: L4_WORKFLOW_NODE.start,
+        targetId: L4_WORKFLOW_NODE.dept,
+        condition: null,
+        isDefault: false,
+      },
+      {
+        id: 'wfe-l4-dept-condition',
+        sourceId: L4_WORKFLOW_NODE.dept,
+        targetId: L4_WORKFLOW_NODE.condition,
+        condition: null,
+        isDefault: false,
+      },
+      {
+        id: 'wfe-l4-condition-major',
+        sourceId: L4_WORKFLOW_NODE.condition,
+        targetId: L4_WORKFLOW_NODE.equip,
+        condition: {
+          match: 'all',
+          rules: [
+            {
+              ref: { kind: 'field', fieldId: L4_FIELD.level },
+              op: 'eq',
+              value: l4LevelValue('major'),
+            },
+          ],
+        },
+        isDefault: false,
+      },
+      {
+        id: 'wfe-l4-condition-default',
+        sourceId: L4_WORKFLOW_NODE.condition,
+        targetId: L4_WORKFLOW_NODE.end,
+        condition: null,
+        isDefault: true,
+      },
+      {
+        id: 'wfe-l4-equip-cc',
+        sourceId: L4_WORKFLOW_NODE.equip,
+        targetId: L4_WORKFLOW_NODE.cc,
+        condition: null,
+        isDefault: false,
+      },
+      {
+        id: 'wfe-l4-cc-end',
+        sourceId: L4_WORKFLOW_NODE.cc,
+        targetId: L4_WORKFLOW_NODE.end,
+        condition: null,
+        isDefault: false,
+      },
+    ],
+  };
+}
+
+function l4Snapshot(): ConfigSnapshot {
+  const fields: Record<string, FieldConfig> = {
+    [L4_FIELD.device]: {
+      id: L4_FIELD.device,
+      type: 'text',
+      name: '检修设备',
+      status: 'enabled',
+      pendingDelete: false,
+      removedFromCanvas: false,
+      required: true,
+      widthRatio: 50,
+      tipHtml: '',
+      createdAt: '2026-12-10 09:00:00',
+      binding: {
+        kind: 'column',
+        column: L4_COLUMN.device,
+        columnStatus: 'ready',
+      },
+      maxLength: 32,
+      defaultValue: '',
+      unique: false,
+    },
+    [L4_FIELD.level]: {
+      id: L4_FIELD.level,
+      type: 'select',
+      name: '检修等级',
+      status: 'enabled',
+      pendingDelete: false,
+      removedFromCanvas: false,
+      required: true,
+      widthRatio: 50,
+      tipHtml: '',
+      createdAt: '2026-12-10 09:01:00',
+      binding: {
+        kind: 'column',
+        column: L4_COLUMN.level,
+        columnStatus: 'ready',
+      },
+      sourceType: 'custom',
+      sourceId: null,
+      customOptions: [
+        { id: 'co-l4-general', label: '一般', order: 10, enabled: true },
+        { id: 'co-l4-major', label: '重大', order: 20, enabled: true },
+      ],
+      personRange: null,
+      deptRange: null,
+      selectMode: 'single',
+      defaultOptionIds: [],
+      conditionalDefaults: [],
+      logicRules: [],
+    },
+    [L4_FIELD.planDate]: {
+      id: L4_FIELD.planDate,
+      type: 'datetime',
+      name: '计划日期',
+      status: 'enabled',
+      pendingDelete: false,
+      removedFromCanvas: false,
+      required: false,
+      widthRatio: 50,
+      tipHtml: '',
+      createdAt: '2026-12-10 09:02:00',
+      binding: {
+        kind: 'column',
+        column: L4_COLUMN.planDate,
+        columnStatus: 'ready',
+      },
+      format: 'date',
+      logic: 'normal',
+      refFieldId: null,
+      defaultValue: null,
+    },
+    [L4_FIELD.content]: {
+      id: L4_FIELD.content,
+      type: 'textarea',
+      name: '检修内容',
+      status: 'enabled',
+      pendingDelete: false,
+      removedFromCanvas: false,
+      required: false,
+      widthRatio: 100,
+      tipHtml: '',
+      createdAt: '2026-12-10 09:03:00',
+      binding: {
+        kind: 'column',
+        column: L4_COLUMN.content,
+        columnStatus: 'ready',
+      },
+      maxLength: 512,
+      defaultValue: '',
+      unique: false,
+    },
+    [L4_FIELD.remark]: {
+      id: L4_FIELD.remark,
+      type: 'textarea',
+      name: '审批说明',
+      status: 'enabled',
+      pendingDelete: false,
+      removedFromCanvas: false,
+      required: false,
+      widthRatio: 100,
+      tipHtml: '',
+      createdAt: '2026-12-10 09:04:00',
+      binding: {
+        kind: 'column',
+        column: L4_COLUMN.remark,
+        columnStatus: 'ready',
+      },
+      maxLength: 512,
+      defaultValue: '',
+      unique: false,
+    },
+  };
+  return {
+    menu: {
+      name: '设备检修申请',
+      status: 'normal',
+      supportApp: true,
+      webParentId: 'w-equip-mgr',
+      appParentId: 'a-equip',
+      webIcon: 'BuildOutlined',
+      appIcon: 'BuildOutlined',
+    },
+    form: {
+      canvas: [
+        {
+          kind: 'group',
+          id: 'grp-l4-repair',
+          name: '检修信息',
+          fieldIds: [
+            L4_FIELD.device,
+            L4_FIELD.level,
+            L4_FIELD.planDate,
+            L4_FIELD.content,
+            L4_FIELD.remark,
+          ],
+        },
+      ],
+      fields,
+    },
+    list: {
+      columns: [
+        {
+          ref: { kind: 'field', fieldId: L4_FIELD.device },
+          width: 200,
+          filterable: false,
+          appStyle: 'title',
+        },
+        {
+          ref: { kind: 'field', fieldId: L4_FIELD.level },
+          width: 120,
+          filterable: false,
+          appStyle: 'subtitle',
+        },
+        {
+          ref: { kind: 'field', fieldId: L4_FIELD.planDate },
+          width: 140,
+          filterable: false,
+          appStyle: 'hidden',
+        },
+        {
+          ref: { kind: 'system', key: 'status' },
+          width: 120,
+          filterable: true,
+          appStyle: 'subtitle',
+        },
+        {
+          ref: { kind: 'system', key: 'taskNodeName' },
+          width: 180,
+          filterable: true,
+          appStyle: 'hidden',
+        },
+        {
+          ref: { kind: 'system', key: 'taskAssignee' },
+          width: 180,
+          filterable: true,
+          appStyle: 'hidden',
+        },
+        {
+          ref: { kind: 'system', key: 'updateTime' },
+          width: 180,
+          filterable: false,
+          appStyle: 'hidden',
+        },
+      ],
+      pageSize: 50,
+      fixFirstColumn: true,
+      defaultSort: {
+        ref: { kind: 'system', key: 'updateTime' },
+        order: 'desc',
+      },
+      toolbarOps: [
+        { key: 'add', enabled: true },
+        { key: 'batchEdit', enabled: true },
+      ],
+      rowOps: [
+        { key: 'view', enabled: true },
+        { key: 'edit', enabled: true },
+        { key: 'delete', enabled: true },
+      ],
+      batchWhitelist: {
+        web: [L4_FIELD.level, L4_FIELD.planDate],
+        app: [L4_FIELD.level, L4_FIELD.planDate],
+      },
+      category: null,
+    },
+    workflow: l4Workflow(),
   };
 }
 
@@ -1888,6 +2372,51 @@ function ledgers(): LedgerFunction[] {
       versions: [],
       registeredMenuIds: {},
       registeredButtons: {},
+    },
+    {
+      id: L4_ID,
+      code: 'LDG0004',
+      createdAt: '2026-12-10 09:00:00',
+      tableStatus: 'ready',
+      tableName: 'ldg_ldg0004',
+      draft: null,
+      draftRev: 1,
+      currentVersion: 1,
+      versions: [
+        {
+          version: 1,
+          snapshot: l4Snapshot(),
+          publishedAt: '2026-12-10 09:20:00',
+          publishedBy: 'u-zhangsan',
+          note: '首次上线设备检修申请',
+        },
+      ],
+      registeredMenuIds: {
+        web: 'w-equip-repair',
+        app: 'a-equip-repair',
+      },
+      registeredButtons: {
+        web: {
+          add: 'ledger:LDG0004:add',
+          batchEdit: 'ledger:LDG0004:batchEdit',
+          view: 'ledger:LDG0004:view',
+          edit: 'ledger:LDG0004:edit',
+          delete: 'ledger:LDG0004:delete',
+          submit: 'ledger:LDG0004:submit',
+          approve: 'ledger:LDG0004:approve',
+          approvalRecord: 'ledger:LDG0004:approvalRecord',
+        },
+        app: {
+          add: 'ledger:LDG0004:app:add',
+          batchEdit: 'ledger:LDG0004:app:batchEdit',
+          view: 'ledger:LDG0004:app:view',
+          edit: 'ledger:LDG0004:app:edit',
+          delete: 'ledger:LDG0004:app:delete',
+          submit: 'ledger:LDG0004:app:submit',
+          approve: 'ledger:LDG0004:app:approve',
+          approvalRecord: 'ledger:LDG0004:app:approvalRecord',
+        },
+      },
     },
   ];
 }
@@ -2175,6 +2704,10 @@ function records(): LedgerRecord[] {
         updateTime,
         businessNo: null,
         version: row.version,
+        status: null,
+        taskNodeName: null,
+        taskAssignee: null,
+        workflowInstanceId: null,
       },
       deleted: false,
       rev: row.version,
@@ -2198,12 +2731,517 @@ function modifyTime(createdAt: string, index: number): string {
 }
 
 // ============================================================
+// L4「设备检修申请」的 6 条记录与流程数据
+// ============================================================
+
+function l4Values(
+  device: string,
+  level: 'general' | 'major',
+  planDate: string,
+  content: string,
+  remark: string | null,
+): LedgerRecord['values'] {
+  return {
+    [L4_FIELD.device]: device,
+    [L4_FIELD.level]: l4LevelValue(level),
+    [L4_FIELD.planDate]: planDate,
+    [L4_FIELD.content]: content,
+    [L4_FIELD.remark]: remark,
+  };
+}
+
+function l4Records(): LedgerRecord[] {
+  return [
+    {
+      id: '10026',
+      ledgerId: L4_ID,
+      values: l4Values(
+        '1号反应釜',
+        'general',
+        '2026-12-18',
+        '更换搅拌桨密封并清理釜内残留',
+        null,
+      ),
+      sys: {
+        createDeptId: 'd-it',
+        createBy: 'u-zhangsan',
+        updateDeptId: 'd-it',
+        updateBy: 'u-zhangsan',
+        createTime: '2026-12-15 08:30:00',
+        updateTime: '2026-12-15 08:30:00',
+        businessNo: null,
+        version: 1,
+        status: 'draft',
+        taskNodeName: null,
+        taskAssignee: null,
+        workflowInstanceId: null,
+      },
+      deleted: false,
+      rev: 1,
+    },
+    {
+      id: '10027',
+      ledgerId: L4_ID,
+      values: l4Values(
+        '2号空压机',
+        'general',
+        '2026-12-20',
+        '更换空气滤芯并检查油位',
+        null,
+      ),
+      sys: {
+        createDeptId: 'd-it',
+        createBy: 'u-zhangsan',
+        updateDeptId: 'd-it',
+        updateBy: 'u-zhangsan',
+        createTime: '2026-12-15 09:00:00',
+        updateTime: '2026-12-15 09:10:00',
+        businessNo: null,
+        version: 1,
+        status: 'waiting',
+        taskNodeName: '部门负责人审批',
+        taskAssignee: ['u-sunqi'],
+        workflowInstanceId: 'wfi-l4-01',
+      },
+      deleted: false,
+      rev: 2,
+    },
+    {
+      id: '10028',
+      ledgerId: L4_ID,
+      values: l4Values(
+        'LNG储罐 T-101',
+        'major',
+        '2026-12-22',
+        '储罐根部阀检修，动火作业配合',
+        null,
+      ),
+      sys: {
+        createDeptId: 'd-it',
+        createBy: 'u-zhangsan',
+        updateDeptId: 'd-it',
+        updateBy: 'u-sunqi',
+        createTime: '2026-12-15 10:00:00',
+        updateTime: '2026-12-15 10:40:00',
+        businessNo: null,
+        version: 1,
+        status: 'waiting',
+        taskNodeName: '设备部审批',
+        taskAssignee: ['u-lisi'],
+        workflowInstanceId: 'wfi-l4-02',
+      },
+      deleted: false,
+      rev: 2,
+    },
+    {
+      id: '10029',
+      ledgerId: L4_ID,
+      values: l4Values(
+        '3号装车泵',
+        'major',
+        '2026-12-19',
+        '更换机械密封',
+        null,
+      ),
+      sys: {
+        createDeptId: 'd-it',
+        createBy: 'u-zhangsan',
+        updateDeptId: 'd-it',
+        updateBy: 'u-sunqi',
+        createTime: '2026-12-15 13:00:00',
+        updateTime: '2026-12-15 13:35:00',
+        businessNo: null,
+        version: 1,
+        status: 'back',
+        taskNodeName: null,
+        taskAssignee: ['u-zhangsan'],
+        workflowInstanceId: 'wfi-l4-03',
+      },
+      deleted: false,
+      rev: 2,
+    },
+    {
+      id: '10030',
+      ledgerId: L4_ID,
+      values: l4Values(
+        '循环水泵 P-201',
+        'major',
+        '2026-12-12',
+        '电机轴承更换及对中',
+        '同意实施检修，作业过程请落实监护、双人确认并做好能量隔离。',
+      ),
+      sys: {
+        createDeptId: 'd-it',
+        createBy: 'u-zhangsan',
+        updateDeptId: 'd-it',
+        updateBy: 'u-lisi',
+        createTime: '2026-12-10 08:30:00',
+        updateTime: '2026-12-10 10:05:00',
+        businessNo: null,
+        version: 1,
+        status: 'finish',
+        taskNodeName: null,
+        taskAssignee: null,
+        workflowInstanceId: 'wfi-l4-04',
+      },
+      deleted: false,
+      rev: 2,
+    },
+    {
+      id: '10031',
+      ledgerId: L4_ID,
+      values: l4Values(
+        '变配电所 2 号柜',
+        'general',
+        '2026-12-21',
+        '更换柜内指示灯',
+        null,
+      ),
+      sys: {
+        createDeptId: 'd-it',
+        createBy: 'u-zhangsan',
+        updateDeptId: 'd-it',
+        updateBy: 'u-zhangsan',
+        createTime: '2026-12-16 14:00:00',
+        updateTime: '2026-12-16 14:20:00',
+        businessNo: null,
+        version: 1,
+        status: 'cancel',
+        taskNodeName: null,
+        taskAssignee: null,
+        workflowInstanceId: 'wfi-l4-05',
+      },
+      deleted: false,
+      rev: 2,
+    },
+  ];
+}
+
+function l4WorkflowInstances(): WorkflowInstance[] {
+  return [
+    {
+      id: 'wfi-l4-01',
+      ledgerId: L4_ID,
+      recordId: '10027',
+      definitionVersion: 1,
+      status: 'running',
+      currentNodeId: L4_WORKFLOW_NODE.dept,
+      startedBy: 'u-zhangsan',
+      startedAt: '2026-12-15 09:10:00',
+      endedAt: null,
+      selectedAssignees: {},
+    },
+    {
+      id: 'wfi-l4-02',
+      ledgerId: L4_ID,
+      recordId: '10028',
+      definitionVersion: 1,
+      status: 'running',
+      currentNodeId: L4_WORKFLOW_NODE.equip,
+      startedBy: 'u-zhangsan',
+      startedAt: '2026-12-15 10:05:00',
+      endedAt: null,
+      selectedAssignees: {},
+    },
+    {
+      id: 'wfi-l4-03',
+      ledgerId: L4_ID,
+      recordId: '10029',
+      definitionVersion: 1,
+      status: 'back',
+      currentNodeId: null,
+      startedBy: 'u-zhangsan',
+      startedAt: '2026-12-15 13:05:00',
+      endedAt: '2026-12-15 13:35:00',
+      selectedAssignees: {},
+    },
+    {
+      id: 'wfi-l4-04',
+      ledgerId: L4_ID,
+      recordId: '10030',
+      definitionVersion: 1,
+      status: 'approved',
+      currentNodeId: null,
+      startedBy: 'u-zhangsan',
+      startedAt: '2026-12-10 08:35:00',
+      endedAt: '2026-12-10 10:05:00',
+      selectedAssignees: {},
+    },
+    {
+      id: 'wfi-l4-05',
+      ledgerId: L4_ID,
+      recordId: '10031',
+      definitionVersion: 1,
+      status: 'withdrawn',
+      currentNodeId: null,
+      startedBy: 'u-zhangsan',
+      startedAt: '2026-12-16 14:05:00',
+      endedAt: '2026-12-16 14:20:00',
+      selectedAssignees: {},
+    },
+  ];
+}
+
+function l4WorkflowTasks(): WorkflowTask[] {
+  return [
+    {
+      id: 'wft-l4-01-dept',
+      instanceId: 'wfi-l4-01',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      status: 'pending',
+      assigneeIds: ['u-sunqi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: [],
+      createdAt: '2026-12-15 09:10:00',
+      completedAt: null,
+    },
+    {
+      id: 'wft-l4-02-dept',
+      instanceId: 'wfi-l4-02',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      status: 'completed',
+      assigneeIds: ['u-sunqi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: ['u-sunqi'],
+      createdAt: '2026-12-15 10:05:00',
+      completedAt: '2026-12-15 10:40:00',
+    },
+    {
+      id: 'wft-l4-02-equip',
+      instanceId: 'wfi-l4-02',
+      nodeId: L4_WORKFLOW_NODE.equip,
+      nodeName: '设备部审批',
+      status: 'pending',
+      assigneeIds: ['u-lisi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: [],
+      createdAt: '2026-12-15 10:40:00',
+      completedAt: null,
+    },
+    {
+      id: 'wft-l4-03-dept',
+      instanceId: 'wfi-l4-03',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      status: 'cancelled',
+      assigneeIds: ['u-sunqi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: [],
+      createdAt: '2026-12-15 13:05:00',
+      completedAt: null,
+    },
+    {
+      id: 'wft-l4-04-dept',
+      instanceId: 'wfi-l4-04',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      status: 'completed',
+      assigneeIds: ['u-sunqi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: ['u-sunqi'],
+      createdAt: '2026-12-10 08:35:00',
+      completedAt: '2026-12-10 09:10:00',
+    },
+    {
+      id: 'wft-l4-04-equip',
+      instanceId: 'wfi-l4-04',
+      nodeId: L4_WORKFLOW_NODE.equip,
+      nodeName: '设备部审批',
+      status: 'completed',
+      assigneeIds: ['u-lisi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: ['u-lisi'],
+      createdAt: '2026-12-10 09:10:00',
+      completedAt: '2026-12-10 10:05:00',
+    },
+    {
+      id: 'wft-l4-05-dept',
+      instanceId: 'wfi-l4-05',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      status: 'cancelled',
+      assigneeIds: ['u-sunqi'],
+      mode: 'any',
+      ratio: null,
+      approvedByIds: [],
+      createdAt: '2026-12-16 14:05:00',
+      completedAt: null,
+    },
+  ];
+}
+
+function l4WorkflowActions(): WorkflowAction[] {
+  const base = {
+    attachments: [],
+    targetNodeId: null,
+    targetNodeName: null,
+    ccUserIds: [],
+  };
+  return [
+    {
+      ...base,
+      id: 'wfa-l4-01-submit',
+      instanceId: 'wfi-l4-01',
+      recordId: '10027',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '开始',
+      action: 'submit',
+      operatorId: 'u-zhangsan',
+      comment: '',
+      createdAt: '2026-12-15 09:10:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-02-submit',
+      instanceId: 'wfi-l4-02',
+      recordId: '10028',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '开始',
+      action: 'submit',
+      operatorId: 'u-zhangsan',
+      comment: '',
+      createdAt: '2026-12-15 10:05:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-02-dept-approve',
+      instanceId: 'wfi-l4-02',
+      recordId: '10028',
+      taskId: 'wft-l4-02-dept',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      action: 'approve',
+      operatorId: 'u-sunqi',
+      comment: '已核实检修计划，提交设备部审批',
+      createdAt: '2026-12-15 10:40:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-03-submit',
+      instanceId: 'wfi-l4-03',
+      recordId: '10029',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '开始',
+      action: 'submit',
+      operatorId: 'u-zhangsan',
+      comment: '',
+      createdAt: '2026-12-15 13:05:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-03-dept-back',
+      instanceId: 'wfi-l4-03',
+      recordId: '10029',
+      taskId: 'wft-l4-03-dept',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      action: 'back',
+      operatorId: 'u-sunqi',
+      comment: '检修内容不完整，请补充后重新提交',
+      targetNodeId: L4_WORKFLOW_NODE.start,
+      targetNodeName: '发起人',
+      createdAt: '2026-12-15 13:35:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-04-submit',
+      instanceId: 'wfi-l4-04',
+      recordId: '10030',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '开始',
+      action: 'submit',
+      operatorId: 'u-zhangsan',
+      comment: '',
+      createdAt: '2026-12-10 08:35:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-04-dept-approve',
+      instanceId: 'wfi-l4-04',
+      recordId: '10030',
+      taskId: 'wft-l4-04-dept',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      action: 'approve',
+      operatorId: 'u-sunqi',
+      comment: '已核实检修方案，提交设备部审批',
+      createdAt: '2026-12-10 09:10:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-04-equip-approve',
+      instanceId: 'wfi-l4-04',
+      recordId: '10030',
+      taskId: 'wft-l4-04-equip',
+      nodeId: L4_WORKFLOW_NODE.equip,
+      nodeName: '设备部审批',
+      action: 'approve',
+      operatorId: 'u-lisi',
+      comment: '同意实施检修，作业过程请落实监护、双人确认并做好能量隔离。',
+      createdAt: '2026-12-10 10:05:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-04-cc',
+      instanceId: 'wfi-l4-04',
+      recordId: '10030',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.cc,
+      nodeName: '通知安环部',
+      action: 'cc',
+      operatorId: 'u-lisi',
+      comment: '',
+      ccUserIds: ['u-zhaoliu'],
+      createdAt: '2026-12-10 10:05:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-05-submit',
+      instanceId: 'wfi-l4-05',
+      recordId: '10031',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '开始',
+      action: 'submit',
+      operatorId: 'u-zhangsan',
+      comment: '',
+      createdAt: '2026-12-16 14:05:00',
+    },
+    {
+      ...base,
+      id: 'wfa-l4-05-withdraw',
+      instanceId: 'wfi-l4-05',
+      recordId: '10031',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '开始',
+      action: 'withdraw',
+      operatorId: 'u-zhangsan',
+      comment: '计划调整，撤回申请',
+      createdAt: '2026-12-16 14:20:00',
+    },
+  ];
+}
+
+// ============================================================
 // 组装
 // ============================================================
 
 export function createSeedState(): DemoState {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),
@@ -2214,10 +3252,13 @@ export function createSeedState(): DemoState {
       roles: roles(),
     },
     ledgers: ledgers(),
-    records: records(),
+    records: [...records(), ...l4Records()],
     detailRows: [],
+    workflowInstances: l4WorkflowInstances(),
+    workflowTasks: l4WorkflowTasks(),
+    workflowActions: l4WorkflowActions(),
     serialCounters: {},
-    sequences: { recordId: 10025, ledgerCode: 3, generic: 0 },
+    sequences: { recordId: 10031, ledgerCode: 4, generic: 0 },
     demo: {
       currentUserId: 'u-zhangsan',
       latencyMs: [300, 600],

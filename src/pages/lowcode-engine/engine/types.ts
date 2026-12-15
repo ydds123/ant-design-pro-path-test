@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v1.2，由 Claude 维护；v1.2 重构选择器：17 种来源、字段级选择方式、逻辑表单）
+ * 低代码引擎 demo · 数据契约（v1.3，由 Claude 维护；v1.2 重构选择器；v1.3 新增流程与审批）
  *
  * 规则：
  * 1. 本文件是全部任务共用的唯一类型来源。T01 原样复制到
@@ -146,6 +146,8 @@ export interface Dept {
   parentId: ID | null;
   order: number;
   enabled: boolean;
+  /** v1.3：部门负责人（流程办理人规则「部门负责人」用）；null 表示未设置 */
+  leaderId: ID | null;
 }
 
 export interface User {
@@ -156,7 +158,19 @@ export interface User {
   enabled: boolean;
 }
 
-export type LedgerOpKey = 'add' | 'batchEdit' | 'view' | 'edit' | 'delete';
+/**
+ * 台账操作。v1.3 新增流程三项：submit 提交审批、approve 审批、approvalRecord 审批记录。
+ * 流程三项不在列表「工具栏与操作」里配置：台账启用审批流程并发布时自动注册按钮权限项（permKey 规则同其他操作）。
+ */
+export type LedgerOpKey =
+  | 'add'
+  | 'batchEdit'
+  | 'view'
+  | 'edit'
+  | 'delete'
+  | 'submit'
+  | 'approve'
+  | 'approvalRecord';
 
 export interface Role {
   id: ID;
@@ -225,6 +239,142 @@ export interface ConfigSnapshot {
   menu: MenuConfig;
   form: FormConfig;
   list: ListConfig;
+  /** v1.3：流程与审批，随草稿保存、随版本发布 */
+  workflow: WorkflowConfig;
+}
+
+// ------------------------------------------------------------
+// 流程与审批（v1.3）
+// ------------------------------------------------------------
+
+/** 记录的流程状态。界面文字：草稿、审批中、已退回、已撤回、已通过、已终止 */
+export type WorkflowStatusKey =
+  | 'draft'
+  | 'waiting'
+  | 'back'
+  | 'cancel'
+  | 'finish'
+  | 'termination';
+
+/** 办理人规则（多条取并集） */
+export type AssigneeRule =
+  | { kind: 'users'; userIds: ID[] }
+  | { kind: 'roles'; roleIds: ID[] }
+  /** 部门负责人：发起人所在部门，或表单里某个「企业部门」来源选择器所选部门的负责人 */
+  | {
+      kind: 'deptLeader';
+      from: 'initiatorDept' | 'formField';
+      fieldId: ID | null;
+    }
+  /** 表单字段取人：「企业员工」来源选择器所选人员 */
+  | { kind: 'formField'; fieldId: ID }
+  /** 发起人提交时自选 */
+  | { kind: 'initiatorSelect'; multiple: boolean };
+
+/** 节点上的字段权限；未列出的字段视为不可见 */
+export interface NodeFieldPermission {
+  ref: FieldRef;
+  visible: boolean;
+  editable: boolean;
+  required: boolean;
+}
+
+/** 连线条件：字段 等于／不等于 值，行间并且（all）或者（any），最多 10 行 */
+export interface WorkflowCondition {
+  match: 'all' | 'any';
+  rules: Array<{ ref: FieldRef; op: 'eq' | 'ne'; value: FieldValue }>;
+}
+
+interface WorkflowNodeBase {
+  /** 稳定 id，改名不变 */
+  id: ID;
+  name: string;
+}
+export type WorkflowNode =
+  | (WorkflowNodeBase & { kind: 'start' })
+  | (WorkflowNodeBase & {
+      kind: 'approval';
+      assigneeRules: AssigneeRule[];
+      /** any 任意一人通过（或签）；all 全部通过（会签）；ratio 按比例通过 */
+      mode: 'any' | 'all' | 'ratio';
+      /** mode=ratio 时 1–100，其余为 null */
+      ratio: number | null;
+      fieldPermissions: NodeFieldPermission[];
+      /** 是否允许在本节点退回 */
+      allowBack: boolean;
+    })
+  /** 条件分支：分支条件写在出线上，按出线顺序取第一条命中的，否则走默认出线 */
+  | (WorkflowNodeBase & { kind: 'condition' })
+  | (WorkflowNodeBase & { kind: 'cc'; recipients: AssigneeRule[] })
+  /** approved → 记录状态 finish；terminated → termination */
+  | (WorkflowNodeBase & { kind: 'end'; result: 'approved' | 'terminated' });
+
+export interface WorkflowEdge {
+  id: ID;
+  sourceId: ID;
+  targetId: ID;
+  condition: WorkflowCondition | null;
+  isDefault: boolean;
+}
+
+export interface WorkflowConfig {
+  /** 未启用时运行端保持无审批的现状 */
+  enabled: boolean;
+  /** 数组顺序即画布顺序；恰好一个 start */
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+}
+
+/** 流程实例：一条记录每提交一次产生一个 */
+export interface WorkflowInstance {
+  id: ID;
+  ledgerId: ID;
+  recordId: ID;
+  /** 启动时的台账正式版本号；审批过程按该版本的 workflow 与 form 执行 */
+  definitionVersion: number;
+  status: 'running' | 'approved' | 'back' | 'withdrawn' | 'terminated';
+  currentNodeId: ID | null;
+  startedBy: ID;
+  startedAt: DateTimeStr;
+  endedAt: DateTimeStr | null;
+  /** 发起人自选的办理人：nodeId → userIds */
+  selectedAssignees: Record<ID, ID[]>;
+}
+
+export interface WorkflowTask {
+  id: ID;
+  instanceId: ID;
+  nodeId: ID;
+  nodeName: string;
+  status: 'pending' | 'completed' | 'cancelled';
+  /** 解析后的办理人（或签、会签共用） */
+  assigneeIds: ID[];
+  mode: 'any' | 'all' | 'ratio';
+  ratio: number | null;
+  /** 已同意的人 */
+  approvedByIds: ID[];
+  createdAt: DateTimeStr;
+  completedAt: DateTimeStr | null;
+}
+
+/** 审批记录：一次动作一条 */
+export interface WorkflowAction {
+  id: ID;
+  instanceId: ID;
+  recordId: ID;
+  taskId: ID | null;
+  nodeId: ID;
+  nodeName: string;
+  action: 'submit' | 'approve' | 'back' | 'withdraw' | 'terminate' | 'cc';
+  operatorId: ID;
+  comment: string;
+  attachments: AttachmentValue[];
+  /** back 的目标；退回发起人时为 start 节点 */
+  targetNodeId: ID | null;
+  targetNodeName: string | null;
+  /** cc 的抄送对象 */
+  ccUserIds: ID[];
+  createdAt: DateTimeStr;
 }
 
 export interface MenuConfig {
@@ -396,7 +546,7 @@ export interface CategoryTreeField extends FieldBase {
   nodes: CategoryNode[];
   defaultOptionIds: ID[];
   conditionalDefaults: ConditionalDefaultRule[];
-  /** 逻辑表单规则；分类树固定单选，规则触发项为分类节点 */
+  /** 逻辑表单规则；分类树固定单选，规则触发项为分类节点（R3 已有字段，契约 v1.3 文本暂缺，待 Claude 确认） */
   logicRules?: LogicRule[];
   /** 被列表「自定义新增分类」引用时为 true，此时 required 锁定为 true */
   requiredLockedByCategory: boolean;
@@ -552,6 +702,14 @@ export interface LedgerRecord {
     businessNo: string | null;
     /** 保存时生效的正式版本号；null 显示「—」 */
     version: number | null;
+    /** v1.3：流程状态；台账未启用审批时为 null（显示「—」） */
+    status: WorkflowStatusKey | null;
+    /** v1.3：当前任务节点名称 */
+    taskNodeName: string | null;
+    /** v1.3：当前任务节点办理人（用户 id） */
+    taskAssignee: ID[] | null;
+    /** v1.3：最近一次提交的流程实例 */
+    workflowInstanceId: ID | null;
   };
   deleted: boolean;
   /** 乐观锁，每次主记录保存 +1（2.5「记录已更新」） */
@@ -585,8 +743,8 @@ export interface FaultRule {
 }
 
 export interface DemoState {
-  /** 结构版本，结构不兼容时提示重置。v1.2 起为 2 */
-  schemaVersion: 2;
+  /** 结构版本，结构不兼容时提示重置。v1.2 为 2，v1.3 为 3 */
+  schemaVersion: 3;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
@@ -600,6 +758,10 @@ export interface DemoState {
   ledgers: LedgerFunction[];
   records: LedgerRecord[];
   detailRows: DetailRow[];
+  /** v1.3 流程运行数据 */
+  workflowInstances: WorkflowInstance[];
+  workflowTasks: WorkflowTask[];
+  workflowActions: WorkflowAction[];
   /** 单据编号计数器：key=`${ledgerId}:${fieldId}:${周期片段}` */
   serialCounters: Record<string, number>;
   /** 自增序列：记录 ID、功能编码等 */
