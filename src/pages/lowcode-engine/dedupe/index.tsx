@@ -18,7 +18,7 @@ import {
   Tag,
   Tooltip,
 } from 'antd';
-import { type Key, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import {
   formatFieldValue,
@@ -133,10 +133,6 @@ function useDedupeState(ledgerId: string, fieldId: string) {
   const groups = useMemo(
     () => (groupsReq.data ?? []).filter((group) => group.records.length >= 2),
     [groupsReq.data],
-  );
-  const totalDuplicateRecords = groups.reduce(
-    (sum, group) => sum + group.records.length,
-    0,
   );
   const hasOutOfScope = (groupsReq.data ?? []).some(
     (group) => group.hasOutOfScope,
@@ -253,15 +249,6 @@ function useDedupeState(ledgerId: string, fieldId: string) {
     setKeyword('');
   };
 
-  const toggleGroup = (group: DuplicateGroup, keys: Key[]) => {
-    const ids = keys.map((key) => String(key));
-    const groupIds = new Set(group.records.map((record) => record.id));
-    setSelected((previous) => [
-      ...previous.filter((id) => !groupIds.has(id)),
-      ...ids,
-    ]);
-  };
-
   const handlePurge = () => {
     modal.confirm({
       title: '永久删除',
@@ -320,8 +307,6 @@ function useDedupeState(ledgerId: string, fieldId: string) {
     selected,
     setKeywordInput,
     setSelected,
-    toggleGroup,
-    totalDuplicateRecords,
     userReq,
     applyKeyword,
   };
@@ -411,15 +396,6 @@ function DedupeBody({
       }
     }
   }
-  const visibleIds = rows
-    .filter((row): row is DedupeRecordRow => row.kind === 'record')
-    .map((row) => row.record.id);
-  const visibleSet = new Set(visibleIds);
-  const allVisibleSelected =
-    visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
-  const someVisibleSelected =
-    visibleIds.some((id) => selected.includes(id)) && !allVisibleSelected;
-
   const toggleGroupCollapsed = (groupKey: string) => {
     setCollapsedKeys((previous) =>
       previous.includes(groupKey)
@@ -427,11 +403,13 @@ function DedupeBody({
         : [...previous, groupKey],
     );
   };
-  const toggleVisible = (checked: boolean) => {
+  const toggleGroupRecords = (group: DuplicateGroup, checked: boolean) => {
+    const ids = group.records.map((record) => record.id);
+    const idSet = new Set(ids);
     setSelected((previous) =>
       checked
-        ? Array.from(new Set([...previous, ...visibleIds]))
-        : previous.filter((id) => !visibleSet.has(id)),
+        ? Array.from(new Set([...previous, ...ids]))
+        : previous.filter((id) => !idSet.has(id)),
     );
   };
   const toggleRecord = (id: ID, checked: boolean) => {
@@ -445,15 +423,7 @@ function DedupeBody({
   const selectionColumn: TableColumnsType<DedupeRow>[number] = {
     key: '__select',
     width: 48,
-    title: (
-      <Checkbox
-        aria-label="全选当前可见重复记录"
-        checked={allVisibleSelected}
-        indeterminate={someVisibleSelected}
-        disabled={deleting || rows.length === 0}
-        onChange={(event) => toggleVisible(event.target.checked)}
-      />
-    ),
+    title: '',
     onCell: (row) =>
       row.kind === 'group'
         ? {
@@ -468,36 +438,50 @@ function DedupeBody({
         const groupSelected = row.group.records.filter((record) =>
           selected.includes(record.id),
         ).length;
+        const groupAllSelected =
+          row.group.records.length > 0 &&
+          groupSelected === row.group.records.length;
         return (
-          <button
-            type="button"
-            aria-expanded={!collapsed}
-            onClick={() => toggleGroupCollapsed(groupKey)}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 8,
-              border: 'none',
-              background: 'none',
-              padding: 0,
-              font: 'inherit',
-              color: 'inherit',
-              cursor: 'pointer',
-            }}
-          >
-            {collapsed ? <RightOutlined /> : <DownOutlined />}
-            <span style={{ fontWeight: 600 }}>
-              {`重复值：${row.group.value}`}
-            </span>
-            <span style={{ color: '#595959', fontSize: 13 }}>
-              {`共 ${row.group.records.length} 条`}
-            </span>
-            {groupSelected > 0 ? (
-              <span style={{ color: '#1677ff', fontSize: 13 }}>
-                {`本组已选 ${groupSelected} 条`}
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <Checkbox
+              aria-label={`选择本组「${row.group.value}」全部记录`}
+              checked={groupAllSelected}
+              indeterminate={groupSelected > 0 && !groupAllSelected}
+              disabled={deleting}
+              onChange={(event) =>
+                toggleGroupRecords(row.group, event.target.checked)
+              }
+            />
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              onClick={() => toggleGroupCollapsed(groupKey)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                border: 'none',
+                background: 'none',
+                padding: 0,
+                font: 'inherit',
+                color: 'inherit',
+                cursor: 'pointer',
+              }}
+            >
+              {collapsed ? <RightOutlined /> : <DownOutlined />}
+              <span style={{ fontWeight: 600 }}>
+                {`重复值：${row.group.value}`}
               </span>
-            ) : null}
-          </button>
+              <span style={{ color: '#595959', fontSize: 13 }}>
+                {`共 ${row.group.records.length} 条`}
+              </span>
+              {groupSelected > 0 ? (
+                <span style={{ color: '#1677ff', fontSize: 13 }}>
+                  {`本组已选 ${groupSelected} 条`}
+                </span>
+              ) : null}
+            </button>
+          </div>
         );
       }
       return (
@@ -635,8 +619,26 @@ export function DedupeModal({
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ color: '#595959' }}>
+          <span
+            style={{
+              color: '#595959',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+            }}
+          >
             {`共已选 ${state.selected.length} 条`}
+            {state.selected.length > 0 ? (
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: 'auto' }}
+                disabled={state.deleting}
+                onClick={() => state.setSelected([])}
+              >
+                清空已选
+              </Button>
+            ) : null}
           </span>
           <Space>
             <Button disabled={state.deleting} onClick={onCancel}>
@@ -698,7 +700,22 @@ export default function DedupePage() {
             flexWrap: 'wrap',
           }}
         >
-          <span>{`共已选 ${state.selected.length} 条`}</span>
+          <span
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+          >
+            {`共已选 ${state.selected.length} 条`}
+            {state.selected.length > 0 ? (
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: 'auto' }}
+                disabled={state.deleting}
+                onClick={() => state.setSelected([])}
+              >
+                清空已选
+              </Button>
+            ) : null}
+          </span>
           <Button
             danger
             type="primary"
