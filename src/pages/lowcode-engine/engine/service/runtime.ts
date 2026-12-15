@@ -4,7 +4,13 @@ import {
   matchCategory,
   resolveCategoryNodes,
 } from '../rules/category';
-import { allowedOps, canEnterLedger, canSeeRecord } from '../rules/dataScope';
+import {
+  allowedOps,
+  canEnterLedger,
+  canSeeRecord,
+  recordHasTodo,
+  recordWorkflowBlockMessage,
+} from '../rules/dataScope';
 import { rowsFromTemplate } from '../rules/detailTable';
 import {
   type FormValues,
@@ -205,6 +211,10 @@ export const runtimeService: Pick<
       }
 
       let rows = visibleRecords(state, ledger.id);
+      if (query.todoOnly) {
+        const userId = state.demo.currentUserId;
+        rows = rows.filter((record) => recordHasTodo(state, record.id, userId));
+      }
       const category = categoryScope(snapshot);
       if (category && query.category !== 'all') {
         const known =
@@ -352,6 +362,10 @@ export const runtimeService: Pick<
         if (!canSeeRecord(state, existing)) {
           throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
         }
+        const blockMessage = recordWorkflowBlockMessage(existing.sys.status);
+        if (blockMessage) {
+          throw new ServiceError('FORBIDDEN', blockMessage);
+        }
         if (input.baseRev !== existing.rev) {
           throw new ServiceError('CONFLICT', CONFLICT_RECORD);
         }
@@ -452,7 +466,7 @@ export const runtimeService: Pick<
             updateTime: now,
             businessNo: rules.sysPatch.businessNo ?? null,
             version: ledger.currentVersion,
-            status: null,
+            status: snapshot.workflow.enabled ? 'draft' : null,
             taskNodeName: null,
             taskAssignee: null,
             workflowInstanceId: null,
@@ -504,6 +518,10 @@ export const runtimeService: Pick<
       }
       if (!canSeeRecord(state, record)) {
         throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
+      }
+      const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+      if (blockMessage) {
+        throw new ServiceError('FORBIDDEN', blockMessage);
       }
       updateState((draft) => {
         const target = draft.records.find(

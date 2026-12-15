@@ -2,6 +2,7 @@
  * 字段值的显示格式化（PRD 2.6、3.3、5.1）：纯函数，T10 列表单元格复用。
  */
 import { DASH, fmtDate, fmtDateTime } from '../../shared/format';
+import { WORKFLOW_STATUS_LABELS } from '../constants';
 import type {
   AttachmentValue,
   Dept,
@@ -183,10 +184,23 @@ export function formatSystemValue(
         ? record.sys.businessNo
         : DASH;
     case 'status':
+      return record.sys.status
+        ? WORKFLOW_STATUS_LABELS[record.sys.status]
+        : DASH;
     case 'taskNodeName':
-    case 'taskAssignee':
-      // 本期无审批流程，始终显示「—」（PRD 2.6）。
-      return DASH;
+      return record.sys.taskNodeName && record.sys.taskNodeName.length > 0
+        ? record.sys.taskNodeName
+        : DASH;
+    case 'taskAssignee': {
+      const assignees = record.sys.taskAssignee;
+      if (!assignees || assignees.length === 0) {
+        return DASH;
+      }
+      const names = assignees
+        .map((userId) => userName(ctx.users, userId))
+        .filter((name) => name !== DASH);
+      return names.length > 0 ? names.join('、') : DASH;
+    }
     case 'version':
       return dataVersionLabel(record.sys.version, ctx.currentVersion);
     default:

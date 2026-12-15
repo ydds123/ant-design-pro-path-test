@@ -3,7 +3,11 @@ import {
   isEmptyBatchValue,
   validateBatchValues,
 } from '../rules/batch';
-import { allowedOps, canSeeRecord } from '../rules/dataScope';
+import {
+  allowedOps,
+  canSeeRecord,
+  recordWorkflowBlockMessage,
+} from '../rules/dataScope';
 import { checkDateCompare } from '../rules/dateCompare';
 import { type FormValues, normalizeFormValues } from '../rules/formValues';
 import { currentSnapshotOf } from '../rules/publishPreview';
@@ -90,6 +94,15 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
             targetId: recordId,
             ok: false,
             message: PERMISSION_MESSAGE,
+          });
+          continue;
+        }
+        const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+        if (blockMessage) {
+          results.push({
+            targetId: recordId,
+            ok: false,
+            message: blockMessage,
           });
           continue;
         }
