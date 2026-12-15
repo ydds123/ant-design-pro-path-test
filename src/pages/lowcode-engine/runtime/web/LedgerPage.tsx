@@ -7,8 +7,11 @@ import {
   Button,
   Card,
   Checkbox,
+  Drawer,
+  Modal,
   Result,
   Space,
+  Switch,
   Table,
   type TableColumnsType,
   type TableProps,
@@ -24,14 +27,30 @@ import {
   formatSystemValue,
 } from '../../engine/rules/fieldDisplay';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
-import type { FilterValue, ServiceError } from '../../engine/serviceContract';
+import type {
+  FilterValue,
+  ServiceError,
+  ValidationIssue,
+} from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
 import type { FieldConfig, ID, LedgerRecord } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH } from '../../shared/format';
+import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import ApprovalPanel from '../../shared/workflow/ApprovalPanel';
+import {
+  batchSelectBlockReason,
+  type RecordOpKey,
+  recordOpLabel,
+  visibleRecordOps,
+} from '../../shared/workflow/operations';
+import StatusTag from '../../shared/workflow/StatusTag';
+import SubmitDialog from '../../shared/workflow/SubmitDialog';
+import WorkflowTimeline from '../../shared/workflow/WorkflowTimeline';
 import { useFillHeight } from '../../workbench/layout';
 import BatchEditModal from './BatchEditModal';
 import CategorySider from './CategorySider';
@@ -43,6 +62,7 @@ const VERSION_TIP =
   '主数据最后保存时的配置版本；「当前」＝已按最新配置保存，「历史」＝配置更新后尚未重存。';
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
+const EMPTY_TODO = '暂无待我审批的记录';
 
 function textOf(value: string): string {
   return value === DASH ? DASH : value;
@@ -87,6 +107,7 @@ export default function LedgerPage() {
   const [appliedFilters, setAppliedFilters] = useState<
     Record<string, FilterValue>
   >(restored?.filters ?? {});
+  const [todoOnly, setTodoOnly] = useState(restored?.todoOnly ?? false);
   const [sort, setSort] = useState({
     refKey: restored?.sort.refKey ?? 'sys:updateTime',
     order: restored?.sort.order ?? ('desc' as const),
@@ -99,6 +120,16 @@ export default function LedgerPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerMode, setDrawerMode] = useState<RecordFormMode>('create');
   const [editing, setEditing] = useState<LedgerRecord | null>(null);
+  const [editingErrors, setEditingErrors] = useState<Record<ID, string>>({});
+  const [submitRecord, setSubmitRecord] = useState<LedgerRecord | null>(null);
+  const [approvalTaskId, setApprovalTaskId] = useState<ID | null>(null);
+  const [timelineRecord, setTimelineRecord] = useState<LedgerRecord | null>(
+    null,
+  );
+  const [withdrawRecord, setWithdrawRecord] = useState<LedgerRecord | null>(
+    null,
+  );
+  const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
   const [batchMode, setBatchMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ID[]>([]);
   const [batchOpen, setBatchOpen] = useState(false);
@@ -140,6 +171,20 @@ export default function LedgerPage() {
   const meta = metaReq.data;
   const snapshot = meta?.version.snapshot;
   const optionSources = sourcesReq.data ?? [];
+  const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
+  const effectiveTodoOnly = todoOnly && approvalInvolved;
+  const todoReq = useServiceRequest(
+    () =>
+      meta
+        ? ledgerService.listTodo({ ledgerId: meta.ledger.id, terminal: 'web' })
+        : Promise.resolve([]),
+    [meta?.ledger.id, currentUserId, refreshTick],
+  );
+  const todoItems = todoReq.data ?? [];
+  const todoByRecord = useMemo(
+    () => new Map(todoItems.map((item) => [item.recordId, item])),
+    [todoItems],
+  );
 
   useEffect(() => {
     if (!snapshot || initialized) {
@@ -169,6 +214,7 @@ export default function LedgerPage() {
             sort,
             page,
             pageSize,
+            todoOnly: effectiveTodoOnly || undefined,
           })
         : Promise.resolve({ rows: [], total: 0 }),
     [
@@ -180,6 +226,7 @@ export default function LedgerPage() {
       sort.order,
       page,
       pageSize,
+      effectiveTodoOnly,
       refreshTick,
     ],
   );
@@ -228,8 +275,18 @@ export default function LedgerPage() {
       sort,
       page,
       pageSize,
+      todoOnly: effectiveTodoOnly,
     });
-  }, [code, initialized, category, appliedFilters, sort, page, pageSize]);
+  }, [
+    code,
+    initialized,
+    category,
+    appliedFilters,
+    sort,
+    page,
+    pageSize,
+    effectiveTodoOnly,
+  ]);
 
   const refresh = () => {
     setRefreshTick((value) => value + 1);
@@ -336,6 +393,7 @@ export default function LedgerPage() {
     setFilterErrors({});
     setFormFilters({});
     setAppliedFilters({});
+    setTodoOnly(false);
     setPage(1);
     clearSelection();
   };
@@ -343,13 +401,101 @@ export default function LedgerPage() {
   const openCreate = () => {
     setDrawerMode('create');
     setEditing(null);
+    setEditingErrors({});
     setDrawerOpen(true);
   };
 
   const openEdit = (record: LedgerRecord) => {
     setDrawerMode('edit');
     setEditing(record);
+    setEditingErrors({});
     setDrawerOpen(true);
+  };
+
+  const openApproval = async (record: LedgerRecord) => {
+    const existing = todoByRecord.get(record.id);
+    if (existing) {
+      setApprovalTaskId(existing.task.id);
+      return;
+    }
+    try {
+      const fresh = await ledgerService.listTodo({
+        ledgerId: meta?.ledger.id ?? '',
+        terminal: 'web',
+      });
+      const item = fresh.find((entry) => entry.recordId === record.id);
+      if (!item) {
+        message.warning('该记录暂无待办任务');
+        refresh();
+        return;
+      }
+      setApprovalTaskId(item.task.id);
+    } catch (failure) {
+      const error = failure as ServiceError;
+      message.error(error.message);
+      if (error.code === 'FORBIDDEN') {
+        metaReq.reload();
+      }
+      refresh();
+    }
+  };
+
+  const handleSubmitFieldIssues = (
+    record: LedgerRecord,
+    issues: ValidationIssue[],
+  ) => {
+    const next: Record<ID, string> = {};
+    if (snapshot) {
+      for (const issue of issues) {
+        if (issue.tab === 'form' && snapshot.form.fields[issue.target]) {
+          next[issue.target] = issue.message;
+        }
+      }
+    }
+    setSubmitRecord(null);
+    if (Object.keys(next).length === 0) {
+      refresh();
+      return;
+    }
+    setDrawerMode('edit');
+    setEditing(record);
+    setEditingErrors(next);
+    setDrawerOpen(true);
+  };
+
+  const handleWithdrawConfirm = async () => {
+    if (!withdrawRecord || withdrawSubmitting) {
+      return;
+    }
+    const target = withdrawRecord;
+    const instanceId = target.sys.workflowInstanceId;
+    if (!instanceId) {
+      message.error('流程实例不存在');
+      setWithdrawRecord(null);
+      refresh();
+      return;
+    }
+    setWithdrawSubmitting(true);
+    try {
+      await ledgerService.withdrawInstance({
+        instanceId,
+        terminal: 'web',
+        comment: '',
+      });
+      message.success('已撤回');
+      setWithdrawRecord(null);
+      refresh();
+    } catch (failure) {
+      const error = failure as ServiceError;
+      message.error(error.message);
+      setWithdrawRecord(null);
+      if (error.code === 'FORBIDDEN') {
+        metaReq.reload();
+      }
+      refresh();
+    } finally {
+      setWithdrawSubmitting(false);
+    }
   };
 
   const handleDelete = (record: LedgerRecord) => {
@@ -406,6 +552,9 @@ export default function LedgerPage() {
         name = fieldName(column.ref, snapshot.form);
         isTime = systemKey === 'createTime' || systemKey === 'updateTime';
         render = (record) => {
+          if (systemKey === 'status') {
+            return <StatusTag status={record.sys.status} />;
+          }
           if (systemKey === 'version') {
             const text = formatSystemValue(systemKey, record, displayCtx);
             if (
@@ -489,55 +638,72 @@ export default function LedgerPage() {
       });
     });
 
-    const allowed = new Set(meta?.allowedOps ?? []);
-    const rowOps = snapshot.list.rowOps.filter(
-      (item) =>
-        item.enabled &&
-        allowed.has(item.key) &&
-        (item.key === 'view' || item.key === 'edit' || item.key === 'delete'),
-    );
+    const configuredRowOps = snapshot.list.rowOps
+      .filter(
+        (item) =>
+          item.enabled &&
+          (item.key === 'view' || item.key === 'edit' || item.key === 'delete'),
+      )
+      .map((item) => item.key as 'view' | 'edit' | 'delete');
     columns.push({
       key: 'ops',
       title: '操作',
-      width: 180,
+      width: 260,
       fixed: 'right',
-      render: (_value, record) => (
-        <Space size={4}>
-          {rowOps.map((item) =>
-            item.key === 'view' ? (
+      render: (_value, record) => {
+        const rowOps: RecordOpKey[] = visibleRecordOps({
+          involveApproval: approvalInvolved,
+          status: record.sys.status,
+          allowedOps: allowedOpKeys,
+          configuredRowOps,
+          isInitiator: record.sys.createBy === currentUserId,
+          hasTodo: todoByRecord.has(record.id),
+          isAssignee:
+            todoByRecord.has(record.id) ||
+            (record.sys.taskAssignee?.includes(currentUserId) ?? false),
+        });
+        const handleOp = (op: RecordOpKey) => {
+          switch (op) {
+            case 'view':
+              navigate(`/lowcode-engine/ledger/${code}/record/${record.id}`);
+              break;
+            case 'submit':
+              setSubmitRecord(record);
+              break;
+            case 'approve':
+              void openApproval(record);
+              break;
+            case 'approvalRecord':
+              setTimelineRecord(record);
+              break;
+            case 'withdraw':
+              setWithdrawRecord(record);
+              break;
+            case 'edit':
+              openEdit(record);
+              break;
+            case 'delete':
+              handleDelete(record);
+              break;
+          }
+        };
+        return (
+          <Space size={0} wrap>
+            {rowOps.map((op) => (
               <Button
-                key="view"
+                key={op}
                 type="link"
                 size="small"
-                onClick={() =>
-                  navigate(`/lowcode-engine/ledger/${code}/record/${record.id}`)
-                }
+                style={{ paddingInline: 4 }}
+                danger={op === 'delete'}
+                onClick={() => handleOp(op)}
               >
-                查看
+                {recordOpLabel(op)}
               </Button>
-            ) : item.key === 'edit' ? (
-              <Button
-                key="edit"
-                type="link"
-                size="small"
-                onClick={() => openEdit(record)}
-              >
-                编辑
-              </Button>
-            ) : (
-              <Button
-                key="delete"
-                type="link"
-                size="small"
-                danger
-                onClick={() => handleDelete(record)}
-              >
-                删除
-              </Button>
-            ),
-          )}
-        </Space>
-      ),
+            ))}
+          </Space>
+        );
+      },
     });
   }
 
@@ -628,9 +794,13 @@ export default function LedgerPage() {
   );
 
   const emptyText =
-    category === 'all' && Object.keys(appliedFilters).length === 0
-      ? EMPTY_ALL
-      : EMPTY_FILTERED;
+    effectiveTodoOnly &&
+    category === 'all' &&
+    Object.keys(appliedFilters).length === 0
+      ? EMPTY_TODO
+      : category === 'all' && Object.keys(appliedFilters).length === 0
+        ? EMPTY_ALL
+        : EMPTY_FILTERED;
   const totalWidth = columns.reduce(
     (sum, column) =>
       sum + (typeof column.width === 'number' ? column.width : 160),
@@ -642,11 +812,15 @@ export default function LedgerPage() {
       ? filterEntries
       : filterEntries.slice(0, 4);
   const pageRows = queryReq.data?.rows ?? [];
+  const selectableRows = pageRows.filter(
+    (row) => batchSelectBlockReason(row.sys.status) === null,
+  );
   const allPageSelected =
-    pageRows.length > 0 &&
-    pageRows.every((row) => selectedIds.includes(row.id));
+    selectableRows.length > 0 &&
+    selectableRows.every((row) => selectedIds.includes(row.id));
   const somePageSelected =
-    !allPageSelected && pageRows.some((row) => selectedIds.includes(row.id));
+    !allPageSelected &&
+    selectableRows.some((row) => selectedIds.includes(row.id));
   // 逐条列出所选对象，供批量确认框核对（PRD 5.7、R-20）。
   const selectedRecords = selectedIds
     .map((id) => pageRows.find((row) => row.id === id))
@@ -706,13 +880,62 @@ export default function LedgerPage() {
               }
             />
           ) : null}
-          {filterEntries.length > 0 ? (
+          {filterEntries.length > 0 || approvalInvolved ? (
             <Card
               aria-label="筛选查询"
               styles={{
                 body: { padding: '12px 16px' },
               }}
             >
+              {approvalInvolved ? (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    flexWrap: 'wrap',
+                    marginBottom: filterEntries.length > 0 ? 12 : 0,
+                  }}
+                >
+                  <Space size={8}>
+                    <Switch
+                      id="lc-filter-todo-only"
+                      aria-label="待我审批"
+                      checked={effectiveTodoOnly}
+                      onChange={(checked) => {
+                        setTodoOnly(checked);
+                        setPage(1);
+                        clearSelection();
+                      }}
+                    />
+                    <span>待我审批</span>
+                  </Space>
+                  <span
+                    style={{
+                      color: 'rgba(0,0,0,0.65)',
+                      fontSize: 13,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {todoReq.error ? (
+                      <Space size={4}>
+                        <span>待办数加载失败</span>
+                        <Button
+                          type="link"
+                          size="small"
+                          style={{ padding: 0 }}
+                          onClick={todoReq.reload}
+                        >
+                          重新加载
+                        </Button>
+                      </Space>
+                    ) : (
+                      `待办数：${todoReq.loading ? '…' : todoItems.length}`
+                    )}
+                  </span>
+                </div>
+              ) : null}
               <form
                 aria-label="筛选查询"
                 onSubmit={(event) => {
@@ -887,7 +1110,7 @@ export default function LedgerPage() {
                     onChange={(event) =>
                       setSelectedIds(
                         event.target.checked
-                          ? pageRows.map((row) => row.id)
+                          ? selectableRows.map((row) => row.id)
                           : [],
                       )
                     }
@@ -937,6 +1160,40 @@ export default function LedgerPage() {
                           selectedRowKeys: selectedIds,
                           onChange: (keys) =>
                             setSelectedIds(keys.map((key) => String(key))),
+                          getCheckboxProps: (record) => {
+                            const reason = batchSelectBlockReason(
+                              record.sys.status,
+                            );
+                            return {
+                              disabled: Boolean(reason),
+                              title: reason ?? undefined,
+                            };
+                          },
+                          renderCell: (
+                            _checked,
+                            record,
+                            _index,
+                            originNode,
+                          ) => {
+                            const reason = batchSelectBlockReason(
+                              record.sys.status,
+                            );
+                            if (!reason) {
+                              return originNode;
+                            }
+                            return (
+                              <Tooltip title={reason}>
+                                <span
+                                  style={{
+                                    display: 'inline-block',
+                                    cursor: 'not-allowed',
+                                  }}
+                                >
+                                  {originNode}
+                                </span>
+                              </Tooltip>
+                            );
+                          },
                         }
                       : undefined
                   }
@@ -973,9 +1230,14 @@ export default function LedgerPage() {
         meta={meta}
         optionSources={optionSources}
         displayCtx={displayCtx}
-        onCancel={() => setDrawerOpen(false)}
+        initialErrors={editingErrors}
+        onCancel={() => {
+          setDrawerOpen(false);
+          setEditingErrors({});
+        }}
         onSaved={() => {
           setDrawerOpen(false);
+          setEditingErrors({});
           refresh();
         }}
         onMetaUpdated={() => metaReq.reload()}
@@ -1001,6 +1263,99 @@ export default function LedgerPage() {
           refresh();
         }}
       />
+      {submitRecord ? (
+        <SubmitDialog
+          open
+          ledgerId={meta.ledger.id}
+          recordId={submitRecord.id}
+          workflow={snapshot.workflow}
+          terminal="web"
+          recordLabel={recordLabel(submitRecord, snapshot, displayCtx)}
+          onCancel={() => setSubmitRecord(null)}
+          onSubmitted={() => {
+            setSubmitRecord(null);
+            refresh();
+          }}
+          onRefresh={() => {
+            metaReq.reload();
+            refresh();
+          }}
+          onFieldIssues={(issues) =>
+            handleSubmitFieldIssues(submitRecord, issues)
+          }
+        />
+      ) : null}
+      <Drawer
+        open={approvalTaskId !== null}
+        title="审批"
+        size={760}
+        onClose={() => setApprovalTaskId(null)}
+        mask={{ closable: false }}
+      >
+        {approvalTaskId ? (
+          <ApprovalPanel
+            taskId={approvalTaskId}
+            terminal="web"
+            onDone={() => {
+              setApprovalTaskId(null);
+              refresh();
+            }}
+            onRefresh={() => {
+              metaReq.reload();
+              refresh();
+            }}
+            onClose={() => setApprovalTaskId(null)}
+          />
+        ) : null}
+      </Drawer>
+      <Drawer
+        open={Boolean(timelineRecord)}
+        title="审批记录"
+        size={900}
+        onClose={() => setTimelineRecord(null)}
+      >
+        {timelineRecord ? (
+          <WorkflowTimeline
+            ledgerId={meta.ledger.id}
+            recordId={timelineRecord.id}
+            terminal="web"
+          />
+        ) : null}
+      </Drawer>
+      <Modal
+        open={Boolean(withdrawRecord)}
+        title="撤回流程"
+        width={480}
+        onCancel={() => {
+          if (!withdrawSubmitting) {
+            setWithdrawRecord(null);
+          }
+        }}
+        mask={{ closable: false }}
+        closable={!withdrawSubmitting}
+        keyboard={!withdrawSubmitting}
+        footer={
+          <Space style={{ float: 'right' }}>
+            <Button
+              disabled={withdrawSubmitting}
+              onClick={() => setWithdrawRecord(null)}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              loading={withdrawSubmitting}
+              onClick={() => void handleWithdrawConfirm()}
+            >
+              {withdrawSubmitting ? '处理中…' : '确认撤回'}
+            </Button>
+          </Space>
+        }
+      >
+        <div>
+          撤回后记录状态变为「已撤回」，可修改后重新提交。确定撤回该流程？
+        </div>
+      </Modal>
     </PageContainer>
   );
 }
