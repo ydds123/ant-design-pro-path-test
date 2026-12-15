@@ -2,6 +2,7 @@
 
 > 来源：用户 2026-12-15 确认 R4 调研的方案 A 与 8 项决定（「都按建议」）。设计依据 `research/workflow-integration.md`（方案 A），现有实现见 `research/workflow-existing.md`。**本说明的裁定优先于这两份文档。**
 > 契约 v1.3：Claude 已更新 `contracts/types.ts`、`contracts/service.ts`（新增流程类型、`ConfigSnapshot.workflow`、记录系统字段、三个流程操作、8 个 service 方法、`RecordQuery.todoOnly`）。P01 负责同步到 `engine/`。
+> **v1.4 更新（2026-12-15，见 `reviews/P2-review.md`）**：审批开关移到菜单配置基础信息「是否涉及审批」（`menu.involveApproval`），删除 `workflow.enabled`；结构版本 4，旧数据逐级迁移、不整体重置。本说明和 P05～P07 里的「启用审批」一律指「是否涉及审批」为「是」（看正式版快照，判断函数 `isApprovalInvolved`）。
 > 参考现有系统（只读，规则见 `AGENTS.md`）：`E:\HSE\welleyao-hse-web\src\bpmnhdt\panel\TaskPanel.vue`（节点属性）、`SequenceFlowPanel.vue`（连线条件）、`src\components\Process\submitVerify.vue`（审批弹窗）、`approvalRecord.vue`（审批记录）。
 
 ## 1. 用户已确认的决定
@@ -13,15 +14,18 @@
 | 3 | 退回到发起人或指定节点，记录状态都显示「已退回」；发起人修改后可重新提交（新实例） |
 | 4 | 审批中（`waiting`）：禁止普通编辑、删除、批量修改，只有当前办理人在审批时改本节点「可编辑」字段；已通过（`finish`）、已终止（`termination`）：只读（不能编辑、删除、批量） |
 | 5 | 办理人规则：指定人员、角色、部门负责人、表单字段取人、发起人自选。不做岗位、区域审批矩阵、签字、超时 |
-| 6 | 新增按钮权限项「提交」「审批」「审批记录」（`submit`、`approve`、`approvalRecord`），启用审批的台账发布时自动注册 |
+| 6 | 新增按钮权限项「提交」「审批」「审批记录」（`submit`、`approve`、`approvalRecord`），启用审批的台账发布时自动注册；改为不涉及审批再发布时三项停用，改回时复用 |
 | 7 | 审批时可传附件；做或签、会签、按比例通过；不做转办、加签减签、委托、认领、人工选路 |
 | 8 | 审批时按**实例启动版本**的表单与节点权限校验；普通编辑按当前正式版 |
+| 9 | （v1.4）是否审批由菜单配置「是否涉及审批」决定，流程页签不再有开关；「否」时流程页签只显示引导，节点和连线保留 |
+| 10 | （v1.4）「是 → 否」时，如果还有审批中或已退回的实例，发布被拦截；「否 → 是」后，原有 `status` 为 `null` 的记录按草稿处理（可编辑、删除、提交），列表显示「—」 |
+| 11 | （v1.4）结构升级不得清空用户已有的台账和数据（包括用户自建的「隐患治理」台账）；「重置演示数据」只在协调者自己的开发服务器上做 |
 
 ## 2. 状态与写值（契约 `WorkflowStatusKey`）
 
 | 场景 | `sys.status` | `sys.taskNodeName` | `sys.taskAssignee` |
 |---|---|---|---|
-| 台账未启用审批 | `null`（显示「—」） | `null` | `null` |
+| 台账不涉及审批，或「否 → 是」之前的记录 | `null`（显示「—」） | `null` | `null` |
 | 启用审批后新增保存（未提交） | `draft` | `null` | `null` |
 | 提交成功，到达审批节点 | `waiting` | 节点名 | 解析后的办理人 |
 | 同意后到下一审批节点 | `waiting` | 下一节点名 | 下一节点办理人 |
@@ -43,5 +47,7 @@
 | P3 | P05 Web 运行端与共享审批组件 | P2 |
 | P4 | P06 APP 运行端 | P05 |
 | P5 | P07 权限、异常与全流程走查 | P06 |
+
+P2 之后插入两个修复任务：FX4（数据迁移与隐患治理保留）→ FX5（是否涉及审批与 P2 裁定），完成后再进入 P3。
 
 每个任务都要在报告里新增「参考的现有代码」一节。

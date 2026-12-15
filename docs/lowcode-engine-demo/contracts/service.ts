@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v1.3，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批）
+ * 低代码引擎 demo · 假后端接口契约（v1.4，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -115,6 +115,11 @@ export interface PublishPreview {
   nextVersionLabel: string; // V1 / V4
   categorySourceChanged: boolean;
   pendingDeleteFields: Array<{ fieldId: ID; name: string; impacts: string[] }>;
+  /**
+   * v1.4：本次发布是否改变审批行为。为真的情况：是否涉及审批改变；
+   * 或前后都涉及审批且流程配置有差异；首发且涉及审批。前后都不涉及审批时恒为假。
+   */
+  workflowChanged: boolean;
   draftRev: number;
 }
 

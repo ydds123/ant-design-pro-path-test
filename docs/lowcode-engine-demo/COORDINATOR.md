@@ -128,8 +128,12 @@
 |---|---|---|
 | P1 | lowcode-P01 → tasks/P01-契约与流程规则.md → reports/P01.md | 重置演示数据后，原有台账（L1～L3）的 Web 列表、表单设计器、APP 首页能正常打开；L4 出现在「设备管理」下 |
 | P2 | lowcode-P02 → tasks/P02-流程设计页签.md；lowcode-P03 → tasks/P03-流程发布校验与改版.md；lowcode-P04 → tasks/P04-审批引擎.md（报告同名） | 合并顺序 P04 → P03 → P02；冒烟：P02 界面验收、P03 第 5 条 |
+| FX-a | lowcode-FX4 → tasks/FX4-数据迁移与隐患治理保留.md → reports/FX4.md | FX4 界面验收全部（第 1 条要先把本地数据写成 v2 夹具，不能先重置） |
+| FX-b | lowcode-FX5 → tasks/FX5-是否涉及审批与P2裁定.md → reports/FX5.md | 重置后做 FX5 界面验收全部（已包含 P2 原冒烟项）；P2 冒烟以此为准 |
 | P3 | lowcode-P05 → tasks/P05-Web审批.md → reports/P05.md | P05 界面验收全部 |
 | P4 | lowcode-P06 → tasks/P06-APP审批.md → reports/P06.md | P06 界面验收全部 |
 | P5 | lowcode-P07 → tasks/P07-流程权限异常与走查.md → reports/P07.md | 走查第 1、2、4 条 |
 
 每个 worker 先读 `tasks/P-通用说明.md`。P01 含契约 v1.3 与 `schemaVersion` 3，**每波冒烟前都先重置演示数据**。
+
+**2026-12-15 调整（`reviews/P2-review.md`）**：P2 之后先跑 FX-a、FX-b，再跑 P3～P5。「重置演示数据」只在协调者工作区自己的开发服务器上做，**不在用户日常使用的浏览器上做**；FX4 合并后结构升级会自动迁移，不再整份重置。
