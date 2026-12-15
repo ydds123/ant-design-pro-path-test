@@ -7,11 +7,15 @@ describe('左侧菜单「业务端台账」', () => {
     __resetStoreForTest();
   });
 
-  it('张三：只有巡检点台账，名称带一级目录，路径带台账编号', () => {
+  it('张三：包含巡检点台账与设备检修申请，名称带一级目录，路径带台账编号', () => {
     expect(getLedgerMenuItems()).toEqual([
       {
         name: '智能巡检 / 巡检点台账',
         path: '/lowcode-engine/ledger/LDG0001',
+      },
+      {
+        name: '设备管理 / 设备检修申请',
+        path: '/lowcode-engine/ledger/LDG0004',
       },
     ]);
   });

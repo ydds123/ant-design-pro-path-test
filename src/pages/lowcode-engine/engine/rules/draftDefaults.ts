@@ -39,5 +39,6 @@ export function createEmptySnapshot(webParentId: ID | null): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
+    workflow: { enabled: false, nodes: [], edges: [] },
   };
 }

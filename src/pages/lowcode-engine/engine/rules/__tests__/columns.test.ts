@@ -61,6 +61,7 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
+    workflow: { enabled: false, nodes: [], edges: [] },
   };
 }
 

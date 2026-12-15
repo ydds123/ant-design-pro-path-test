@@ -27,7 +27,7 @@ import { normalizeSnapshot } from './normalizeSnapshot';
 export type WorkbenchMode = 'create' | 'edit';
 /** 最近一批校验问题的来源：保存草稿还是发布，决定问题清单标题文案。 */
 export type IssueSource = 'draft' | 'publish';
-export type WorkbenchTab = 'menu' | 'form' | 'list';
+export type WorkbenchTab = 'menu' | 'form' | 'list' | 'workflow';
 
 export interface WorkbenchContextValue {
   mode: WorkbenchMode;

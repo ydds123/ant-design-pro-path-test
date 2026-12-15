@@ -7,7 +7,14 @@ function dept(
   parentId: string | null,
   order: number,
 ) {
-  return { id, name, parentId, order, enabled: true } satisfies Dept;
+  return {
+    id,
+    name,
+    parentId,
+    order,
+    enabled: true,
+    leaderId: null,
+  } satisfies Dept;
 }
 
 function user(id: string, name: string, deptId: string): User {

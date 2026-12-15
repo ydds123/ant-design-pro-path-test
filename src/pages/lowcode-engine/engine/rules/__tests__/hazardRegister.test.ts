@@ -167,6 +167,7 @@ function buildFixture(): Fixture {
         fields: Object.fromEntries(fields.map((item) => [item.id, item])),
       },
       list,
+      workflow: { enabled: false, nodes: [], edges: [] },
     },
   };
 }

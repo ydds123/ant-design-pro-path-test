@@ -129,7 +129,7 @@ describe('selectCandidates（契约 v1.2）', () => {
   it('1. 企业员工按部门（含下级）或角色过滤，按部门树展示', () => {
     const all = selectCandidates(selectField('employee'), ctx);
     expect(all.hierarchical).toBe(true);
-    expect(all.items.filter((item) => item.selectable)).toHaveLength(5);
+    expect(all.items.filter((item) => item.selectable)).toHaveLength(6);
     expect(
       all.items.some((item) => item.id === 'd-it' && !item.selectable),
     ).toBe(true);

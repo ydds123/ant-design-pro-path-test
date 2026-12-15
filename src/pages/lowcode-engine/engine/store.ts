@@ -15,8 +15,8 @@ import type { DemoState } from './types';
  * 只通过 storage.ts 访问存储；页面不得直接使用本模块（外壳除外）。
  */
 
-/** 当前种子数据的结构版本；与本地存量不一致时重置（契约 v1.2 起为 2）。 */
-const SCHEMA_VERSION = 2;
+/** 当前种子数据的结构版本；与本地存量不一致时重置（契约 v1.3 起为 3）。 */
+const SCHEMA_VERSION = 3;
 
 const RESET_NOTICE = '演示数据结构已更新，已重置为最新种子';
 
