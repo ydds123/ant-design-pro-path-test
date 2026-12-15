@@ -130,6 +130,7 @@ function useDedupeState(ledgerId: string, fieldId: string) {
   const snapshot = latestVersion?.snapshot;
   const ledgerName = snapshot?.menu.name ?? DASH;
   const dedupeFieldName = snapshot?.form.fields[fieldId]?.name ?? DASH;
+  const fixFirstColumn = snapshot?.list.fixFirstColumn ?? false;
   const groups = useMemo(
     () => (groupsReq.data ?? []).filter((group) => group.records.length >= 2),
     [groupsReq.data],
@@ -164,9 +165,11 @@ function useDedupeState(ledgerId: string, fieldId: string) {
     if (!snapshot) {
       return [];
     }
-    return dedupeColumns(snapshot, fieldId).map((column) => {
+    return dedupeColumns(snapshot, fieldId).map((column, index) => {
       const key = refKey(column.ref);
       const title = fieldName(column.ref, snapshot.form);
+      const fixed =
+        snapshot.list.fixFirstColumn && index === 0 ? 'left' : undefined;
       const onCell = (row: DedupeRow) =>
         row.kind === 'group' ? { colSpan: 0 } : {};
       if (column.ref.kind === 'system') {
@@ -175,6 +178,7 @@ function useDedupeState(ledgerId: string, fieldId: string) {
           key,
           title,
           width: column.width,
+          fixed,
           onCell,
           render: (_value: unknown, row: DedupeRow) => {
             if (row.kind === 'group') {
@@ -210,6 +214,7 @@ function useDedupeState(ledgerId: string, fieldId: string) {
         key,
         title,
         width: column.width,
+        fixed,
         onCell,
         render: (_value: unknown, row: DedupeRow): ReactNode => {
           if (row.kind === 'group' || !field) {
@@ -295,6 +300,7 @@ function useDedupeState(ledgerId: string, fieldId: string) {
     dedupeFieldName,
     deleting,
     displayCtx,
+    fixFirstColumn,
     groups,
     groupsReq,
     handlePurge,
@@ -327,6 +333,7 @@ function DedupeBody({
     canDedupe,
     columns,
     deleting,
+    fixFirstColumn,
     groups,
     groupsReq,
     hasOutOfScope,
@@ -424,6 +431,7 @@ function DedupeBody({
     key: '__select',
     width: 48,
     title: '',
+    fixed: fixFirstColumn ? 'left' : undefined,
     onCell: (row) =>
       row.kind === 'group'
         ? {
