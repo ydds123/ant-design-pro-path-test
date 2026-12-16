@@ -138,3 +138,16 @@
 每个 worker 先读 `tasks/P-通用说明.md`。P01 含契约 v1.3 与 `schemaVersion` 3，**每波冒烟前都先重置演示数据**。
 
 **2026-12-15 调整（`reviews/P2-review.md`）**：P2 之后先跑 FX-a、FX-b，再跑 P3～P5。「重置演示数据」只在协调者工作区自己的开发服务器上做，**不在用户日常使用的浏览器上做**；FX4 合并后结构升级会自动迁移，不再整份重置。
+
+### 4.5 流程与审批 v2（Q1～Q5，2026-12-16）
+
+> 依据 `tasks/Q-通用说明.md`。FX-c（FX6）**取消**，内容已并入本轮。每个 worker 先读 `tasks/Q-通用说明.md` 和 `mockups/workflow-v2/`。重置演示数据只在协调者工作区自己的开发服务器上做。
+
+| 波次 | 任务（工作区名 → 规格文件 → 报告文件） | 冒烟 |
+|---|---|---|
+| Q1 | lowcode-Q01 → tasks/Q01-契约v2与流程规则.md → reports/Q01.md | Q01 界面验收全部 |
+| Q2 | lowcode-Q02 → tasks/Q02-拖拽画布设计器.md；lowcode-Q03 → tasks/Q03-流程服务与集中页数据.md（报告同名） | 合并顺序 Q03 → Q02；冒烟：Q02 界面验收第 1、2、5 条 |
+| Q3 | lowcode-Q04 → tasks/Q04-Web流程审批.md → reports/Q04.md | Q04 界面验收全部 |
+| Q4 | lowcode-Q05 → tasks/Q05-APP流程审批.md → reports/Q05.md | Q05 界面验收全部 |
+| Q5 | lowcode-Q06 → tasks/Q06-流程v2走查.md → reports/Q06.md | 走查第 1、4、5 条现场复核 |
+

@@ -1,3 +1,5 @@
+> **2026-12-16 取消**：用户按附图重做流程与审批（`tasks/Q-通用说明.md`），本任务各条已并入 Q01、Q03、Q04、Q05，见 Q-通用说明第 6 节。不要单独执行。
+
 # FX6 流程与审批收尾
 
 > 单任务。执行流程：`docs/lowcode-engine-demo/WORKER.md`。工作区名 `lowcode-FX6`，报告 `reports/FX6.md`。
