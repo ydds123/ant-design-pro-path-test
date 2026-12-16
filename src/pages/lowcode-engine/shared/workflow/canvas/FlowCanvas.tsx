@@ -106,8 +106,8 @@ interface RuntimeServices {
   canvas: CanvasService;
   selection: SelectionService;
   modeling: ModelingService | null;
-  elementFactory: ElementFactoryService;
-  create: CreateService;
+  elementFactory: ElementFactoryService | null;
+  create: CreateService | null;
 }
 
 interface WorkflowPatchContext {
@@ -127,6 +127,8 @@ export interface FlowCanvasProps {
   traversedEdgeIds?: ID[];
   /** 只读模式点击节点 */
   onNodeClick?: (nodeId: ID) => void;
+  /** 只读模式节点悬浮 / 离开（离开时为 null，供审批进度显示节点详情） */
+  onNodeHover?: (nodeId: ID | null) => void;
   /** 为画布新增节点生成默认业务属性 */
   createNode: (context: NodeFactoryContext) => WorkflowConfig['nodes'][number];
   onChange?: (next: WorkflowConfig) => void;
@@ -140,6 +142,7 @@ export interface FlowCanvasProps {
 
 export interface FlowCanvasHandle {
   fitViewport(): void;
+  resetView(): void;
   zoomIn(): void;
   zoomOut(): void;
   undo(): void;
@@ -207,9 +210,8 @@ function nodeKindOfElement(element: BpmnElementLike): CanvasNodeKind | null {
   return nodeKindFromBpmnType(supportedTypeOf(element));
 }
 
-/** 自适应后把内容几何中心移到画布中心（对应现有 fitViewport 的居中处理）。 */
-function fitAndCenter(services: RuntimeServices): void {
-  services.canvas.zoom('fit-viewport');
+/** 把内容几何中心移到画布中心（现有 fitViewport / 进度图居中的做法）。 */
+function centerContent(services: RuntimeServices): void {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -242,6 +244,12 @@ function fitAndCenter(services: RuntimeServices): void {
     width: box.width,
     height: box.height,
   });
+}
+
+/** 自适应后把内容几何中心移到画布中心。 */
+function fitAndCenter(services: RuntimeServices): void {
+  services.canvas.zoom('fit-viewport');
+  centerContent(services);
 }
 
 const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
@@ -398,9 +406,13 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         modeler.get<ElementRegistryService>('elementRegistry');
       const canvas = modeler.get<CanvasService>('canvas');
       const selection = modeler.get<SelectionService>('selection');
+      // 只读 Viewer 没有创建 / 元素工厂服务，仅编辑模式获取
       const elementFactory =
-        modeler.get<ElementFactoryService>('elementFactory');
-      const create = modeler.get<CreateService>('create');
+        mode === 'edit'
+          ? modeler.get<ElementFactoryService>('elementFactory')
+          : null;
+      const create =
+        mode === 'edit' ? modeler.get<CreateService>('create') : null;
       const commandStack =
         mode === 'edit'
           ? modeler.get<CommandStackService>('commandStack')
@@ -456,6 +468,21 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           emitSelection(resolveSelection(event.newSelection?.[0]));
         },
       );
+
+      modeler.on('element.hover', (event: { element?: BpmnElementLike }) => {
+        if (mode !== 'view' || !event.element) {
+          return;
+        }
+        if (nodeKindOfElement(event.element)) {
+          callbacksRef.current.onNodeHover?.(event.element.id);
+        }
+      });
+
+      modeler.on('element.out', () => {
+        if (mode === 'view') {
+          callbacksRef.current.onNodeHover?.(null);
+        }
+      });
 
       modeler.on('element.click', (event: { element?: BpmnElementLike }) => {
         const element = event.element;
@@ -593,6 +620,15 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           fitAndCenter(services);
           emitStatus();
         },
+        resetView: () => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          services.canvas.zoom(1);
+          centerContent(services);
+          emitStatus();
+        },
         zoomIn: () => {
           const services = servicesRef.current;
           if (!services) {
@@ -633,7 +669,12 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         },
         startCreate: (kind: CanvasNodeKind, event: Event) => {
           const services = servicesRef.current;
-          if (!services || mode !== 'edit') {
+          if (
+            !services ||
+            mode !== 'edit' ||
+            !services.elementFactory ||
+            !services.create
+          ) {
             return;
           }
           const pointerEvent = event as { clientX?: number; clientY?: number };

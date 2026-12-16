@@ -41,16 +41,20 @@ import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH } from '../../shared/format';
 import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
-import ApprovalPanel from '../../shared/workflow/ApprovalPanel';
+import ApprovalModal from '../../shared/workflow/ApprovalModal';
+import {
+  docRowTaskId,
+  recordOpFromDocOp,
+  WORKFLOW_DOC_OP_LABELS,
+} from '../../shared/workflow/docRow';
 import {
   batchSelectBlockReason,
   type RecordOpKey,
   recordOpLabel,
   visibleRecordOps,
 } from '../../shared/workflow/operations';
+import ProgressView from '../../shared/workflow/ProgressView';
 import StatusTag from '../../shared/workflow/StatusTag';
-import SubmitDialog from '../../shared/workflow/SubmitDialog';
-import WorkflowTimeline from '../../shared/workflow/WorkflowTimeline';
 import { useFillHeight } from '../../workbench/layout';
 import BatchEditModal from './BatchEditModal';
 import CategorySider from './CategorySider';
@@ -121,8 +125,10 @@ export default function LedgerPage() {
   const [drawerMode, setDrawerMode] = useState<RecordFormMode>('create');
   const [editing, setEditing] = useState<LedgerRecord | null>(null);
   const [editingErrors, setEditingErrors] = useState<Record<ID, string>>({});
-  const [submitRecord, setSubmitRecord] = useState<LedgerRecord | null>(null);
-  const [approvalTaskId, setApprovalTaskId] = useState<ID | null>(null);
+  const [approvalTarget, setApprovalTarget] = useState<{
+    taskId: ID;
+    ledgerName: string;
+  } | null>(null);
   const [timelineRecord, setTimelineRecord] = useState<LedgerRecord | null>(
     null,
   );
@@ -173,14 +179,50 @@ export default function LedgerPage() {
   const optionSources = sourcesReq.data ?? [];
   const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
   const effectiveTodoOnly = todoOnly && approvalInvolved;
-  // TODO(Q04)：待办查询改走 listWorkflowDocs；Q01 暂不读取待办。
-  const todoReq = useServiceRequest<
-    Array<{ recordId: string; task: { id: string } }>
-  >(() => Promise.resolve([]), [meta?.ledger.id, currentUserId, refreshTick]);
-  const todoItems = todoReq.data ?? [];
+  // 涉及审批的台账：集中页行数据带每行的可用操作与待办任务 id。
+  const adminDocsReq = useServiceRequest(
+    () =>
+      approvalInvolved
+        ? ledgerService.listWorkflowDocs({
+            tab: 'all',
+            terminal: 'web',
+            page: 1,
+            pageSize: 1000,
+          })
+        : Promise.resolve(null),
+    [approvalInvolved, currentUserId, refreshTick],
+  );
+  const todoReq = useServiceRequest(
+    () =>
+      approvalInvolved
+        ? ledgerService.listWorkflowDocs({
+            tab: 'todo',
+            terminal: 'web',
+            page: 1,
+            pageSize: 1000,
+          })
+        : Promise.resolve(null),
+    [approvalInvolved, currentUserId, refreshTick],
+  );
+  const todoItems = useMemo(
+    () =>
+      (todoReq.data?.rows ?? []).filter(
+        (row) => row.ledgerId === meta?.ledger.id,
+      ),
+    [todoReq.data, meta?.ledger.id],
+  );
   const todoByRecord = useMemo(
     () => new Map(todoItems.map((item) => [item.recordId, item])),
     [todoItems],
+  );
+  const docsByRecord = useMemo(
+    () =>
+      new Map(
+        (adminDocsReq.data?.rows ?? [])
+          .filter((row) => row.ledgerId === meta?.ledger.id)
+          .map((row) => [row.recordId, row]),
+      ),
+    [adminDocsReq.data, meta?.ledger.id],
   );
 
   useEffect(() => {
@@ -419,37 +461,69 @@ export default function LedgerPage() {
 
   const openApproval = async (record: LedgerRecord) => {
     const existing = todoByRecord.get(record.id);
-    if (existing) {
-      setApprovalTaskId(existing.task.id);
+    const taskId = existing ? docRowTaskId(existing) : null;
+    if (taskId) {
+      setApprovalTarget({
+        taskId,
+        ledgerName: snapshot?.menu.name ?? '',
+      });
       return;
     }
-    // TODO(Q04)：待办查询改走 listWorkflowDocs。
-    void record;
     message.warning('该记录暂无待办任务');
     refresh();
   };
 
-  const handleSubmitFieldIssues = (
-    record: LedgerRecord,
-    issues: ValidationIssue[],
-  ) => {
-    const next: Record<ID, string> = {};
-    if (snapshot) {
-      for (const issue of issues) {
-        if (issue.tab === 'form' && snapshot.form.fields[issue.target]) {
-          next[issue.target] = issue.message;
-        }
-      }
-    }
-    setSubmitRecord(null);
-    if (Object.keys(next).length === 0) {
-      refresh();
+  const handleSubmitRecord = (record: LedgerRecord) => {
+    if (!snapshot) {
       return;
     }
-    setDrawerMode('edit');
-    setEditing(record);
-    setEditingErrors(next);
-    setDrawerOpen(true);
+    const label = recordLabel(record, snapshot, displayCtx);
+    modal.confirm({
+      title: '提交审批',
+      content: label
+        ? `确认提交「${label}」进入审批流程？`
+        : '确认提交该记录进入审批流程？',
+      okText: '确认提交',
+      cancelText: '取消',
+      onOk: async () => {
+        try {
+          await ledgerService.submitRecord({
+            ledgerId: meta?.ledger.id ?? '',
+            recordId: record.id,
+            terminal: 'web',
+          });
+          message.success('已提交审批');
+          refresh();
+        } catch (failure) {
+          const error = failure as ServiceError;
+          if (error.code === 'VALIDATION') {
+            const next: Record<ID, string> = {};
+            for (const issue of error.issues ?? []) {
+              if (issue.tab === 'form' && snapshot.form.fields[issue.target]) {
+                next[issue.target] = issue.message;
+              }
+            }
+            message.error(error.message);
+            if (Object.keys(next).length > 0) {
+              setDrawerMode('edit');
+              setEditing(record);
+              setEditingErrors(next);
+              setDrawerOpen(true);
+            }
+            return;
+          }
+          message.error(error.message);
+          if (
+            error.code === 'CONFLICT' ||
+            error.code === 'FORBIDDEN' ||
+            error.code === 'NOT_FOUND'
+          ) {
+            metaReq.reload();
+            refresh();
+          }
+        }
+      },
+    });
   };
 
   const handleWithdrawConfirm = async () => {
@@ -646,24 +720,32 @@ export default function LedgerPage() {
       width: 260,
       fixed: 'right',
       render: (_value, record) => {
-        const rowOps: RecordOpKey[] = visibleRecordOps({
-          involveApproval: approvalInvolved,
-          status: record.sys.status,
-          allowedOps: allowedOpKeys,
-          configuredRowOps,
-          isInitiator: record.sys.createBy === currentUserId,
-          hasTodo: todoByRecord.has(record.id),
-          isAssignee:
-            todoByRecord.has(record.id) ||
-            (record.sys.taskAssignee?.includes(currentUserId) ?? false),
-        });
+        const docRow = docsByRecord.get(record.id);
+        const rowOps: RecordOpKey[] = approvalInvolved
+          ? (docRow?.ops ?? []).map(recordOpFromDocOp)
+          : visibleRecordOps({
+              involveApproval: false,
+              status: record.sys.status,
+              allowedOps: allowedOpKeys,
+              configuredRowOps,
+            });
+        const docLabel = (op: RecordOpKey): string => {
+          if (!approvalInvolved) {
+            return recordOpLabel(op);
+          }
+          const docOp =
+            op === 'approvalRecord'
+              ? 'progress'
+              : (op as Exclude<RecordOpKey, 'approvalRecord'>);
+          return WORKFLOW_DOC_OP_LABELS[docOp] ?? recordOpLabel(op);
+        };
         const handleOp = (op: RecordOpKey) => {
           switch (op) {
             case 'view':
               navigate(`/lowcode-engine/ledger/${code}/record/${record.id}`);
               break;
             case 'submit':
-              setSubmitRecord(record);
+              handleSubmitRecord(record);
               break;
             case 'approve':
               void openApproval(record);
@@ -693,7 +775,7 @@ export default function LedgerPage() {
                 danger={op === 'delete'}
                 onClick={() => handleOp(op)}
               >
-                {recordOpLabel(op)}
+                {docLabel(op)}
               </Button>
             ))}
           </Space>
@@ -1258,65 +1340,31 @@ export default function LedgerPage() {
           refresh();
         }}
       />
-      {submitRecord ? (
-        <SubmitDialog
+      <ApprovalModal
+        open={approvalTarget !== null}
+        taskId={approvalTarget?.taskId ?? null}
+        ledgerName={approvalTarget?.ledgerName ?? snapshot.menu.name}
+        terminal="web"
+        onCancel={() => setApprovalTarget(null)}
+        onDone={() => {
+          setApprovalTarget(null);
+          refresh();
+        }}
+        onRefresh={() => {
+          metaReq.reload();
+          refresh();
+        }}
+      />
+      {timelineRecord ? (
+        <ProgressView
           open
           ledgerId={meta.ledger.id}
-          recordId={submitRecord.id}
-          workflow={snapshot.workflow}
+          recordId={timelineRecord.id}
           terminal="web"
-          recordLabel={recordLabel(submitRecord, snapshot, displayCtx)}
-          onCancel={() => setSubmitRecord(null)}
-          onSubmitted={() => {
-            setSubmitRecord(null);
-            refresh();
-          }}
-          onRefresh={() => {
-            metaReq.reload();
-            refresh();
-          }}
-          onFieldIssues={(issues) =>
-            handleSubmitFieldIssues(submitRecord, issues)
-          }
+          refreshKey={refreshTick}
+          onCancel={() => setTimelineRecord(null)}
         />
       ) : null}
-      <Drawer
-        open={approvalTaskId !== null}
-        title="审批"
-        size={760}
-        onClose={() => setApprovalTaskId(null)}
-        mask={{ closable: false }}
-      >
-        {approvalTaskId ? (
-          <ApprovalPanel
-            taskId={approvalTaskId}
-            terminal="web"
-            onDone={() => {
-              setApprovalTaskId(null);
-              refresh();
-            }}
-            onRefresh={() => {
-              metaReq.reload();
-              refresh();
-            }}
-            onClose={() => setApprovalTaskId(null)}
-          />
-        ) : null}
-      </Drawer>
-      <Drawer
-        open={Boolean(timelineRecord)}
-        title="审批记录"
-        size={900}
-        onClose={() => setTimelineRecord(null)}
-      >
-        {timelineRecord ? (
-          <WorkflowTimeline
-            ledgerId={meta.ledger.id}
-            recordId={timelineRecord.id}
-            terminal="web"
-          />
-        ) : null}
-      </Drawer>
       <Modal
         open={Boolean(withdrawRecord)}
         title="撤回流程"

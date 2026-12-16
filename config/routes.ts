@@ -121,6 +121,12 @@ export default [
   },
   // ==================== 111迭代 · 低代码引擎 ====================
   {
+    path: '/lowcode-engine/workflow',
+    name: 'lowcode-workflow',
+    icon: 'audit',
+    component: './lowcode-engine/shell/WorkflowPageWrapper',
+  },
+  {
     path: '/lowcode-engine',
     name: 'lowcode-engine',
     icon: 'setting',

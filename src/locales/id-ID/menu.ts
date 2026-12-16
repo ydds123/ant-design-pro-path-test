@@ -66,4 +66,5 @@ export default {
   'menu.safety-measure': 'Tindakan Keselamatan',
   'menu.data-report-record': 'Catatan Pelaporan Data',
   'menu.jsa-sign': 'Tanda Tangan JSA per Item',
+  'menu.lowcode-workflow': 'Persetujuan Alur Kerja',
 };

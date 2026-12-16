@@ -164,14 +164,15 @@ function buildCandidates(
       const inDataScope = canSeeRecord(state, record);
       const isCreator = record.sys.createBy === user.id;
       const isInitiator = latest ? latest.startedBy === user.id : false;
-      const hasPendingTask =
-        latest !== null &&
-        latest.status === 'running' &&
-        state.workflowTasks.some(
-          (task) =>
-            task.instanceId === latest.id &&
-            isPendingTaskForUser(task, user.id),
-        );
+      const pendingTask =
+        latest !== null && latest.status === 'running'
+          ? state.workflowTasks.find(
+              (task) =>
+                task.instanceId === latest.id &&
+                isPendingTaskForUser(task, user.id),
+            )
+          : undefined;
+      const hasPendingTask = pendingTask !== undefined;
       const done = state.workflowActions.some(
         (action) =>
           action.recordId === record.id &&
@@ -215,9 +216,16 @@ function buildCandidates(
         record.sys.taskNodeName && record.sys.taskNodeName.trim().length > 0
           ? record.sys.taskNodeName
           : null;
-      const row: WorkflowDocRow = {
+      // Q04 补充：界面打开审批弹窗/撤回/新增抽屉需要 taskId、最近实例 id 与台账编码。
+      // 契约 WorkflowDocRow 尚未声明这三个字段，暂以附加属性返回（见 Q04 报告待确认）。
+      const row: WorkflowDocRow & {
+        taskId: ID | null;
+        instanceId: ID | null;
+        ledgerCode: string;
+      } = {
         ledgerId: ledger.id,
         ledgerName,
+        ledgerCode: ledger.code,
         recordId: record.id,
         title,
         code,
@@ -228,6 +236,8 @@ function buildCandidates(
         status: statusOf(state, snapshot, record.sys.status),
         startedAt: latest?.startedAt ?? null,
         updatedAt: record.sys.updateTime,
+        taskId: pendingTask?.id ?? null,
+        instanceId: latest?.id ?? null,
         ops: docOps({
           involveApproval: true,
           stage,
