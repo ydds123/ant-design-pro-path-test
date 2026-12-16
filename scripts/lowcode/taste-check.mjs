@@ -4,7 +4,7 @@
  * 规则来源：src/pages/lowcode-engine/DESIGN.md「自动检查」
  *
  * 用法：
- *   node scripts/lowcode/taste-check.mjs                    报告超出基线的新违规（只告警，退出码 0）
+ *   node scripts/lowcode/taste-check.mjs                    报告超出基线的新违规；阻断规则（raw-color）有新违规时退出码 1
  *   node scripts/lowcode/taste-check.mjs --strict           有新违规时退出码 1
  *   node scripts/lowcode/taste-check.mjs --update-baseline  把当前违规写成基线（只由规划方运行）
  *
@@ -16,6 +16,8 @@ import { join, relative } from 'node:path';
 const ROOT = 'src/pages/lowcode-engine';
 const BASELINE = 'scripts/lowcode/taste-baseline.json';
 const STRICT = process.argv.includes('--strict');
+/** 默认阻断的规则：新增违规时退出码 1（2026-12-16 起 raw-color 阻断） */
+const BLOCKING = new Set(['raw-color']);
 const UPDATE = process.argv.includes('--update-baseline');
 
 /** 允许使用 Drawer 的 Web 端文件：边看列表边编辑的场景，以及演示面板（DESIGN.md「表面」） */
@@ -108,4 +110,6 @@ for (const { k, extra } of fresh) {
   const [file, rule, text] = k.split('|');
   console.log(`${file} ${rule} ${text}${extra > 1 ? ` ×${extra}` : ''} —— ${HINT[rule]}`);
 }
-process.exit(STRICT ? 1 : 0);
+const blocking = fresh.some(({ k }) => BLOCKING.has(k.split('|')[1]));
+if (blocking) console.log('其中有阻断规则（raw-color）的新违规，校验判为失败');
+process.exit(STRICT || blocking ? 1 : 0);

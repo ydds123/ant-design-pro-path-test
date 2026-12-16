@@ -15,9 +15,9 @@
 
 ## 颜色
 
-- **颜色只用 antd token（`theme.useToken()` 或 CSS 变量），不写新的十六进制值或 rgba。** 文字颜色：主文字用 `colorText`，次要用 `colorTextSecondary`，说明和元数据用 `colorTextTertiary`，禁用用 `colorTextQuaternary`；危险色用 `colorError`。
+- **新写和改动的代码，颜色一律用 antd token（`theme.useToken()` 或 CSS 变量），不写十六进制值或 rgba。已有代码不追改。** 文字颜色：主文字用 `colorText`，次要用 `colorTextSecondary`，说明和元数据用 `colorTextTertiary`，禁用用 `colorTextQuaternary`；危险色用 `colorError`。
   理由：用户在审查文档里写明「色值全部走 antd token，不新增手写色板」。
-  <!-- 2026-12-14: property-panel-ux-review.md 第二节 -->
+  <!-- 2026-12-14: property-panel-ux-review.md 第二节；2026-12-16 用户：「以前的就不管了，后续需要注意统一换成 antd Token」 -->
 - **颜色只用来表达状态（状态标签、危险操作、选中态）；装饰性的颜色只保留一处：分节标题前 3×14 的主色竖条。**
   理由：*推断*，两天的优化几乎没有动过颜色，用户确认「颜色保持克制」。
   <!-- 2026-12-16: 用户对边界第 5 条答「按建议」 -->
@@ -123,4 +123,4 @@
 | `modal-width` | Modal 宽度不在 560、720、`min(1080px, 92vw)` 三档内 |
 | `drawer-web` | Web 端新增 Drawer（APP 目录和已登记的「边看边改」抽屉除外） |
 
-已有代码的违规记录在 `scripts/lowcode/taste-baseline.json` 里，不会报错；新增的违规会报出来。目前只告警、不阻断，转为阻断的时间由规划方决定。
+已有代码的违规记录在 `scripts/lowcode/taste-baseline.json` 里，不会报错；新增的违规会报出来。**`raw-color` 从 2026-12-16 起阻断**：`verify` 遇到新增的写死颜色直接判为失败。`modal-width`、`drawer-web` 暂时只告警，UX1 合并后再改为阻断。
