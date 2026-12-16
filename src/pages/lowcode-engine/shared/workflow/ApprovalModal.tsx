@@ -92,6 +92,7 @@ export default function ApprovalModal({
         styles={{
           body: {
             maxHeight: '60vh',
+            overflowX: 'hidden',
             overflowY: 'auto',
           },
         }}

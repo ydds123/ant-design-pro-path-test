@@ -1,5 +1,5 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, Space, theme } from 'antd';
+import { Alert, App, Button, Input, Modal, Select, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
@@ -120,7 +120,7 @@ export default function TransferDialog({
       closable={!submitting}
       keyboard={!submitting}
       footer={
-        <Space style={{ float: 'right' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button disabled={submitting} onClick={onCancel}>
             取消
           </Button>
@@ -131,7 +131,7 @@ export default function TransferDialog({
           >
             {submitting ? '处理中…' : '确认转办'}
           </Button>
-        </Space>
+        </div>
       }
     >
       {actionError ? (

@@ -252,6 +252,7 @@ export default function EdgeConditionModal({
       styles={{
         body: {
           maxHeight: '60vh',
+          overflowX: 'hidden',
           overflowY: 'auto',
         },
       }}

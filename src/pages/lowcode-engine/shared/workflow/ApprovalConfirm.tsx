@@ -1,15 +1,5 @@
 import type { ModalProps } from 'antd';
-import {
-  Alert,
-  App,
-  Button,
-  Input,
-  Modal,
-  Select,
-  Space,
-  Tag,
-  theme,
-} from 'antd';
+import { Alert, App, Button, Input, Modal, Select, Tag, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type {
@@ -201,6 +191,7 @@ export default function ApprovalConfirm({
       styles={{
         body: {
           maxHeight: '60vh',
+          overflowX: 'hidden',
           overflowY: 'auto',
         },
       }}
@@ -213,7 +204,7 @@ export default function ApprovalConfirm({
       closable={!submitting}
       keyboard={!submitting}
       footer={
-        <Space style={{ float: 'right' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button disabled={submitting} onClick={onCancel}>
             取消
           </Button>
@@ -224,7 +215,7 @@ export default function ApprovalConfirm({
           >
             {submitting ? '处理中…' : '确认'}
           </Button>
-        </Space>
+        </div>
       }
     >
       {actionError ? (

@@ -54,6 +54,7 @@ export default function RecordViewModal({
       styles={{
         body: {
           maxHeight: '60vh',
+          overflowX: 'hidden',
           overflowY: 'auto',
         },
       }}

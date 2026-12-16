@@ -364,6 +364,7 @@ export default function ProgressView({
       styles={{
         body: {
           maxHeight: '60vh',
+          overflowX: 'hidden',
           overflowY: 'auto',
         },
       }}

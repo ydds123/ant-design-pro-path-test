@@ -807,6 +807,7 @@ export default function WorkflowCenterPage() {
         styles={{
           body: {
             maxHeight: '60vh',
+            overflowX: 'hidden',
             overflowY: 'auto',
           },
         }}
@@ -819,7 +820,7 @@ export default function WorkflowCenterPage() {
         closable={!adding}
         keyboard={!adding}
         footer={
-          <Space style={{ float: 'right' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button disabled={adding} onClick={() => setAddOpen(false)}>
               取消
             </Button>
@@ -831,7 +832,7 @@ export default function WorkflowCenterPage() {
             >
               确定
             </Button>
-          </Space>
+          </div>
         }
       >
         {addLedgersReq.error ? (

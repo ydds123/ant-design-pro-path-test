@@ -1,5 +1,5 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, Space, theme } from 'antd';
+import { Alert, App, Button, Input, Modal, Select, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
@@ -131,7 +131,7 @@ export default function BackDialog({
       closable={!submitting}
       keyboard={!submitting}
       footer={
-        <Space style={{ float: 'right' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button disabled={submitting} onClick={onCancel}>
             取消
           </Button>
@@ -142,7 +142,7 @@ export default function BackDialog({
           >
             {submitting ? '处理中…' : '确认退回'}
           </Button>
-        </Space>
+        </div>
       }
     >
       {actionError ? (
