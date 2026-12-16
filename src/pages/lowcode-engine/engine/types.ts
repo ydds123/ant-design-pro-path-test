@@ -163,15 +163,7 @@ export interface User {
  * 台账操作。v1.3 新增流程三项：submit 提交审批、approve 审批、approvalRecord 审批记录。
  * 流程三项不在列表「工具栏与操作」里配置：台账启用审批流程并发布时自动注册按钮权限项（permKey 规则同其他操作）。
  */
-export type LedgerOpKey =
-  | 'add'
-  | 'batchEdit'
-  | 'view'
-  | 'edit'
-  | 'delete'
-  | 'submit'
-  | 'approve'
-  | 'approvalRecord';
+export type LedgerOpKey = 'add' | 'batchEdit' | 'view' | 'edit' | 'delete' | 'submit' | 'approve' | 'approvalRecord';
 
 export interface Role {
   id: ID;
@@ -249,24 +241,14 @@ export interface ConfigSnapshot {
 // ------------------------------------------------------------
 
 /** 记录的流程状态。界面文字：草稿、审批中、已退回、已撤回、已通过、已终止 */
-export type WorkflowStatusKey =
-  | 'draft'
-  | 'waiting'
-  | 'back'
-  | 'cancel'
-  | 'finish'
-  | 'termination';
+export type WorkflowStatusKey = 'draft' | 'waiting' | 'back' | 'cancel' | 'finish' | 'termination';
 
 /** 办理人规则（多条取并集） */
 export type AssigneeRule =
   | { kind: 'users'; userIds: ID[] }
   | { kind: 'roles'; roleIds: ID[] }
   /** 部门负责人：发起人所在部门，或表单里某个「企业部门」来源选择器所选部门的负责人 */
-  | {
-      kind: 'deptLeader';
-      from: 'initiatorDept' | 'formField';
-      fieldId: ID | null;
-    }
+  | { kind: 'deptLeader'; from: 'initiatorDept' | 'formField'; fieldId: ID | null }
   /** 表单字段取人：「企业员工」来源选择器所选人员 */
   | { kind: 'formField'; fieldId: ID }
   /** 发起人提交时自选 */
