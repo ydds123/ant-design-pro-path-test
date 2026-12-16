@@ -1,5 +1,5 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, Space } from 'antd';
+import { Alert, App, Button, Input, Modal, Select, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
@@ -36,6 +36,7 @@ export default function BackDialog({
   getContainer,
 }: BackDialogProps) {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const [targetNodeId, setTargetNodeId] = useState<ID | undefined>();
   const [comment, setComment] = useState('');
   const [attachments, setAttachments] = useState<AttachmentValue[]>([]);
@@ -130,7 +131,7 @@ export default function BackDialog({
       closable={!submitting}
       keyboard={!submitting}
       footer={
-        <Space style={{ float: 'right' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
           <Button disabled={submitting} onClick={onCancel}>
             取消
           </Button>
@@ -141,7 +142,7 @@ export default function BackDialog({
           >
             {submitting ? '处理中…' : '确认退回'}
           </Button>
-        </Space>
+        </div>
       }
     >
       {actionError ? (
@@ -153,19 +154,20 @@ export default function BackDialog({
           description={actionError}
         />
       ) : null}
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 12 }}>
         <label
           htmlFor="back-target-node"
           style={{
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           <span
             aria-hidden="true"
-            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+            style={{ color: token.colorError, marginInlineEnd: 4 }}
           >
             *
           </span>
@@ -190,25 +192,26 @@ export default function BackDialog({
         {targetError ? (
           <div
             role="alert"
-            style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
           >
             {targetError}
           </div>
         ) : null}
       </div>
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 12 }}>
         <label
           htmlFor="back-comment"
           style={{
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           <span
             aria-hidden="true"
-            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+            style={{ color: token.colorError, marginInlineEnd: 4 }}
           >
             *
           </span>
@@ -233,14 +236,16 @@ export default function BackDialog({
         {commentError ? (
           <div
             role="alert"
-            style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
           >
             {commentError}
           </div>
         ) : null}
       </div>
       <div>
-        <div style={{ marginBottom: 4, lineHeight: '22px' }}>附件</div>
+        <div style={{ marginBottom: 4, lineHeight: '22px', fontSize: 13 }}>
+          附件
+        </div>
         <ApprovalAttachments
           value={attachments}
           onChange={setAttachments}

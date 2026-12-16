@@ -1,7 +1,18 @@
+import { DeleteOutlined } from '@ant-design/icons';
 import type { TableColumnsType, TreeDataNode } from 'antd';
-import { Checkbox, Input, Modal, Table, Tree } from 'antd';
+import {
+  Button,
+  Checkbox,
+  Input,
+  Modal,
+  Table,
+  Tooltip,
+  Tree,
+  theme,
+} from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { Dept, ID } from '../../engine/types';
+import { workflowCssVars } from '../../shared/workflow/tokens';
 
 export type TransferScope = 'users' | 'depts' | 'posts' | 'roles';
 
@@ -76,6 +87,7 @@ function columnsFor(
   selected: boolean,
   onToggle: (row: TransferRow, checked: boolean) => void,
   onRemove?: (row: TransferRow) => void,
+  removeTitle = '移除',
 ): TableColumnsType<TransferRow> {
   const base: TableColumnsType<TransferRow> = [];
   if (!onRemove) {
@@ -123,13 +135,16 @@ function columnsFor(
       width: 76,
       align: 'center',
       render: (_value, row) => (
-        <button
-          type="button"
-          className="lc-wf-link-danger"
-          onClick={() => onRemove(row)}
-        >
-          移除
-        </button>
+        <Tooltip title={removeTitle}>
+          <Button
+            type="text"
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            aria-label={`${removeTitle} ${row.name}`}
+            onClick={() => onRemove(row)}
+          />
+        </Tooltip>
       ),
     });
   }
@@ -151,6 +166,7 @@ export default function UserSelectTransferModal({
   onCancel,
   onConfirm,
 }: UserSelectTransferModalProps) {
+  const { token } = theme.useToken();
   const [keyword, setKeyword] = useState('');
   const [deptKeyword, setDeptKeyword] = useState('');
   const [selectedDeptId, setSelectedDeptId] = useState<ID | null>(null);
@@ -296,26 +312,30 @@ export default function UserSelectTransferModal({
     <Modal
       open={open}
       title={title}
-      width={920}
+      width="min(1080px, 92vw)"
       destroyOnHidden
       mask={{ closable: false }}
       onCancel={onCancel}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+        },
+      }}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="lc-wf-modal-btn" onClick={onCancel}>
-            取消
-          </button>
-          <button
-            type="button"
-            className="lc-wf-modal-btn lc-wf-modal-btn-primary"
+          <Button onClick={onCancel}>取消</Button>
+          <Button
+            type="primary"
             onClick={() => onConfirm(selectedRows.map((row) => row.id))}
           >
             确定
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="lc-wf-transfer">
+      <div className="lc-wf-transfer" style={workflowCssVars(token)}>
         <section className="lc-wf-transfer-left">
           {scope === 'users' ? (
             <div className="lc-wf-transfer-dept">
@@ -346,13 +366,7 @@ export default function UserSelectTransferModal({
                 aria-label={searchPlaceholder}
                 onChange={(event) => setKeyword(event.target.value)}
               />
-              <button
-                type="button"
-                className="lc-wf-modal-btn"
-                onClick={() => setKeyword('')}
-              >
-                重置
-              </button>
+              <Button onClick={() => setKeyword('')}>重置</Button>
             </div>
             <Table<TransferRow>
               rowKey="id"
@@ -368,15 +382,18 @@ export default function UserSelectTransferModal({
         </section>
         <section className="lc-wf-transfer-right">
           <div className="lc-wf-transfer-right-header">
-            <span>已选 {selectedRows.length} 项</span>
-            <button
-              type="button"
-              className="lc-wf-link-button"
+            <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+              已选 {selectedRows.length} 项
+            </span>
+            <Button
+              type="link"
+              size="small"
               disabled={selectedRows.length === 0}
+              style={{ paddingInline: 0 }}
               onClick={() => setSelectedRows([])}
             >
               清空
-            </button>
+            </Button>
           </div>
           <Table<TransferRow>
             rowKey="id"

@@ -201,15 +201,21 @@ describe('APP 审批页（Q05 验收 5.1.2）', () => {
     });
   });
 
-  it('三项操作都关闭时「更多」按钮禁用', async () => {
+  it('三项操作都关闭时隐藏「更多」按钮', async () => {
     mockPlatform(
       approvalFixture({ back: false, terminate: false, transfer: false }),
     );
     renderPage();
 
-    const moreButton = await screen.findByRole('button', {
-      name: buttonName('更多'),
-    });
-    expect((moreButton as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText('设备检修申请审批')).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: buttonName('暂存') }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: buttonName('更多') }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: buttonName('审批') }),
+    ).toBeTruthy();
   });
 });

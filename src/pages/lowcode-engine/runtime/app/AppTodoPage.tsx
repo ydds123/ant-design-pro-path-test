@@ -1,7 +1,17 @@
 import { CloseOutlined, FilterOutlined, PlusOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate } from '@umijs/max';
-import { Alert, Button, Card, Drawer, Empty, Spin, Tooltip } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Drawer,
+  Empty,
+  Spin,
+  Tabs,
+  Tooltip,
+  theme,
+} from 'antd';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_BATCH_SIZE } from '../../engine/constants';
@@ -30,15 +40,10 @@ import {
 } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
 import { getPhoneContainer } from './phoneContainer';
-import {
-  ICON_BUTTON_STYLE,
-  TEXT_BUTTON_STYLE,
-  TOUCH_SIZE,
-} from './touchTargets';
+import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 
 const LOADING_TEXT = '正在加载列表…';
 const FIRST_FAIL_TEXT = '列表加载失败，请重新加载';
-const EMPTY_TEXT = '暂无数据';
 const NO_MORE_TEXT = '没有更多了';
 const APPEND_FAIL_TEXT = '加载更多失败，请重试';
 
@@ -60,18 +65,8 @@ function rowKeyOf(row: WorkflowDocRow): string {
   return `${row.ledgerId}:${row.recordId}`;
 }
 
-function nodeTagStyle() {
-  return {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '1px 10px',
-    fontSize: 13,
-    lineHeight: '20px',
-    color: '#1677ff',
-    background: '#e6f4ff',
-    borderRadius: 6,
-    whiteSpace: 'nowrap',
-  } as const;
+function formatCount(count: number): string {
+  return count > 999 ? '999+' : String(count);
 }
 
 /**
@@ -82,6 +77,7 @@ function nodeTagStyle() {
 export default function AppTodoPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
 
   const [activeTab, setActiveTab] = useState<WorkflowDocTab>(() =>
@@ -367,16 +363,46 @@ export default function AppTodoPage() {
     });
   }, [rows, extras, optionSources, users, depts]);
 
+  const nodeTag = (name: string) => (
+    <span
+      title={name}
+      style={{
+        display: 'inline-block',
+        maxWidth: 140,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+        padding: '0 8px',
+        fontSize: 13,
+        lineHeight: '22px',
+        color: token.colorPrimary,
+        background: token.colorPrimaryBg,
+        borderRadius: 6,
+        verticalAlign: 'middle',
+      }}
+    >
+      {name}
+    </span>
+  );
+
   const body = firstLoading ? (
-    <div style={{ padding: '48px 0', textAlign: 'center' }}>
+    <div style={{ padding: '32px 0', textAlign: 'center' }}>
       <Spin />
-      <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+      <div
+        style={{ marginTop: 12, fontSize: 13, color: token.colorTextTertiary }}
+      >
         {LOADING_TEXT}
       </div>
     </div>
   ) : firstError ? (
-    <div style={{ padding: '40px 0', textAlign: 'center' }}>
-      <div style={{ color: '#ff4d4f', marginBottom: 12 }}>
+    <div style={{ padding: '32px 0', textAlign: 'center' }}>
+      <div
+        style={{
+          color: token.colorError,
+          fontSize: 13,
+          marginBottom: 12,
+        }}
+      >
         {FIRST_FAIL_TEXT}
       </div>
       <Button style={TEXT_BUTTON_STYLE} onClick={refresh}>
@@ -384,9 +410,18 @@ export default function AppTodoPage() {
       </Button>
     </div>
   ) : cards.length === 0 ? (
-    <Empty description={EMPTY_TEXT} style={{ padding: '40px 0' }} />
+    <Empty
+      description={
+        activeTab === 'todo'
+          ? '暂无待办任务'
+          : activeTab === 'done'
+            ? '暂无已办任务'
+            : '当前页签暂无单据'
+      }
+      style={{ padding: '32px 0' }}
+    />
   ) : (
-    <div style={{ padding: '10px 12px 88px' }}>
+    <div style={{ padding: '12px 12px 64px' }}>
       {cards.map(({ row, fields }) => {
         const canApprove = row.ops.includes('approve') && Boolean(row.taskId);
         return (
@@ -394,21 +429,22 @@ export default function AppTodoPage() {
             key={rowKeyOf(row)}
             size="small"
             style={{
-              marginBottom: 10,
+              marginBottom: 12,
               borderRadius: 8,
               border: 'none',
-              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
+              boxShadow: token.boxShadowTertiary,
             }}
             styles={{ body: { padding: 0 } }}
           >
             <button
               type="button"
               aria-label={`${canApprove ? '审批' : '查看'} ${row.title}`}
+              title={row.title}
               onClick={() => openCard(row)}
               style={{
                 display: 'block',
                 width: '100%',
-                padding: 14,
+                padding: 12,
                 border: 'none',
                 background: 'transparent',
                 font: 'inherit',
@@ -428,10 +464,14 @@ export default function AppTodoPage() {
                   style={{
                     flex: 1,
                     minWidth: 0,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
                     fontSize: 16,
                     fontWeight: 600,
                     lineHeight: '22px',
-                    color: '#000',
+                    color: token.colorText,
                     wordBreak: 'break-word',
                   }}
                 >
@@ -442,14 +482,13 @@ export default function AppTodoPage() {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'flex-end',
-                    gap: 6,
+                    gap: 4,
                     flexShrink: 0,
                     flexWrap: 'wrap',
+                    maxWidth: '55%',
                   }}
                 >
-                  {row.currentNodeName ? (
-                    <span style={nodeTagStyle()}>{row.currentNodeName}</span>
-                  ) : null}
+                  {row.currentNodeName ? nodeTag(row.currentNodeName) : null}
                   <StatusTag
                     status={row.status?.optionId}
                     info={
@@ -465,12 +504,12 @@ export default function AppTodoPage() {
                   key={field.key}
                   style={{
                     display: 'flex',
-                    alignItems: 'center',
+                    alignItems: 'flex-start',
                     gap: 4,
-                    marginTop: 4,
+                    marginTop: 8,
                     fontSize: 13,
                     lineHeight: '20px',
-                    color: 'rgba(0,0,0,0.65)',
+                    color: token.colorTextSecondary,
                   }}
                 >
                   <span style={{ flex: '0 0 auto' }}>{`${field.label}：`}</span>
@@ -480,7 +519,10 @@ export default function AppTodoPage() {
                       info={field.status}
                     />
                   ) : (
-                    <span style={{ minWidth: 0, wordBreak: 'break-word' }}>
+                    <span
+                      title={field.value}
+                      style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                    >
                       {field.value}
                     </span>
                   )}
@@ -518,7 +560,7 @@ export default function AppTodoPage() {
           style={{
             textAlign: 'center',
             padding: '12px 0',
-            color: 'rgba(0,0,0,0.35)',
+            color: token.colorTextQuaternary,
             fontSize: 12,
           }}
         >
@@ -544,10 +586,10 @@ export default function AppTodoPage() {
             icon={<FilterOutlined />}
             style={{
               ...TEXT_BUTTON_STYLE,
-              paddingInline: 10,
+              paddingInline: 12,
               borderRadius: 18,
-              color: '#fff',
-              background: 'rgba(255,255,255,0.18)',
+              color: token.colorPrimary,
+              background: token.colorBgContainer,
             }}
             onClick={() => setFilterOpen(true)}
           >
@@ -577,7 +619,7 @@ export default function AppTodoPage() {
                     width: 48,
                     height: 48,
                     pointerEvents: 'auto',
-                    boxShadow: '0 6px 16px rgba(76, 94, 253, 0.35)',
+                    boxShadow: token.boxShadowSecondary,
                   }}
                   onClick={() => setAddOpen(true)}
                 />
@@ -586,82 +628,61 @@ export default function AppTodoPage() {
           ) : undefined
         }
       >
-        <div
-          role="tablist"
-          aria-label="任务列表页签"
+        <Tabs
           className="lc-app-workflow-tabs"
-          style={{
+          activeKey={activeTab}
+          onChange={(key) => handleTabChange(key as WorkflowDocTab)}
+          tabBarGutter={0}
+          tabBarStyle={{
+            margin: 0,
+            padding: '0 4px',
             position: 'sticky',
             top: 0,
             zIndex: 3,
-            display: 'flex',
-            overflowX: 'auto',
-            background: '#fff',
-            borderBottom: '1px solid rgba(0,0,0,0.06)',
+            background: token.colorBgContainer,
           }}
-        >
-          {APP_WORKFLOW_TABS.map((tab) => {
+          items={APP_WORKFLOW_TABS.map((tab) => {
             const active = tab.key === activeTab;
             const count = tabCounts[tab.key] ?? 0;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => handleTabChange(tab.key)}
-                style={{
-                  position: 'relative',
-                  flex: '0 0 auto',
-                  minHeight: TOUCH_SIZE,
-                  padding: '0 4px',
-                  border: 'none',
-                  background: 'transparent',
-                  font: 'inherit',
-                  fontSize: 13,
-                  fontWeight: active ? 600 : 400,
-                  color: active ? '#1677ff' : 'rgba(0,0,0,0.65)',
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 2,
-                }}
-              >
-                {tab.label}
+            return {
+              key: tab.key,
+              label: (
                 <span
                   style={{
-                    display: 'inline-block',
-                    minWidth: 16,
-                    height: 16,
-                    lineHeight: '16px',
-                    padding: '0 4px',
-                    borderRadius: 8,
-                    fontSize: 10,
-                    textAlign: 'center',
-                    color: active ? '#fff' : 'rgba(0,0,0,0.65)',
-                    background: active ? '#1677ff' : '#f0f0f0',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 2,
+                    fontSize: 13,
+                    fontWeight: active ? 600 : 400,
                   }}
                 >
-                  {count}
-                </span>
-                {active ? (
+                  {tab.label}
                   <span
-                    aria-hidden="true"
                     style={{
-                      position: 'absolute',
-                      left: 4,
-                      right: 4,
-                      bottom: 0,
-                      height: 3,
-                      borderRadius: 2,
-                      background: '#1677ff',
+                      display: 'inline-block',
+                      minWidth: 14,
+                      height: 16,
+                      lineHeight: '16px',
+                      padding: '0 3px',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      textAlign: 'center',
+                      fontVariantNumeric: 'tabular-nums',
+                      color: active
+                        ? token.colorTextLightSolid
+                        : token.colorTextSecondary,
+                      background: active
+                        ? token.colorPrimary
+                        : token.colorFillTertiary,
                     }}
-                  />
-                ) : null}
-              </button>
-            );
+                  >
+                    {formatCount(count)}
+                  </span>
+                </span>
+              ),
+            };
           })}
-        </div>
+        />
         {body}
       </PhoneFrame>
 
@@ -707,37 +728,40 @@ export default function AppTodoPage() {
             }
           />
         ) : addLedgersReq.loading ? (
-          <div style={{ padding: 24, textAlign: 'center' }}>
+          <div style={{ padding: 16, textAlign: 'center' }}>
             <Spin />
-            <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 13,
+                color: token.colorTextTertiary,
+              }}
+            >
               正在加载可选台账…
             </div>
           </div>
         ) : (addLedgersReq.data ?? []).length === 0 ? (
-          <Empty description="暂无可新增的审批台账" />
+          <Empty description="暂无可新增的审批台账，请先确认台账已发布并启用审批" />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {(addLedgersReq.data ?? []).map((item) => (
-              <button
+              <Button
                 key={item.ledgerCode}
-                type="button"
+                block
                 onClick={() => openAddLedger(item.ledgerCode)}
                 style={{
-                  width: '100%',
                   minHeight: 52,
-                  padding: '0 14px',
-                  border: '1px solid #e8e8e8',
-                  borderRadius: 8,
-                  background: '#fff',
-                  font: 'inherit',
-                  fontSize: 15,
+                  height: 'auto',
+                  padding: '0 12px',
+                  borderColor: token.colorBorderSecondary,
+                  background: token.colorBgContainer,
+                  color: token.colorText,
+                  fontSize: 14,
                   textAlign: 'left',
-                  color: '#000',
-                  cursor: 'pointer',
                 }}
               >
                 {item.ledgerName}
-              </button>
+              </Button>
             ))}
           </div>
         )}

@@ -1,4 +1,5 @@
 import {
+  DeleteOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -18,6 +19,8 @@ import {
   Table,
   type TableColumnsType,
   Tabs,
+  Tooltip,
+  theme,
 } from 'antd';
 import { type ReactNode, useState } from 'react';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
@@ -40,8 +43,11 @@ import { WORKFLOW_DOC_OP_LABELS } from '../shared/workflow/docRow';
 import ProgressView from '../shared/workflow/ProgressView';
 import StatusTag from '../shared/workflow/StatusTag';
 import {
+  buildStatusFilterOptions,
   buildWorkflowDocQuery,
   EMPTY_WORKFLOW_CENTER_FILTERS,
+  formatCount,
+  resolveRowStatus,
   WORKFLOW_TABS,
   type WorkflowCenterFilters,
 } from './query';
@@ -71,21 +77,39 @@ function QueryField({
   htmlFor: string;
   children: ReactNode;
 }) {
+  const { token } = theme.useToken();
   return (
-    <div style={{ flex: '1 1 220px', minWidth: 190, maxWidth: 340 }}>
+    <div style={{ flex: '1 1 220px', minWidth: 180, maxWidth: 340 }}>
       <label
         htmlFor={htmlFor}
         style={{
           display: 'block',
-          marginBottom: 6,
+          marginBottom: 4,
+          fontSize: 13,
           fontWeight: 600,
-          color: 'rgba(0,0,0,0.85)',
+          color: token.colorText,
         }}
       >
         {label}
       </label>
       {children}
     </div>
+  );
+}
+
+function EllipsisText({ text }: { text: string }) {
+  return (
+    <span
+      title={text}
+      style={{
+        display: 'block',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {text}
+    </span>
   );
 }
 
@@ -96,6 +120,7 @@ function QueryField({
  */
 export default function WorkflowCenterPage() {
   const { message, modal } = App.useApp();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [activeTab, setActiveTab] = useState<WorkflowDocTab>('todo');
   const [formFilters, setFormFilters] = useState<WorkflowCenterFilters>(
@@ -397,37 +422,50 @@ export default function WorkflowCenterPage() {
     {
       key: 'title',
       title: '单据名称',
-      width: 230,
-      render: (_value, row) => (
-        <a
-          href={`/lowcode-engine/ledger/${row.ledgerCode}/record/${row.recordId}`}
-          onClick={(event) => {
-            event.preventDefault();
-            handleOp('view', row);
-          }}
-          style={{ color: '#1677ff', fontWeight: 500 }}
-        >
-          {row.code ? `${row.title} ${row.code}` : row.title}
-        </a>
-      ),
+      width: 240,
+      render: (_value, row) => {
+        const text = row.code ? `${row.title} ${row.code}` : row.title;
+        return (
+          <a
+            href={`/lowcode-engine/ledger/${row.ledgerCode}/record/${row.recordId}`}
+            title={text}
+            onClick={(event) => {
+              event.preventDefault();
+              handleOp('view', row);
+            }}
+            style={{
+              display: 'block',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              color: token.colorLink,
+              fontWeight: 500,
+            }}
+          >
+            {text}
+          </a>
+        );
+      },
     },
     {
       key: 'initiatorName',
       title: '发起人',
-      width: 90,
-      render: (_value, row) => row.initiatorName,
+      width: 120,
+      render: (_value, row) => <EllipsisText text={row.initiatorName} />,
     },
     {
       key: 'deptName',
       title: '所属部门/区域',
-      width: 150,
-      render: (_value, row) => row.deptName || DASH,
+      width: 160,
+      render: (_value, row) => <EllipsisText text={row.deptName || DASH} />,
     },
     {
       key: 'currentNodeName',
       title: '当前节点',
       width: 140,
-      render: (_value, row) => row.currentNodeName ?? DASH,
+      render: (_value, row) => (
+        <EllipsisText text={row.currentNodeName ?? DASH} />
+      ),
     },
     {
       key: 'status',
@@ -436,11 +474,7 @@ export default function WorkflowCenterPage() {
       render: (_value, row) => (
         <StatusTag
           status={row.status?.optionId}
-          info={
-            row.status
-              ? { label: row.status.label, color: row.status.color }
-              : null
-          }
+          info={resolveRowStatus(row.status, optionSources)}
         />
       ),
     },
@@ -448,14 +482,21 @@ export default function WorkflowCenterPage() {
       key: 'startedAt',
       title: '发起时间',
       width: 148,
-      render: (_value, row) =>
-        row.startedAt ? fmtDateTime(row.startedAt) : DASH,
+      render: (_value, row) => (
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {row.startedAt ? fmtDateTime(row.startedAt) : DASH}
+        </span>
+      ),
     },
     {
       key: 'updatedAt',
       title: '更新时间',
       width: 148,
-      render: (_value, row) => fmtDateTime(row.updatedAt),
+      render: (_value, row) => (
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {fmtDateTime(row.updatedAt)}
+        </span>
+      ),
     },
     {
       key: 'ops',
@@ -464,18 +505,31 @@ export default function WorkflowCenterPage() {
       fixed: 'right',
       render: (_value, row) => (
         <Space size={0} wrap>
-          {row.ops.map((op) => (
-            <Button
-              key={op}
-              type="link"
-              size="small"
-              style={{ paddingInline: 4 }}
-              danger={op === 'delete'}
-              onClick={() => handleOp(op, row)}
-            >
-              {WORKFLOW_DOC_OP_LABELS[op]}
-            </Button>
-          ))}
+          {row.ops.map((op) =>
+            op === 'delete' ? (
+              <Tooltip key={op} title="删除">
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label="删除"
+                  style={{ paddingInline: 4 }}
+                  onClick={() => handleOp(op, row)}
+                />
+              </Tooltip>
+            ) : (
+              <Button
+                key={op}
+                type="link"
+                size="small"
+                style={{ paddingInline: 4 }}
+                onClick={() => handleOp(op, row)}
+              >
+                {WORKFLOW_DOC_OP_LABELS[op]}
+              </Button>
+            ),
+          )}
         </Space>
       ),
     },
@@ -492,6 +546,18 @@ export default function WorkflowCenterPage() {
     : null;
 
   const filterOptions = filtersReq.data;
+  const statusFilterOptions = buildStatusFilterOptions(
+    filterOptions?.statuses ?? [],
+    optionSources,
+  );
+  const hasActiveFilters =
+    appliedFilters.keyword.trim().length > 0 ||
+    Boolean(appliedFilters.initiatorId) ||
+    Boolean(appliedFilters.nodeName) ||
+    appliedFilters.statusOptionIds.length > 0;
+  const emptyDescription = hasActiveFilters
+    ? '未找到符合条件的单据，可调整筛选条件或重置后重试'
+    : '当前页签暂无单据';
 
   return (
     <PageContainer
@@ -503,12 +569,12 @@ export default function WorkflowCenterPage() {
           { title: '流程审批' },
         ],
       }}
-      childrenContentStyle={{ padding: '12px 24px 16px' }}
+      childrenContentStyle={{ padding: '12px 16px 16px' }}
     >
       <Card
         aria-label="流程审批查询"
         style={{ marginBottom: 12 }}
-        styles={{ body: { padding: '16px 20px' } }}
+        styles={{ body: { padding: 16 } }}
       >
         {filtersReq.error ? (
           <Alert
@@ -535,7 +601,7 @@ export default function WorkflowCenterPage() {
               display: 'flex',
               flexWrap: 'wrap',
               alignItems: 'flex-end',
-              gap: '16px 20px',
+              gap: '12px 16px',
             }}
           >
             <QueryField label="单据名称/编号" htmlFor="wf-query-keyword">
@@ -602,10 +668,7 @@ export default function WorkflowCenterPage() {
                 style={{ width: '100%' }}
                 placeholder="请选择流程状态"
                 loading={filtersReq.loading}
-                options={(filterOptions?.statuses ?? []).map((item) => ({
-                  value: item.optionId,
-                  label: item.label,
-                }))}
+                options={statusFilterOptions}
                 value={formFilters.statusOptionIds}
                 onChange={(value) =>
                   setFormFilters((previous) => ({
@@ -621,7 +684,6 @@ export default function WorkflowCenterPage() {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                paddingBottom: 1,
               }}
             >
               <Button
@@ -644,13 +706,13 @@ export default function WorkflowCenterPage() {
         </form>
       </Card>
 
-      <Card aria-label="列表数据" styles={{ body: { padding: '16px 20px' } }}>
+      <Card aria-label="列表数据" styles={{ body: { padding: 16 } }}>
         <div
           style={{
-            fontSize: 16,
+            fontSize: 13,
             fontWeight: 600,
-            marginBottom: 4,
-            color: 'rgba(0,0,0,0.85)',
+            marginBottom: 8,
+            color: token.colorTextHeading,
           }}
         >
           列表数据
@@ -663,7 +725,14 @@ export default function WorkflowCenterPage() {
           }}
           items={WORKFLOW_TABS.map((tab) => ({
             key: tab.key,
-            label: `${tab.label} (${tabCounts[tab.key] ?? 0})`,
+            label: (
+              <span>
+                {tab.label}{' '}
+                <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  ({formatCount(tabCounts[tab.key] ?? 0)})
+                </span>
+              </span>
+            ),
           }))}
         />
         <div style={{ marginBottom: 12 }}>
@@ -700,8 +769,8 @@ export default function WorkflowCenterPage() {
                 ? { spinning: true, description: '正在加载列表…' }
                 : false
             }
-            scroll={{ x: 1220 }}
-            locale={{ emptyText: <Empty description="暂无数据" /> }}
+            scroll={{ x: 1270 }}
+            locale={{ emptyText: <Empty description={emptyDescription} /> }}
             pagination={{
               current: page,
               pageSize,
@@ -734,7 +803,14 @@ export default function WorkflowCenterPage() {
       <Modal
         open={addOpen}
         title="选择台账"
-        width={480}
+        width={560}
+        styles={{
+          body: {
+            maxHeight: '60vh',
+            overflowX: 'hidden',
+            overflowY: 'auto',
+          },
+        }}
         onCancel={() => {
           if (!adding) {
             setAddOpen(false);
@@ -744,7 +820,7 @@ export default function WorkflowCenterPage() {
         closable={!adding}
         keyboard={!adding}
         footer={
-          <Space style={{ float: 'right' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button disabled={adding} onClick={() => setAddOpen(false)}>
               取消
             </Button>
@@ -756,7 +832,7 @@ export default function WorkflowCenterPage() {
             >
               确定
             </Button>
-          </Space>
+          </div>
         }
       >
         {addLedgersReq.error ? (
@@ -772,19 +848,30 @@ export default function WorkflowCenterPage() {
             }
           />
         ) : addLedgersReq.loading ? (
-          <div style={{ padding: 24, textAlign: 'center' }}>
+          <div style={{ padding: 16, textAlign: 'center' }}>
             <Spin />
-            <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 13,
+                color: token.colorTextTertiary,
+              }}
+            >
               正在加载可选台账…
             </div>
           </div>
         ) : (addLedgersReq.data ?? []).length === 0 ? (
-          <Empty description="暂无可新增的审批台账" />
+          <Empty description="暂无可新增的审批台账，请先确认台账已发布并启用审批" />
         ) : (
           <div>
             <label
               htmlFor="workflow-add-ledger"
-              style={{ display: 'block', marginBottom: 6 }}
+              style={{
+                display: 'block',
+                marginBottom: 4,
+                fontSize: 13,
+                color: token.colorText,
+              }}
             >
               台账
             </label>

@@ -11,7 +11,17 @@ import {
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { Alert, Button, Card, Empty, Spin, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Card,
+  Empty,
+  type GlobalToken,
+  Spin,
+  Tabs,
+  Tag,
+  theme,
+} from 'antd';
 import type { ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import { ledgerService } from '../../engine/service';
@@ -39,56 +49,60 @@ import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 type ProgressTab = 'nodes' | 'records';
 type NodeStateKey = ProgressNode['state'];
 
-const NODE_STATE_STYLE: Record<
-  NodeStateKey,
-  {
-    tagBackground: string;
-    tagBorder: string;
-    tagColor: string;
-    cardBackground: string;
-    cardBorder: string;
+function nodeStateStyle(state: NodeStateKey, token: GlobalToken) {
+  const base = {
+    tagBackground: token.colorFillTertiary,
+    tagBorder: token.colorBorderSecondary,
+    tagColor: token.colorTextSecondary,
+    cardBackground: token.colorBgContainer,
+    cardBorder: '1px solid transparent',
+  };
+  if (state === 'done') {
+    return {
+      tagBackground: token.colorSuccessBg,
+      tagBorder: token.colorSuccessBorder,
+      tagColor: token.colorSuccessText,
+      cardBackground: token.colorBgContainer,
+      cardBorder: '1px solid transparent',
+    };
   }
-> = {
-  done: {
-    tagBackground: '#f6ffed',
-    tagBorder: '#b7eb8f',
-    tagColor: '#389e0d',
-    cardBackground: '#fff',
-    cardBorder: '1px solid transparent',
-  },
-  active: {
-    tagBackground: '#fff7e6',
-    tagBorder: '#ffd591',
-    tagColor: '#d46b08',
-    cardBackground: '#fff8e6',
-    cardBorder: '1px solid #ffe7ba',
-  },
-  pending: {
-    tagBackground: '#f5f5f5',
-    tagBorder: '#e8e8e8',
-    tagColor: 'rgba(0,0,0,0.55)',
-    cardBackground: '#fff',
-    cardBorder: '1px solid transparent',
-  },
-  skipped: {
-    tagBackground: '#fafafa',
-    tagBorder: '#d9d9d9',
-    tagColor: 'rgba(0,0,0,0.45)',
-    cardBackground: '#fafafa',
-    cardBorder: '1px dashed #bfbfbf',
-  },
-};
+  if (state === 'active') {
+    return {
+      tagBackground: token.colorWarningBg,
+      tagBorder: token.colorWarningBorder,
+      tagColor: token.colorWarningText,
+      cardBackground: token.colorWarningBg,
+      cardBorder: `1px solid ${token.colorWarningBorder}`,
+    };
+  }
+  if (state === 'skipped') {
+    return {
+      tagBackground: token.colorFillAlter,
+      tagBorder: token.colorBorder,
+      tagColor: token.colorTextTertiary,
+      cardBackground: token.colorFillAlter,
+      cardBorder: `1px dashed ${token.colorBorder}`,
+    };
+  }
+  return base;
+}
 
-function stateIcon(state: NodeStateKey) {
+function stateIcon(state: NodeStateKey, token: GlobalToken) {
   if (state === 'done') {
     return (
       <CheckCircleFilled
-        style={{ color: '#52c41a', fontSize: 18, background: '#fff' }}
+        style={{
+          color: token.colorSuccess,
+          fontSize: 18,
+          background: token.colorBgContainer,
+        }}
       />
     );
   }
   if (state === 'active') {
-    return <ClockCircleFilled style={{ color: '#fa8c16', fontSize: 18 }} />;
+    return (
+      <ClockCircleFilled style={{ color: token.colorWarning, fontSize: 18 }} />
+    );
   }
   if (state === 'skipped') {
     return (
@@ -98,9 +112,9 @@ function stateIcon(state: NodeStateKey) {
           width: 14,
           height: 14,
           borderRadius: '50%',
-          border: '1.5px dashed #bfbfbf',
+          border: `1.5px dashed ${token.colorBorder}`,
           display: 'inline-block',
-          background: '#fff',
+          background: token.colorBgContainer,
         }}
       />
     );
@@ -112,9 +126,9 @@ function stateIcon(state: NodeStateKey) {
         width: 14,
         height: 14,
         borderRadius: '50%',
-        border: '1.5px solid #bfbfbf',
+        border: `1.5px solid ${token.colorBorder}`,
         display: 'inline-block',
-        background: '#fff',
+        background: token.colorBgContainer,
       }}
     />
   );
@@ -136,26 +150,34 @@ function InfoLine({
   label: string;
   children: ReactNode;
 }) {
+  const { token } = theme.useToken();
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'flex-start',
-        gap: 6,
-        marginTop: 6,
+        gap: 4,
+        marginTop: 4,
         fontSize: 13,
         lineHeight: '20px',
-        color: 'rgba(0,0,0,0.65)',
+        color: token.colorTextSecondary,
       }}
     >
       <span
         aria-hidden="true"
-        style={{ color: 'rgba(0,0,0,0.45)', lineHeight: '20px' }}
+        style={{ color: token.colorTextTertiary, lineHeight: '20px' }}
       >
         {icon}
       </span>
       <span style={{ flex: '0 0 auto' }}>{`${label}：`}</span>
-      <span style={{ flex: 1, minWidth: 0, color: 'rgba(0,0,0,0.85)' }}>
+      <span
+        style={{
+          flex: 1,
+          minWidth: 0,
+          color: token.colorText,
+          overflowWrap: 'anywhere',
+        }}
+      >
         {children}
       </span>
     </div>
@@ -192,6 +214,7 @@ export default function AppProgressPage() {
     recordId: string;
   }>();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [activeTab, setActiveTab] = useState<ProgressTab>('nodes');
   const [candidateNode, setCandidateNode] = useState<ProgressNode | null>(null);
@@ -232,19 +255,19 @@ export default function AppProgressPage() {
         alignItems: 'center',
         justifyContent: 'center',
         padding: 16,
-        background: 'rgba(0,0,0,0.82)',
+        background: token.colorBgMask,
       }}
     >
       <Button
         type="text"
         aria-label="关闭签字预览"
-        icon={<CloseOutlined style={{ color: '#fff' }} />}
+        icon={<CloseOutlined style={{ color: token.colorTextLightSolid }} />}
         style={{
           ...ICON_BUTTON_STYLE,
           position: 'absolute',
           top: 8,
           right: 8,
-          color: '#fff',
+          color: token.colorTextLightSolid,
         }}
         onClick={(event) => {
           event.stopPropagation();
@@ -257,8 +280,8 @@ export default function AppProgressPage() {
         style={{
           maxWidth: '100%',
           maxHeight: '80%',
-          padding: 10,
-          background: '#fff',
+          padding: 12,
+          background: token.colorBgContainer,
           borderRadius: 8,
         }}
       />
@@ -278,18 +301,24 @@ export default function AppProgressPage() {
       }
     />
   ) : !detail ? (
-    <div style={{ padding: '48px 0', textAlign: 'center' }}>
+    <div style={{ padding: '32px 0', textAlign: 'center' }}>
       <Spin />
-      <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+      <div
+        style={{
+          marginTop: 12,
+          fontSize: 13,
+          color: token.colorTextTertiary,
+        }}
+      >
         正在加载审批进度…
       </div>
     </div>
   ) : timelineNodes.length === 0 ? (
-    <Empty description="暂无流程节点" style={{ padding: '40px 0' }} />
+    <Empty description="暂无流程节点" style={{ padding: '32px 0' }} />
   ) : (
-    <div style={{ padding: '12px 12px 20px' }}>
+    <div style={{ padding: '12px 12px 16px' }}>
       {timelineNodes.map((item, index) => {
-        const style = NODE_STATE_STYLE[item.state];
+        const style = nodeStateStyle(item.state, token);
         const signatures = nodeSignaturesOf(detail.records, item.node.name);
         const last = index === timelineNodes.length - 1;
         const showProgressRows =
@@ -320,7 +349,7 @@ export default function AppProgressPage() {
                   height: 20,
                 }}
               >
-                {stateIcon(item.state)}
+                {stateIcon(item.state, token)}
               </span>
               {!last ? (
                 <span
@@ -330,7 +359,10 @@ export default function AppProgressPage() {
                     bottom: -14,
                     left: 9,
                     width: 2,
-                    background: item.state === 'done' ? '#b7eb8f' : '#e5e5e5',
+                    background:
+                      item.state === 'done'
+                        ? token.colorSuccessBorder
+                        : token.colorBorderSecondary,
                   }}
                 />
               ) : null}
@@ -344,7 +376,7 @@ export default function AppProgressPage() {
                 background: style.cardBackground,
                 border: style.cardBorder,
                 borderRadius: 8,
-                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+                boxShadow: token.boxShadowTertiary,
               }}
               styles={{ body: { padding: 12 } }}
             >
@@ -363,7 +395,7 @@ export default function AppProgressPage() {
                     fontSize: 15,
                     fontWeight: 600,
                     lineHeight: '22px',
-                    color: '#000',
+                    color: token.colorText,
                     wordBreak: 'break-word',
                   }}
                 >
@@ -412,10 +444,11 @@ export default function AppProgressPage() {
                     flexWrap: 'wrap',
                     marginTop: 8,
                     paddingTop: 8,
-                    borderTop: '1px dashed rgba(0,0,0,0.08)',
+                    borderTop: `1px dashed ${token.colorSplit}`,
                     fontSize: 12,
                     lineHeight: '18px',
-                    color: 'rgba(0,0,0,0.55)',
+                    color: token.colorTextTertiary,
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 >
                   <span
@@ -447,10 +480,11 @@ export default function AppProgressPage() {
                     flexWrap: 'wrap',
                     marginTop: 8,
                     paddingTop: 8,
-                    borderTop: '1px dashed rgba(0,0,0,0.08)',
+                    borderTop: `1px dashed ${token.colorSplit}`,
                     fontSize: 12,
                     lineHeight: '18px',
-                    color: 'rgba(0,0,0,0.55)',
+                    color: token.colorTextTertiary,
+                    fontVariantNumeric: 'tabular-nums',
                   }}
                 >
                   <span
@@ -474,23 +508,23 @@ export default function AppProgressPage() {
                   style={{
                     marginTop: 8,
                     paddingTop: 6,
-                    borderTop: '1px dashed rgba(0,0,0,0.08)',
+                    borderTop: `1px dashed ${token.colorSplit}`,
                   }}
                 >
                   <div
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 6,
+                      gap: 4,
                       minHeight: 40,
                       fontSize: 13,
-                      color: 'rgba(0,0,0,0.65)',
+                      color: token.colorTextSecondary,
                     }}
                   >
-                    <TeamOutlined style={{ color: 'rgba(0,0,0,0.45)' }} />
+                    <TeamOutlined style={{ color: token.colorTextTertiary }} />
                     <span style={{ flex: 1 }}>可参与审批人员</span>
                     {item.openToAll ? (
-                      <span style={{ color: 'rgba(0,0,0,0.45)' }}>
+                      <span style={{ color: token.colorTextTertiary }}>
                         所有人可办理
                       </span>
                     ) : (
@@ -499,7 +533,7 @@ export default function AppProgressPage() {
                         style={{
                           ...TEXT_BUTTON_STYLE,
                           paddingInline: 0,
-                          color: '#1677ff',
+                          color: token.colorLink,
                         }}
                         onClick={() => setCandidateNode(item)}
                       >
@@ -511,15 +545,17 @@ export default function AppProgressPage() {
                     style={{
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 6,
+                      gap: 4,
                       minHeight: 40,
                       fontSize: 13,
-                      color: 'rgba(0,0,0,0.65)',
+                      color: token.colorTextSecondary,
                     }}
                   >
-                    <ProfileOutlined style={{ color: 'rgba(0,0,0,0.45)' }} />
+                    <ProfileOutlined
+                      style={{ color: token.colorTextTertiary }}
+                    />
                     <span style={{ flex: 1 }}>审批方式</span>
-                    <span style={{ color: 'rgba(0,0,0,0.85)' }}>
+                    <span style={{ color: token.colorText }}>
                       {appNodeModeLabel(item.modeLabel)}
                     </span>
                   </div>
@@ -535,10 +571,12 @@ export default function AppProgressPage() {
                     flexWrap: 'wrap',
                     marginTop: 8,
                     paddingTop: 8,
-                    borderTop: '1px dashed rgba(0,0,0,0.08)',
+                    borderTop: `1px dashed ${token.colorSplit}`,
                   }}
                 >
-                  <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.55)' }}>
+                  <span
+                    style={{ fontSize: 12, color: token.colorTextTertiary }}
+                  >
                     签字
                   </span>
                   {signatures.map((signature) => (
@@ -549,9 +587,9 @@ export default function AppProgressPage() {
                       onClick={() => setZoomImage(signature.image)}
                       style={{
                         padding: 0,
-                        border: '1px solid #f0f0f0',
+                        border: `1px solid ${token.colorBorderSecondary}`,
                         borderRadius: 4,
-                        background: '#fff',
+                        background: token.colorBgContainer,
                         cursor: 'pointer',
                         lineHeight: 0,
                       }}
@@ -590,25 +628,31 @@ export default function AppProgressPage() {
       }
     />
   ) : !detail ? (
-    <div style={{ padding: '48px 0', textAlign: 'center' }}>
+    <div style={{ padding: '32px 0', textAlign: 'center' }}>
       <Spin />
-      <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+      <div
+        style={{
+          marginTop: 12,
+          fontSize: 13,
+          color: token.colorTextTertiary,
+        }}
+      >
         正在加载流转记录…
       </div>
     </div>
   ) : detail.records.length === 0 ? (
-    <Empty description="暂无流转记录" style={{ padding: '40px 0' }} />
+    <Empty description="暂无流转记录" style={{ padding: '32px 0' }} />
   ) : (
-    <div style={{ padding: '12px 12px 20px' }}>
+    <div style={{ padding: '12px 12px 16px' }}>
       {detail.records.map((row) => (
         <Card
           key={row.seq}
           size="small"
           style={{
-            marginBottom: 10,
+            marginBottom: 12,
             borderRadius: 8,
             border: 'none',
-            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.05)',
+            boxShadow: token.boxShadowTertiary,
           }}
           styles={{ body: { padding: 12 } }}
         >
@@ -621,7 +665,14 @@ export default function AppProgressPage() {
               marginBottom: 4,
             }}
           >
-            <span style={{ fontSize: 15, fontWeight: 600, color: '#000' }}>
+            <span
+              style={{
+                fontSize: 15,
+                fontWeight: 600,
+                color: token.colorText,
+                overflowWrap: 'anywhere',
+              }}
+            >
               {`${row.seq}. ${row.nodeName}`}
             </span>
           </div>
@@ -653,13 +704,13 @@ export default function AppProgressPage() {
               style={{
                 marginTop: 8,
                 paddingTop: 8,
-                borderTop: '1px dashed rgba(0,0,0,0.08)',
+                borderTop: `1px dashed ${token.colorSplit}`,
               }}
             >
               <div
                 style={{
                   fontSize: 12,
-                  color: 'rgba(0,0,0,0.55)',
+                  color: token.colorTextTertiary,
                   marginBottom: 4,
                 }}
               >
@@ -677,7 +728,13 @@ export default function AppProgressPage() {
                   }}
                 >
                   <span>{item.fileName}</span>
-                  <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+                  <span
+                    style={{
+                      color: token.colorTextTertiary,
+                      fontSize: 12,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {formatBytes(item.size)}
                   </span>
                 </div>
@@ -693,10 +750,10 @@ export default function AppProgressPage() {
                 flexWrap: 'wrap',
                 marginTop: 8,
                 paddingTop: 8,
-                borderTop: '1px dashed rgba(0,0,0,0.08)',
+                borderTop: `1px dashed ${token.colorSplit}`,
               }}
             >
-              <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.55)' }}>
+              <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
                 签字
               </span>
               {row.signatures.map((signature) => (
@@ -707,9 +764,9 @@ export default function AppProgressPage() {
                   onClick={() => setZoomImage(signature.image)}
                   style={{
                     padding: 0,
-                    border: '1px solid #f0f0f0',
+                    border: `1px solid ${token.colorBorderSecondary}`,
                     borderRadius: 4,
-                    background: '#fff',
+                    background: token.colorBgContainer,
                     cursor: 'pointer',
                     lineHeight: 0,
                   }}
@@ -736,64 +793,38 @@ export default function AppProgressPage() {
   return (
     <PageContainer title="APP 模拟器">
       <PhoneFrame title="审批进度" onBack={back} overlay={overlay}>
-        <div
-          role="tablist"
-          aria-label="审批进度页签"
-          style={{
+        <Tabs
+          className="lc-app-workflow-tabs"
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as ProgressTab)}
+          tabBarGutter={0}
+          tabBarStyle={{
+            margin: 0,
+            padding: '0 12px',
             position: 'sticky',
             top: 0,
             zIndex: 3,
-            display: 'flex',
-            background: '#fff',
-            borderBottom: '1px solid rgba(0,0,0,0.06)',
+            background: token.colorBgContainer,
           }}
-        >
-          {(
+          items={(
             [
               { key: 'nodes', label: '流程节点' },
               { key: 'records', label: '流转记录' },
             ] as Array<{ key: ProgressTab; label: string }>
-          ).map((tab) => {
-            const active = tab.key === activeTab;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.key)}
+          ).map((tab) => ({
+            key: tab.key,
+            label: (
+              <span
                 style={{
-                  position: 'relative',
-                  flex: 1,
-                  minHeight: 44,
-                  border: 'none',
-                  background: 'transparent',
-                  font: 'inherit',
                   fontSize: 14,
-                  fontWeight: active ? 600 : 400,
-                  color: active ? '#1677ff' : 'rgba(0,0,0,0.65)',
-                  cursor: 'pointer',
+                  fontWeight: tab.key === activeTab ? 600 : 400,
                 }}
               >
                 {tab.label}
-                {active ? (
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      position: 'absolute',
-                      left: '30%',
-                      right: '30%',
-                      bottom: 0,
-                      height: 3,
-                      borderRadius: 2,
-                      background: '#1677ff',
-                    }}
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+              </span>
+            ),
+          }))}
+        />
         {activeTab === 'nodes' ? nodesPanel : recordsPanel}
       </PhoneFrame>
 

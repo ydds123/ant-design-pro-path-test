@@ -1058,6 +1058,8 @@ export default function LedgerPage() {
                           spec={entry.spec}
                           value={formFilters[entry.key]}
                           form={snapshot.form}
+                          optionSources={sourcesReq.data}
+                          statusSourceId={snapshot.workflow.statusSourceId}
                           controlId={controlId}
                           labelledBy={labelId}
                           describedBy={error ? errorId : undefined}

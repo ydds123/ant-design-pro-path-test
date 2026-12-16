@@ -69,13 +69,17 @@ function recolorMarkers(
     ) {
       child.style.stroke = stroke;
       if (fill) {
-        const currentFill = child.style.fill || child.getAttribute('fill');
+        const currentFill = (
+          child.style.fill ||
+          child.getAttribute('fill') ||
+          ''
+        ).toLowerCase();
         if (
-          currentFill &&
+          currentFill.length > 0 &&
           currentFill !== 'none' &&
           currentFill !== 'white' &&
-          currentFill !== '#fff' &&
-          currentFill !== '#ffffff'
+          currentFill !== 'transparent' &&
+          currentFill !== 'var(--lc-wf-color-text-light)'
         ) {
           child.style.fill = fill;
         }
@@ -89,7 +93,7 @@ function styleTexts(visuals: SVGElement): void {
     text.style.fontFamily = 'inherit';
     text.style.fontSize = '15px';
     text.style.fontWeight = '500';
-    text.style.fill = 'rgba(0, 0, 0, 0.85)';
+    text.style.fill = 'var(--lc-wf-canvas-text)';
   }
 }
 
@@ -123,14 +127,19 @@ export default class CustomRenderer extends BaseRenderer {
 
     switch (type) {
       case 'bpmn:StartEvent': {
-        stylePrimaryShape(shape, '#EEF9F0', '#2BAE66', '2px');
+        stylePrimaryShape(
+          shape,
+          'var(--lc-wf-node-start-bg)',
+          'var(--lc-wf-node-start-stroke)',
+          '2px',
+        );
         const triangle = svgCreate(document, 'polygon', {
           points: [
             `${width / 2 - 4},${height / 2 - 6}`,
             `${width / 2 + 7},${height / 2}`,
             `${width / 2 - 4},${height / 2 + 6}`,
           ].join(' '),
-          fill: '#2BAE66',
+          fill: 'var(--lc-wf-node-start-stroke)',
         });
         visuals.appendChild(triangle);
         return shape;
@@ -142,8 +151,10 @@ export default class CustomRenderer extends BaseRenderer {
         );
         stylePrimaryShape(
           shape,
-          terminated ? '#E5484D' : '#FFF5F5',
-          '#E5484D',
+          terminated
+            ? 'var(--lc-wf-node-end-stroke)'
+            : 'var(--lc-wf-node-end-bg)',
+          'var(--lc-wf-node-end-stroke)',
           '2px',
         );
         const squareSize = terminated ? 10 : 12;
@@ -153,22 +164,44 @@ export default class CustomRenderer extends BaseRenderer {
           width: squareSize,
           height: squareSize,
           rx: 1,
-          fill: terminated ? '#FFFFFF' : '#E5484D',
+          fill: terminated
+            ? 'var(--lc-wf-color-text-light)'
+            : 'var(--lc-wf-node-end-stroke)',
         });
         visuals.appendChild(square);
         return shape;
       }
       case 'bpmn:UserTask': {
-        stylePrimaryShape(shape, '#EEF4FF', '#8FB4FF', '2px');
-        recolorMarkers(visuals, shape, '#3B7BF6', '#3B7BF6');
+        stylePrimaryShape(
+          shape,
+          'var(--lc-wf-node-approval-bg)',
+          'var(--lc-wf-node-approval-stroke)',
+          '2px',
+        );
+        recolorMarkers(
+          visuals,
+          shape,
+          'var(--lc-wf-node-approval-icon)',
+          'var(--lc-wf-node-approval-icon)',
+        );
         return shape;
       }
       case 'bpmn:ExclusiveGateway': {
-        stylePrimaryShape(shape, '#FFF3E0', '#F59A23', '2px');
-        recolorMarkers(visuals, shape, '#F59A23', '#F59A23');
+        stylePrimaryShape(
+          shape,
+          'var(--lc-wf-node-condition-bg)',
+          'var(--lc-wf-node-condition-stroke)',
+          '2px',
+        );
+        recolorMarkers(
+          visuals,
+          shape,
+          'var(--lc-wf-node-condition-stroke)',
+          'var(--lc-wf-node-condition-stroke)',
+        );
         const cross = svgCreate(document, 'path', {
           d: `M ${width / 2 - 6} ${height / 2 - 6} L ${width / 2 + 6} ${height / 2 + 6} M ${width / 2 + 6} ${height / 2 - 6} L ${width / 2 - 6} ${height / 2 + 6}`,
-          stroke: '#F59A23',
+          stroke: 'var(--lc-wf-node-condition-stroke)',
           'stroke-width': 2.5,
           'stroke-linecap': 'round',
           fill: 'none',
@@ -177,8 +210,13 @@ export default class CustomRenderer extends BaseRenderer {
         return shape;
       }
       case 'bpmn:ServiceTask': {
-        stylePrimaryShape(shape, '#F6EDFF', '#8B5CF6', '2px');
-        recolorMarkers(visuals, shape, '#8B5CF6');
+        stylePrimaryShape(
+          shape,
+          'var(--lc-wf-node-cc-bg)',
+          'var(--lc-wf-node-cc-stroke)',
+          '2px',
+        );
+        recolorMarkers(visuals, shape, 'var(--lc-wf-node-cc-stroke)');
         // 紫色抄送图标（信封）
         const icon = svgCreate(document, 'g', {
           transform: `translate(${width / 2 - 11}, ${height / 2 - 18})`,
@@ -190,13 +228,13 @@ export default class CustomRenderer extends BaseRenderer {
             width: 22,
             height: 15,
             rx: 2,
-            fill: '#8B5CF6',
+            fill: 'var(--lc-wf-node-cc-stroke)',
           }),
         );
         icon.appendChild(
           svgCreate(document, 'path', {
             d: 'M 1 2 L 11 9 L 21 2',
-            stroke: '#FFFFFF',
+            stroke: 'var(--lc-wf-color-text-light)',
             'stroke-width': 1.8,
             fill: 'none',
             'stroke-linejoin': 'round',

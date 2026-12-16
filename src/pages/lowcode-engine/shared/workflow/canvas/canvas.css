@@ -1,14 +1,15 @@
-/* bpmn-js 画布局部样式：类名统一 lc-wf- 前缀，只作用于流程画布。 */
+/* bpmn-js 画布局部样式：类名统一 lc-wf- 前缀，只作用于流程画布。
+   颜色全部来自 antd token（由 FlowCanvas 根容器注入 --lc-wf-* 变量）。 */
 
 .lc-wf-canvas {
   width: 100%;
   height: 100%;
   min-height: 320px;
   position: relative;
-  background-color: #fff;
+  background-color: var(--lc-wf-color-bg-container);
   background-image:
-    linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px),
-    linear-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+    linear-gradient(90deg, var(--lc-wf-canvas-grid) 1px, transparent 1px),
+    linear-gradient(var(--lc-wf-canvas-grid) 1px, transparent 1px);
   background-size: 16px 16px;
   overflow: hidden;
 }
@@ -30,11 +31,11 @@
   font-family: inherit;
   font-size: 15px;
   font-weight: 500;
-  fill: rgba(0, 0, 0, 0.85);
+  fill: var(--lc-wf-canvas-text);
 }
 
 .lc-wf-canvas .djs-connection .djs-visual path {
-  stroke: #8c8c8c;
+  stroke: var(--lc-wf-canvas-line);
   stroke-width: 1.6px;
 }
 
@@ -45,18 +46,18 @@
   gap: 2px;
   width: 152px;
   padding: 4px;
-  background: #fff;
-  border: 1px solid #e8e8e8;
+  background: var(--lc-wf-color-bg-elevated);
+  border: 1px solid var(--lc-wf-color-border-secondary);
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--lc-wf-shadow-secondary);
 }
 
 .lc-wf-canvas .djs-context-pad .entry {
   width: 28px;
   height: 28px;
   border-radius: 6px;
-  background-color: #f5f7fa;
-  color: #4b5563;
+  background-color: var(--lc-wf-color-fill-tertiary);
+  color: var(--lc-wf-color-text-secondary);
   font-size: 14px;
   line-height: 1;
   display: flex;
@@ -65,8 +66,8 @@
 }
 
 .lc-wf-canvas .djs-context-pad .entry:hover {
-  background-color: #e6f0ff;
-  color: #1677ff;
+  background-color: var(--lc-wf-color-primary-bg);
+  color: var(--lc-wf-color-primary);
 }
 
 .lc-wf-canvas .djs-context-pad .entry[title]::after {
@@ -81,7 +82,7 @@
 
 /* 选中态 */
 .lc-wf-canvas .djs-element.selected .djs-outline {
-  stroke: #1677ff;
+  stroke: var(--lc-wf-color-primary);
   stroke-width: 2px;
   visibility: visible;
 }
@@ -89,19 +90,19 @@
 /* 双击直接编辑 */
 .lc-wf-canvas .djs-direct-editing-parent {
   border-radius: 8px;
-  background-color: #fff;
-  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.25);
-  color: rgba(0, 0, 0, 0.85);
+  background-color: var(--lc-wf-color-bg-container);
+  box-shadow: 0 0 0 2px var(--lc-wf-color-primary-border);
+  color: var(--lc-wf-color-text-heading);
 }
 
 /* 校验未通过：节点 / 连线标红 */
 .lc-wf-canvas .lc-node-error .djs-visual > :first-child {
-  stroke: #ff4d4f;
+  stroke: var(--lc-wf-color-error);
   stroke-width: 2.5px;
 }
 
 .lc-wf-canvas .lc-edge-error .djs-visual path {
-  stroke: #ff4d4f;
+  stroke: var(--lc-wf-color-error);
 }
 
 /* 只读流程节点图：节点状态着色（附图 web-04） */
@@ -111,30 +112,30 @@
 
 /* bpmn-js 渲染器把 fill/stroke 写在 inline style 上，状态着色需 !important */
 .lc-wf-canvas .lc-state-done .djs-visual > :first-child {
-  stroke: #52c41a !important;
-  fill: #f6ffed !important;
+  stroke: var(--lc-wf-color-success) !important;
+  fill: var(--lc-wf-color-success-bg) !important;
   stroke-width: 2px !important;
 }
 
 .lc-wf-canvas .lc-state-done .djs-visual path,
 .lc-wf-canvas .lc-state-done .djs-visual circle {
-  stroke: #52c41a !important;
+  stroke: var(--lc-wf-color-success) !important;
 }
 
 .lc-wf-canvas .lc-state-active .djs-visual > :first-child {
-  stroke: #fa8c16 !important;
-  fill: #fff7e6 !important;
+  stroke: var(--lc-wf-color-warning) !important;
+  fill: var(--lc-wf-color-warning-bg) !important;
   stroke-width: 2px !important;
 }
 
 .lc-wf-canvas .lc-state-active .djs-visual path,
 .lc-wf-canvas .lc-state-active .djs-visual circle {
-  stroke: #fa8c16 !important;
+  stroke: var(--lc-wf-color-warning) !important;
 }
 
 .lc-wf-canvas .lc-state-pending .djs-visual > :first-child {
-  stroke: #bfbfbf !important;
-  fill: #fafafa !important;
+  stroke: var(--lc-wf-color-border) !important;
+  fill: var(--lc-wf-color-fill-alter) !important;
 }
 
 .lc-wf-canvas .lc-state-skipped {
@@ -142,17 +143,17 @@
 }
 
 .lc-wf-canvas .lc-state-skipped .djs-visual > :first-child {
-  stroke: #bfbfbf !important;
+  stroke: var(--lc-wf-color-border) !important;
   stroke-dasharray: 4 3 !important;
-  fill: #fafafa !important;
+  fill: var(--lc-wf-color-fill-alter) !important;
 }
 
 .lc-wf-canvas .lc-state-skipped .djs-visual path,
 .lc-wf-canvas .lc-state-skipped .djs-visual circle {
-  stroke: #bfbfbf !important;
+  stroke: var(--lc-wf-color-border) !important;
 }
 
 .lc-wf-canvas .lc-edge-traversed .djs-visual path {
-  stroke: #52c41a !important;
+  stroke: var(--lc-wf-color-success) !important;
   stroke-width: 2.5px !important;
 }

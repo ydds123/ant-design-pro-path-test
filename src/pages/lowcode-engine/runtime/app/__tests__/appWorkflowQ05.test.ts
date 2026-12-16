@@ -105,25 +105,20 @@ describe('APP 任务列表参数与卡片字段（Q05）', () => {
     ]);
   });
 
-  it('卡片字段取列表配置里 APP 端（非 hidden）的前 4 列', () => {
+  it('卡片字段取 APP 端列配置的前 4 列，排除主标题列和「状态」列（Q05-1）', () => {
     const fields = workflowCardFields({
       row: ROW,
       snapshot: l4Snapshot,
       record: record10028,
       ctx: ctxOf(l4Snapshot),
     });
-    expect(fields.map((field) => field.label)).toEqual([
-      '检修设备',
-      '检修等级',
-      '状态',
-    ]);
-    expect(fields[0].value).toBe('3号装车泵');
-    expect(fields[1].value).toBe('一般');
-    expect(fields[2].value).toBe('待审批');
-    expect(fields[2].status).toEqual({ label: '待审批', color: 'warning' });
+    expect(fields.map((field) => field.label)).toEqual(['检修等级']);
+    expect(fields[0].value).toBe('一般');
+    expect(fields.some((field) => field.label === '检修设备')).toBe(false);
+    expect(fields.some((field) => field.label === '状态')).toBe(false);
   });
 
-  it('APP 列超过 4 个时只取前 4 列', () => {
+  it('APP 列超过 4 个时只取前 4 列（已排除的标题列、状态列不占名额）', () => {
     const extra = l4Snapshot.list.columns[1];
     const snapshot: ConfigSnapshot = {
       ...l4Snapshot,
@@ -144,6 +139,38 @@ describe('APP 任务列表参数与卡片字段（Q05）', () => {
       ctx: ctxOf(snapshot),
     });
     expect(fields).toHaveLength(4);
+    expect(fields.map((field) => field.label)).not.toContain('状态');
+    expect(fields.map((field) => field.label)).not.toContain('检修设备');
+  });
+
+  it('APP 端只有主标题列和状态列时回退默认 4 个字段', () => {
+    const snapshot: ConfigSnapshot = {
+      ...l4Snapshot,
+      list: {
+        ...l4Snapshot.list,
+        columns: l4Snapshot.list.columns.map((column) => ({
+          ...column,
+          appStyle:
+            column.ref.kind === 'system' && column.ref.key === 'status'
+              ? 'subtitle'
+              : column.appStyle === 'title'
+                ? 'title'
+                : 'hidden',
+        })),
+      },
+    };
+    const fields = workflowCardFields({
+      row: ROW,
+      snapshot,
+      record: record10028,
+      ctx: ctxOf(snapshot),
+    });
+    expect(fields.map((field) => field.label)).toEqual([
+      '单据编号',
+      '发起人',
+      '所属部门',
+      '更新时间',
+    ]);
   });
 
   it('没有 APP 列（或没有台账配置）时回退为编号、发起人、部门、更新时间', () => {
@@ -182,9 +209,8 @@ describe('APP 任务列表参数与卡片字段（Q05）', () => {
       record: null,
       ctx: null,
     });
-    expect(fields[0].value).toBe('3号装车泵');
-    expect(fields[1].value).toBe('—');
-    expect(fields[2].value).toBe('待审批');
+    expect(fields.map((field) => field.label)).toEqual(['检修等级']);
+    expect(fields[0].value).toBe('—');
   });
 
   it('可参与审批人员按 userId 去重追加', () => {

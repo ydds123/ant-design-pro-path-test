@@ -1,3 +1,4 @@
+import { theme } from 'antd';
 import type { CSSProperties } from 'react';
 import type { ID, OptionSource } from '../../engine/types';
 import { DASH } from '../format';
@@ -20,42 +21,10 @@ interface ColorStyle {
   text: string;
 }
 
-const COLOR_STYLES: Record<StatusTagColor, ColorStyle> = {
-  default: {
-    dot: '#8c8c8c',
-    background: '#f5f5f5',
-    border: '#e5e5e5',
-    text: 'rgba(0, 0, 0, 0.65)',
-  },
-  processing: {
-    dot: '#1677ff',
-    background: '#e6f4ff',
-    border: '#bae0ff',
-    text: '#0958d9',
-  },
-  success: {
-    dot: '#52c41a',
-    background: '#f6ffed',
-    border: '#b7eb8f',
-    text: '#389e0d',
-  },
-  warning: {
-    dot: '#fa8c16',
-    background: '#fff7e6',
-    border: '#ffd591',
-    text: '#d46b08',
-  },
-  error: {
-    dot: '#ff4d4f',
-    background: '#fff2f0',
-    border: '#ffccc7',
-    text: '#cf1322',
-  },
-};
-
 /**
  * 记录流程状态标签（契约 v2.0）：左侧圆点 + 浅底标签，
  * 文字与颜色来自状态字典（默认 os-wf-status），空值显示「—」。
+ * 字典项 color 对应 antd 状态色 token，不写死色值。
  */
 export default function StatusTag({
   status,
@@ -63,6 +32,7 @@ export default function StatusTag({
   statusSourceId,
   info,
 }: StatusTagProps) {
+  const { token } = theme.useToken();
   const resolved =
     info !== undefined
       ? info
@@ -70,19 +40,52 @@ export default function StatusTag({
   if (!resolved) {
     return <span>{DASH}</span>;
   }
-  const palette = COLOR_STYLES[resolved.color] ?? COLOR_STYLES.default;
+  const palettes: Record<StatusTagColor, ColorStyle> = {
+    default: {
+      dot: token.colorTextTertiary,
+      background: token.colorFillQuaternary,
+      border: token.colorBorderSecondary,
+      text: token.colorTextSecondary,
+    },
+    processing: {
+      dot: token.colorInfo,
+      background: token.colorInfoBg,
+      border: token.colorInfoBorder,
+      text: token.colorInfoText,
+    },
+    success: {
+      dot: token.colorSuccess,
+      background: token.colorSuccessBg,
+      border: token.colorSuccessBorder,
+      text: token.colorSuccessText,
+    },
+    warning: {
+      dot: token.colorWarning,
+      background: token.colorWarningBg,
+      border: token.colorWarningBorder,
+      text: token.colorWarningText,
+    },
+    error: {
+      dot: token.colorError,
+      background: token.colorErrorBg,
+      border: token.colorErrorBorder,
+      text: token.colorErrorText,
+    },
+  };
+  const palette = palettes[resolved.color] ?? palettes.default;
   const style: CSSProperties = {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 6,
-    padding: '1px 10px',
+    gap: 4,
+    padding: '0 8px',
     borderRadius: 6,
     background: palette.background,
     border: `1px solid ${palette.border}`,
     color: palette.text,
     fontSize: 13,
-    lineHeight: '20px',
+    lineHeight: '22px',
     whiteSpace: 'nowrap',
+    flex: '0 0 auto',
   };
   return (
     <span style={style}>

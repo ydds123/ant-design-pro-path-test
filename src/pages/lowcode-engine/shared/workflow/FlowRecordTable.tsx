@@ -9,7 +9,14 @@ import {
   SwapOutlined,
   UndoOutlined,
 } from '@ant-design/icons';
-import { Empty, Table, type TableColumnsType, Tag } from 'antd';
+import {
+  Empty,
+  type GlobalToken,
+  Table,
+  type TableColumnsType,
+  Tag,
+  theme,
+} from 'antd';
 import type { ReactNode } from 'react';
 import type { FlowRecordRow } from '../../engine/serviceContract';
 import { formatBytes } from './approvalAttachmentRules';
@@ -56,12 +63,18 @@ function actionColor(label: string, state: FlowRecordRow['state']): string {
   return 'default';
 }
 
-function StatusDot({ state }: { state: FlowRecordRow['state'] }) {
+function StatusDot({
+  state,
+  token,
+}: {
+  state: FlowRecordRow['state'];
+  token: GlobalToken;
+}) {
   if (state === 'done') {
     return (
       <CheckCircleFilled
         aria-label="已完成"
-        style={{ color: '#52c41a', fontSize: 16 }}
+        style={{ color: token.colorSuccess, fontSize: 16 }}
       />
     );
   }
@@ -74,7 +87,7 @@ function StatusDot({ state }: { state: FlowRecordRow['state'] }) {
           width: 14,
           height: 14,
           borderRadius: '50%',
-          background: '#1677ff',
+          background: token.colorPrimary,
           display: 'inline-block',
         }}
       />
@@ -88,9 +101,9 @@ function StatusDot({ state }: { state: FlowRecordRow['state'] }) {
         width: 14,
         height: 14,
         borderRadius: '50%',
-        border: '1.5px solid #bfbfbf',
+        border: `1.5px solid ${token.colorBorder}`,
         display: 'inline-block',
-        background: '#fff',
+        background: token.colorBgContainer,
       }}
     />
   );
@@ -98,13 +111,14 @@ function StatusDot({ state }: { state: FlowRecordRow['state'] }) {
 
 /** 流转记录表格：状态圆点、办理动作标签、附件与签字行内展开。 */
 export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
+  const { token } = theme.useToken();
   const columns: TableColumnsType<FlowRecordRow> = [
     {
       key: 'dot',
       title: '',
       width: 32,
       align: 'center',
-      render: (_value, row) => <StatusDot state={row.state} />,
+      render: (_value, row) => <StatusDot state={row.state} token={token} />,
     },
     {
       key: 'seq',
@@ -149,19 +163,31 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
       key: 'arrivedAt',
       title: '节点抵达时间',
       width: 152,
-      render: (_value, row) => flowArrivedAtText(row),
+      render: (_value, row) => (
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {flowArrivedAtText(row)}
+        </span>
+      ),
     },
     {
       key: 'completedAt',
       title: '办理完成时间',
       width: 152,
-      render: (_value, row) => flowCompletedAtText(row),
+      render: (_value, row) => (
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {flowCompletedAtText(row)}
+        </span>
+      ),
     },
     {
       key: 'duration',
       title: '耗时',
       width: 88,
-      render: (_value, row) => flowDurationText(row),
+      render: (_value, row) => (
+        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
+          {flowDurationText(row)}
+        </span>
+      ),
     },
   ];
 
@@ -174,7 +200,7 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
       columns={columns}
       dataSource={rows}
       pagination={false}
-      scroll={{ x: 960 }}
+      scroll={{ x: 960, y: 360 }}
       locale={{ emptyText: <Empty description="暂无流转记录" /> }}
       expandable={
         anyExpandable
@@ -201,9 +227,17 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
                             padding: '2px 0',
                           }}
                         >
-                          <span>{item.fileName}</span>
                           <span
-                            style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}
+                            style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                          >
+                            {item.fileName}
+                          </span>
+                          <span
+                            style={{
+                              color: token.colorTextTertiary,
+                              fontSize: 12,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
                           >
                             {formatBytes(item.size)}
                           </span>
@@ -226,9 +260,9 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
                             alt="签字"
                             style={{
                               height: 52,
-                              border: '1px solid #f0f0f0',
+                              border: `1px solid ${token.colorBorderSecondary}`,
                               borderRadius: 4,
-                              background: '#fff',
+                              background: token.colorBgContainer,
                             }}
                           />
                         ))}

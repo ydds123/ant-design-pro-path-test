@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button, theme } from 'antd';
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
@@ -27,6 +27,9 @@ export default function SignaturePad({
   disabled = false,
   ariaLabel = '签字板',
 }: SignaturePadProps) {
+  const { token } = theme.useToken();
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -122,7 +125,7 @@ export default function SignaturePad({
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 2.4;
-    ctx.strokeStyle = '#1f1f1f';
+    ctx.strokeStyle = tokenRef.current.colorText;
     ctx.beginPath();
     ctx.moveTo(point.x, point.y);
     ctx.lineTo(point.x + 0.1, point.y + 0.1);
@@ -197,9 +200,9 @@ export default function SignaturePad({
           maxWidth: CANVAS_WIDTH,
           height: CANVAS_HEIGHT,
           display: 'block',
-          border: '1px dashed #d9d9d9',
+          border: `1px dashed ${token.colorBorder}`,
           borderRadius: 8,
-          background: '#fff',
+          background: token.colorBgContainer,
           cursor: disabled ? 'not-allowed' : 'crosshair',
           touchAction: 'none',
         }}
@@ -213,7 +216,7 @@ export default function SignaturePad({
           gap: 8,
         }}
       >
-        <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+        <span style={{ color: token.colorTextTertiary, fontSize: 13 }}>
           {hasInk ? '已签字' : '请在此处手写签字'}
         </span>
         <Button size="small" disabled={disabled} onClick={handleClear}>

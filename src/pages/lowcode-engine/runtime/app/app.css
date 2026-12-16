@@ -298,6 +298,37 @@
   display: none;
 }
 
+/* Q05：APP 页签使用 antd Tabs；去掉溢出占位，五个页签紧凑显示，超出可横向滚动。 */
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs
+  .ant-tabs-nav
+  .ant-tabs-nav-operations {
+  display: none;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-nav .ant-tabs-nav-wrap {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lc-app-screen
+  .lc-app-workflow-tabs.ant-tabs
+  .ant-tabs-nav
+  .ant-tabs-nav-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-nav .ant-tabs-nav-list {
+  flex-wrap: nowrap;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab {
+  padding: 8px 0;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-content-holder {
+  display: none;
+}
+
 .lc-app-candidate-list::-webkit-scrollbar {
   display: none;
 }

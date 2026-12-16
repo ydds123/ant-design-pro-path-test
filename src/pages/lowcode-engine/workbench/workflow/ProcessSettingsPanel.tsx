@@ -209,7 +209,7 @@ export default function ProcessSettingsPanel({
         <FormField
           label="状态字典"
           required
-          hint="默认通用，可自行配置状态的数据字典"
+          info="默认通用，可自行配置状态的数据字典"
         >
           <Select<ID>
             style={{ width: '100%' }}

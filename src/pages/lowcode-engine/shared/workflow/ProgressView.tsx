@@ -5,7 +5,17 @@ import {
   ZoomOutOutlined,
 } from '@ant-design/icons';
 import type { ModalProps } from 'antd';
-import { Alert, Button, Empty, Modal, Spin, Tabs, Tag, Tooltip } from 'antd';
+import {
+  Alert,
+  Button,
+  Empty,
+  Modal,
+  Spin,
+  Tabs,
+  Tag,
+  Tooltip,
+  theme,
+} from 'antd';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ProgressNode } from '../../engine/serviceContract';
@@ -79,6 +89,7 @@ export default function ProgressView({
   refreshKey,
   getContainer,
 }: ProgressViewProps) {
+  const { token } = theme.useToken();
   const detailReq = useServiceRequest(
     () =>
       open && ledgerId && recordId
@@ -135,9 +146,15 @@ export default function ProgressView({
       }
     />
   ) : !detail ? (
-    <div style={{ padding: 32, textAlign: 'center' }}>
+    <div style={{ padding: 16, textAlign: 'center' }}>
       <Spin />
-      <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+      <div
+        style={{
+          marginTop: 8,
+          fontSize: 13,
+          color: token.colorTextTertiary,
+        }}
+      >
         正在加载审批进度…
       </div>
     </div>
@@ -188,29 +205,38 @@ export default function ProgressView({
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            gap: 8,
             flexWrap: 'wrap',
             listStyle: 'none',
             margin: 0,
             padding: 0,
           }}
         >
-          <li style={legendStyle('#ffffff', '1px solid #bfbfbf')}>
-            {NODE_PROGRESS_LABELS.pending}
+          <li>
+            <Tag style={{ marginInlineEnd: 0 }}>
+              {NODE_PROGRESS_LABELS.pending}
+            </Tag>
           </li>
-          <li style={legendStyle('#fff7e6', '1px solid #fa8c16', '#fa8c16')}>
-            {NODE_PROGRESS_LABELS.active}
+          <li>
+            <Tag color="warning" style={{ marginInlineEnd: 0 }}>
+              {NODE_PROGRESS_LABELS.active}
+            </Tag>
           </li>
-          <li style={legendStyle('#f6ffed', '1px solid #52c41a', '#52c41a')}>
-            {NODE_PROGRESS_LABELS.done}
+          <li>
+            <Tag color="success" style={{ marginInlineEnd: 0 }}>
+              {NODE_PROGRESS_LABELS.done}
+            </Tag>
           </li>
-          <li
-            style={{
-              ...legendStyle('#fafafa', '1px dashed #bfbfbf'),
-              color: 'rgba(0,0,0,0.45)',
-            }}
-          >
-            {NODE_PROGRESS_LABELS.skipped}
+          <li>
+            <Tag
+              style={{
+                marginInlineEnd: 0,
+                borderStyle: 'dashed',
+                color: token.colorTextTertiary,
+              }}
+            >
+              {NODE_PROGRESS_LABELS.skipped}
+            </Tag>
           </li>
         </ul>
       </div>
@@ -219,7 +245,7 @@ export default function ProgressView({
         style={{
           position: 'relative',
           height: 460,
-          border: '1px solid #f0f0f0',
+          border: `1px solid ${token.colorBorderSecondary}`,
           borderRadius: 8,
           overflow: 'hidden',
         }}
@@ -266,8 +292,8 @@ export default function ProgressView({
               maxWidth: 300,
               padding: '8px 10px',
               borderRadius: 6,
-              background: 'rgba(0,0,0,0.78)',
-              color: '#fff',
+              background: token.colorBgSpotlight,
+              color: token.colorTextLightSolid,
               fontSize: 12,
               lineHeight: '20px',
               whiteSpace: 'pre-wrap',
@@ -309,9 +335,15 @@ export default function ProgressView({
       }
     />
   ) : !detail ? (
-    <div style={{ padding: 32, textAlign: 'center' }}>
+    <div style={{ padding: 16, textAlign: 'center' }}>
       <Spin />
-      <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+      <div
+        style={{
+          marginTop: 8,
+          fontSize: 13,
+          color: token.colorTextTertiary,
+        }}
+      >
         正在加载流转记录…
       </div>
     </div>
@@ -323,12 +355,19 @@ export default function ProgressView({
     <Modal
       open={open}
       title="审批进度"
-      width={1040}
+      width="min(1080px, 92vw)"
       getContainer={getContainer}
       onCancel={onCancel}
       mask={{ closable: false }}
       footer={null}
       destroyOnHidden
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+        },
+      }}
     >
       <Tabs
         activeKey={activeTab}
@@ -340,17 +379,4 @@ export default function ProgressView({
       />
     </Modal>
   );
-}
-
-function legendStyle(background: string, border: string, color?: string) {
-  return {
-    display: 'inline-block',
-    padding: '2px 10px',
-    fontSize: 12,
-    lineHeight: '18px',
-    borderRadius: 4,
-    background,
-    border,
-    color: color ?? 'rgba(0,0,0,0.65)',
-  } as const;
 }

@@ -243,9 +243,10 @@ export interface WorkflowCardFieldsInput {
 }
 
 /**
- * 任务卡片字段（Q-通用说明第 5 节）：
- * 取该台账列表配置里 APP 端（appStyle 不是 hidden）的前 4 列；
- * 没有 APP 列时回退为「单据编号、发起人、所属部门、更新时间」。
+ * 任务卡片字段（Q-通用说明第 5 节、Q4-Q5 评审 Q05-1）：
+ * 取该台账列表配置里 APP 端（appStyle 不是 hidden）的前 4 列，
+ * 排除主标题列（appStyle === 'title'）和「状态」列（右上角标签已显示）；
+ * 没有可用列时回退为「单据编号、发起人、所属部门、更新时间」。
  */
 export function workflowCardFields({
   row,
@@ -260,6 +261,8 @@ export function workflowCardFields({
     .filter(
       (column) =>
         column.appStyle !== 'hidden' &&
+        column.appStyle !== 'title' &&
+        !(column.ref.kind === 'system' && column.ref.key === 'status') &&
         isColumnSourceValid(column.ref, snapshot.form),
     )
     .slice(0, 4);
@@ -380,14 +383,15 @@ export function surnameOf(name: string): string {
   return trimmed.length > 0 ? Array.from(trimmed)[0] : '?';
 }
 
+/** 姓氏圆标色板：使用 antd 预设色 key，由组件从 theme token 取值。 */
 const AVATAR_COLORS = [
-  '#4c5efd',
-  '#8c6cf5',
-  '#3d8bfd',
-  '#f08c4b',
-  '#e05c6e',
-  '#1a9b8f',
-];
+  'blue',
+  'purple',
+  'cyan',
+  'orange',
+  'magenta',
+  'geekblue',
+] as const;
 export const AVATAR_PALETTE = AVATAR_COLORS;
 
 /** 部门 · 岗位 文案（岗位多个时用「 / 」分隔）。 */

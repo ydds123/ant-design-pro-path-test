@@ -1,7 +1,8 @@
 import type { TableColumnsType } from 'antd';
-import { Button, Checkbox, Modal, Table, Tooltip } from 'antd';
+import { Button, Checkbox, Modal, Table, Tooltip, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { FormConfig, ID, NodeFieldPermission } from '../../engine/types';
+import { workflowCssVars } from '../../shared/workflow/tokens';
 import {
   buildPermissionTree,
   type PermissionColumn,
@@ -52,6 +53,7 @@ export default function FieldPermissionModal({
   onCancel,
   onChange,
 }: FieldPermissionModalProps) {
+  const { token } = theme.useToken();
   const [perms, setPerms] = useState<NodeFieldPermission[]>(permissions);
 
   useEffect(() => {
@@ -157,27 +159,36 @@ export default function FieldPermissionModal({
     <Modal
       open={open}
       title={nodeName ? `配置表单内容 · ${nodeName}` : '配置表单内容'}
-      width={780}
+      width={720}
       destroyOnHidden
       onCancel={onCancel}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+        },
+      }}
       footer={
         <Button type="primary" onClick={onCancel}>
           确定
         </Button>
       }
     >
-      <Table<PermissionTreeNode>
-        rowKey="key"
-        size="small"
-        bordered
-        pagination={false}
-        columns={columns}
-        dataSource={tree}
-        childrenColumnName="children"
-        scroll={{ y: 420 }}
-        expandable={{ defaultExpandAllRows: true }}
-        locale={{ emptyText: '暂无表单字段' }}
-      />
+      <div style={workflowCssVars(token)}>
+        <Table<PermissionTreeNode>
+          rowKey="key"
+          size="small"
+          bordered
+          pagination={false}
+          columns={columns}
+          dataSource={tree}
+          childrenColumnName="children"
+          scroll={{ y: 360 }}
+          expandable={{ defaultExpandAllRows: true }}
+          locale={{ emptyText: '暂无表单字段' }}
+        />
+      </div>
     </Modal>
   );
 }
