@@ -12,11 +12,12 @@
    - `docs/lowcode-engine-demo/reports/Txx.md` 与 `reports/Txx/`。
 2. **契约不可改**：`engine/types.ts`、`engine/serviceContract.ts` 是 `docs/lowcode-engine-demo/contracts/` 的副本。需要调整时提问或写进报告「待 Claude 确认」。
 3. **数据只走 service**：页面和组件只能调用 `engine/service/index.ts` 导出的 `ledgerService`，不得直接读写 localStorage 或 store。外壳（`shell/`）可以用 `useDemoState` 订阅变化。
-4. **service 按领域分文件**：`engine/service/<领域>.ts` 各归一个任务（见 README 第 5 节），只改本任务负责的领域文件，避免并行工作区互相冲突。
-5. **规则写成纯函数**：校验、筛选匹配、分类计数、编号、发布校验等放在 `engine/rules/`，写成不依赖 React 的纯函数，并配 Jest 单元测试。页面只负责调用和展示。
-6. **新依赖**：只能安装任务规格点名的 npm 包。
-7. **文案**：PRD 中引号内的提示、空态、按钮文字逐字复制。PRD 没有的文案保持简短，并在报告「自拟文案」里列出。
-8. **不许绕过校验**：禁止 `@ts-ignore`、`@ts-expect-error`、`as any`、biome 忽略注释，禁止跳过或删除测试，禁止修改 `scripts/lowcode/verify.mjs`。
+4. **新增服务方法要同时登记失败注入**：契约新增的每个服务方法，由实现它的任务在 `engine/constants.ts` 的 `SERVICE_OPS` 里补中文名，使演示面板可以注入失败（`constants.ts` 对此始终在可改范围内）。
+5. **service 按领域分文件**：`engine/service/<领域>.ts` 各归一个任务（见 README 第 5 节），只改本任务负责的领域文件，避免并行工作区互相冲突。
+6. **规则写成纯函数**：校验、筛选匹配、分类计数、编号、发布校验等放在 `engine/rules/`，写成不依赖 React 的纯函数，并配 Jest 单元测试。页面只负责调用和展示。
+7. **新依赖**：只能安装任务规格点名的 npm 包。
+8. **文案**：PRD 中引号内的提示、空态、按钮文字逐字复制。PRD 没有的文案保持简短，并在报告「自拟文案」里列出。
+9. **不许绕过校验**：禁止 `@ts-ignore`、`@ts-expect-error`、`as any`、biome 忽略注释，禁止跳过或删除测试，禁止修改 `scripts/lowcode/verify.mjs`。
 
 ## 页面写法
 

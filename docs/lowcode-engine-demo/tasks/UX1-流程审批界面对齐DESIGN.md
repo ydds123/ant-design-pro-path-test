@@ -39,9 +39,19 @@
 - **压测发现的问题**：截断加 `title`，数字用等宽，空状态补说明。
 - 收尾时用 `emil-ui-review` 自查一遍自己的改动。
 
+## 1.5 附带修正（`reviews/Q4-Q5-review.md` 裁定，属于小的行为调整）
+
+1. **APP 任务卡片字段**（Q05-1）：`runtime/app/appWorkflow.ts` 的 `workflowCardFields` 改为取 APP 端列配置里的前 4 列，排除主标题列和「状态」列（状态已经在右上角标签里显示）；没有可用列时，用单据编号、发起人、所属部门、更新时间。
+2. **APP 审批页「更多」**（Q05-3）：本节点的退回、终止、转办都关闭时，隐藏「更多」按钮，和 Web 审批弹窗保持一致。
+3. **换用状态字典后的历史记录**（Q06-3）：历史记录保留写入时的选项 id，并按**它所属的那个字典**显示标签和颜色，不再回退到默认标签。
+   - 新增纯函数 `resolveStatusOption(optionId, platform)`：在全部字典里查找这个选项；
+   - `StatusTag`、集中页和台账列表的「流程状态」筛选候选都改用它；
+   - 筛选候选里出现同名标签时，在标签后面加「（字典名）」。
+4. **删除有记录值的字段**（Q06-4）：保留用户设计的「二次确认 + 保存并发布」，在确认框里加一份影响清单（流程、列表、条件等引用），内容和发布确认框的影响清单一致。没有记录值的字段，仍然不弹确认，直接从画布移除。
+
 ## 2. 可改文件
 
-范围内列出的文件和对应测试；新建 `docs/lowcode-engine-demo/reviews/UX1-ui-review.md`。不改契约，不改 `scripts/`（包括基线文件），不新增依赖。
+范围内列出的文件和对应测试；附带修正涉及的 `runtime/app/appWorkflow.ts`、`AppApprovalPage`、`shared/workflow/StatusTag.tsx`、`engine/rules/workflow*.ts`（只新增 `resolveStatusOption`）、`workflow-center/**`、`runtime/web/**` 的状态筛选，以及 `workbench/form-designer/**` 里的删除确认框；新建 `docs/lowcode-engine-demo/reviews/UX1-ui-review.md`。不改契约，不改 `scripts/`（包括基线文件），不新增依赖。
 
 ## 3. 验收
 
@@ -51,6 +61,7 @@
 2. 范围内的 `raw-color` 降为 0。确实无法用 token 表达的（如签字板的笔迹颜色），逐处写进报告并说明原因。
 3. 已有测试全部通过；对改了结构的组件，补快照或渲染测试。
 4. `verify --full` 通过。报告里贴出「界面约定检查」改动前后的数量。
+5. 附带修正：卡片字段的取值规则；「更多」按钮隐藏；用旧字典写入的记录显示旧字典的标签；有记录值字段的删除确认框里有影响清单。各补一条测试。
 
 ### 3.2 界面（📸，改动前后并排，与 `mockups/workflow-v2/` 对照）
 
