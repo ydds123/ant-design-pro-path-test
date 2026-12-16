@@ -47,6 +47,10 @@
   - 上滑加载更多，底部「关闭」按钮。数据来自 `listNodeCandidates`，已去重。
 - **流转记录**：卡片列表，字段同 Web 表格。
 
+## 3.5 清理
+
+APP 改用 Q04 的共享组件后，删除旧组件 `ApprovalPanel`、`SubmitDialog`、`WorkflowTimeline`，并删掉 Q01 留下的 APP 占位（见 Q04-5、Q01-8）。删除后用 `grep` 确认没有残留引用。
+
 ## 4. 可改文件
 
 - `runtime/app/**`
