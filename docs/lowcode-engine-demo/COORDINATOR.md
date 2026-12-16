@@ -153,6 +153,7 @@
 | Q1 | lowcode-Q01 → tasks/Q01-契约v2与流程规则.md → reports/Q01.md | Q01 界面验收全部 |
 | Q2 | lowcode-Q02 → tasks/Q02-拖拽画布设计器.md；lowcode-Q03 → tasks/Q03-流程服务与集中页数据.md（报告同名） | 合并顺序 Q03 → Q02；冒烟：Q02 界面验收第 1、2、5 条 |
 | Q3 | lowcode-Q04 → tasks/Q04-Web流程审批.md → reports/Q04.md | Q04 界面验收全部 |
+| FX-d | lowcode-FX7 → tasks/FX7-流程参与人与契约v2.1.md → reports/FX7.md | FX7 界面验收全部，然后补做 Q04 界面验收第 3～7 条（第 5 条按更正后的文字） |
 | Q4 | lowcode-Q05 → tasks/Q05-APP流程审批.md → reports/Q05.md | Q05 界面验收全部 |
 | Q5 | lowcode-Q06 → tasks/Q06-流程v2走查.md → reports/Q06.md | 走查第 1、4、5 条现场复核 |
 
