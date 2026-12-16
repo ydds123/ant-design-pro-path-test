@@ -109,7 +109,7 @@ export default function ApprovalNodePanel({
         <FormField
           label="节点状态"
           required
-          hint="默认通用，可自行配置状态的数据字典"
+          info="默认通用，可自行配置状态的数据字典"
         >
           <StatusSelect
             value={node.statusOptionId}
@@ -152,10 +152,10 @@ export default function ApprovalNodePanel({
         />
       </PanelSection>
 
-      <PanelSection title="审批人员" info="审批人员按以下条件的交集确定">
-        <div className="lc-wf-hint" style={{ marginBottom: 10 }}>
-          按以下条件的交集确定审批人员，未配置的条件不参与
-        </div>
+      <PanelSection
+        title="审批人员"
+        info="审批人员按人员、部门、岗位、角色四个条件的交集确定，未配置的条件不参与；四维度都未配置或交集为空时所有人可办理"
+      >
         <AssigneeRulesEditor
           spec={node.assignee}
           onChange={(next) =>
@@ -205,7 +205,7 @@ export default function ApprovalNodePanel({
               />
             </div>
             {!node.sign.sameAsApprover ? (
-              <div style={{ marginTop: 10 }}>
+              <div style={{ marginTop: 8 }}>
                 <AssigneeRulesEditor
                   spec={node.sign.signers}
                   onChange={(next) =>
@@ -225,7 +225,7 @@ export default function ApprovalNodePanel({
 
       <PanelSection title="节点转流方式">
         <Radio.Group
-          style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
           value={node.mode}
           onChange={(event) => {
             const mode = event.target.value as ApprovalNode['mode'];

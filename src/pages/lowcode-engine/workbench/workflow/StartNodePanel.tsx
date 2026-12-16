@@ -51,7 +51,7 @@ export default function StartNodePanel({
         <FormField
           label="节点状态"
           required
-          hint="默认通用，可自行配置状态的数据字典"
+          info="默认通用，可自行配置状态的数据字典"
         >
           <StatusSelect
             value={node.statusOptionId}

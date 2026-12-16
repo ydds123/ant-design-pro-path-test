@@ -1,5 +1,5 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, Space } from 'antd';
+import { Alert, App, Button, Input, Modal, Select, Space, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
@@ -29,6 +29,7 @@ export default function TransferDialog({
   getContainer,
 }: TransferDialogProps) {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const usersReq = useServiceRequest(
     () => (open ? ledgerService.listUsers() : Promise.resolve([])),
     [open],
@@ -108,7 +109,7 @@ export default function TransferDialog({
     <Modal
       open={open}
       title="转办"
-      width={520}
+      width={560}
       getContainer={getContainer}
       onCancel={() => {
         if (!submitting) {
@@ -142,19 +143,20 @@ export default function TransferDialog({
           description={actionError}
         />
       ) : null}
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 12 }}>
         <label
           htmlFor="transfer-target"
           style={{
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           <span
             aria-hidden="true"
-            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+            style={{ color: token.colorError, marginInlineEnd: 4 }}
           >
             *
           </span>
@@ -176,7 +178,7 @@ export default function TransferDialog({
           }}
         />
         {usersReq.error || currentReq.error ? (
-          <div style={{ marginTop: 4, fontSize: 12, color: '#cf1322' }}>
+          <div style={{ marginTop: 4, fontSize: 13, color: token.colorError }}>
             人员数据加载失败，
             <Button
               type="link"
@@ -198,7 +200,7 @@ export default function TransferDialog({
         {targetError ? (
           <div
             role="alert"
-            style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
           >
             {targetError}
           </div>
@@ -211,7 +213,8 @@ export default function TransferDialog({
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           转办说明

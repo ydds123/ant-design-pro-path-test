@@ -1,5 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Alert, Button, Drawer, Input, Select } from 'antd';
+import { Alert, Button, Drawer, Input, Select, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ID } from '../../engine/types';
@@ -29,6 +29,7 @@ export default function AppWorkflowFilterDrawer({
   onApply,
   onClose,
 }: AppWorkflowFilterDrawerProps) {
+  const { token } = theme.useToken();
   const filtersReq = useServiceRequest(
     () =>
       open
@@ -128,9 +129,9 @@ export default function AppWorkflowFilterDrawer({
             htmlFor="app-wf-keyword"
             style={{
               display: 'block',
-              marginBottom: 6,
+              marginBottom: 4,
               fontSize: 13,
-              color: 'rgba(0,0,0,0.65)',
+              color: token.colorTextSecondary,
             }}
           >
             单据名称/编号
@@ -148,9 +149,9 @@ export default function AppWorkflowFilterDrawer({
             htmlFor="app-wf-initiator"
             style={{
               display: 'block',
-              marginBottom: 6,
+              marginBottom: 4,
               fontSize: 13,
-              color: 'rgba(0,0,0,0.65)',
+              color: token.colorTextSecondary,
             }}
           >
             发起人
@@ -177,9 +178,9 @@ export default function AppWorkflowFilterDrawer({
             htmlFor="app-wf-node"
             style={{
               display: 'block',
-              marginBottom: 6,
+              marginBottom: 4,
               fontSize: 13,
-              color: 'rgba(0,0,0,0.65)',
+              color: token.colorTextSecondary,
             }}
           >
             当前节点
@@ -205,9 +206,9 @@ export default function AppWorkflowFilterDrawer({
             htmlFor="app-wf-status"
             style={{
               display: 'block',
-              marginBottom: 6,
+              marginBottom: 4,
               fontSize: 13,
-              color: 'rgba(0,0,0,0.65)',
+              color: token.colorTextSecondary,
             }}
           >
             流程状态

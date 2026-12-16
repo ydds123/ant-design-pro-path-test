@@ -1,5 +1,15 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, Space, Tag } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Tag,
+  theme,
+} from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type {
@@ -55,6 +65,7 @@ export default function ApprovalConfirm({
   getContainer,
 }: ApprovalConfirmProps) {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const usersReq = useServiceRequest(
     () => (open ? ledgerService.listUsers() : Promise.resolve([])),
     [open],
@@ -185,8 +196,14 @@ export default function ApprovalConfirm({
     <Modal
       open={open}
       title="审批确认"
-      width={640}
+      width={720}
       getContainer={getContainer}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowY: 'auto',
+        },
+      }}
       onCancel={() => {
         if (!submitting) {
           onCancel();
@@ -220,19 +237,20 @@ export default function ApprovalConfirm({
         />
       ) : null}
 
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 12 }}>
         <label
           htmlFor="approval-confirm-comment"
           style={{
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           <span
             aria-hidden="true"
-            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+            style={{ color: token.colorError, marginInlineEnd: 4 }}
           >
             *
           </span>
@@ -257,15 +275,17 @@ export default function ApprovalConfirm({
         {commentError ? (
           <div
             role="alert"
-            style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
           >
             {commentError}
           </div>
         ) : null}
       </div>
 
-      <div style={{ marginBottom: 16 }}>
-        <div style={{ marginBottom: 4, lineHeight: '22px' }}>附件</div>
+      <div style={{ marginBottom: 12 }}>
+        <div style={{ marginBottom: 4, lineHeight: '22px', fontSize: 13 }}>
+          附件
+        </div>
         <ApprovalAttachments
           value={attachments}
           onChange={setAttachments}
@@ -273,14 +293,15 @@ export default function ApprovalConfirm({
         />
       </div>
 
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 12 }}>
         <label
           htmlFor="approval-confirm-cc"
           style={{
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           抄送
@@ -299,7 +320,7 @@ export default function ApprovalConfirm({
           onChange={(next) => setCcUserIds(next)}
         />
         {usersReq.error ? (
-          <div style={{ marginTop: 4, fontSize: 12, color: '#cf1322' }}>
+          <div style={{ marginTop: 4, fontSize: 13, color: token.colorError }}>
             人员数据加载失败，
             <Button
               type="link"
@@ -319,12 +340,13 @@ export default function ApprovalConfirm({
             style={{
               marginBottom: 4,
               lineHeight: '22px',
-              color: 'rgba(0,0,0,0.85)',
+              fontSize: 13,
+              color: token.colorText,
             }}
           >
             <span
               aria-hidden="true"
-              style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+              style={{ color: token.colorError, marginInlineEnd: 4 }}
             >
               *
             </span>
@@ -335,7 +357,7 @@ export default function ApprovalConfirm({
               signers[0] ? (
                 <Tag color="blue">{signers[0].name}</Tag>
               ) : (
-                <span style={{ color: '#cf1322', fontSize: 12 }}>
+                <span style={{ color: token.colorError, fontSize: 13 }}>
                   暂无可用签字人
                 </span>
               )
@@ -387,7 +409,11 @@ export default function ApprovalConfirm({
           ) : null}
           {signers.length > 1 ? (
             <div
-              style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)', fontSize: 12 }}
+              style={{
+                marginTop: 8,
+                color: token.colorTextTertiary,
+                fontSize: 12,
+              }}
             >
               {`已签 ${Object.keys(signatures).length} / ${signers.length} 人，可切换签字人继续签字`}
             </div>
@@ -395,7 +421,7 @@ export default function ApprovalConfirm({
           {signError ? (
             <div
               role="alert"
-              style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+              style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
             >
               {signError}
             </div>

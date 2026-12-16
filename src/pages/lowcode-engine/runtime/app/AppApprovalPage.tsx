@@ -9,7 +9,7 @@ import {
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate, useParams } from '@umijs/max';
-import { Alert, Button, Drawer, Empty, Result, Spin } from 'antd';
+import { Alert, Button, Drawer, Empty, Result, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ledgerService } from '../../engine/service';
@@ -72,6 +72,7 @@ export default function AppApprovalPage() {
   }>();
   const location = useLocation();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const search = new URLSearchParams(location.search);
   const queryTaskId = search.get('taskId');
@@ -169,10 +170,10 @@ export default function AppApprovalPage() {
       onClick={openProgress}
       style={{
         ...TEXT_BUTTON_STYLE,
-        paddingInline: 10,
+        paddingInline: 12,
         borderRadius: 18,
-        color: '#fff',
-        background: 'rgba(255,255,255,0.2)',
+        color: token.colorPrimary,
+        background: token.colorBgContainer,
       }}
     >
       审批进度
@@ -206,9 +207,15 @@ export default function AppApprovalPage() {
     return (
       <PageContainer title="APP 模拟器">
         <PhoneFrame title={title} onBack={backToList} extra={progressButton}>
-          <div style={{ padding: '64px 0', textAlign: 'center' }}>
+          <div style={{ padding: '32px 0', textAlign: 'center' }}>
             <Spin />
-            <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+            <div
+              style={{
+                marginTop: 12,
+                fontSize: 13,
+                color: token.colorTextTertiary,
+              }}
+            >
               正在加载待办任务…
             </div>
           </div>
@@ -239,33 +246,35 @@ export default function AppApprovalPage() {
           alignItems: 'center',
           gap: 8,
           padding: '8px 12px',
-          background: '#fff',
-          borderTop: '1px solid rgba(0,0,0,0.06)',
+          background: token.colorBgContainer,
+          borderTop: `1px solid ${token.colorBorderSecondary}`,
         }}
       >
-        <Button
-          disabled={busy || !hasOperations}
-          aria-label="更多"
-          onClick={() => setMoreOpen(true)}
-          style={{
-            ...TEXT_BUTTON_STYLE,
-            minWidth: 56,
-            height: TOUCH_SIZE + 8,
-            display: 'inline-flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 0,
-            paddingInline: 10,
-            background: '#eef1ff',
-            border: 'none',
-            color: '#4c5efd',
-            lineHeight: 1.1,
-          }}
-        >
-          <EllipsisOutlined style={{ fontSize: 18 }} />
-          <span style={{ fontSize: 12 }}>更多</span>
-        </Button>
+        {hasOperations ? (
+          <Button
+            disabled={busy}
+            aria-label="更多"
+            onClick={() => setMoreOpen(true)}
+            style={{
+              ...TEXT_BUTTON_STYLE,
+              minWidth: 56,
+              height: TOUCH_SIZE + 8,
+              display: 'inline-flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 0,
+              paddingInline: 12,
+              background: token.colorPrimaryBg,
+              border: 'none',
+              color: token.colorPrimary,
+              lineHeight: 1.1,
+            }}
+          >
+            <EllipsisOutlined style={{ fontSize: 18 }} />
+            <span style={{ fontSize: 12 }}>更多</span>
+          </Button>
+        ) : null}
         <Button
           loading={task.pendingAction === 'draft'}
           disabled={busy && task.pendingAction !== 'draft'}
@@ -274,9 +283,9 @@ export default function AppApprovalPage() {
             ...BLOCK_BUTTON_STYLE,
             height: TOUCH_SIZE + 8,
             flex: 1,
-            background: '#eef1ff',
+            background: token.colorPrimaryBg,
             border: 'none',
-            color: '#4c5efd',
+            color: token.colorPrimary,
             fontWeight: 500,
           }}
         >
@@ -321,14 +330,20 @@ export default function AppApprovalPage() {
             />
           </div>
         ) : !approval || !permission || !currentRecord ? (
-          <div style={{ padding: '64px 0', textAlign: 'center' }}>
+          <div style={{ padding: '32px 0', textAlign: 'center' }}>
             <Spin />
-            <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+            <div
+              style={{
+                marginTop: 12,
+                fontSize: 13,
+                color: token.colorTextTertiary,
+              }}
+            >
               正在加载审批表单…
             </div>
           </div>
         ) : (
-          <div style={{ padding: 10 }}>
+          <div style={{ padding: 12 }}>
             {task.platformFailed ? (
               <Alert
                 type="warning"
@@ -389,9 +404,9 @@ export default function AppApprovalPage() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {operationItems.map((item) => (
-            <button
+            <Button
               key={item.key}
-              type="button"
+              block
               disabled={busy}
               onClick={() => {
                 setMoreOpen(false);
@@ -401,17 +416,16 @@ export default function AppApprovalPage() {
               style={{
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'flex-start',
                 gap: 12,
-                width: '100%',
+                height: 'auto',
                 minHeight: 56,
-                padding: '8px 12px',
-                border: '1px solid #f0f0f0',
+                padding: 8,
+                borderColor: token.colorBorderSecondary,
                 borderRadius: 8,
-                background: '#fff',
-                font: 'inherit',
+                background: token.colorBgContainer,
                 textAlign: 'left',
-                color: item.danger ? '#cf1322' : '#000',
-                cursor: busy ? 'not-allowed' : 'pointer',
+                color: item.danger ? token.colorError : token.colorText,
               }}
             >
               <span
@@ -422,29 +436,32 @@ export default function AppApprovalPage() {
                   width: 36,
                   height: 36,
                   borderRadius: '50%',
-                  background: item.danger ? '#fff2f0' : '#eef1ff',
-                  color: item.danger ? '#cf1322' : '#4c5efd',
+                  background: item.danger
+                    ? token.colorErrorBg
+                    : token.colorPrimaryBg,
+                  color: item.danger ? token.colorError : token.colorPrimary,
                   fontSize: 16,
+                  flex: '0 0 auto',
                 }}
               >
                 {item.icon}
               </span>
               <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 15 }}>
+                <span style={{ display: 'block', fontSize: 14 }}>
                   {item.label}
                 </span>
                 <span
                   style={{
                     display: 'block',
-                    marginTop: 2,
-                    fontSize: 12,
-                    color: 'rgba(0,0,0,0.45)',
+                    marginTop: 4,
+                    fontSize: 13,
+                    color: token.colorTextTertiary,
                   }}
                 >
                   {item.description}
                 </span>
               </span>
-            </button>
+            </Button>
           ))}
         </div>
       </Drawer>

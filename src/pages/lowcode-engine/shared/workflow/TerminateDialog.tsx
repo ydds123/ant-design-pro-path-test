@@ -1,5 +1,5 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Space } from 'antd';
+import { Alert, App, Button, Input, Modal, Space, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
@@ -34,6 +34,7 @@ export default function TerminateDialog({
   getContainer,
 }: TerminateDialogProps) {
   const { message, modal } = App.useApp();
+  const { token } = theme.useToken();
   const [comment, setComment] = useState('');
   const [attachments, setAttachments] = useState<AttachmentValue[]>([]);
   const [commentError, setCommentError] = useState<string>();
@@ -149,19 +150,20 @@ export default function TerminateDialog({
           description={actionError}
         />
       ) : null}
-      <div style={{ marginBottom: 16 }}>
+      <div style={{ marginBottom: 12 }}>
         <label
           htmlFor="terminate-comment"
           style={{
             display: 'block',
             marginBottom: 4,
             lineHeight: '22px',
-            color: 'rgba(0,0,0,0.85)',
+            fontSize: 13,
+            color: token.colorText,
           }}
         >
           <span
             aria-hidden="true"
-            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+            style={{ color: token.colorError, marginInlineEnd: 4 }}
           >
             *
           </span>
@@ -186,14 +188,16 @@ export default function TerminateDialog({
         {commentError ? (
           <div
             role="alert"
-            style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
           >
             {commentError}
           </div>
         ) : null}
       </div>
       <div>
-        <div style={{ marginBottom: 4, lineHeight: '22px' }}>附件</div>
+        <div style={{ marginBottom: 4, lineHeight: '22px', fontSize: 13 }}>
+          附件
+        </div>
         <ApprovalAttachments
           value={attachments}
           onChange={setAttachments}

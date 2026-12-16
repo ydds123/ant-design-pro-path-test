@@ -1,3 +1,4 @@
+import { resolveStatusOption } from '../../../engine/rules/workflowStatus';
 import { createSeedStatusSource } from '../../../engine/seed';
 import { statusTagOf } from '../status';
 
@@ -68,5 +69,55 @@ describe('StatusTag 状态展示规则（契约 v2.0）', () => {
   it('空值不返回标签信息（界面显示「—」）', () => {
     expect(statusTagOf(null)).toBeNull();
     expect(statusTagOf(undefined)).toBeNull();
+  });
+
+  it('用旧字典写入的记录按旧字典显示标签与颜色，不回退默认标签（Q06-3）', () => {
+    const current = {
+      ...createSeedStatusSource(),
+      id: 'src-new-status',
+      name: '新审批状态',
+      items: [
+        {
+          id: 'new-processing',
+          label: '新审批中',
+          parentId: null,
+          order: 1,
+          enabled: true,
+          selectable: true as const,
+          color: 'processing' as const,
+        },
+      ],
+    };
+    const old = {
+      ...createSeedStatusSource(),
+      id: 'src-old-status',
+      name: '旧审批状态',
+      items: [
+        {
+          id: 'old-approved',
+          label: '旧字典通过',
+          parentId: null,
+          order: 1,
+          enabled: true,
+          selectable: true as const,
+          color: 'success' as const,
+        },
+      ],
+    };
+    const sources = [current, old];
+    expect(statusTagOf('old-approved', sources)).toEqual({
+      label: '旧字典通过',
+      color: 'success',
+    });
+    expect(
+      resolveStatusOption('old-approved', { optionSources: sources }),
+    ).toEqual({
+      optionId: 'old-approved',
+      label: '旧字典通过',
+      color: 'success',
+      sourceId: 'src-old-status',
+      sourceName: '旧审批状态',
+    });
+    expect(resolveStatusOption(null, { optionSources: sources })).toBeNull();
   });
 });

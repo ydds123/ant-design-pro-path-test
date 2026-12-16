@@ -1,6 +1,7 @@
-import { Modal, Switch } from 'antd';
+import { Button, Modal, Switch, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import type { ApprovalNode } from '../../engine/types';
+import { workflowCssVars } from '../../shared/workflow/tokens';
 import { NODE_OPERATION_ITEMS } from './ops';
 
 export interface NodeOperationsModalProps {
@@ -19,6 +20,7 @@ export default function NodeOperationsModal({
   onCancel,
   onSave,
 }: NodeOperationsModalProps) {
+  const { token } = theme.useToken();
   const [draft, setDraft] = useState<ApprovalNode['operations']>(operations);
 
   useEffect(() => {
@@ -31,25 +33,25 @@ export default function NodeOperationsModal({
     <Modal
       open={open}
       title={`节点操作配置${nodeName ? ` · ${nodeName}` : ''}`}
-      width={520}
+      width={560}
       destroyOnHidden
       onCancel={onCancel}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowY: 'auto',
+        },
+      }}
       footer={
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button type="button" className="lc-wf-modal-btn" onClick={onCancel}>
-            取消
-          </button>
-          <button
-            type="button"
-            className="lc-wf-modal-btn lc-wf-modal-btn-primary"
-            onClick={() => onSave(draft)}
-          >
+          <Button onClick={onCancel}>取消</Button>
+          <Button type="primary" onClick={() => onSave(draft)}>
             确定
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="lc-wf-operations-modal">
+      <div className="lc-wf-operations-modal" style={workflowCssVars(token)}>
         {NODE_OPERATION_ITEMS.map((item) => (
           <div className="lc-wf-operation-row" key={item.key}>
             <div>

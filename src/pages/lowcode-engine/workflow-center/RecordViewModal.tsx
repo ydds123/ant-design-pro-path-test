@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Spin } from 'antd';
+import { Alert, Button, Modal, Spin, theme } from 'antd';
 import { WORKFLOW_STATUS_DICT_ID } from '../engine/constants';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import { ledgerService } from '../engine/service';
@@ -29,6 +29,7 @@ export default function RecordViewModal({
   depts,
   onCancel,
 }: RecordViewModalProps) {
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const request = useServiceRequest(
     () => ledgerService.getWorkflowRecordView(ledgerId, recordId, 'web'),
@@ -47,9 +48,15 @@ export default function RecordViewModal({
     <Modal
       open
       title={data ? `${data.ledgerName}详情` : '记录详情'}
-      width={800}
+      width={720}
       onCancel={onCancel}
       mask={{ closable: false }}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowY: 'auto',
+        },
+      }}
       footer={
         <Button type="primary" onClick={onCancel}>
           关闭
@@ -70,9 +77,15 @@ export default function RecordViewModal({
           }
         />
       ) : !data ? (
-        <div style={{ padding: 32, textAlign: 'center' }}>
+        <div style={{ padding: 16, textAlign: 'center' }}>
           <Spin />
-          <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+          <div
+            style={{
+              marginTop: 8,
+              fontSize: 13,
+              color: token.colorTextTertiary,
+            }}
+          >
             正在加载记录…
           </div>
         </div>

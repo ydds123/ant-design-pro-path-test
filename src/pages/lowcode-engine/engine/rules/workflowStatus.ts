@@ -3,7 +3,90 @@
  * 记录的 sys.status 写状态字典的选项 id；配置为 null 时保持原值不变。
  * 纯函数，不依赖 React 与 store。
  */
-import type { ID, WorkflowConfig } from '../types';
+import {
+  DEFAULT_WORKFLOW_STATUS_LABELS,
+  WORKFLOW_STATUS_DICT_ID,
+  WORKFLOW_STATUS_OPTION_IDS,
+} from '../constants';
+import type { ID, OptionSource, WorkflowConfig } from '../types';
+
+export type StatusOptionColor =
+  | 'default'
+  | 'processing'
+  | 'success'
+  | 'warning'
+  | 'error';
+
+export interface ResolvedStatusOption {
+  optionId: ID;
+  label: string;
+  color: StatusOptionColor;
+  /** 选项所属的状态字典；回退到默认状态标签时为空串 */
+  sourceId: ID;
+  sourceName: string;
+}
+
+export type StatusPlatform =
+  | { optionSources?: OptionSource[] | null }
+  | OptionSource[]
+  | null
+  | undefined;
+
+const DEFAULT_STATUS_COLORS: Record<string, StatusOptionColor> = {
+  [WORKFLOW_STATUS_OPTION_IDS.draft]: 'default',
+  [WORKFLOW_STATUS_OPTION_IDS.pending]: 'warning',
+  [WORKFLOW_STATUS_OPTION_IDS.processing]: 'processing',
+  [WORKFLOW_STATUS_OPTION_IDS.approved]: 'success',
+  [WORKFLOW_STATUS_OPTION_IDS.rejected]: 'error',
+  [WORKFLOW_STATUS_OPTION_IDS.withdrawn]: 'default',
+  [WORKFLOW_STATUS_OPTION_IDS.terminated]: 'error',
+};
+
+/**
+ * 在全部状态字典里解析选项 id（Q06-3）：
+ * 历史记录保留写入时的选项 id，按它所属的那个字典显示标签与颜色，
+ * 不先回退到默认标签；只有全部字典都找不到时才按默认状态字典兜底。
+ */
+export function resolveStatusOption(
+  optionId: ID | null | undefined,
+  platform: StatusPlatform,
+): ResolvedStatusOption | null {
+  if (!optionId) {
+    return null;
+  }
+  const sources = Array.isArray(platform)
+    ? platform
+    : (platform?.optionSources ?? []);
+  for (const source of sources) {
+    const option = source.items.find((item) => item.id === optionId);
+    if (option) {
+      return {
+        optionId,
+        label: option.label,
+        color: option.color ?? 'default',
+        sourceId: source.id,
+        sourceName: source.name,
+      };
+    }
+  }
+  const label = DEFAULT_WORKFLOW_STATUS_LABELS[optionId];
+  if (label) {
+    return {
+      optionId,
+      label,
+      color: DEFAULT_STATUS_COLORS[optionId] ?? 'default',
+      sourceId: WORKFLOW_STATUS_DICT_ID,
+      sourceName: '',
+    };
+  }
+  return {
+    optionId,
+    label: optionId,
+    color: 'default',
+    sourceId: '',
+    sourceName: '',
+  };
+}
 
 export type NextStatusEvent =
   | { type: 'notInvolved' }

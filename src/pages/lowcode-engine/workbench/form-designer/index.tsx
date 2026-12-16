@@ -33,7 +33,6 @@ import {
   moveField,
   moveGroup,
   normalizeCanvas,
-  publishedFieldIdsOf,
   removeGroup,
   removeSystemField,
   resolveClickTarget,
@@ -47,6 +46,7 @@ import {
   defaultFieldName,
 } from '../../engine/rules/fieldFactory';
 import { fieldHasRecordValues } from '../../engine/rules/publishCompat';
+import { pendingDeleteImpacts } from '../../engine/rules/publishPreview';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
 import { nowStr } from '../../engine/time';
@@ -64,6 +64,10 @@ import ComponentLibrary, {
   type LibraryDragItem,
   libraryItemLabel,
 } from './ComponentLibrary';
+import {
+  DELETE_FIELD_CONFIRM_MESSAGE,
+  deleteFieldImpactText,
+} from './deleteConfirm';
 import PropertyPanel from './PropertyPanel';
 import DesktopPreview from './preview/DesktopPreview';
 import MobilePreviewCard from './preview/MobilePreviewCard';
@@ -567,23 +571,24 @@ export default function FormDesignerTab() {
     }
     const hasValues = await fieldHasValues(fieldId);
     if (!hasValues) {
-      // 已发布过的字段即使暂无记录值，也应置为待删除并走发布影响清单，
-      // 否则流程等配置对它的引用会被直接打断（Q06 走查修复）。
-      const publishedFieldIds = publishedFieldIdsOf(ledger);
-      const published = publishedFieldIds.includes(fieldId);
-      applyForm(deleteCustomField(form, fieldId, publishedFieldIds));
-      if (published) {
-        setSelected({ kind: 'field', id: fieldId });
-        message.success(`字段「${field.name}」已标记为待删除`);
-      } else {
-        setSelected(null);
-        message.success(`字段「${field.name}」已删除`);
-      }
+      // 用户设计的两条删除路径（Q4-Q5 评审 Q06-4、UX1 1.5-4 保留）：
+      // 没有记录值的字段不弹确认，直接从画布移除。
+      applyForm(deleteCustomField(form, fieldId, []));
+      setSelected(null);
+      message.success(`字段「${field.name}」已删除`);
       return;
     }
+    const impacts = pendingDeleteImpacts(snapshot, fieldId);
     modal.confirm({
       title: `删除字段「${field.name}」`,
-      content: '保存并发布后，该字段将从表单中移除，历史记录里的值一并清除。',
+      content: (
+        <div>
+          <div>{DELETE_FIELD_CONFIRM_MESSAGE}</div>
+          <div style={{ marginTop: 8 }}>
+            {deleteFieldImpactText(field.name, impacts)}
+          </div>
+        </div>
+      ),
       okText: '保存并发布',
       cancelText: '取消',
       okButtonProps: { danger: true },

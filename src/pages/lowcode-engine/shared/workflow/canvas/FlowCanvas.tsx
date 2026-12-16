@@ -7,6 +7,7 @@
 import 'bpmn-js/dist/assets/diagram-js.css';
 import 'bpmn-js/dist/assets/bpmn-js.css';
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import { theme } from 'antd';
 import Modeler from 'bpmn-js/lib/Modeler';
 import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
 import {
@@ -19,6 +20,7 @@ import {
 } from 'react';
 import { deepClone } from '../../../engine/clone';
 import type { ID, WorkflowConfig } from '../../../engine/types';
+import { workflowCssVars } from '../tokens';
 import {
   BPMN_TYPE_BY_KIND,
   buildBpmnXml,
@@ -274,6 +276,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
     const importingRef = useRef(false);
     const applyingPatchRef = useRef(false);
     const [importVersion, setImportVersion] = useState(0);
+    const { token } = theme.useToken();
 
     workflowRef.current = workflow;
 
@@ -760,6 +763,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         ref={containerRef}
         className={`lc-wf-canvas${mode === 'view' ? ' lc-wf-canvas-view' : ''}`}
         data-flow-canvas={mode}
+        style={workflowCssVars(token)}
       />
     );
   },

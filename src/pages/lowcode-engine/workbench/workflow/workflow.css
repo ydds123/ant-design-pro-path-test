@@ -1,7 +1,8 @@
-/* 流程与审批页签局部样式（Q02）：类名统一 lc-wf- 前缀，只作用于工作台流程页签。 */
+/* 流程与审批页签局部样式（Q02）：类名统一 lc-wf- 前缀，只作用于工作台流程页签。
+   颜色全部来自 antd token（由组件根容器注入 --lc-wf-* 变量）。 */
 
 .lc-wf-focusable:focus-visible {
-  outline: 2px solid #1677ff;
+  outline: 2px solid var(--lc-wf-color-primary);
   outline-offset: 2px;
 }
 
@@ -39,26 +40,26 @@
 }
 
 .lc-wf-library-header {
-  padding: 16px 16px 10px;
+  padding: 12px 12px 8px;
 }
 
 .lc-wf-library-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--lc-wf-color-text-heading);
 }
 
 .lc-wf-library-subtitle {
   margin-top: 4px;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--lc-wf-color-text-tertiary);
 }
 
 .lc-wf-library-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 0 12px 16px;
+  padding: 0 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -68,11 +69,11 @@
   margin-top: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.85);
+  color: var(--lc-wf-color-text-heading);
 }
 
 .lc-wf-library-group-title-assist {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .lc-wf-lib-item {
@@ -81,10 +82,11 @@
   gap: 12px;
   width: 100%;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid #f0f0f0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--lc-wf-color-border-secondary);
   border-radius: 8px;
-  background: #fff;
+  background: var(--lc-wf-color-bg-container);
   cursor: grab;
   text-align: left;
   font: inherit;
@@ -95,9 +97,9 @@
 }
 
 .lc-wf-lib-item:hover:not(:disabled) {
-  border-color: #91caff;
-  background: #f5f9ff;
-  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.1);
+  border-color: var(--lc-wf-color-primary-border);
+  background: var(--lc-wf-color-primary-bg);
+  box-shadow: var(--lc-wf-shadow-secondary);
 }
 
 .lc-wf-lib-item:disabled {
@@ -123,20 +125,20 @@
 
 .lc-wf-lib-icon-start {
   border-radius: 50%;
-  background: #2bae66;
-  color: #fff;
+  background: var(--lc-wf-color-success);
+  color: var(--lc-wf-color-text-light);
   font-size: 13px;
 }
 
 .lc-wf-lib-icon-approval {
-  color: #1677ff;
+  color: var(--lc-wf-color-primary);
   font-size: 20px;
 }
 
 .lc-wf-lib-icon-condition {
-  background: #f59a23;
+  background: var(--lc-wf-color-warning);
   border-radius: 5px;
-  color: #fff;
+  color: var(--lc-wf-color-text-light);
   font-size: 12px;
   transform: rotate(45deg);
   width: 22px;
@@ -149,28 +151,28 @@
 
 .lc-wf-lib-icon-end {
   border-radius: 50%;
-  background: #e5484d;
-  color: #fff;
+  background: var(--lc-wf-color-error);
+  color: var(--lc-wf-color-text-light);
 }
 
 .lc-wf-end-glyph {
   width: 9px;
   height: 9px;
   border-radius: 1px;
-  background: #fff;
+  background: var(--lc-wf-color-text-light);
   display: inline-block;
 }
 
 .lc-wf-lib-icon-cc {
   border-radius: 50%;
-  background: #8b5cf6;
-  color: #fff;
+  background: var(--lc-wf-color-purple);
+  color: var(--lc-wf-color-text-light);
   font-size: 13px;
 }
 
 .lc-wf-lib-label {
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.88);
+  font-size: 13px;
+  color: var(--lc-wf-color-text);
 }
 
 /* ---------------- 中栏：工具栏、问题清单、画布 ---------------- */
@@ -179,22 +181,23 @@
   align-items: center;
   gap: 2px;
   padding: 8px 12px;
-  border-bottom: 1px solid #f0f0f0;
-  background: #fff;
+  border-bottom: 1px solid var(--lc-wf-color-border-secondary);
+  background: var(--lc-wf-color-bg-container);
 }
 
 .lc-wf-zoom-text {
   min-width: 44px;
   text-align: center;
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--lc-wf-color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .lc-wf-toolbar-divider {
   width: 1px;
   height: 16px;
-  margin: 0 6px;
-  background: #e8e8e8;
+  margin: 0 8px;
+  background: var(--lc-wf-color-border-secondary);
 }
 
 .lc-wf-toolbar-layout {
@@ -202,39 +205,39 @@
 }
 
 .lc-wf-issues {
-  border-bottom: 1px solid #ffe58f;
-  background: #fffbe6;
+  border-bottom: 1px solid var(--lc-wf-color-warning-border);
+  background: var(--lc-wf-color-warning-bg);
   padding: 8px 12px;
   max-height: 132px;
   overflow: auto;
 }
 
 .lc-wf-issues-title {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
-  color: #d46b08;
+  color: var(--lc-wf-color-warning-text);
   margin-bottom: 4px;
 }
 
 .lc-wf-issues-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .lc-wf-issue-row {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .lc-wf-issue-text {
   flex: 1;
-  color: #873800;
+  color: var(--lc-wf-color-warning-text);
   white-space: normal;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .lc-wf-canvas-stage {
@@ -246,23 +249,23 @@
 
 /* ---------------- 右栏：流程节点配置 ---------------- */
 .lc-wf-panel-header {
-  padding: 16px 20px 12px;
-  border-bottom: 1px solid #f0f0f0;
-  font-size: 16px;
+  padding: 12px 10px 8px;
+  border-bottom: 1px solid var(--lc-wf-color-split);
+  font-size: 14px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--lc-wf-color-text-heading);
 }
 
 .lc-wf-panel-body {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 4px 20px 20px;
+  padding: 0 10px 12px;
 }
 
 .lc-wf-panel-section {
-  padding: 14px 0;
-  border-bottom: 1px solid #f5f5f5;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--lc-wf-color-split);
 }
 
 .lc-wf-panel-section:last-child {
@@ -274,61 +277,72 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .lc-wf-panel-section-title {
   display: inline-flex;
   align-items: center;
-  font-size: 15px;
+  font-size: 13px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--lc-wf-color-text-heading);
+}
+
+.lc-wf-panel-section-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin-inline-end: 8px;
+  border-radius: 2px;
+  background: var(--lc-wf-color-primary);
+  flex: 0 0 auto;
 }
 
 .lc-wf-panel-section-extra {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.45);
+  color: var(--lc-wf-color-text-tertiary);
 }
 
 .lc-wf-field {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .lc-wf-field-label {
   display: flex;
   align-items: center;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.75);
+  color: var(--lc-wf-color-text-secondary);
 }
 
 .lc-wf-required {
-  color: #ff4d4f;
+  color: var(--lc-wf-color-error);
   margin-inline-end: 4px;
 }
 
 .lc-wf-hint {
-  font-size: 12px;
-  line-height: 18px;
-  color: rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lc-wf-color-text-tertiary);
 }
 
 .lc-wf-readonly {
   min-height: 32px;
-  padding: 5px 11px;
-  border: 1px solid #f0f0f0;
+  padding: 4px 12px;
+  border: 1px solid var(--lc-wf-color-border-secondary);
   border-radius: 6px;
-  background: #fafafa;
-  color: rgba(0, 0, 0, 0.65);
+  background: var(--lc-wf-color-fill-alter);
+  color: var(--lc-wf-color-text-secondary);
   font-size: 13px;
 }
 
 .lc-wf-readonly-tip {
-  padding: 10px 12px;
+  padding: 8px 12px;
   border-radius: 6px;
-  background: #fafafa;
-  color: rgba(0, 0, 0, 0.55);
-  font-size: 12px;
+  background: var(--lc-wf-color-fill-alter);
+  color: var(--lc-wf-color-text-tertiary);
+  font-size: 13px;
   line-height: 20px;
 }
 
@@ -338,20 +352,29 @@
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  padding: 10px 14px;
+  min-height: 36px;
+  padding: 8px 12px;
   border: none;
   border-radius: 8px;
-  background: #e5f0fe;
-  color: #1677ff;
+  background: var(--lc-wf-color-primary-bg);
+  color: var(--lc-wf-color-primary);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s;
 }
 
 .lc-wf-config-row:hover {
-  background: #d6e8ff;
+  background: var(--lc-wf-color-primary-bg-hover);
+}
+
+.lc-wf-config-row > span:only-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
 }
 
 .lc-wf-config-row-left,
@@ -362,44 +385,45 @@
 }
 
 .lc-wf-config-row-right {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 400;
-  color: rgba(0, 0, 0, 0.55);
+  color: var(--lc-wf-color-text-secondary);
 }
 
 .lc-wf-config-row-icon {
   display: inline-flex;
   align-items: center;
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .lc-wf-config-btn.ant-btn {
-  border-color: #1677ff;
-  color: #1677ff;
-  background: #f0f6ff;
+  border-color: var(--lc-wf-color-primary);
+  color: var(--lc-wf-color-primary);
+  background: var(--lc-wf-color-primary-bg);
 }
 
 .lc-wf-selected-count {
   font-size: 12px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--lc-wf-color-text-secondary);
+  font-variant-numeric: tabular-nums;
 }
 
 .lc-wf-issue-banner {
   margin-bottom: 12px;
-  padding: 6px 8px;
-  background: #fff1f0;
-  border: 1px solid #ffccc7;
+  padding: 8px;
+  background: var(--lc-wf-color-error-bg);
+  border: 1px solid var(--lc-wf-color-error-border);
   border-radius: 6px;
-  color: #cf1322;
-  font-size: 12px;
-  line-height: 18px;
+  color: var(--lc-wf-color-error-text);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .lc-wf-error-text {
-  font-size: 12px;
-  line-height: 18px;
-  color: #cf1322;
-  margin-top: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--lc-wf-color-error);
+  margin-top: 8px;
 }
 
 /* ---------------- 审批人员四行 ---------------- */
@@ -417,9 +441,9 @@
 
 .lc-wf-assignee-label {
   flex: 0 0 56px;
-  padding-top: 5px;
+  padding-top: 4px;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.75);
+  color: var(--lc-wf-color-text-secondary);
 }
 
 .lc-wf-assignee-control {
@@ -433,14 +457,14 @@
 .lc-wf-assignee-control-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 24px;
 }
 
 .lc-wf-radio-label {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
 }
 
 .lc-wf-inline-switch-row {
@@ -451,14 +475,14 @@
   min-height: 32px;
   margin-bottom: 8px;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.75);
+  color: var(--lc-wf-color-text-secondary);
 }
 
 .lc-wf-estimate-box {
   margin-top: 12px;
-  padding: 12px 12px 4px;
-  border-radius: 8px;
-  background: #f7f9fc;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--lc-wf-color-split);
+  background: transparent;
 }
 
 .lc-wf-estimate-row {
@@ -472,7 +496,7 @@
   display: inline-flex;
   align-items: center;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.75);
+  color: var(--lc-wf-color-text-secondary);
 }
 
 .lc-wf-estimate-value {
@@ -481,67 +505,14 @@
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------------- 弹窗与穿梭框 ---------------- */
-.lc-wf-modal-btn {
-  min-width: 64px;
-  height: 32px;
-  padding: 0 14px;
-  border: 1px solid #d9d9d9;
-  border-radius: 6px;
-  background: #fff;
-  color: rgba(0, 0, 0, 0.88);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.lc-wf-modal-btn:hover {
-  border-color: #1677ff;
-  color: #1677ff;
-}
-
-.lc-wf-modal-btn-primary {
-  border-color: #1677ff;
-  background: #1677ff;
-  color: #fff;
-}
-
-.lc-wf-modal-btn-primary:hover {
-  background: #4096ff;
-  color: #fff;
-}
-
-.lc-wf-link-button {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #1677ff;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.lc-wf-link-button:disabled {
-  color: rgba(0, 0, 0, 0.3);
-  cursor: not-allowed;
-}
-
-.lc-wf-link-danger {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #ff4d4f;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
 .lc-wf-transfer {
   display: flex;
   gap: 12px;
-  min-height: 460px;
+  min-height: 400px;
 }
 
 .lc-wf-transfer-left {
@@ -554,7 +525,7 @@
 .lc-wf-transfer-dept {
   flex: 0 0 190px;
   padding: 8px;
-  border: 1px solid #f0f0f0;
+  border: 1px solid var(--lc-wf-color-border-secondary);
   border-radius: 6px;
   overflow: auto;
   max-height: 420px;
@@ -580,7 +551,7 @@
   flex: 0 0 380px;
   min-width: 0;
   padding-left: 12px;
-  border-left: 1px solid #f0f0f0;
+  border-left: 1px solid var(--lc-wf-color-border-secondary);
 }
 
 .lc-wf-transfer-right-header {
@@ -590,12 +561,13 @@
   margin-bottom: 8px;
   font-size: 13px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .lc-wf-operations-modal {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .lc-wf-operation-row {
@@ -603,22 +575,22 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 12px;
-  border: 1px solid #f0f0f0;
+  padding: 12px;
+  border: 1px solid var(--lc-wf-color-border-secondary);
   border-radius: 8px;
 }
 
 .lc-wf-operation-label {
-  font-size: 14px;
-  color: rgba(0, 0, 0, 0.88);
-  margin-bottom: 2px;
+  font-size: 13px;
+  color: var(--lc-wf-color-text-heading);
+  margin-bottom: 4px;
 }
 
 /* 字段权限弹窗 */
 .lc-wf-permission-name {
   display: inline-flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .lc-wf-group-name {
@@ -626,16 +598,16 @@
 }
 
 .lc-wf-category-lock-hint {
-  font-size: 12px;
-  color: #d46b08;
+  font-size: 13px;
+  color: var(--lc-wf-color-warning-text);
 }
 
 .lc-wf-system-write {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: rgba(0, 0, 0, 0.35);
-  font-size: 12px;
+  color: var(--lc-wf-color-text-quaternary);
+  font-size: 13px;
 }
 
 /* 逻辑流程配置弹窗 */
@@ -651,14 +623,14 @@
   grid-template-columns: 1fr 110px 1fr 90px;
   gap: 8px;
   margin-bottom: 8px;
-  padding: 0 4px;
+  padding: 0 8px;
   font-size: 13px;
   font-weight: 600;
-  color: rgba(0, 0, 0, 0.75);
+  color: var(--lc-wf-color-text-secondary);
 }
 
 .lc-wf-condition-block {
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
 .lc-wf-condition-row {
@@ -671,7 +643,7 @@
 .lc-wf-condition-row-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 32px;
 }
 
@@ -680,7 +652,7 @@
   align-items: center;
   gap: 8px;
   margin: 8px 0;
-  padding-left: 4px;
+  padding-left: 8px;
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--lc-wf-color-text-secondary);
 }

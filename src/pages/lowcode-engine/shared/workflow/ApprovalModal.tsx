@@ -5,7 +5,7 @@ import {
   SwapOutlined,
 } from '@ant-design/icons';
 import type { MenuProps, ModalProps } from 'antd';
-import { Alert, Button, Dropdown, Modal, Spin } from 'antd';
+import { Alert, Button, Dropdown, Modal, Spin, theme } from 'antd';
 import { useRef } from 'react';
 import type { ID, LedgerRecord, Terminal } from '../../engine/types';
 import FormRenderer from '../FormRenderer';
@@ -42,6 +42,7 @@ export default function ApprovalModal({
   onRefresh,
   getContainer,
 }: ApprovalModalProps) {
+  const { token } = theme.useToken();
   const bodyRef = useRef<HTMLDivElement>(null);
   const task = useApprovalTask({
     open,
@@ -86,8 +87,14 @@ export default function ApprovalModal({
       <Modal
         open={open}
         title={title}
-        width={960}
+        width="min(1080px, 92vw)"
         getContainer={getContainer}
+        styles={{
+          body: {
+            maxHeight: '60vh',
+            overflowY: 'auto',
+          },
+        }}
         onCancel={() => {
           if (!busy) {
             onCancel();
@@ -156,9 +163,15 @@ export default function ApprovalModal({
             }
           />
         ) : !task.approval || !task.permission || !task.currentRecord ? (
-          <div style={{ padding: 24, textAlign: 'center' }}>
+          <div style={{ padding: 16, textAlign: 'center' }}>
             <Spin />
-            <div style={{ marginTop: 8, color: 'rgba(0,0,0,0.45)' }}>
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 13,
+                color: token.colorTextTertiary,
+              }}
+            >
               正在加载审批表单…
             </div>
           </div>

@@ -38,18 +38,17 @@ describe('Q06 走查：已发布字段删除与流程引用', () => {
     jest.restoreAllMocks();
   });
 
-  it('已发布但无记录值的字段删除时应置为待删除，发布影响清单含「流程」且裁剪维度为 none', async () => {
+  it('有记录值的已发布字段删除走待删除，发布影响清单含「流程」且裁剪维度为 none', async () => {
     const ledger = ledgerOf('L4');
     const snapshot = currentSnapshotOf(ledger);
     const publishedFieldIds = publishedFieldIdsOf(ledger);
     // L4 种子里的「创建部门」被部门负责人审批的部门维度引用。
     expect(publishedFieldIds).toContain('fld-l4-create-dept');
 
-    const mutated = deleteCustomField(
-      snapshot.form,
+    // UX1 1.5-4 保留两条删除路径：有记录值字段二次确认后置待删除并发布；无记录值直接移除。
+    const mutated = deleteCustomField(snapshot.form, 'fld-l4-create-dept', [
       'fld-l4-create-dept',
-      publishedFieldIds,
-    );
+    ]);
     expect(mutated.fields['fld-l4-create-dept']?.pendingDelete).toBe(true);
     const draft: ConfigSnapshot = { ...snapshot, form: mutated };
     expect(validateWorkflowForSave(draft)).toEqual([]);

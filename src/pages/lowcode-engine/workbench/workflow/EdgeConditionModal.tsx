@@ -1,4 +1,14 @@
-import { App, Button, Input, InputNumber, Modal, Select } from 'antd';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  App,
+  Button,
+  Input,
+  InputNumber,
+  Modal,
+  Select,
+  Tooltip,
+  theme,
+} from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import type { SelectSourceCtx } from '../../engine/rules/selectSource';
@@ -12,6 +22,7 @@ import type {
   WorkflowConfig,
   WorkflowEdge,
 } from '../../engine/types';
+import { workflowCssVars } from '../../shared/workflow/tokens';
 import {
   CONDITION_OP_LABELS,
   conditionFieldCandidates,
@@ -121,6 +132,7 @@ export default function EdgeConditionModal({
   onSave,
 }: EdgeConditionModalProps) {
   const { modal } = App.useApp();
+  const { token } = theme.useToken();
   const [match, setMatch] = useState<'all' | 'any'>('all');
   const [rules, setRules] = useState<ConditionRuleDraft[]>([]);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -234,9 +246,15 @@ export default function EdgeConditionModal({
     <Modal
       open={open}
       title="逻辑流程配置"
-      width={820}
+      width={720}
       destroyOnHidden
       onCancel={onCancel}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowY: 'auto',
+        },
+      }}
       footer={
         <div className="lc-wf-condition-footer">
           <Button danger onClick={handleClear}>
@@ -251,121 +269,152 @@ export default function EdgeConditionModal({
         </div>
       }
     >
-      <div className="lc-wf-condition-head">
-        <span>表单字段</span>
-        <span>判断方式</span>
-        <span>值</span>
-        <span />
-      </div>
-      {rules.map((rule, index) => {
-        const field = fieldForRef(form, rule.ref);
-        const fieldKey = conditionFieldKey(rule.ref);
-        const selectValue =
-          rule.ref.kind === 'field' && rule.ref.fieldId.trim().length === 0
-            ? undefined
-            : fieldKey;
-        return (
-          <div key={rule.key} className="lc-wf-condition-block">
-            <div className="lc-wf-condition-row">
-              <Select
-                showSearch={{ optionFilterProp: 'label' }}
-                placeholder="请选择"
-                aria-label={`第 ${index + 1} 条条件字段`}
-                options={fieldOptions}
-                value={selectValue}
-                onChange={(value: string) => {
-                  const ref = parseConditionFieldKey(value) ?? {
-                    kind: 'field',
-                    fieldId: '',
-                  };
-                  updateRule(index, { ref, value: null });
-                }}
-              />
-              <Select
-                aria-label={`第 ${index + 1} 条条件判断方式`}
-                options={[
-                  { value: 'eq', label: CONDITION_OP_LABELS.eq },
-                  { value: 'ne', label: CONDITION_OP_LABELS.ne },
-                ]}
-                value={rule.op}
-                onChange={(value: 'eq' | 'ne') =>
-                  updateRule(index, { op: value })
-                }
-              />
-              <ConditionValueControl
-                field={field}
-                value={rule.value}
-                selectCtx={selectCtx}
-                onChange={(value) => updateRule(index, { value })}
-              />
-              <div className="lc-wf-condition-row-actions">
-                {rules.length < WORKFLOW_CONDITION_MAX ? (
-                  <button
-                    type="button"
-                    className="lc-wf-link-button"
-                    onClick={() => {
-                      setRules((previous) => {
-                        const next = previous.slice();
-                        next.splice(index + 1, 0, {
-                          key: nextRuleKey(),
-                          ref: { kind: 'field', fieldId: '' },
-                          op: 'eq',
-                          value: null,
-                        });
-                        return next;
-                      });
-                      setError(undefined);
-                    }}
-                  >
-                    添加
-                  </button>
-                ) : null}
-                {rules.length > 1 ? (
-                  <button
-                    type="button"
-                    className="lc-wf-link-danger"
-                    onClick={() => {
-                      setRules((previous) =>
-                        previous.filter(
-                          (_item, ruleIndex) => ruleIndex !== index,
-                        ),
-                      );
-                      setError(undefined);
-                    }}
-                  >
-                    删除
-                  </button>
-                ) : null}
-              </div>
-            </div>
-            {index < rules.length - 1 ? (
-              <div className="lc-wf-condition-logic">
-                <span>逻辑关联条件</span>
-                <Select
-                  size="small"
-                  style={{ width: 120 }}
-                  aria-label={`第 ${index + 1} 条逻辑关联条件`}
-                  value={match}
-                  options={[
-                    { value: 'all', label: '并且' },
-                    { value: 'any', label: '或者' },
-                  ]}
-                  onChange={(value: 'all' | 'any') => setMatch(value)}
-                />
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
-      {error ? (
-        <div className="lc-wf-error-text" role="alert">
-          {error}
+      <div style={workflowCssVars(token)}>
+        <div className="lc-wf-condition-head">
+          <span>表单字段</span>
+          <span>判断方式</span>
+          <span>值</span>
+          <span />
         </div>
-      ) : null}
-      <div className="lc-wf-hint" style={{ marginTop: 8 }}>
-        连线：{source?.name || source?.id || '—'} →{' '}
-        {target?.name || target?.id || '—'}
-        ；最多 {WORKFLOW_CONDITION_MAX} 条，按行顺序取第一条命中的条件。
+        {rules.map((rule, index) => {
+          const field = fieldForRef(form, rule.ref);
+          const fieldKey = conditionFieldKey(rule.ref);
+          const selectValue =
+            rule.ref.kind === 'field' && rule.ref.fieldId.trim().length === 0
+              ? undefined
+              : fieldKey;
+          return (
+            <div key={rule.key} className="lc-wf-condition-block">
+              <div className="lc-wf-condition-row">
+                <Select
+                  showSearch={{ optionFilterProp: 'label' }}
+                  placeholder="请选择"
+                  aria-label={`第 ${index + 1} 条条件字段`}
+                  options={fieldOptions}
+                  value={selectValue}
+                  onChange={(value: string) => {
+                    const ref = parseConditionFieldKey(value) ?? {
+                      kind: 'field',
+                      fieldId: '',
+                    };
+                    updateRule(index, { ref, value: null });
+                  }}
+                />
+                <Select
+                  aria-label={`第 ${index + 1} 条条件判断方式`}
+                  options={[
+                    { value: 'eq', label: CONDITION_OP_LABELS.eq },
+                    { value: 'ne', label: CONDITION_OP_LABELS.ne },
+                  ]}
+                  value={rule.op}
+                  onChange={(value: 'eq' | 'ne') =>
+                    updateRule(index, { op: value })
+                  }
+                />
+                <ConditionValueControl
+                  field={field}
+                  value={rule.value}
+                  selectCtx={selectCtx}
+                  onChange={(value) => updateRule(index, { value })}
+                />
+                <div className="lc-wf-condition-row-actions">
+                  {rules.length < WORKFLOW_CONDITION_MAX ? (
+                    <Tooltip title="在下方新增条件">
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<PlusOutlined />}
+                        aria-label={`在第 ${index + 1} 条后新增条件`}
+                        style={{ paddingInline: 0 }}
+                        onClick={() => {
+                          setRules((previous) => {
+                            const next = previous.slice();
+                            next.splice(index + 1, 0, {
+                              key: nextRuleKey(),
+                              ref: { kind: 'field', fieldId: '' },
+                              op: 'eq',
+                              value: null,
+                            });
+                            return next;
+                          });
+                          setError(undefined);
+                        }}
+                      />
+                    </Tooltip>
+                  ) : null}
+                  {rules.length > 1 ? (
+                    <Tooltip title="删除条件">
+                      <Button
+                        type="text"
+                        size="small"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label={`删除第 ${index + 1} 条条件`}
+                        style={{ paddingInline: 0 }}
+                        onClick={() => {
+                          setRules((previous) =>
+                            previous.filter(
+                              (_item, ruleIndex) => ruleIndex !== index,
+                            ),
+                          );
+                          setError(undefined);
+                        }}
+                      />
+                    </Tooltip>
+                  ) : null}
+                </div>
+              </div>
+              {index < rules.length - 1 ? (
+                <div className="lc-wf-condition-logic">
+                  <span>逻辑关联条件</span>
+                  <Select
+                    size="small"
+                    style={{ width: 120 }}
+                    aria-label={`第 ${index + 1} 条逻辑关联条件`}
+                    value={match}
+                    options={[
+                      { value: 'all', label: '并且' },
+                      { value: 'any', label: '或者' },
+                    ]}
+                    onChange={(value: 'all' | 'any') => setMatch(value)}
+                  />
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {rules.length < WORKFLOW_CONDITION_MAX ? (
+          <Button
+            type="dashed"
+            block
+            icon={<PlusOutlined />}
+            style={{ marginTop: 8 }}
+            onClick={() => {
+              setRules((previous) => [
+                ...previous,
+                {
+                  key: nextRuleKey(),
+                  ref: { kind: 'field', fieldId: '' },
+                  op: 'eq',
+                  value: null,
+                },
+              ]);
+              setError(undefined);
+            }}
+          >
+            新增条件
+          </Button>
+        ) : null}
+        {error ? (
+          <div className="lc-wf-error-text" role="alert">
+            {error}
+          </div>
+        ) : null}
+        <div className="lc-wf-hint" style={{ marginTop: 8 }}>
+          连线：{source?.name || source?.id || '—'} →{' '}
+          {target?.name || target?.id || '—'}
+          ；最多 {WORKFLOW_CONDITION_MAX} 条，按行顺序取第一条命中的条件。
+        </div>
       </div>
     </Modal>
   );

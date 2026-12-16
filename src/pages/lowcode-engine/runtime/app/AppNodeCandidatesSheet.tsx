@@ -1,5 +1,14 @@
 import { CheckOutlined } from '@ant-design/icons';
-import { Alert, Button, Drawer, Empty, Spin, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  Drawer,
+  Empty,
+  type GlobalToken,
+  Spin,
+  Tag,
+  theme,
+} from 'antd';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ledgerService } from '../../engine/service';
@@ -27,12 +36,13 @@ export interface AppNodeCandidatesSheetProps {
   onClose(): void;
 }
 
-function avatarColor(userId: string): string {
+function avatarColor(userId: string, token: GlobalToken): string {
   let sum = 0;
   for (const char of userId) {
     sum += char.codePointAt(0) ?? 0;
   }
-  return AVATAR_PALETTE[sum % AVATAR_PALETTE.length];
+  const key = AVATAR_PALETTE[sum % AVATAR_PALETTE.length];
+  return token[key];
 }
 
 /**
@@ -49,6 +59,7 @@ export default function AppNodeCandidatesSheet({
   initialTotal,
   onClose,
 }: AppNodeCandidatesSheetProps) {
+  const { token } = theme.useToken();
   const [rows, setRows] = useState<CandidateRow[]>([]);
   const [total, setTotal] = useState(initialTotal ?? 0);
   const [openToAll, setOpenToAll] = useState(false);
@@ -175,12 +186,14 @@ export default function AppNodeCandidatesSheet({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            padding: '2px 10px',
-            borderRadius: 12,
-            background: '#e6f4ff',
-            color: '#1677ff',
+            padding: '0 8px',
+            lineHeight: '22px',
+            borderRadius: 11,
+            background: token.colorPrimaryBg,
+            color: token.colorPrimary,
             fontSize: 13,
             fontWeight: 500,
+            fontVariantNumeric: 'tabular-nums',
           }}
         >
           {`${total} 人`}
@@ -202,9 +215,15 @@ export default function AppNodeCandidatesSheet({
       }
     >
       {loading ? (
-        <div style={{ padding: '48px 0', textAlign: 'center' }}>
+        <div style={{ padding: '32px 0', textAlign: 'center' }}>
           <Spin />
-          <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+          <div
+            style={{
+              marginTop: 12,
+              fontSize: 13,
+              color: token.colorTextTertiary,
+            }}
+          >
             正在加载可参与审批人员…
           </div>
         </div>
@@ -221,9 +240,12 @@ export default function AppNodeCandidatesSheet({
           }
         />
       ) : openToAll ? (
-        <Empty description="所有人可办理" style={{ padding: '40px 0' }} />
+        <Empty description="所有人可办理" style={{ padding: '32px 0' }} />
       ) : rows.length === 0 ? (
-        <Empty description="暂无可参与审批人员" style={{ padding: '40px 0' }} />
+        <Empty
+          description="暂无可参与审批人员，可能是审批人员尚未配置或交集为空"
+          style={{ padding: '32px 0' }}
+        />
       ) : (
         <div
           className="lc-app-candidate-list"
@@ -242,7 +264,7 @@ export default function AppNodeCandidatesSheet({
                 borderBottom:
                   index === rows.length - 1
                     ? 'none'
-                    : '1px solid rgba(0,0,0,0.06)',
+                    : `1px solid ${token.colorSplit}`,
               }}
             >
               <span
@@ -254,8 +276,8 @@ export default function AppNodeCandidatesSheet({
                   width: 40,
                   height: 40,
                   borderRadius: '50%',
-                  background: avatarColor(row.userId),
-                  color: '#fff',
+                  background: avatarColor(row.userId, token),
+                  color: token.colorTextLightSolid,
                   fontSize: 16,
                   fontWeight: 500,
                   flex: '0 0 auto',
@@ -265,22 +287,24 @@ export default function AppNodeCandidatesSheet({
               </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div
+                  title={row.name}
                   style={{
                     fontSize: 15,
                     fontWeight: 600,
-                    color: '#000',
+                    color: token.colorText,
                     lineHeight: '22px',
+                    overflowWrap: 'anywhere',
                   }}
                 >
                   {row.name}
                 </div>
                 <div
                   style={{
-                    marginTop: 2,
+                    marginTop: 4,
                     fontSize: 12,
-                    color: 'rgba(0,0,0,0.55)',
+                    color: token.colorTextTertiary,
                     lineHeight: '18px',
-                    wordBreak: 'break-word',
+                    overflowWrap: 'anywhere',
                   }}
                 >
                   {candidateSubtitle(row.deptName, row.postNames)}
@@ -317,7 +341,7 @@ export default function AppNodeCandidatesSheet({
                 {loadingMore ? '加载中…' : '往下滑动加载更多'}
               </Button>
             ) : (
-              <span style={{ color: 'rgba(0,0,0,0.35)', fontSize: 12 }}>
+              <span style={{ color: token.colorTextQuaternary, fontSize: 12 }}>
                 没有更多了
               </span>
             )}

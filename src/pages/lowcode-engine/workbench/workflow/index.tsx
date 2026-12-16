@@ -1,4 +1,4 @@
-import { Button, Result, Skeleton } from 'antd';
+import { Button, Result, Skeleton, theme } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
@@ -13,6 +13,7 @@ import type { FormConfig, ID, WorkflowConfig } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import type { FlowCanvasHandle } from '../../shared/workflow/canvas/FlowCanvas';
 import type { CanvasSelection } from '../../shared/workflow/canvas/types';
+import { workflowCssVars } from '../../shared/workflow/tokens';
 import { useFillHeight } from '../layout';
 import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
@@ -35,6 +36,7 @@ const LEFT_WIDTH = 240;
 const RIGHT_WIDTH = 400;
 
 export default function WorkflowTab() {
+  const { token } = theme.useToken();
   const { snapshot, updateSnapshot, issues, gotoTab } = useWorkbench();
   const workflow = snapshot.workflow;
   const form = snapshot.form;
@@ -297,7 +299,7 @@ export default function WorkflowTab() {
     <div
       ref={fill.ref}
       className="lc-wf-layout"
-      style={{ height: fill.height }}
+      style={{ height: fill.height, ...workflowCssVars(token) }}
     >
       <div className="lc-wf-main">
         <section

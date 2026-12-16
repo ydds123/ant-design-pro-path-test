@@ -8,7 +8,7 @@ import {
 } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import {
   emptyBusinessData,
   type SelectSourceCtx,
@@ -21,12 +21,13 @@ import type {
   FormConfig,
   ID,
   OptionItem,
+  OptionSource,
   SelectField,
   User,
 } from '../../engine/types';
 import { useServiceRequest } from '../useServiceRequest';
 import type { FilterSpec } from './filterSpec';
-import { WORKFLOW_STATUS_FILTER_OPTIONS } from './statusOptions';
+import { buildStatusFilterOptions } from './statusOptions';
 
 export interface FilterControlProps {
   spec: FilterSpec;
@@ -41,6 +42,10 @@ export interface FilterControlProps {
   describedBy?: string;
   /** 校验失败时标 aria-invalid。 */
   invalid?: boolean;
+  /** 流程状态筛选候选：平台全部字典（未传时由控件自行加载） */
+  optionSources?: OptionSource[];
+  /** 台账当前使用的状态字典 id，确保其选项进入候选 */
+  statusSourceId?: ID;
 }
 
 interface TreeOption {
@@ -246,7 +251,7 @@ function DateRangeControl({
   );
 }
 
-/** 状态：六种流程状态枚举，多选，值为 WorkflowStatusKey。 */
+/** 状态：来自全部状态字典的选项，多选；按选项所属字典解析标签（Q06-3）。 */
 function EnumControl({
   spec,
   value,
@@ -254,7 +259,24 @@ function EnumControl({
   controlId,
   describedBy,
   invalid,
+  optionSources,
+  statusSourceId,
 }: FilterControlProps) {
+  const request = useServiceRequest(
+    () =>
+      optionSources
+        ? Promise.resolve(optionSources)
+        : ledgerService.listOptionSources(),
+    [optionSources],
+  );
+  const options = useMemo(
+    () =>
+      buildStatusFilterOptions(
+        optionSources ?? request.data ?? [],
+        statusSourceId,
+      ),
+    [optionSources, request.data, statusSourceId],
+  );
   const ids = value?.kind === 'options' ? value.ids : [];
   return (
     <Select
@@ -265,7 +287,7 @@ function EnumControl({
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
       value={ids}
-      options={WORKFLOW_STATUS_FILTER_OPTIONS}
+      options={options}
       notFoundContent="暂无可选项"
       onChange={(next: string[]) => emitIds(next, onChange)}
     />

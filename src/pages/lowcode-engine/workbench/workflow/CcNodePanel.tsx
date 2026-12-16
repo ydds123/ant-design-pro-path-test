@@ -39,10 +39,10 @@ export default function CcNodePanel({
           />
         </FormField>
       </PanelSection>
-      <PanelSection title="抄送人员" info="抄送人员按以下条件的交集确定">
-        <div className="lc-wf-hint" style={{ marginBottom: 10 }}>
-          按以下条件的交集确定抄送人员，未配置的条件不参与
-        </div>
+      <PanelSection
+        title="抄送人员"
+        info="抄送人员按人员、部门、岗位、角色四个条件的交集确定，未配置的条件不参与；四维度都未配置或交集为空时所有人可抄送"
+      >
         <AssigneeRulesEditor
           spec={node.recipients}
           onChange={(next) =>

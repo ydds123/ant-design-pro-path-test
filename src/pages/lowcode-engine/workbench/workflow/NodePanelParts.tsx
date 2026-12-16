@@ -201,8 +201,10 @@ export function ConfigRow({
   ariaLabel?: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      block
+      color="primary"
+      variant="filled"
       className="lc-wf-config-row lc-wf-focusable"
       aria-label={ariaLabel ?? `${label}：${status}`}
       onClick={onClick}
@@ -217,7 +219,7 @@ export function ConfigRow({
         <span>{status}</span>
         <RightOutlined />
       </span>
-    </button>
+    </Button>
   );
 }
 
