@@ -1,16 +1,14 @@
-/* 流程与审批页签局部样式：只用在本目录组件上，类名统一 lc-wf- 前缀。 */
+/* 流程与审批页签局部样式（Q02）：类名统一 lc-wf- 前缀，只作用于工作台流程页签。 */
 
 .lc-wf-focusable:focus-visible {
   outline: 2px solid #1677ff;
   outline-offset: 2px;
 }
 
-/* 三栏外层容器：右栏收起条与覆盖层相对它定位。 */
 .lc-wf-layout {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: 1;
   width: 100%;
   min-height: 0;
 }
@@ -22,272 +20,379 @@
   gap: 12px;
 }
 
-/* 画布节点卡片。 */
-.lc-wf-node-card {
-  position: relative;
-  border: 1px solid #f0f0f0;
+.lc-wf-left,
+.lc-wf-right {
+  min-height: 0;
+}
+
+.lc-wf-center {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------------- 左栏：流程组件库 ---------------- */
+.lc-wf-library-card,
+.lc-wf-canvas-card,
+.lc-wf-panel-card {
   border-radius: 8px;
-  background: #fff;
-  padding: 10px 12px 8px;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
 }
 
-.lc-wf-node-card + .lc-wf-node-card {
-  margin-top: 12px;
+.lc-wf-library-header {
+  padding: 16px 16px 10px;
 }
 
-.lc-wf-node-card.lc-wf-selected {
-  border-color: #1677ff;
-  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.12);
-}
-
-.lc-wf-node-card.lc-wf-selected::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: #1677ff;
-  border-start-start-radius: 8px;
-  border-end-start-radius: 8px;
-  pointer-events: none;
-}
-
-.lc-wf-node-card.lc-wf-error {
-  border-color: #ff4d4f;
-  background: #fffafa;
-}
-
-.lc-wf-node-select {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.lc-wf-node-name {
-  font-size: 14px;
+.lc-wf-library-title {
+  font-size: 15px;
   font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
+  color: rgba(0, 0, 0, 0.88);
 }
 
-.lc-wf-node-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 18px;
-  color: rgba(0, 0, 0, 0.65);
-}
-
-.lc-wf-node-meta-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.lc-wf-node-error {
-  margin-top: 6px;
-  padding: 2px 0;
-  font-size: 12px;
-  line-height: 18px;
-  color: #cf1322;
-}
-
-/* 卡片下方的出线列表。 */
-.lc-wf-edges {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed #f0f0f0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.lc-wf-edge-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-
-.lc-wf-edge-row.lc-wf-edge-selected {
-  background: rgba(22, 119, 255, 0.08);
-}
-
-.lc-wf-edge-row.lc-wf-edge-error {
-  background: #fff1f0;
-}
-
-.lc-wf-edge-condition {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 60%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: #1677ff;
-  font: inherit;
-  font-size: 12px;
-  line-height: 20px;
-  text-align: left;
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lc-wf-edge-arrow {
-  flex: none;
+.lc-wf-library-subtitle {
+  margin-top: 4px;
   font-size: 12px;
   color: rgba(0, 0, 0, 0.45);
 }
 
-.lc-wf-edge-target {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 20px;
-  color: rgba(0, 0, 0, 0.85);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lc-wf-edge-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  flex: none;
-}
-
-.lc-wf-edge-error-text {
-  font-size: 12px;
-  line-height: 18px;
-  color: #cf1322;
-  padding-inline-start: 4px;
-}
-
-/* 右栏收起条与覆盖层（与表单设计器一致的 44px / 380px）。 */
-.lc-wf-rail {
+.lc-wf-library-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 12px 16px;
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 8px;
-  height: 100%;
-  padding: 8px 0;
-  border: 1px solid #f0f0f0;
-  border-radius: 8px;
-  background: #fff;
 }
 
-.lc-wf-overlay-panel {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 12;
-  border-radius: 8px;
-  background: #fff;
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
-  overflow: hidden;
+.lc-wf-library-group-title {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.85);
 }
 
-/* 顶部启用开关与关闭提示。 */
-.lc-wf-toolbar {
+.lc-wf-library-group-title-assist {
+  margin-top: 18px;
+}
+
+.lc-wf-lib-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: grab;
+  text-align: left;
+  font: inherit;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background 0.15s;
 }
 
-/* 属性面板表单标签。 */
-.lc-wf-label {
+.lc-wf-lib-item:hover:not(:disabled) {
+  border-color: #91caff;
+  background: #f5f9ff;
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.1);
+}
+
+.lc-wf-lib-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.lc-wf-lib-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.lc-wf-lib-icon-inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lc-wf-lib-icon-start {
+  border-radius: 50%;
+  background: #2bae66;
+  color: #fff;
   font-size: 13px;
+}
+
+.lc-wf-lib-icon-approval {
+  color: #1677ff;
+  font-size: 20px;
+}
+
+.lc-wf-lib-icon-condition {
+  background: #f59a23;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 12px;
+  transform: rotate(45deg);
+  width: 22px;
+  height: 22px;
+}
+
+.lc-wf-lib-icon-condition .lc-wf-lib-icon-inner {
+  transform: rotate(-45deg);
+}
+
+.lc-wf-lib-icon-end {
+  border-radius: 50%;
+  background: #e5484d;
+  color: #fff;
+}
+
+.lc-wf-end-glyph {
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+  background: #fff;
+  display: inline-block;
+}
+
+.lc-wf-lib-icon-cc {
+  border-radius: 50%;
+  background: #8b5cf6;
+  color: #fff;
+  font-size: 13px;
+}
+
+.lc-wf-lib-label {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+/* ---------------- 中栏：工具栏、问题清单、画布 ---------------- */
+.lc-wf-canvas-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fff;
+}
+
+.lc-wf-zoom-text {
+  min-width: 44px;
+  text-align: center;
+  font-size: 12px;
   color: rgba(0, 0, 0, 0.65);
-  margin-bottom: 6px;
 }
 
-.lc-wf-label-required::before {
-  content: "*";
-  color: #ff4d4f;
-  margin-inline-end: 4px;
+.lc-wf-toolbar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 6px;
+  background: #e8e8e8;
 }
 
-.lc-wf-section {
-  margin-top: 16px;
+.lc-wf-toolbar-layout {
+  margin-left: 2px;
 }
 
-.lc-wf-section-title {
+.lc-wf-issues {
+  border-bottom: 1px solid #ffe58f;
+  background: #fffbe6;
+  padding: 8px 12px;
+  max-height: 132px;
+  overflow: auto;
+}
+
+.lc-wf-issues-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d46b08;
+  margin-bottom: 4px;
+}
+
+.lc-wf-issues-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lc-wf-issue-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.lc-wf-issue-text {
+  flex: 1;
+  color: #873800;
+  white-space: normal;
+  word-break: break-word;
+}
+
+.lc-wf-canvas-stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ---------------- 右栏：流程节点配置 ---------------- */
+.lc-wf-panel-header {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+.lc-wf-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 20px 20px;
+}
+
+.lc-wf-panel-section {
+  padding: 14px 0;
+  border-bottom: 1px solid #f5f5f5;
+}
+
+.lc-wf-panel-section:last-child {
+  border-bottom: none;
+}
+
+.lc-wf-panel-section-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(0, 0, 0, 0.85);
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 
-.lc-wf-section-title::before {
-  content: "";
-  width: 3px;
-  height: 14px;
-  border-radius: 2px;
-  background: #1677ff;
-  margin-inline-end: 6px;
-}
-
-.lc-wf-section-title-text {
-  flex: 1;
+.lc-wf-panel-section-title {
   display: inline-flex;
   align-items: center;
-  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.88);
 }
 
-.lc-wf-rule-row {
-  position: relative;
-  border: 1px solid #f0f0f0;
-  border-radius: 6px;
-  background: #fafafa;
-  padding: 8px;
-  margin-bottom: 8px;
+.lc-wf-panel-section-extra {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
 }
 
-.lc-wf-rule-head {
+.lc-wf-field {
+  margin-bottom: 14px;
+}
+
+.lc-wf-field-label {
   display: flex;
   align-items: center;
-  gap: 6px;
   margin-bottom: 6px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
 }
 
-.lc-wf-rule-body {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.lc-wf-required {
+  color: #ff4d4f;
+  margin-inline-end: 4px;
 }
 
 .lc-wf-hint {
   font-size: 12px;
   line-height: 18px;
   color: rgba(0, 0, 0, 0.45);
+}
+
+.lc-wf-readonly {
+  min-height: 32px;
+  padding: 5px 11px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.65);
+  font-size: 13px;
+}
+
+.lc-wf-readonly-tip {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fafafa;
+  color: rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.lc-wf-config-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 8px;
+  background: #e5f0fe;
+  color: #1677ff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.lc-wf-config-row:hover {
+  background: #d6e8ff;
+}
+
+.lc-wf-config-row-left,
+.lc-wf-config-row-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lc-wf-config-row-right {
+  font-size: 13px;
+  font-weight: 400;
+  color: rgba(0, 0, 0, 0.55);
+}
+
+.lc-wf-config-row-icon {
+  display: inline-flex;
+  align-items: center;
+  font-size: 15px;
+}
+
+.lc-wf-config-btn.ant-btn {
+  border-color: #1677ff;
+  color: #1677ff;
+  background: #f0f6ff;
+}
+
+.lc-wf-selected-count {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.lc-wf-issue-banner {
+  margin-bottom: 12px;
+  padding: 6px 8px;
+  background: #fff1f0;
+  border: 1px solid #ffccc7;
+  border-radius: 6px;
+  color: #cf1322;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .lc-wf-error-text {
@@ -297,13 +402,285 @@
   margin-top: 6px;
 }
 
-.lc-wf-issue-banner {
-  margin-bottom: 10px;
-  padding: 6px 8px;
-  background: #fff1f0;
-  border: 1px solid #ffccc7;
+/* ---------------- 审批人员四行 ---------------- */
+.lc-wf-assignee-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lc-wf-assignee-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.lc-wf-assignee-label {
+  flex: 0 0 56px;
+  padding-top: 5px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.lc-wf-assignee-control {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lc-wf-assignee-control-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 24px;
+}
+
+.lc-wf-radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.lc-wf-inline-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.lc-wf-estimate-box {
+  margin-top: 12px;
+  padding: 12px 12px 4px;
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+
+.lc-wf-estimate-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.lc-wf-estimate-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.lc-wf-estimate-value {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+/* ---------------- 弹窗与穿梭框 ---------------- */
+.lc-wf-modal-btn {
+  min-width: 64px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid #d9d9d9;
   border-radius: 6px;
-  color: #cf1322;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.88);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.lc-wf-modal-btn:hover {
+  border-color: #1677ff;
+  color: #1677ff;
+}
+
+.lc-wf-modal-btn-primary {
+  border-color: #1677ff;
+  background: #1677ff;
+  color: #fff;
+}
+
+.lc-wf-modal-btn-primary:hover {
+  background: #4096ff;
+  color: #fff;
+}
+
+.lc-wf-link-button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #1677ff;
+  font: inherit;
   font-size: 12px;
-  line-height: 18px;
+  cursor: pointer;
+}
+
+.lc-wf-link-button:disabled {
+  color: rgba(0, 0, 0, 0.3);
+  cursor: not-allowed;
+}
+
+.lc-wf-link-danger {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #ff4d4f;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lc-wf-transfer {
+  display: flex;
+  gap: 12px;
+  min-height: 460px;
+}
+
+.lc-wf-transfer-left {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lc-wf-transfer-dept {
+  flex: 0 0 190px;
+  padding: 8px;
+  border: 1px solid #f0f0f0;
+  border-radius: 6px;
+  overflow: auto;
+  max-height: 420px;
+}
+
+.lc-wf-transfer-dept .ant-tree {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.lc-wf-transfer-list {
+  flex: 1;
+  min-width: 0;
+}
+
+.lc-wf-transfer-search {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lc-wf-transfer-right {
+  flex: 0 0 380px;
+  min-width: 0;
+  padding-left: 12px;
+  border-left: 1px solid #f0f0f0;
+}
+
+.lc-wf-transfer-right-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lc-wf-operations-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lc-wf-operation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+}
+
+.lc-wf-operation-label {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+  margin-bottom: 2px;
+}
+
+/* 字段权限弹窗 */
+.lc-wf-permission-name {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lc-wf-group-name {
+  font-weight: 600;
+}
+
+.lc-wf-category-lock-hint {
+  font-size: 12px;
+  color: #d46b08;
+}
+
+.lc-wf-system-write {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+}
+
+/* 逻辑流程配置弹窗 */
+.lc-wf-condition-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lc-wf-condition-head {
+  display: grid;
+  grid-template-columns: 1fr 110px 1fr 90px;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.lc-wf-condition-block {
+  margin-bottom: 8px;
+}
+
+.lc-wf-condition-row {
+  display: grid;
+  grid-template-columns: 1fr 110px 1fr 90px;
+  gap: 8px;
+  align-items: start;
+}
+
+.lc-wf-condition-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+
+.lc-wf-condition-logic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding-left: 4px;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
 }

@@ -1,0 +1,149 @@
+/* bpmn-js 画布局部样式：类名统一 lc-wf- 前缀，只作用于流程画布。 */
+
+.lc-wf-canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  position: relative;
+  background-color: #fff;
+  background-image:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(0, 0, 0, 0.035) 1px, transparent 1px);
+  background-size: 16px 16px;
+  overflow: hidden;
+}
+
+.lc-wf-canvas .bjs-container {
+  width: 100%;
+  height: 100%;
+  font-family: inherit;
+}
+
+/* 内置 Palette 已由 React 左栏替代，隐藏残留容器 */
+.lc-wf-canvas .djs-palette {
+  display: none;
+}
+
+/* 画布文字与连线样式，贴近附图外观 */
+.lc-wf-canvas .djs-label,
+.lc-wf-canvas .djs-visual text {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  fill: rgba(0, 0, 0, 0.85);
+}
+
+.lc-wf-canvas .djs-connection .djs-visual path {
+  stroke: #8c8c8c;
+  stroke-width: 1.6px;
+}
+
+/* 快捷菜单（ContextPad）：浅色圆角块 */
+.lc-wf-canvas .djs-context-pad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  width: 152px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.lc-wf-canvas .djs-context-pad .entry {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background-color: #f5f7fa;
+  color: #4b5563;
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lc-wf-canvas .djs-context-pad .entry:hover {
+  background-color: #e6f0ff;
+  color: #1677ff;
+}
+
+.lc-wf-canvas .djs-context-pad .entry[title]::after {
+  display: none;
+}
+
+.lc-wf-canvas .djs-context-pad .entry.lc-context-pad-disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* 选中态 */
+.lc-wf-canvas .djs-element.selected .djs-outline {
+  stroke: #1677ff;
+  stroke-width: 2px;
+  visibility: visible;
+}
+
+/* 双击直接编辑 */
+.lc-wf-canvas .djs-direct-editing-parent {
+  border-radius: 8px;
+  background-color: #fff;
+  box-shadow: 0 0 0 2px rgba(22, 119, 255, 0.25);
+  color: rgba(0, 0, 0, 0.85);
+}
+
+/* 校验未通过：节点 / 连线标红 */
+.lc-wf-canvas .lc-node-error .djs-visual > :first-child {
+  stroke: #ff4d4f;
+  stroke-width: 2.5px;
+}
+
+.lc-wf-canvas .lc-edge-error .djs-visual path {
+  stroke: #ff4d4f;
+}
+
+/* 只读流程节点图：节点状态着色（附图 web-04） */
+.lc-wf-canvas-view .djs-element {
+  cursor: default;
+}
+
+.lc-wf-canvas .lc-state-done .djs-visual > :first-child {
+  stroke: #52c41a;
+  fill: #f6ffed;
+  stroke-width: 2px;
+}
+
+.lc-wf-canvas .lc-state-done .djs-visual path,
+.lc-wf-canvas .lc-state-done .djs-visual circle {
+  stroke: #52c41a;
+}
+
+.lc-wf-canvas .lc-state-active .djs-visual > :first-child {
+  stroke: #fa8c16;
+  fill: #fff7e6;
+  stroke-width: 2px;
+}
+
+.lc-wf-canvas .lc-state-active .djs-visual path,
+.lc-wf-canvas .lc-state-active .djs-visual circle {
+  stroke: #fa8c16;
+}
+
+.lc-wf-canvas .lc-state-pending .djs-visual > :first-child {
+  stroke: #bfbfbf;
+  fill: #fafafa;
+}
+
+.lc-wf-canvas .lc-state-skipped .djs-visual > :first-child {
+  stroke: #bfbfbf;
+  stroke-dasharray: 4 3;
+  fill: #fafafa;
+  opacity: 0.75;
+}
+
+.lc-wf-canvas .lc-edge-traversed .djs-visual path {
+  stroke: #52c41a;
+  stroke-width: 2.5px;
+}

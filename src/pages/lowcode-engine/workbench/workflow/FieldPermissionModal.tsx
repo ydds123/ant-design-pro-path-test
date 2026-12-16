@@ -1,39 +1,35 @@
 import type { TableColumnsType } from 'antd';
-import { Button, Checkbox, Modal, Space, Table, Typography } from 'antd';
+import { Button, Checkbox, Modal, Table, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import type { FormConfig, NodeFieldPermission } from '../../engine/types';
+import type { FormConfig, ID, NodeFieldPermission } from '../../engine/types';
 import {
-  allPermissionsReadonly,
-  allPermissionsVisible,
-  applyPermissionToggle,
-  buildPermissionRows,
-  fieldTypeLabel,
+  buildPermissionTree,
   type PermissionColumn,
-  type PermissionRow,
-  rowsToPermissions,
+  type PermissionTreeNode,
+  togglePermissionsForFields,
 } from './ops';
-import './workflow.css';
 
 export interface FieldPermissionModalProps {
   open: boolean;
   form: FormConfig;
   permissions: NodeFieldPermission[];
+  categoryFieldId: ID | null;
+  nodeName?: string;
   onCancel: () => void;
-  onSave: (perms: NodeFieldPermission[]) => void;
+  onChange: (permissions: NodeFieldPermission[]) => void;
 }
 
-/** 系统字段的「编辑 / 必填」单元格：置灰并标注「系统写值」。 */
+const COLUMN_LABELS: Record<PermissionColumn, string> = {
+  visible: '显示',
+  editable: '编辑',
+  required: '必填',
+};
+
+const CATEGORY_LOCK_HINT = '分类来源字段在所有节点强制可见、必填';
+
 function SystemWriteCell() {
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 4,
-        color: 'rgba(0,0,0,0.35)',
-        fontSize: 12,
-      }}
-    >
+    <span className="lc-wf-system-write">
       <Checkbox disabled />
       系统写值
     </span>
@@ -41,181 +37,145 @@ function SystemWriteCell() {
 }
 
 /**
- * 审批节点的表单字段权限弹窗（参照现有平台 TaskPanel 的「配置表单内容」）：
- * 一次展示全部字段，列为字段名称、类型、显示、编辑、必填；
- * 联动规则：勾必填自动勾显示和编辑；取消显示清编辑和必填；取消编辑清必填；
- * 系统字段只能勾「显示」。表头提供「全部显示」「全部只读」。
+ * 表单内容弹窗（移植现有 TaskPanel「配置表单内容」）：
+ * 字段树（分组 / 字段两级），列为字段名称、字段类型、显示、编辑、必填；
+ * 勾必填联动勾显示和编辑；取消显示联动取消编辑和必填；取消编辑联动取消必填；
+ * 分类来源字段的显示、必填锁定为勾选并说明原因。
+ * 每次勾选立即写回节点（可撤销），底部仅「确定」关闭。
  */
 export default function FieldPermissionModal({
   open,
   form,
   permissions,
+  categoryFieldId,
+  nodeName,
   onCancel,
-  onSave,
+  onChange,
 }: FieldPermissionModalProps) {
-  const [perms, setPerms] = useState<NodeFieldPermission[]>([]);
+  const [perms, setPerms] = useState<NodeFieldPermission[]>(permissions);
 
   useEffect(() => {
-    if (!open) {
-      return;
+    if (open) {
+      setPerms(permissions);
     }
-    const { rows, extras } = buildPermissionRows(form, permissions);
-    setPerms(rowsToPermissions(rows, extras));
-  }, [open, form, permissions]);
+  }, [open, permissions]);
 
-  const rows = useMemo(
-    () => buildPermissionRows(form, perms).rows,
-    [form, perms],
+  const tree = useMemo(
+    () => buildPermissionTree(form, perms, categoryFieldId),
+    [form, perms, categoryFieldId],
   );
 
   const handleToggle = (
-    row: PermissionRow,
+    fieldIds: ID[],
     column: PermissionColumn,
     value: boolean,
   ) => {
-    setPerms((previous) => {
-      const built = buildPermissionRows(form, previous);
-      const nextRows = built.rows.map((item) => {
-        if (item.key !== row.key) {
-          return {
-            ...item,
-            visible: item.visible,
-            editable: item.editable,
-            required: item.required,
-          };
-        }
-        const toggled = applyPermissionToggle(
-          {
-            ref: item.ref,
-            visible: item.visible,
-            editable: item.editable,
-            required: item.required,
-          },
-          column,
-          value,
-          item.isSystem,
-        );
-        return { ...item, ...toggled };
-      });
-      return rowsToPermissions(nextRows, built.extras);
-    });
+    const next = togglePermissionsForFields(
+      form,
+      perms,
+      fieldIds,
+      column,
+      value,
+      categoryFieldId,
+    );
+    setPerms(next);
+    onChange(next);
   };
 
-  const columns: TableColumnsType<PermissionRow> = [
+  const columns: TableColumnsType<PermissionTreeNode> = [
     {
       title: '字段名称',
       key: 'name',
-      render: (_value, row) => row.field.name,
-    },
-    {
-      title: '类型',
-      key: 'type',
-      width: 140,
-      render: (_value, row) => fieldTypeLabel(row.field),
-    },
-    {
-      title: '显示',
-      key: 'visible',
-      width: 120,
-      align: 'center',
       render: (_value, row) => (
-        <Checkbox
-          checked={row.visible}
-          aria-label={`${row.field.name} 显示`}
-          onChange={(event) =>
-            handleToggle(row, 'visible', event.target.checked)
-          }
-        />
+        <span className="lc-wf-permission-name">
+          <span
+            className={row.kind === 'group' ? 'lc-wf-group-name' : undefined}
+          >
+            {row.name}
+          </span>
+          {row.categoryLocked ? (
+            <span className="lc-wf-category-lock-hint">
+              {CATEGORY_LOCK_HINT}
+            </span>
+          ) : null}
+        </span>
       ),
     },
     {
-      title: '编辑',
-      key: 'editable',
-      width: 170,
-      align: 'center',
-      render: (_value, row) =>
-        row.isSystem ? (
-          <SystemWriteCell />
-        ) : (
-          <Checkbox
-            checked={row.editable}
-            aria-label={`${row.field.name} 编辑`}
-            onChange={(event) =>
-              handleToggle(row, 'editable', event.target.checked)
-            }
-          />
-        ),
+      title: '字段类型',
+      dataIndex: 'typeLabel',
+      key: 'typeLabel',
+      width: 130,
     },
-    {
-      title: '必填',
-      key: 'required',
-      width: 170,
-      align: 'center',
-      render: (_value, row) =>
-        row.isSystem ? (
-          <SystemWriteCell />
-        ) : (
-          <Checkbox
-            checked={row.required}
-            aria-label={`${row.field.name} 必填`}
-            onChange={(event) =>
-              handleToggle(row, 'required', event.target.checked)
-            }
-          />
-        ),
-    },
+    ...(['visible', 'editable', 'required'] as PermissionColumn[]).map(
+      (column) => ({
+        title: COLUMN_LABELS[column],
+        key: column,
+        width: 96,
+        align: 'center' as const,
+        render: (_value: unknown, row: PermissionTreeNode) => {
+          const field = row.field;
+          const fieldIds =
+            row.kind === 'group'
+              ? (row.children ?? [])
+                  .map((child) => child.field?.id)
+                  .filter((id): id is ID => Boolean(id))
+              : field
+                ? [field.id]
+                : [];
+          if (
+            row.kind === 'field' &&
+            row.isSystem &&
+            (column === 'editable' || column === 'required')
+          ) {
+            return <SystemWriteCell />;
+          }
+          const locked =
+            row.kind === 'field' &&
+            row.categoryLocked &&
+            (column === 'visible' || column === 'required');
+          const checkbox = (
+            <Checkbox
+              checked={row[column]}
+              disabled={locked}
+              aria-label={`${row.name} ${COLUMN_LABELS[column]}`}
+              onChange={(event) =>
+                handleToggle(fieldIds, column, event.target.checked)
+              }
+            />
+          );
+          if (locked) {
+            return <Tooltip title={CATEGORY_LOCK_HINT}>{checkbox}</Tooltip>;
+          }
+          return checkbox;
+        },
+      }),
+    ),
   ];
 
   return (
     <Modal
       open={open}
-      title="表单字段权限"
-      width="min(1080px, 92vw)"
-      okText="确定"
-      cancelText="取消"
-      onCancel={onCancel}
-      onOk={() => onSave(perms)}
+      title={nodeName ? `配置表单内容 · ${nodeName}` : '配置表单内容'}
+      width={780}
       destroyOnHidden
+      onCancel={onCancel}
+      footer={
+        <Button type="primary" onClick={onCancel}>
+          确定
+        </Button>
+      }
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 8,
-          marginBottom: 12,
-        }}
-      >
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          不勾选「显示」的字段在审批表单中不展示；系统字段只能设置是否显示。
-        </Typography.Text>
-        <Space size={8} style={{ flex: 'none' }}>
-          <Button
-            size="small"
-            onClick={() =>
-              setPerms((previous) => allPermissionsVisible(form, previous))
-            }
-          >
-            全部显示
-          </Button>
-          <Button
-            size="small"
-            onClick={() =>
-              setPerms((previous) => allPermissionsReadonly(form, previous))
-            }
-          >
-            全部只读
-          </Button>
-        </Space>
-      </div>
-      <Table<PermissionRow>
+      <Table<PermissionTreeNode>
         rowKey="key"
         size="small"
         bordered
         pagination={false}
-        dataSource={rows}
         columns={columns}
+        dataSource={tree}
+        childrenColumnName="children"
         scroll={{ y: 420 }}
+        expandable={{ defaultExpandAllRows: true }}
         locale={{ emptyText: '暂无表单字段' }}
       />
     </Modal>

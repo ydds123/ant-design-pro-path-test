@@ -19,17 +19,21 @@ import {
   defaultFieldPermissions,
   WORKFLOW_CONDITION_MAX,
 } from '../../engine/rules/workflow';
+import type { ApproverEstimate } from '../../engine/rules/workflowAssignees';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type {
   AssigneeDimension,
   AssigneeSpec,
+  ConfigSnapshot,
   FieldConfig,
   FieldRef,
   FieldValue,
   FormConfig,
   ID,
   NodeFieldPermission,
+  OptionItem,
   OptionRef,
+  OptionSource,
   Post,
   Role,
   SelectField,
@@ -48,9 +52,9 @@ export type EndResult = Extract<WorkflowNode, { kind: 'end' }>['result'];
 export type PermissionColumn = 'visible' | 'editable' | 'required';
 
 export const NODE_KIND_LABELS: Record<WorkflowNodeKind, string> = {
-  start: '开始',
+  start: '开始节点',
   approval: '审批节点',
-  condition: '条件分支',
+  condition: '条件节点',
   cc: '抄送节点',
   end: '结束节点',
 };
@@ -77,9 +81,32 @@ export const APPROVAL_MODE_LABELS: Record<ApprovalMode, string> = {
 };
 
 export const END_RESULT_LABELS: Record<EndResult, string> = {
-  approved: '通过',
+  approved: '流程结束（通过）',
   terminated: '终止',
 };
+
+/** 节点操作配置（用户决定 4）：退回、终止、转办。 */
+export const NODE_OPERATION_ITEMS: Array<{
+  key: 'back' | 'terminate' | 'transfer';
+  label: string;
+  hint: string;
+}> = [
+  {
+    key: 'back',
+    label: '退回',
+    hint: '允许审批人把任务退回给发起人或已完成的审批节点',
+  },
+  {
+    key: 'terminate',
+    label: '终止',
+    hint: '允许审批人在当前节点终止流程',
+  },
+  {
+    key: 'transfer',
+    label: '转办',
+    hint: '允许审批人把当前任务转办给其他启用用户',
+  },
+];
 
 export const CONDITION_OP_LABELS: Record<'eq' | 'ne', string> = {
   eq: '等于',
@@ -140,7 +167,7 @@ function nodeBaseName(kind: WorkflowNodeKind): string {
     case 'approval':
       return '审批节点';
     case 'condition':
-      return '条件分支';
+      return '条件节点';
     case 'cc':
       return '抄送节点';
     case 'end':
@@ -528,6 +555,7 @@ export function applyPermissionToggle(
   column: PermissionColumn,
   value: boolean,
   isSystem: boolean,
+  categoryLocked = false,
 ): NodeFieldPermission {
   let visible = perm.visible;
   let editable = perm.editable;
@@ -557,10 +585,16 @@ export function applyPermissionToggle(
       }
       break;
   }
-  return sanitizePermission(
+  const next = sanitizePermission(
     { ref: perm.ref, visible, editable, required },
     isSystem,
   );
+  if (categoryLocked) {
+    // 分类来源字段在所有节点强制可见、必填，不能取消
+    next.visible = true;
+    next.required = true;
+  }
+  return next;
 }
 
 export interface PermissionRow {
@@ -755,6 +789,301 @@ function conditionValueLabel(value: FieldValue): string {
     return labels.length > 0 ? labels.join('、') : '（空）';
   }
   return '（不可比较的值）';
+}
+
+// ------------------------------------------------------------
+// 字段权限树（分组 / 字段两级）与状态字典切换
+// ------------------------------------------------------------
+
+export interface PermissionTreeNode {
+  key: string;
+  kind: 'group' | 'field';
+  name: string;
+  typeLabel: string;
+  ref: FieldRef | null;
+  field: FieldConfig | null;
+  isSystem: boolean;
+  categoryLocked: boolean;
+  visible: boolean;
+  editable: boolean;
+  required: boolean;
+  children?: PermissionTreeNode[];
+}
+
+function findFlatPermissionRow(
+  rows: PermissionRow[],
+  fieldId: ID,
+): PermissionRow | undefined {
+  return rows.find((row) => row.field.id === fieldId);
+}
+
+/**
+ * 弹窗字段树：分组行按现有系统「some 汇总」显示下属字段是否勾选；
+ * 分类来源字段（list.category.fieldId）锁定显示与必填。
+ */
+export function buildPermissionTree(
+  form: FormConfig,
+  perms: NodeFieldPermission[],
+  categoryFieldId: ID | null,
+): PermissionTreeNode[] {
+  const { rows } = buildPermissionRows(form, perms);
+  const makeFieldNode = (field: FieldConfig): PermissionTreeNode => {
+    const row = findFlatPermissionRow(rows, field.id);
+    const categoryLocked = categoryFieldId === field.id;
+    const visible = categoryLocked ? true : (row?.visible ?? false);
+    const editable = row?.editable ?? false;
+    const required = categoryLocked ? true : (row?.required ?? false);
+    return {
+      key: permissionRefKey(permissionRefOfField(field)),
+      kind: 'field',
+      name: field.name,
+      typeLabel: fieldTypeLabel(field),
+      ref: permissionRefOfField(field),
+      field,
+      isSystem: field.type === 'system',
+      categoryLocked,
+      visible,
+      editable,
+      required,
+    };
+  };
+  const tree: PermissionTreeNode[] = [];
+  for (const item of visibleFormLayout(form)) {
+    if (item.kind === 'group') {
+      const children = item.fields.map(makeFieldNode);
+      tree.push({
+        key: `g:${item.id}`,
+        kind: 'group',
+        name: item.name,
+        typeLabel: '分组',
+        ref: null,
+        field: null,
+        isSystem: false,
+        categoryLocked: false,
+        visible: children.some((child) => child.visible),
+        editable: children.some((child) => child.editable),
+        required: children.some((child) => child.required),
+        children,
+      });
+      continue;
+    }
+    tree.push(makeFieldNode(item.field));
+  }
+  return tree;
+}
+
+/** 对指定字段批量套用一次权限勾选（分组行勾选时传下属全部字段）。 */
+export function togglePermissionsForFields(
+  form: FormConfig,
+  perms: NodeFieldPermission[],
+  fieldIds: ID[],
+  column: PermissionColumn,
+  value: boolean,
+  categoryFieldId: ID | null,
+): NodeFieldPermission[] {
+  const { rows, extras } = buildPermissionRows(form, perms);
+  const targets = new Set(fieldIds);
+  const nextRows = rows.map((row) => {
+    if (!targets.has(row.field.id)) {
+      return row;
+    }
+    const toggled = applyPermissionToggle(
+      {
+        ref: row.ref,
+        visible: row.visible,
+        editable: row.editable,
+        required: row.required,
+      },
+      column,
+      value,
+      row.isSystem,
+      categoryFieldId === row.field.id,
+    );
+    return { ...row, ...toggled };
+  });
+  return rowsToPermissions(nextRows, extras);
+}
+
+export interface StatusOption {
+  id: ID;
+  label: string;
+  color?: OptionItem['color'];
+}
+
+export function statusOptionsOf(
+  optionSources: OptionSource[],
+  sourceId: ID,
+): StatusOption[] {
+  const source = optionSources.find((item) => item.id === sourceId);
+  if (!source) {
+    return [];
+  }
+  return source.items
+    .filter((item) => item.selectable !== false)
+    .slice()
+    .sort((left, right) => left.order - right.order)
+    .map((item) => ({
+      id: item.id,
+      label: item.label,
+      ...(item.color ? { color: item.color } : {}),
+    }));
+}
+
+export interface StatusSwitchResult {
+  workflow: WorkflowConfig;
+  clearedNodeNames: string[];
+  clearedActions: Array<keyof WorkflowConfig['actionStatus']>;
+  clearedCount: number;
+}
+
+/**
+ * 更换状态字典：不在新字典里的节点状态与动作状态清空（Q02 规格第 4 节）。
+ */
+export function switchStatusSource(
+  workflow: WorkflowConfig,
+  sourceId: ID,
+  dict: OptionSource,
+): StatusSwitchResult {
+  const next = deepClone(workflow);
+  next.statusSourceId = sourceId;
+  const items = new Set(dict.items.map((item) => item.id));
+  const clearedNodeNames: string[] = [];
+  for (const node of next.nodes) {
+    if (
+      (node.kind === 'start' ||
+        node.kind === 'approval' ||
+        node.kind === 'end') &&
+      node.statusOptionId !== null &&
+      !items.has(node.statusOptionId)
+    ) {
+      node.statusOptionId = null;
+      clearedNodeNames.push(node.name || node.id);
+    }
+  }
+  const clearedActions: Array<keyof WorkflowConfig['actionStatus']> = [];
+  const actionEntries: Array<
+    [keyof WorkflowConfig['actionStatus'], ID | null]
+  > = [
+    ['back', next.actionStatus.back],
+    ['withdraw', next.actionStatus.withdraw],
+    ['terminate', next.actionStatus.terminate],
+  ];
+  for (const [key, value] of actionEntries) {
+    if (value !== null && !items.has(value)) {
+      next.actionStatus[key] = null;
+      clearedActions.push(key);
+    }
+  }
+  return {
+    workflow: next,
+    clearedNodeNames,
+    clearedActions,
+    clearedCount: clearedNodeNames.length + clearedActions.length,
+  };
+}
+
+// ------------------------------------------------------------
+// 预估人数显示文案（Q-通用说明第 5 节）
+// ------------------------------------------------------------
+
+/** 涉及审批时，字段属性里的「必填」由流程配置决定，开关置灰（Q02 规格第 6 节）。 */
+export function isFieldRequiredLockedByWorkflow(
+  snapshot: Pick<ConfigSnapshot, 'menu'>,
+): boolean {
+  return snapshot.menu.involveApproval === true;
+}
+
+export function formatApproverEstimate(estimate: ApproverEstimate): string {
+  switch (estimate.kind) {
+    case 'count':
+      return `${estimate.count}人`;
+    case 'afterSubmit':
+      return '提交后确定';
+    case 'openToAll':
+      return '所有人可办理，按任意一人处理';
+  }
+}
+
+// ------------------------------------------------------------
+// 审批人员「引用表单字段」候选
+// ------------------------------------------------------------
+
+export const ASSIGNEE_SYSTEM_FIELD_LABELS: Record<string, string> = {
+  createBy: '创建人',
+  updateBy: '最近编辑人',
+  createDept: '创建部门',
+  updateDept: '最近编辑部门',
+};
+
+export interface AssigneeFieldCandidate {
+  id: ID;
+  label: string;
+}
+
+function isPersonSourceType(sourceType: SelectField['sourceType']): boolean {
+  return (
+    sourceType === 'employee' ||
+    sourceType === 'contractorPerson' ||
+    sourceType === 'mixPerson'
+  );
+}
+
+function isDeptSourceType(sourceType: SelectField['sourceType']): boolean {
+  return sourceType === 'dept' || sourceType === 'deptOrCompany';
+}
+
+/**
+ * 引用表单字段候选：
+ * 人员 = 人员类来源选择器 + 系统字段「创建人」「最近编辑人」；
+ * 部门 = 部门类来源选择器 + 系统字段「创建部门」「最近编辑部门」。
+ * 只列出确实存在于表单字段记录中的系统字段（选择后能通过校验与解析）。
+ */
+export function assigneeFieldCandidates(
+  form: FormConfig,
+  dimension: 'users' | 'depts',
+): AssigneeFieldCandidate[] {
+  const result: AssigneeFieldCandidate[] = [];
+  const seen = new Set<ID>();
+  for (const item of visibleFormLayout(form)) {
+    const list = item.kind === 'group' ? item.fields : [item.field];
+    for (const field of list) {
+      if (field.type !== 'select' || field.status !== 'enabled') {
+        continue;
+      }
+      if (field.pendingDelete || seen.has(field.id)) {
+        continue;
+      }
+      const matched =
+        dimension === 'users'
+          ? isPersonSourceType(field.sourceType)
+          : isDeptSourceType(field.sourceType);
+      if (matched) {
+        seen.add(field.id);
+        result.push({ id: field.id, label: field.name });
+      }
+    }
+  }
+  const systemKeys: Array<keyof typeof ASSIGNEE_SYSTEM_FIELD_LABELS> =
+    dimension === 'users'
+      ? ['createBy', 'updateBy']
+      : ['createDept', 'updateDept'];
+  for (const key of systemKeys) {
+    const field = Object.values(form.fields).find(
+      (item) =>
+        item.type === 'system' &&
+        item.systemKey === key &&
+        item.status === 'enabled' &&
+        !item.pendingDelete,
+    );
+    if (field && !seen.has(field.id)) {
+      seen.add(field.id);
+      result.push({
+        id: field.id,
+        label: ASSIGNEE_SYSTEM_FIELD_LABELS[key],
+      });
+    }
+  }
+  return result;
 }
 
 export function conditionSummary(edge: WorkflowEdge, form: FormConfig): string {
