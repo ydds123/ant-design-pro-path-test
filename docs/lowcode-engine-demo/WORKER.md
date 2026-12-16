@@ -27,7 +27,7 @@ git status --short
 ## 1. 读什么（只读这些）
 
 1. `docs/lowcode-engine-demo/README.md` 第 3～8 节；
-2. `src/pages/lowcode-engine/AGENTS.md`：编码约定，必须遵守；
+2. `src/pages/lowcode-engine/AGENTS.md`：编码约定，必须遵守；涉及界面时再读同目录的 `DESIGN.md`（界面约定）；
 3. `docs/lowcode-engine-demo/contracts/types.ts`、`contracts/service.ts`；
 4. 你的任务规格 `docs/lowcode-engine-demo/tasks/Txx-*.md`，全文阅读；
 5. 规格「先读」中点名的 PRD 章节（`docs/lowcode-engine-demo/prd/`）。按章节标题搜索定位，不要通读整份 PRD。

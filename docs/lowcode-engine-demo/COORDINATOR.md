@@ -156,4 +156,5 @@
 | FX-d | lowcode-FX7 → tasks/FX7-流程参与人与契约v2.1.md → reports/FX7.md | FX7 界面验收全部，然后补做 Q04 界面验收第 3～7 条（第 5 条按更正后的文字） |
 | Q4 | lowcode-Q05 → tasks/Q05-APP流程审批.md → reports/Q05.md | Q05 界面验收全部 |
 | Q5 | lowcode-Q06 → tasks/Q06-流程v2走查.md → reports/Q06.md | 走查第 1、4、5 条现场复核 |
+| UX-a | lowcode-UX1 → tasks/UX1-流程审批界面对齐DESIGN.md → reports/UX1.md | UX1 界面验收第 1～3 条，对照改动前截图；`verify` 输出里范围内文件的「界面约定检查」没有新违规 |
 

@@ -3,6 +3,8 @@
 本目录是「低代码引擎（台账配置引擎）高保真 demo」，按 `docs/lowcode-engine-demo/` 下的规格逐任务实现。
 本文件由编排方 Claude 维护，执行方不得修改。执行流程见 `docs/lowcode-engine-demo/WORKER.md`。
 
+**改界面前先读同目录的 `DESIGN.md`**（界面约定：组件、颜色、字号、间距、浮层、交互、文案，以及该用哪些 ai-for-ui skill）。它来自用户本人的优化提交和确认，和本文件同样必须遵守。收尾前看 `verify` 输出里的「界面约定检查」，新违规要么改掉，要么在报告「与规格的偏差」里写明原因。
+
 ## 硬性规则
 
 1. **改动范围**：只能改下列位置。其他页面、`src/app.tsx`、`src/locales/**`、`src/components/**`、`scripts/**`、`orca.yaml` 一律不碰，除非当前任务规格的「交付物」明确列出（如 T01 的菜单接入）。
@@ -18,7 +20,7 @@
 
 ## 页面写法
 
-- 页面放在仓库现有 Ant Design Pro 布局里，每个页面用 `PageContainer` 包裹，不另做外壳、不自定义整页配色。
+- 页面放在仓库现有 Ant Design Pro 布局里，每个页面用 `PageContainer` 包裹，不另做外壳、不自定义整页配色。外观和交互细节以 `DESIGN.md` 为准。
 - 沿用仓库 `.claude/pm-page-conventions.md`：
   - 列表用 `@/components/CommonTable`；
   - 配置端表单弹窗用 `Modal + ProForm`；
