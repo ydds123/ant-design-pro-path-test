@@ -7,10 +7,9 @@ import {
 } from '../../engine/rules/workflow';
 import { autoLayout } from '../../engine/rules/workflowLayout';
 import { validateWorkflowGraph } from '../../engine/rules/workflowValidate';
-import { createSeedPosts } from '../../engine/seed';
 import { ledgerService } from '../../engine/service';
 import type { ValidationIssue } from '../../engine/serviceContract';
-import type { FormConfig, ID, Post, WorkflowConfig } from '../../engine/types';
+import type { FormConfig, ID, WorkflowConfig } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import type { FlowCanvasHandle } from '../../shared/workflow/canvas/FlowCanvas';
 import type { CanvasSelection } from '../../shared/workflow/canvas/types';
@@ -35,21 +34,6 @@ import './workflow.css';
 const LEFT_WIDTH = 240;
 const RIGHT_WIDTH = 400;
 
-/**
- * 读取岗位目录：Q01 的平台服务 listPosts 仍是占位（抛出「未实现（Q03）」），
- * Q03 的任务规格也未包含它。这里仅在占位期间回退到种子岗位，待 Q03/Claude 补齐服务后自动走接口。
- */
-async function loadPostOptions(): Promise<Post[]> {
-  try {
-    return await ledgerService.listPosts();
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('未实现（Q03）')) {
-      return createSeedPosts();
-    }
-    throw error;
-  }
-}
-
 export default function WorkflowTab() {
   const { snapshot, updateSnapshot, issues, gotoTab } = useWorkbench();
   const workflow = snapshot.workflow;
@@ -64,7 +48,7 @@ export default function WorkflowTab() {
         ledgerService.listDepts(),
         ledgerService.listUsers(),
         ledgerService.listRoles(),
-        loadPostOptions(),
+        ledgerService.listPosts(),
       ]);
     return {
       optionSources,

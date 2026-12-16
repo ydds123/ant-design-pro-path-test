@@ -19,6 +19,7 @@ import {
   taskPassed,
 } from '../rules/workflow';
 import type { AssigneeContext } from '../rules/workflowAssignees';
+import { workflowParticipants } from '../rules/workflowParticipants';
 import { progressStates } from '../rules/workflowProgress';
 import { nextStatus } from '../rules/workflowStatus';
 import {
@@ -53,6 +54,8 @@ import type {
 import { run } from './core';
 import { selectSourceCtxOf } from './runtime';
 import {
+  getWorkflowRecordViewImpl,
+  listAddableWorkflowLedgersImpl,
   listNodeCandidatesImpl,
   listWorkflowDocFiltersImpl,
   listWorkflowDocsImpl,
@@ -313,6 +316,21 @@ function statusPatch(
     taskNodeName,
     taskAssignee,
   };
+}
+
+/** 只保留当前节点可编辑字段的值；不可编辑字段的值静默忽略（Q03-4）。 */
+function pickEditableValues(
+  values: Record<ID, FieldValue>,
+  editableFieldIds: readonly ID[],
+): Record<ID, FieldValue> {
+  const allowed = new Set(editableFieldIds);
+  const result: Record<ID, FieldValue> = {};
+  for (const [fieldId, value] of Object.entries(values)) {
+    if (allowed.has(fieldId)) {
+      result[fieldId] = value;
+    }
+  }
+  return result;
 }
 
 function actionBase(
@@ -881,6 +899,8 @@ export const workflowService: Pick<
   | 'listWorkflowDocFilters'
   | 'getWorkflowDetail'
   | 'listNodeCandidates'
+  | 'listAddableWorkflowLedgers'
+  | 'getWorkflowRecordView'
   | 'getApprovalForm'
 > = {
   submitRecord(input) {
@@ -1104,25 +1124,13 @@ export const workflowService: Pick<
       const effective = effectiveFormFor(snapshot, node.id, {
         relaxRequired: true,
       });
-      const editableSet = new Set(effective.editableFieldIds);
-      const extraKeys = Object.keys(input.values).filter(
-        (fieldId) => !editableSet.has(fieldId),
+      const editableValues = pickEditableValues(
+        input.values,
+        effective.editableFieldIds,
       );
-      if (extraKeys.length > 0) {
-        const message = '当前节点不允许编辑该字段';
-        throw new ServiceError(
-          'VALIDATION',
-          '提交的字段不在当前节点可编辑范围内',
-          extraKeys.map((fieldId) => ({
-            tab: 'form' as const,
-            target: fieldId,
-            message,
-          })),
-        );
-      }
       const normalized = normalizeFormValues(
         effective.form,
-        input.values,
+        editableValues,
         'edit',
       );
       const nextValues: Record<ID, FieldValue> = {
@@ -1194,25 +1202,13 @@ export const workflowService: Pick<
 
       // 一律按实例启动版本的流程与表单执行（改版不影响审批中的实例）。
       const effective = effectiveFormFor(snapshot, node.id);
-      const editableSet = new Set(effective.editableFieldIds);
-      const extraKeys = Object.keys(input.values).filter(
-        (fieldId) => !editableSet.has(fieldId),
+      const editableValues = pickEditableValues(
+        input.values,
+        effective.editableFieldIds,
       );
-      if (extraKeys.length > 0) {
-        const message = '当前节点不允许编辑该字段';
-        throw new ServiceError(
-          'VALIDATION',
-          '提交的字段不在当前节点可编辑范围内',
-          extraKeys.map((fieldId) => ({
-            tab: 'form' as const,
-            target: fieldId,
-            message,
-          })),
-        );
-      }
       const normalized = normalizeFormValues(
         effective.form,
-        input.values,
+        editableValues,
         'edit',
       );
       const nextValues: Record<ID, FieldValue> = {
@@ -1889,14 +1885,20 @@ export const workflowService: Pick<
   getWorkflowDetail(ledgerId, recordId, terminal) {
     return run('getWorkflowDetail', () => {
       const state = getState();
-      currentUserOf(state);
+      const user = currentUserOf(state);
       const ledger = findLedger(state, ledgerId);
       const record = findLiveRecord(state, ledger.id, recordId);
       const forbiddenMessage = '当前无权查看该记录的审批记录';
-      if (!canSeeRecord(state, record)) {
-        throw new ServiceError('FORBIDDEN', forbiddenMessage);
-      }
-      if (!allowedOps(state, ledger, terminal).includes('approvalRecord')) {
+      const participants = workflowParticipants(
+        record.id,
+        state.workflowInstances,
+        state.workflowTasks,
+        state.workflowActions,
+      );
+      const allowed =
+        canSeeRecord(state, record) &&
+        allowedOps(state, ledger, terminal).includes('approvalRecord');
+      if (!allowed && !participants.has(user.id)) {
         throw new ServiceError('FORBIDDEN', forbiddenMessage);
       }
       return buildWorkflowDetail(state, ledger, record);
@@ -1908,6 +1910,28 @@ export const workflowService: Pick<
       const state = getState();
       currentUserOf(state);
       return listNodeCandidatesImpl(state, input);
+    });
+  },
+
+  listAddableWorkflowLedgers(terminal) {
+    return run('listAddableWorkflowLedgers', () => {
+      const state = getState();
+      currentUserOf(state);
+      return listAddableWorkflowLedgersImpl(state, terminal);
+    });
+  },
+
+  getWorkflowRecordView(ledgerId, recordId, terminal) {
+    return run('getWorkflowRecordView', () => {
+      const state = getState();
+      const user = currentUserOf(state);
+      return getWorkflowRecordViewImpl(
+        state,
+        ledgerId,
+        recordId,
+        terminal,
+        user,
+      );
     });
   },
 

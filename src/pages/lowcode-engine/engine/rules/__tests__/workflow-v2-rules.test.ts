@@ -1061,11 +1061,12 @@ describe('占位服务方法与权限（Q01 适配）', () => {
         );
       }
     });
-    const web = await ledgerService.getWorkflowDetail('L4', '10033', 'web');
-    expect(web.instance?.id).toBe('wfi-l4-06');
+    // v2.1：参与人（如发起人）不受按钮权限限制；用未参与过的 10034 验证按端判断。
+    const web = await ledgerService.getWorkflowDetail('L4', '10034', 'web');
+    expect(web.instance?.id).toBe('wfi-l4-07');
     expect(web.nodes.length).toBeGreaterThan(0);
     await expect(
-      ledgerService.getWorkflowDetail('L4', '10033', 'app'),
+      ledgerService.getWorkflowDetail('L4', '10034', 'app'),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
       message: '当前无权查看该记录的审批记录',

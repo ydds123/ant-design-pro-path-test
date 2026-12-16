@@ -430,10 +430,15 @@ export function validateWorkflowGraph(
   }
 
   for (const node of config.nodes) {
+    if (node.name.trim().length === 0) {
+      issues.push(
+        issue(
+          node.id,
+          node.kind === 'approval' ? '请输入审批节点名称' : '请输入节点名称',
+        ),
+      );
+    }
     if (node.kind === 'approval') {
-      if (node.name.trim().length === 0) {
-        issues.push(issue(node.id, '请输入审批节点名称'));
-      }
       if (node.statusOptionId === null) {
         issues.push(issue(node.id, `${node.name || '审批节点'}须选择节点状态`));
       }

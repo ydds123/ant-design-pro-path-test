@@ -59,15 +59,38 @@ function oldSys(record: LedgerRecord): Record<string, unknown> {
   };
 }
 
-/** 去掉 v3/v4 迁移新增的 workflow 与 menu.involveApproval，用于比对原有内容未变。 */
+const RESIDENT_SYSTEM_KEYS = [
+  'createBy',
+  'createDept',
+  'updateBy',
+  'updateDept',
+  'businessNo',
+];
+
+/**
+ * 去掉 v3/v4 迁移新增的 workflow、menu.involveApproval，以及 v2.1 补齐的
+ * 五个常驻系统字段记录，用于比对原有内容未变。
+ */
 function withoutWorkflow(snapshot: ConfigSnapshot): Record<string, unknown> {
   const copy = JSON.parse(JSON.stringify(snapshot)) as {
     menu?: Record<string, unknown>;
     workflow?: unknown;
+    form?: { fields?: Record<string, { type?: string; systemKey?: string }> };
   };
   delete copy.workflow;
   if (copy.menu) {
     delete copy.menu.involveApproval;
+  }
+  if (copy.form?.fields) {
+    for (const [fieldId, field] of Object.entries(copy.form.fields)) {
+      if (
+        field?.type === 'system' &&
+        field.systemKey !== undefined &&
+        RESIDENT_SYSTEM_KEYS.includes(field.systemKey)
+      ) {
+        delete copy.form.fields[fieldId];
+      }
+    }
   }
   return copy as Record<string, unknown>;
 }
@@ -99,7 +122,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     ).toBe(false);
   });
 
-  it('迁移后保留用户台账、3 条记录与 L1 改动，快照只补 workflow、sys 只补流程字段', () => {
+  it('迁移后保留用户台账、3 条记录与 L1 改动，快照只补 workflow 与常驻系统字段、sys 只补流程字段', () => {
     const migratedResult = migrateState(fixture);
     expect(migratedResult).not.toBeNull();
     const migrated = (migratedResult as { state: DemoState }).state;
@@ -145,9 +168,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     });
     expect('enabled' in newSnapshot.workflow).toBe(false);
     expect(newSnapshot.menu.involveApproval).toBe(false);
-    expect(withoutWorkflow(newSnapshot)).toEqual(
-      JSON.parse(JSON.stringify(oldSnapshot)),
-    );
+    expect(withoutWorkflow(newSnapshot)).toEqual(withoutWorkflow(oldSnapshot));
 
     const userRecords = migrated.records.filter(
       (record) => record.ledgerId === 'ledger-1',

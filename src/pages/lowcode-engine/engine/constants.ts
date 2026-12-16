@@ -242,6 +242,8 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   listWorkflowDocFilters: '读取流程审批筛选项',
   listNodeCandidates: '读取可参与审批人员',
   getWorkflowDetail: '读取审批记录',
+  listAddableWorkflowLedgers: '读取可新增审批台账',
+  getWorkflowRecordView: '读取流程审批记录详情',
   getApprovalForm: '读取审批表单',
   // 伪操作
   createTable: '建表',
