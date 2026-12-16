@@ -133,6 +133,7 @@
 | P3 | lowcode-P05 → tasks/P05-Web审批.md → reports/P05.md | P05 界面验收全部 |
 | P4 | lowcode-P06 → tasks/P06-APP审批.md → reports/P06.md | P06 界面验收全部 |
 | P5 | lowcode-P07 → tasks/P07-流程权限异常与走查.md → reports/P07.md | 走查第 1、2、4 条 |
+| FX-c | lowcode-FX6 → tasks/FX6-流程审批收尾.md → reports/FX6.md | 重置后做 FX6 界面验收全部，再复走 P07 走查第 2 条（Web→APP→Web 全流程） |
 
 每个 worker 先读 `tasks/P-通用说明.md`。P01 含契约 v1.3 与 `schemaVersion` 3，**每波冒烟前都先重置演示数据**。
 
