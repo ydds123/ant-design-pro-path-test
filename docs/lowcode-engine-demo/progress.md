@@ -371,3 +371,23 @@
 - 报告「待 Claude 确认」：Q06 5 条；「待修复」：0 条（报告另注明 1 条文档同步项：`research/interaction-Q04.md` 进度权限行未同步 v2.1 参与人规则；1 条走查发现的缺陷已在 Q06 修复：删除已发布且无记录值字段被硬删除，改为置待删除并展示影响清单，补 `workflow-q06-walkthrough.test.ts`）
 - 合并过程：无冲突；无依赖变更；Q06 修复 `engine/rules/canvasOps.ts`、`workbench/form-designer/index.tsx`，新增走查测试 `engine/rules/__tests__/workflow-q06-walkthrough.test.ts`
 - 清理：lowcode-Q06 工作区已移除，远端分支保留；开发服务器已停止
+
+## UX-a（UX1 流程审批界面对齐 DESIGN.md）
+
+- 合并提交：`2679afda`，起点 `e15a3754`（Q4-Q5 评审与 UX1 规格）
+- verify --full：113 套件 / 749 用例，含生产构建，全绿
+- 合并前检查：首个提交 `ab12f5f7` 为界面审查文件 `docs/lowcode-engine-demo/reviews/UX1-ui-review.md`（109 行，含 `emil-break-ui` 压测问题）；后续代码提交 `90f64d93`、`24987fd8`、`9ae3bb05`；报告含改动前后对比截图、并排附图对比与压测截图（`reports/UX1/`），改动 115 个文件
+- 界面约定检查：改动前 `raw-color 709，modal-width 19，drawer-web 1` → 改动后 `raw-color 367，modal-width 9，drawer-web 1`（含基线）；`没有超出基线的新违规`；范围内文件 `modal-width` 0、`raw-color` 0
+- 冒烟（工作区开发服务器重置演示数据后，schemaVersion=5；按第 4.5 节 UX-a 行）：
+  - 1 📸 流程设计器：选中「设备部审批」右栏分节完整，说明收进 info 图标（节点状态/表单内容/节点操作配置/审批人员/签字人员等 InfoTip，不再直出说明文案）；表单内容弹窗宽 720、底部「确定」可见、body 可滚动；连线条件弹窗宽 720、底部可见、出现整行「新增条件」，行内「不设置逻辑条件」等原有交互正常
+  - 2 📸 集中页：五个页签与计数、行操作列正常；新增「选择台账」弹窗宽 560、底部取消/确定可见；审批弹窗宽 1080、body 内部滚动（`overflowX: hidden`、footer 更多/暂存/审批可见）；审批确认弹窗宽 720、footer 取消/确认可见；审批进度弹窗宽 1080、页签「流程节点/流转记录」、图例为 antd Tag（未完成/进行中/已完成/未经过）
+  - 3 📸 APP：任务列表改 antd Tabs，五页签与角标正常；审批页「设备检修申请审批」与底部按钮正常；审批进度双页签、时间线四态正常；点「1 人 >」打开外框内「设备部审批 · 可参与审批人员」面板，显示李四 / 设备部 · 部门负责人 / 设备主管 / 符合条件
+  - 附带修正 1：APP 任务卡片按 APP 列配置前 4 列并排除主标题列与状态列，种子 L4 卡片仅显示「检修等级：一般」一行
+  - 附带修正 2：将 L4「部门负责人审批」节点的退回/终止/转办全部关闭后，APP 审批页隐藏「更多」按钮（仅剩审批进度/暂存/审批），与 Web 一致
+  - 附带修正 3：在演示数据中新增字典「检修审批状态」（含「审核中」「待审批」）并把历史记录状态写成其选项 id：集中页行状态显示「审核中」（按所属字典，不回退默认标签）；流程状态筛选候选出现「审核中」「待审批（检修审批状态）」「待审批（流程状态（通用））」，同名标签追加字典名
+  - 附带修正 4：表单设计器删除有记录值字段「检修设备」弹出确认框，含影响清单「检修设备：影响 表单、列表、APP 卡片、流程」与「取 消 / 保存并发布」；新增无记录值字段「单行文本」删除时直接移除并提示「字段「单行文本」已删除」，不弹确认（保留用户设计的两条路径）
+  - 控制台过滤 React Intl 缺失提示后仅既有 antd Spin `tip` / Collapse `expandIconPosition` deprecation 警告，无运行时错误
+- antd lint：`total=3 deprecated=3` 均为未改动存量文件；UX1 改动/新建文件 0 deprecated
+- 报告「待 Claude 确认」：UX1 5 条
+- 合并过程：无冲突；无依赖变更；新增 `shared/workflow/tokens.ts`、`workbench/form-designer/deleteConfirm.ts`、`reviews/UX1-ui-review.md`、`reports/UX1.md` 与 before/after/并排/压测截图；范围外必要改动（`shared/filters/*`、`runtime/web/LedgerPage.tsx` 仅状态筛选传参、`runtime/app/app.css` 仅页签布局）已在报告说明
+- 清理：lowcode-UX1 工作区已移除，远端分支保留；开发服务器已停止
