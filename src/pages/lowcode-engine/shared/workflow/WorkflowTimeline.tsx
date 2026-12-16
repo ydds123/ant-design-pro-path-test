@@ -1,24 +1,15 @@
 import type { TableColumnsType } from 'antd';
-import { Alert, Button, Empty, Spin, Table, Tag, Timeline } from 'antd';
-import { useMemo } from 'react';
+import { Alert, Button, Empty, Spin, Table, Tag } from 'antd';
 import { ledgerService } from '../../engine/service';
-import type {
-  AttachmentValue,
-  ID,
-  Terminal,
-  User,
-  WorkflowAction,
-} from '../../engine/types';
+import type { FlowRecordRow } from '../../engine/serviceContract';
+import type { ID, Terminal } from '../../engine/types';
 import { DASH, fmtDateTime } from '../format';
 import { useServiceRequest } from '../useServiceRequest';
 import StatusTag from './StatusTag';
 import {
-  buildNodeProgress,
-  groupWorkflowInstances,
   INSTANCE_STATUS_KEY,
   NODE_PROGRESS_COLORS,
   NODE_PROGRESS_LABELS,
-  WORKFLOW_ACTION_LABELS,
 } from './timeline';
 
 export interface WorkflowTimelineProps {
@@ -30,48 +21,23 @@ export interface WorkflowTimelineProps {
   refreshKey?: number;
 }
 
-function nameOf(users: User[], userId: ID): string {
-  return users.find((user) => user.id === userId)?.name ?? DASH;
-}
-
-function namesOf(users: User[], userIds: ID[]): string {
-  if (userIds.length === 0) {
+function attachmentsText(record: FlowRecordRow): string {
+  if (record.attachments.length === 0 && record.signatures.length === 0) {
     return DASH;
   }
-  const names = userIds.map((userId) => nameOf(users, userId));
-  return names.length > 0 ? names.join('、') : DASH;
-}
-
-function attachmentsText(items: AttachmentValue[]): string {
-  if (items.length === 0) {
-    return DASH;
+  const parts: string[] = [];
+  if (record.attachments.length > 0) {
+    parts.push(record.attachments.map((item) => item.fileName).join('、'));
   }
-  return items.map((item) => item.fileName).join('、');
-}
-
-function actionActor(action: WorkflowAction, users: User[]): string {
-  if (action.action === 'cc') {
-    const recipients = namesOf(users, action.ccUserIds);
-    if (recipients !== DASH) {
-      return recipients;
-    }
-    return nameOf(users, action.operatorId);
+  if (record.signatures.length > 0) {
+    parts.push(`签字 ${record.signatures.length} 份`);
   }
-  return nameOf(users, action.operatorId);
-}
-
-function actionText(action: WorkflowAction): string {
-  const label = WORKFLOW_ACTION_LABELS[action.action];
-  if (action.action === 'back' && action.targetNodeName) {
-    return `${label}（至 ${action.targetNodeName}）`;
-  }
-  return label;
+  return parts.join('，');
 }
 
 /**
- * 审批记录与流程进度（Web 与 APP 共用）：
- * 上半部按实例启动版本的审批节点顺序显示进度，下半部为审批记录表；
- * 多次提交按实例分组，最近的在上。
+ * 审批进度（Web 与 APP 共用）：流程节点状态 + 流转记录。
+ * Q01 仅按新契约展示服务层返回的进度数据；Q04/Q05 按附图重做弹窗样式与流程图。
  */
 export default function WorkflowTimeline({
   ledgerId,
@@ -80,54 +46,72 @@ export default function WorkflowTimeline({
   refreshKey,
 }: WorkflowTimelineProps) {
   const detailReq = useServiceRequest(
-    () => ledgerService.getWorkflowDetail(ledgerId, recordId),
-    [ledgerId, recordId, refreshKey],
+    () => ledgerService.getWorkflowDetail(ledgerId, recordId, terminal),
+    [ledgerId, recordId, terminal, refreshKey],
   );
-  const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
+  const sourcesReq = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
 
   const detail = detailReq.data;
-  const users = usersReq.data ?? [];
-  const groups = useMemo(
-    () => (detail ? groupWorkflowInstances(detail) : []),
-    [detail],
-  );
+  const statusSourceId = detail?.definition.statusSourceId;
 
-  const columns: TableColumnsType<WorkflowAction> = [
+  const columns: TableColumnsType<FlowRecordRow> = [
     {
-      key: 'time',
-      title: '时间',
-      width: 140,
-      render: (_value, action) => fmtDateTime(action.createdAt),
+      key: 'seq',
+      title: '序号',
+      width: 60,
+      render: (_value, _row, index) => index + 1,
     },
     {
       key: 'node',
-      title: '节点',
+      title: '节点名称',
       width: 130,
-      render: (_value, action) => action.nodeName,
+      render: (_value, row) => row.nodeName,
     },
     {
-      key: 'actor',
+      key: 'handler',
       title: '办理人',
       width: 100,
-      render: (_value, action) => actionActor(action, users),
+      render: (_value, row) => row.handlerName,
     },
     {
       key: 'action',
-      title: '动作',
-      width: 140,
-      render: (_value, action) => actionText(action),
+      title: '办理动作',
+      width: 110,
+      render: (_value, row) => row.actionLabel,
     },
     {
       key: 'comment',
-      title: '意见',
-      render: (_value, action) =>
-        action.comment.length > 0 ? action.comment : DASH,
+      title: '办理意见',
+      render: (_value, row) => (row.comment ? row.comment : DASH),
+    },
+    {
+      key: 'arrivedAt',
+      title: '节点抵达时间',
+      width: 160,
+      render: (_value, row) =>
+        row.arrivedAt ? fmtDateTime(row.arrivedAt) : DASH,
+    },
+    {
+      key: 'completedAt',
+      title: '办理完成时间',
+      width: 160,
+      render: (_value, row) =>
+        row.completedAt ? fmtDateTime(row.completedAt) : DASH,
+    },
+    {
+      key: 'duration',
+      title: '耗时',
+      width: 100,
+      render: (_value, row) => row.durationText ?? DASH,
     },
     {
       key: 'attachments',
       title: '附件',
       width: 140,
-      render: (_value, action) => attachmentsText(action.attachments),
+      render: (_value, row) => attachmentsText(row),
     },
   ];
 
@@ -156,135 +140,94 @@ export default function WorkflowTimeline({
       </div>
     );
   }
-  if (groups.length === 0) {
+  if (detail.nodes.length === 0 && detail.records.length === 0) {
     return <Empty description="暂无审批记录" />;
   }
 
-  const renderDetail = (groupIndex: number) => {
-    const group = groups[groupIndex];
-    const { instance, tasks, actions, definition } = group;
-    const progress = buildNodeProgress(instance, definition, tasks, actions);
-    const orderedActions = actions.slice().sort((left, right) => {
-      if (left.createdAt !== right.createdAt) {
-        return left.createdAt < right.createdAt ? -1 : 1;
-      }
-      return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-    });
-    const attemptNumber = groups.length - groupIndex;
-    const startedBy = nameOf(users, instance.startedBy);
-    return (
+  return (
+    <div data-terminal={terminal}>
       <div
-        key={instance.id}
-        style={{ marginBottom: 20 }}
-        data-terminal={terminal}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          flexWrap: 'wrap',
+          marginBottom: 12,
+          paddingBottom: 8,
+          borderBottom: '1px solid #f0f0f0',
+        }}
       >
-        <div
+        <span style={{ fontSize: 15, fontWeight: 600 }}>流程节点</span>
+        <span
           style={{
-            display: 'flex',
+            display: 'inline-flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 8,
+            gap: 12,
             flexWrap: 'wrap',
-            marginBottom: 12,
-            paddingBottom: 8,
-            borderBottom: '1px solid #f0f0f0',
+            color: 'rgba(0,0,0,0.65)',
+            fontSize: 13,
           }}
         >
-          <span style={{ fontSize: 15, fontWeight: 600 }}>
-            {`第 ${attemptNumber} 次提交`}
-          </span>
-          <span
+          {detail.instance ? (
+            <>
+              <span>{`提交时间：${fmtDateTime(detail.instance.startedAt)}`}</span>
+              <StatusTag
+                status={INSTANCE_STATUS_KEY[detail.instance.status]}
+                optionSources={sourcesReq.data}
+                statusSourceId={statusSourceId}
+              />
+            </>
+          ) : (
+            <span>尚未提交</span>
+          )}
+        </span>
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        {detail.nodes.map((item) => (
+          <div
+            key={item.node.id}
             style={{
-              display: 'inline-flex',
+              display: 'flex',
               alignItems: 'center',
-              gap: 12,
+              gap: 8,
               flexWrap: 'wrap',
-              color: 'rgba(0,0,0,0.65)',
-              fontSize: 13,
+              padding: '6px 8px',
+              marginBottom: 6,
+              borderRadius: 6,
+              background: '#fafafa',
             }}
           >
-            <span>{`提交时间：${fmtDateTime(instance.startedAt)}`}</span>
-            <span>{`发起人：${startedBy}`}</span>
-            <StatusTag status={INSTANCE_STATUS_KEY[instance.status]} />
-          </span>
-        </div>
-
-        <div style={{ marginBottom: 8, fontWeight: 500 }}>流程进度</div>
-        {progress.length === 0 ? (
-          <div style={{ color: 'rgba(0,0,0,0.45)', marginBottom: 16 }}>
-            暂无审批节点
+            <span style={{ fontWeight: 500 }}>{item.node.name}</span>
+            <Tag color={NODE_PROGRESS_COLORS[item.state]}>
+              {NODE_PROGRESS_LABELS[item.state]}
+            </Tag>
+            {item.handlerNames.length > 0 ? (
+              <span style={{ color: 'rgba(0,0,0,0.65)', fontSize: 13 }}>
+                {`办理人：${item.handlerNames.join('、')}`}
+              </span>
+            ) : null}
+            {item.openToAll ? <Tag color="blue">所有人可办理</Tag> : null}
+            {item.durationText ? (
+              <span style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12 }}>
+                {`耗时：${item.durationText}`}
+              </span>
+            ) : null}
           </div>
-        ) : (
-          <div style={{ marginBottom: 16 }}>
-            <Timeline
-              items={progress.map((item) => ({
-                key: item.nodeId,
-                color: NODE_PROGRESS_COLORS[item.status],
-                content: (
-                  <div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        flexWrap: 'wrap',
-                      }}
-                    >
-                      <span style={{ fontWeight: 500 }}>{item.nodeName}</span>
-                      <Tag color={NODE_PROGRESS_COLORS[item.status]}>
-                        {NODE_PROGRESS_LABELS[item.status]}
-                      </Tag>
-                    </div>
-                    {item.assigneeIds.length > 0 || item.time ? (
-                      <div
-                        style={{
-                          marginTop: 2,
-                          color: 'rgba(0,0,0,0.65)',
-                          fontSize: 13,
-                        }}
-                      >
-                        {item.assigneeIds.length > 0
-                          ? `办理人：${namesOf(users, item.assigneeIds)}`
-                          : null}
-                        {item.assigneeIds.length > 0 && item.time
-                          ? ' · '
-                          : null}
-                        {item.time ? fmtDateTime(item.time) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                ),
-              }))}
-            />
-          </div>
-        )}
-
-        <div style={{ marginBottom: 8, fontWeight: 500 }}>审批记录</div>
-        {usersReq.error ? (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 8 }}
-            title="人员数据加载失败，办理人姓名可能显示为「—」"
-            action={
-              <Button size="small" onClick={usersReq.reload}>
-                重新加载
-              </Button>
-            }
-          />
-        ) : null}
-        <Table<WorkflowAction>
-          rowKey="id"
-          size="small"
-          columns={columns}
-          dataSource={orderedActions}
-          pagination={false}
-          scroll={{ x: 780 }}
-          locale={{ emptyText: '暂无审批记录' }}
-        />
+        ))}
       </div>
-    );
-  };
 
-  return <div>{groups.map((_group, index) => renderDetail(index))}</div>;
+      <div style={{ marginBottom: 8, fontWeight: 500 }}>流转记录</div>
+      <Table<FlowRecordRow>
+        rowKey={(row) => `${row.seq}`}
+        size="small"
+        columns={columns}
+        dataSource={detail.records}
+        pagination={false}
+        scroll={{ x: 960 }}
+        locale={{ emptyText: '暂无流转记录' }}
+      />
+    </div>
+  );
 }

@@ -62,7 +62,17 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
       batchWhitelist: { web: [], app: [] },
       category: null,
     },
-    workflow: { nodes: [], edges: [] },
+    workflow: {
+      statusSourceId: 'os-wf-status',
+      actionStatus: {
+        back: 'oi-wf-rejected',
+        withdraw: 'oi-wf-withdrawn',
+        terminate: 'oi-wf-terminated',
+      },
+      document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
+      nodes: [],
+      edges: [],
+    },
   };
 }
 

@@ -4,7 +4,10 @@
  * 不依赖 React 与 store，所有函数都不修改入参。
  */
 import { deepClone } from '../../engine/clone';
-import { SYSTEM_FIELDS } from '../../engine/constants';
+import {
+  SYSTEM_FIELDS,
+  WORKFLOW_STATUS_OPTION_IDS,
+} from '../../engine/constants';
 import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
 import { visibleFormLayout } from '../../engine/rules/formValues';
 import {
@@ -18,7 +21,8 @@ import {
 } from '../../engine/rules/workflow';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type {
-  AssigneeRule,
+  AssigneeDimension,
+  AssigneeSpec,
   FieldConfig,
   FieldRef,
   FieldValue,
@@ -26,6 +30,7 @@ import type {
   ID,
   NodeFieldPermission,
   OptionRef,
+  Post,
   Role,
   SelectField,
   User,
@@ -68,7 +73,6 @@ export const NODE_KIND_HINTS: Record<WorkflowNodeKind, string> = {
 
 export const APPROVAL_MODE_LABELS: Record<ApprovalMode, string> = {
   any: '任意一人审批通过',
-  all: '全部审批通过',
   ratio: '指定比例人数审批通过',
 };
 
@@ -85,30 +89,14 @@ export const CONDITION_OP_LABELS: Record<'eq' | 'ne', string> = {
 /** 问题清单「定位」到流程页签时的浏览器事件名，detail 为 issue.target。 */
 export const WORKFLOW_LOCATE_EVENT = 'lowcode-engine:locate-workflow';
 
-export const ASSIGNEE_RULE_LABELS: Record<AssigneeRule['kind'], string> = {
-  users: '指定人员',
-  roles: '角色',
-  deptLeader: '部门负责人',
-  formField: '表单字段取人',
-  initiatorSelect: '发起人自选',
-};
-
-/** 审批节点可配置的办理人规则类型。 */
-export const APPROVAL_RULE_KINDS: AssigneeRule['kind'][] = [
-  'users',
-  'roles',
-  'deptLeader',
-  'formField',
-  'initiatorSelect',
-];
-
-/** 抄送节点可配置的办理人规则类型（不含「发起人自选」）。 */
-export const CC_RULE_KINDS: AssigneeRule['kind'][] = [
-  'users',
-  'roles',
-  'deptLeader',
-  'formField',
-];
+function emptyAssigneeSpec(): AssigneeSpec {
+  return {
+    users: { source: 'none' },
+    depts: { source: 'none' },
+    posts: { source: 'none' },
+    roles: { source: 'none' },
+  };
+}
 
 export function nodeKindLabel(kind: WorkflowNodeKind): string {
   return NODE_KIND_LABELS[kind];
@@ -183,26 +171,55 @@ export function createDefaultNode(
   existing: WorkflowNode[],
 ): WorkflowNode {
   const name = uniqueNodeName(nodeBaseName(kind), existing);
+  const position = { x: 80, y: 200 };
   switch (kind) {
     case 'start':
-      return { id, kind: 'start', name: '开始' };
+      return {
+        id,
+        kind: 'start',
+        name: '开始',
+        position,
+        statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
+        fieldPermissions: defaultFieldPermissions(form),
+      };
     case 'approval':
       return {
         id,
         kind: 'approval',
         name,
-        assigneeRules: [],
+        position,
+        defaultComment: '',
+        statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
+        assignee: emptyAssigneeSpec(),
+        sign: {
+          required: false,
+          sameAsApprover: true,
+          signers: emptyAssigneeSpec(),
+        },
         mode: 'any',
         ratio: null,
         fieldPermissions: defaultFieldPermissions(form),
-        allowBack: true,
+        operations: { back: true, terminate: true, transfer: false },
       };
     case 'condition':
-      return { id, kind: 'condition', name };
+      return { id, kind: 'condition', name, position };
     case 'cc':
-      return { id, kind: 'cc', name, recipients: [] };
+      return {
+        id,
+        kind: 'cc',
+        name,
+        position,
+        recipients: emptyAssigneeSpec(),
+      };
     case 'end':
-      return { id, kind: 'end', name, result: 'approved' };
+      return {
+        id,
+        kind: 'end',
+        name,
+        position,
+        result: 'approved',
+        statusOptionId: WORKFLOW_STATUS_OPTION_IDS.approved,
+      };
   }
 }
 
@@ -757,70 +774,59 @@ export function conditionSummary(edge: WorkflowEdge, form: FormConfig): string {
     .join(joiner);
 }
 
-export function assigneeRuleSummary(
-  rule: AssigneeRule,
+function dimensionSummary(
+  dimension: AssigneeDimension,
+  label: string,
   form: FormConfig,
   users: User[],
   roles: Role[],
-): string {
-  switch (rule.kind) {
-    case 'users': {
-      const names = rule.userIds.map(
-        (id) => users.find((user) => user.id === id)?.name ?? id,
-      );
-      return names.length > 0
-        ? `指定人员：${names.join('、')}`
-        : '指定人员（未选择）';
-    }
-    case 'roles': {
-      const names = rule.roleIds.map(
-        (id) => roles.find((role) => role.id === id)?.name ?? id,
-      );
-      return names.length > 0 ? `角色：${names.join('、')}` : '角色（未选择）';
-    }
-    case 'deptLeader':
-      if (rule.from === 'initiatorDept') {
-        return '部门负责人（发起人所在部门）';
-      }
-      return rule.fieldId
-        ? `部门负责人（${fieldNameByRef(form, { kind: 'field', fieldId: rule.fieldId })}）`
-        : '部门负责人（未选择表单字段）';
-    case 'formField':
-      return rule.fieldId.trim().length > 0
-        ? `表单字段：${fieldNameByRef(form, { kind: 'field', fieldId: rule.fieldId })}`
-        : '表单字段（未选择）';
-    case 'initiatorSelect':
-      return rule.multiple ? '发起人自选（可多人）' : '发起人自选（单人）';
+  posts: Post[],
+): string | null {
+  if (dimension.source === 'none') {
+    return null;
   }
+  if (dimension.source === 'fixed') {
+    if (dimension.ids.length === 0) {
+      return null;
+    }
+    const names = dimension.ids.map((id) => {
+      if (label === '人员') {
+        return users.find((user) => user.id === id)?.name ?? id;
+      }
+      if (label === '岗位') {
+        return posts.find((post) => post.id === id)?.name ?? id;
+      }
+      if (label === '角色') {
+        return roles.find((role) => role.id === id)?.name ?? id;
+      }
+      return id;
+    });
+    return `${label}：${names.join('、')}`;
+  }
+  const fields = dimension.fieldIds
+    .filter((id) => id.trim().length > 0)
+    .map((id) => form.fields[id]?.name ?? id);
+  return fields.length > 0 ? `${label}引用：${fields.join('、')}` : null;
 }
 
 export function assigneeSummary(
-  rules: AssigneeRule[],
+  spec: AssigneeSpec,
   form: FormConfig,
   users: User[],
   roles: Role[],
+  posts: Post[] = [],
 ): string {
-  if (rules.length === 0) {
-    return '未配置办理人';
-  }
-  return rules
-    .map((rule) => assigneeRuleSummary(rule, form, users, roles))
-    .join('；');
+  const parts = [
+    dimensionSummary(spec.users, '人员', form, users, roles, posts),
+    dimensionSummary(spec.depts, '部门', form, users, roles, posts),
+    dimensionSummary(spec.posts, '岗位', form, users, roles, posts),
+    dimensionSummary(spec.roles, '角色', form, users, roles, posts),
+  ].filter((item): item is string => item !== null);
+  return parts.length > 0 ? parts.join(' ∩ ') : '所有人可办理（未配置维度）';
 }
 
-export function createAssigneeRule(kind: AssigneeRule['kind']): AssigneeRule {
-  switch (kind) {
-    case 'users':
-      return { kind: 'users', userIds: [] };
-    case 'roles':
-      return { kind: 'roles', roleIds: [] };
-    case 'deptLeader':
-      return { kind: 'deptLeader', from: 'initiatorDept', fieldId: null };
-    case 'formField':
-      return { kind: 'formField', fieldId: '' };
-    case 'initiatorSelect':
-      return { kind: 'initiatorSelect', multiple: false };
-  }
+export function createAssigneeSpec(): AssigneeSpec {
+  return emptyAssigneeSpec();
 }
 
 /** 表单中可见、来源为「企业员工」/「企业部门」的选择器字段。 */

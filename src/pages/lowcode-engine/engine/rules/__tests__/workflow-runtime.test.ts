@@ -2,13 +2,7 @@ import { deepClone } from '../../clone';
 import { ledgerService } from '../../service';
 import type { ServiceError } from '../../serviceContract';
 import { __resetStoreForTest, getState, updateState } from '../../store';
-import type {
-  FieldValue,
-  LedgerFunction,
-  LedgerRecord,
-  WorkflowInstance,
-  WorkflowTask,
-} from '../../types';
+import type { FieldValue, LedgerFunction, LedgerRecord } from '../../types';
 import { allowedOps } from '../dataScope';
 import { formatSystemValue } from '../fieldDisplay';
 
@@ -146,77 +140,86 @@ describe('fieldDisplay 三个流程系统字段', () => {
       users: state.platform.users,
       depts: state.platform.depts,
       currentVersion,
+      optionSources: state.platform.optionSources,
+      statusSourceId: 'os-wf-status',
     };
   }
 
-  it('状态显示中文标签；节点名与办理人显示姓名，多人用「、」，空值显示「—」', () => {
+  it('状态按字典值显示；节点名与办理人显示姓名，多人用「、」，空值显示「—」', () => {
     expect(formatSystemValue('status', recordOf('10026'), ctx())).toBe('草稿');
-    expect(formatSystemValue('status', recordOf('10027'), ctx())).toBe(
-      '审批中',
-    );
-    expect(formatSystemValue('status', recordOf('10029'), ctx())).toBe(
-      '已退回',
+    expect(formatSystemValue('status', recordOf('10028'), ctx())).toBe(
+      '待审批',
     );
     expect(formatSystemValue('status', recordOf('10031'), ctx())).toBe(
+      '审批中',
+    );
+    expect(formatSystemValue('status', recordOf('10036'), ctx())).toBe(
+      '已驳回',
+    );
+    expect(formatSystemValue('status', recordOf('10037'), ctx())).toBe(
       '已撤回',
     );
-    expect(formatSystemValue('status', recordOf('10030'), ctx())).toBe(
+    expect(formatSystemValue('status', recordOf('10033'), ctx())).toBe(
       '已通过',
     );
-    const terminated = deepClone(recordOf('10030'));
-    terminated.sys.status = 'termination';
-    expect(formatSystemValue('status', terminated, ctx())).toBe('已终止');
-
-    expect(formatSystemValue('taskNodeName', recordOf('10027'), ctx())).toBe(
+    expect(formatSystemValue('status', recordOf('10038'), ctx())).toBe(
+      '已终止',
+    );
+    expect(formatSystemValue('taskNodeName', recordOf('10028'), ctx())).toBe(
       '部门负责人审批',
     );
-    expect(formatSystemValue('taskNodeName', recordOf('10030'), ctx())).toBe(
+    expect(formatSystemValue('taskNodeName', recordOf('10033'), ctx())).toBe(
       '—',
     );
-    expect(formatSystemValue('taskAssignee', recordOf('10027'), ctx())).toBe(
+    expect(formatSystemValue('taskAssignee', recordOf('10028'), ctx())).toBe(
       '孙七',
     );
-    expect(formatSystemValue('taskAssignee', recordOf('10030'), ctx())).toBe(
-      '—',
+    expect(formatSystemValue('taskAssignee', recordOf('10029'), ctx())).toBe(
+      '所有人',
     );
-
-    const multi = deepClone(recordOf('10027'));
+    const multi = deepClone(recordOf('10028'));
     multi.sys.taskAssignee = ['u-sunqi', 'u-lisi'];
     expect(formatSystemValue('taskAssignee', multi, ctx())).toBe('孙七、李四');
-
-    const unknown = deepClone(recordOf('10027'));
-    unknown.sys.taskAssignee = ['u-ghost'];
-    expect(formatSystemValue('taskAssignee', unknown, ctx())).toBe('—');
-
     expect(formatSystemValue('status', null, ctx())).toBe('—');
     expect(formatSystemValue('taskNodeName', null, ctx())).toBe('—');
     expect(formatSystemValue('taskAssignee', null, ctx())).toBe('—');
   });
 });
 
-describe('recordQuery 三个系统字段筛选', () => {
-  it('状态按枚举精确命中', async () => {
-    const waiting = await ledgerService.queryRecords({
+describe('recordQuery 三个系统字段筛选（状态字典选项 id）', () => {
+  it('状态按选项 id 精确命中', async () => {
+    const pending = await ledgerService.queryRecords({
       ...baseQuery(),
-      filters: { 'sys:status': { kind: 'options', ids: ['waiting'] } },
+      filters: {
+        'sys:status': { kind: 'options', ids: ['oi-wf-pending'] },
+      },
     });
-    expect(waiting.total).toBe(2);
-    expect(waiting.rows.map((row) => row.id).sort()).toEqual([
-      '10027',
+    expect(pending.total).toBe(3);
+    expect(pending.rows.map((row) => row.id).sort()).toEqual([
       '10028',
+      '10029',
+      '10030',
     ]);
 
-    const finish = await ledgerService.queryRecords({
+    const approved = await ledgerService.queryRecords({
       ...baseQuery(),
-      filters: { 'sys:status': { kind: 'options', ids: ['finish'] } },
+      filters: {
+        'sys:status': { kind: 'options', ids: ['oi-wf-approved'] },
+      },
     });
-    expect(finish.rows.map((row) => row.id)).toEqual(['10030']);
+    expect(approved.rows.map((row) => row.id).sort()).toEqual([
+      '10033',
+      '10034',
+      '10035',
+    ]);
 
     const exact = await ledgerService.queryRecords({
       ...baseQuery(),
-      filters: { 'sys:status': { kind: 'exact', value: 'back' } },
+      filters: {
+        'sys:status': { kind: 'exact', value: 'oi-wf-rejected' },
+      },
     });
-    expect(exact.rows.map((row) => row.id)).toEqual(['10029']);
+    expect(exact.rows.map((row) => row.id)).toEqual(['10036']);
   });
 
   it('当前任务节点名称按文本包含匹配（清理首尾空白）', async () => {
@@ -226,8 +229,8 @@ describe('recordQuery 三个系统字段筛选', () => {
         'sys:taskNodeName': { kind: 'text', keyword: ' 设备部 ' },
       },
     });
-    expect(equip.total).toBe(1);
-    expect(equip.rows[0]?.id).toBe('10028');
+    expect(equip.total).toBe(2);
+    expect(equip.rows.map((row) => row.id).sort()).toEqual(['10031', '10032']);
   });
 
   it('当前任务节点办理人任一命中；空值记录不匹配', async () => {
@@ -237,7 +240,7 @@ describe('recordQuery 三个系统字段筛选', () => {
         'sys:taskAssignee': { kind: 'options', ids: ['u-sunqi'] },
       },
     });
-    expect(sunqi.rows.map((row) => row.id)).toEqual(['10027']);
+    expect(sunqi.rows.map((row) => row.id)).toEqual(['10028']);
 
     const both = await ledgerService.queryRecords({
       ...baseQuery(),
@@ -248,13 +251,14 @@ describe('recordQuery 三个系统字段筛选', () => {
         },
       },
     });
-    expect(both.total).toBe(2);
+    expect(both.total).toBe(3);
 
-    // 未启用流程的 L1 记录流程字段为空，填条件无匹配。
     const l1 = await ledgerService.queryRecords({
       ...baseQuery(),
       ledgerId: 'L1',
-      filters: { 'sys:status': { kind: 'options', ids: ['waiting'] } },
+      filters: {
+        'sys:status': { kind: 'options', ids: ['oi-wf-processing'] },
+      },
     });
     expect(l1.total).toBe(0);
   });
@@ -263,40 +267,46 @@ describe('recordQuery 三个系统字段筛选', () => {
     const page = await ledgerService.queryRecords({
       ...baseQuery(),
       filters: {
-        'sys:status': { kind: 'options', ids: ['waiting'] },
+        'sys:status': { kind: 'options', ids: ['oi-wf-processing'] },
         'sys:taskNodeName': { kind: 'text', keyword: '设备部' },
         'sys:taskAssignee': { kind: 'options', ids: ['u-lisi'] },
       },
     });
-    expect(page.total).toBe(1);
-    expect(page.rows[0]?.id).toBe('10028');
+    expect(page.total).toBe(2);
+    expect(page.rows[0]?.id).toBe('10032');
   });
 });
 
-describe('todoOnly 与 getCategoryCounts', () => {
-  it('todoOnly 只返回当前用户有待办任务的记录', async () => {
+describe('todoOnly 与 getCategoryCounts（含 openToAll）', () => {
+  it('todoOnly 只返回当前用户有待办任务的记录，openToAll 任务所有人可见', async () => {
     switchUser('u-sunqi');
     const sunqi = await ledgerService.queryRecords({
       ...baseQuery(),
       todoOnly: true,
     });
-    expect(sunqi.total).toBe(1);
-    expect(sunqi.rows[0]?.id).toBe('10027');
+    expect(sunqi.total).toBe(2);
+    expect(sunqi.rows.map((row) => row.id).sort()).toEqual(['10028', '10029']);
 
     switchUser('u-lisi');
     const lisi = await ledgerService.queryRecords({
       ...baseQuery(),
       todoOnly: true,
     });
-    expect(lisi.total).toBe(1);
-    expect(lisi.rows[0]?.id).toBe('10028');
+    expect(lisi.total).toBe(3);
+    expect(lisi.rows.map((row) => row.id).sort()).toEqual([
+      '10029',
+      '10031',
+      '10032',
+    ]);
 
+    // 张三没有分配到的任务，但 openToAll 的 10029 对他可见
     switchUser('u-zhangsan');
     const zhangsan = await ledgerService.queryRecords({
       ...baseQuery(),
       todoOnly: true,
     });
-    expect(zhangsan.total).toBe(0);
+    expect(zhangsan.total).toBe(1);
+    expect(zhangsan.rows[0]?.id).toBe('10029');
   });
 
   it('todoOnly 可与系统字段条件组合', async () => {
@@ -305,7 +315,7 @@ describe('todoOnly 与 getCategoryCounts', () => {
       ...baseQuery(),
       todoOnly: true,
       filters: {
-        'sys:status': { kind: 'options', ids: ['finish'] },
+        'sys:status': { kind: 'options', ids: ['oi-wf-approved'] },
       },
     });
     expect(combined.total).toBe(0);
@@ -317,8 +327,7 @@ describe('todoOnly 与 getCategoryCounts', () => {
         'sys:taskNodeName': { kind: 'text', keyword: '部门' },
       },
     });
-    expect(matched.total).toBe(1);
-    expect(matched.rows[0]?.id).toBe('10027');
+    expect(matched.total).toBe(2);
   });
 
   it('getCategoryCounts 不受 todoOnly 影响', async () => {
@@ -329,52 +338,14 @@ describe('todoOnly 与 getCategoryCounts', () => {
       todoOnly: true,
     });
     expect(counts).toEqual([
-      { key: 'all', count: 6 },
-      { key: 'uncategorized', count: 6 },
+      { key: 'all', count: 13 },
+      { key: 'uncategorized', count: 13 },
     ]);
-  });
-
-  it('listTodo 按任务创建时间倒序', async () => {
-    updateState((draft) => {
-      const extraInstance: WorkflowInstance = {
-        id: 'wfi-extra',
-        ledgerId: 'L4',
-        recordId: '10026',
-        definitionVersion: 1,
-        status: 'running',
-        currentNodeId: 'wf-l4-dept',
-        startedBy: 'u-zhangsan',
-        startedAt: '2026-01-01 08:00:00',
-        endedAt: null,
-        selectedAssignees: {},
-      };
-      const extraTask: WorkflowTask = {
-        id: 'wft-extra',
-        instanceId: 'wfi-extra',
-        nodeId: 'wf-l4-dept',
-        nodeName: '部门负责人审批',
-        status: 'pending',
-        assigneeIds: ['u-sunqi'],
-        mode: 'any',
-        ratio: null,
-        approvedByIds: [],
-        createdAt: '2026-01-01 08:00:00',
-        completedAt: null,
-      };
-      draft.workflowInstances.push(extraInstance);
-      draft.workflowTasks.push(extraTask);
-    });
-    switchUser('u-sunqi');
-    const todo = await ledgerService.listTodo({
-      ledgerId: 'L4',
-      terminal: 'web',
-    });
-    expect(todo.map((item) => item.recordId)).toEqual(['10027', '10026']);
   });
 });
 
 describe('saveRecord / deleteRecord / batchUpdateRecords 流程状态拦截', () => {
-  it('启用流程新增记录状态为 draft；未启用流程为 null', async () => {
+  it('启用流程新增记录状态为草稿字典选项；未启用流程为 null', async () => {
     const l4Record = await ledgerService.saveRecord({
       ledgerId: 'L4',
       values: {
@@ -386,7 +357,7 @@ describe('saveRecord / deleteRecord / batchUpdateRecords 流程状态拦截', ()
       },
       terminal: 'web',
     });
-    expect(l4Record.sys.status).toBe('draft');
+    expect(l4Record.sys.status).toBe('oi-wf-draft');
 
     const l1Record = await ledgerService.saveRecord({
       ledgerId: 'L1',
@@ -396,136 +367,122 @@ describe('saveRecord / deleteRecord / batchUpdateRecords 流程状态拦截', ()
     expect(l1Record.sys.status).toBeNull();
   });
 
-  it('审批中编辑、删除被拒，提示先撤回', async () => {
-    const before = deepClone(recordOf('10027'));
+  it('待审批/审批中编辑、删除被拒，提示先撤回', async () => {
+    const before = deepClone(recordOf('10031'));
     const editError = await capture(
       ledgerService.saveRecord({
         ledgerId: 'L4',
-        recordId: '10027',
+        recordId: '10031',
         baseRev: before.rev,
-        values: { 'fld-l4-content': '尝试修改' },
+        values: { [CONTENT]: '尝试修改' },
         terminal: 'web',
       }),
     );
-    expect(editError.code).toBe('FORBIDDEN');
-    expect(editError.message).toBe('记录正在审批中，请先撤回');
-
+    expect(editError).toMatchObject({
+      code: 'FORBIDDEN',
+      message: '记录正在审批中，请先撤回',
+    });
     const deleteError = await capture(
-      ledgerService.deleteRecord('L4', '10027'),
+      ledgerService.deleteRecord('L4', '10031'),
     );
-    expect(deleteError.code).toBe('FORBIDDEN');
-    expect(deleteError.message).toBe('记录正在审批中，请先撤回');
-    expect(recordOf('10027')).toEqual(before);
+    expect(deleteError).toMatchObject({
+      code: 'FORBIDDEN',
+      message: '记录正在审批中，请先撤回',
+    });
+    expect(recordOf('10031')).toEqual(before);
   });
 
   it('已通过、已终止记录编辑与删除被拒', async () => {
-    const finishBefore = deepClone(recordOf('10030'));
+    const finishBefore = deepClone(recordOf('10033'));
     const finishEdit = await capture(
       ledgerService.saveRecord({
         ledgerId: 'L4',
-        recordId: '10030',
+        recordId: '10033',
         baseRev: finishBefore.rev,
         values: { [REMARK]: '尝试修改' },
         terminal: 'web',
       }),
     );
-    expect(finishEdit.code).toBe('FORBIDDEN');
-    expect(finishEdit.message).toBe('记录已办结，不能修改');
-    const finishDelete = await capture(
-      ledgerService.deleteRecord('L4', '10030'),
-    );
-    expect(finishDelete.code).toBe('FORBIDDEN');
-    expect(finishDelete.message).toBe('记录已办结，不能修改');
-
-    updateState((draft) => {
-      const record = draft.records.find((item) => item.id === '10029');
-      if (record) {
-        record.sys.status = 'termination';
-      }
+    expect(finishEdit).toMatchObject({
+      code: 'FORBIDDEN',
+      message: '记录已办结，不能修改',
     });
+    const finishDelete = await capture(
+      ledgerService.deleteRecord('L4', '10033'),
+    );
+    expect(finishDelete).toMatchObject({
+      code: 'FORBIDDEN',
+      message: '记录已办结，不能修改',
+    });
+
     const terminatedEdit = await capture(
       ledgerService.saveRecord({
         ledgerId: 'L4',
-        recordId: '10029',
-        baseRev: recordOf('10029').rev,
+        recordId: '10038',
+        baseRev: recordOf('10038').rev,
         values: { [REMARK]: '尝试修改' },
         terminal: 'web',
       }),
     );
-    expect(terminatedEdit.code).toBe('FORBIDDEN');
-    expect(terminatedEdit.message).toBe('记录已办结，不能修改');
-    const terminatedDelete = await capture(
-      ledgerService.deleteRecord('L4', '10029'),
-    );
-    expect(terminatedDelete.code).toBe('FORBIDDEN');
-    expect(terminatedDelete.message).toBe('记录已办结，不能修改');
+    expect(terminatedEdit).toMatchObject({
+      code: 'FORBIDDEN',
+      message: '记录已办结，不能修改',
+    });
   });
 
-  it('草稿、已退回、已撤回记录仍可普通编辑', async () => {
+  it('草稿、已驳回、已撤回记录仍可普通编辑', async () => {
     const draft = await ledgerService.saveRecord({
       ledgerId: 'L4',
       recordId: '10026',
       baseRev: recordOf('10026').rev,
-      values: l4EditValues(recordOf('10026'), {
-        [CONTENT]: '草稿修改',
-      }),
+      values: l4EditValues(recordOf('10026'), { [CONTENT]: '草稿修改' }),
       terminal: 'web',
     });
-    expect(draft.sys.status).toBe('draft');
+    expect(draft.sys.status).toBe('oi-wf-draft');
     expect(draft.values[CONTENT]).toBe('草稿修改');
 
-    const back = await ledgerService.saveRecord({
+    const rejected = await ledgerService.saveRecord({
       ledgerId: 'L4',
-      recordId: '10029',
-      baseRev: recordOf('10029').rev,
-      values: l4EditValues(recordOf('10029'), {
-        [CONTENT]: '退回修改',
-      }),
+      recordId: '10036',
+      baseRev: recordOf('10036').rev,
+      values: l4EditValues(recordOf('10036'), { [CONTENT]: '驳回修改' }),
       terminal: 'web',
     });
-    expect(back.sys.status).toBe('back');
+    expect(rejected.sys.status).toBe('oi-wf-rejected');
 
-    const cancel = await ledgerService.saveRecord({
+    const withdrawn = await ledgerService.saveRecord({
       ledgerId: 'L4',
-      recordId: '10031',
-      baseRev: recordOf('10031').rev,
-      values: l4EditValues(recordOf('10031'), {
-        [CONTENT]: '撤回修改',
-      }),
+      recordId: '10037',
+      baseRev: recordOf('10037').rev,
+      values: l4EditValues(recordOf('10037'), { [CONTENT]: '撤回修改' }),
       terminal: 'web',
     });
-    expect(cancel.sys.status).toBe('cancel');
+    expect(withdrawn.sys.status).toBe('oi-wf-withdrawn');
   });
 
   it('批量修改：审批中、已通过、已终止记录逐条失败，原因同上', async () => {
-    updateState((draft) => {
-      const record = draft.records.find((item) => item.id === '10029');
-      if (record) {
-        record.sys.status = 'termination';
-      }
-    });
-    const beforeWaiting = deepClone(recordOf('10027'));
-    const beforeFinish = deepClone(recordOf('10030'));
+    const beforeWaiting = deepClone(recordOf('10031'));
+    const beforeFinish = deepClone(recordOf('10033'));
     const beforeDraft = deepClone(recordOf('10026'));
 
     const results = await ledgerService.batchUpdateRecords({
       ledgerId: 'L4',
       terminal: 'web',
-      recordIds: ['10027', '10030', '10026', '10029'],
+      recordIds: ['10031', '10033', '10026', '10038'],
       values: { [LEVEL]: levelValue('major') },
     });
     expect(results).toEqual([
       {
-        targetId: '10027',
+        targetId: '10031',
         ok: false,
         message: '记录正在审批中，请先撤回',
       },
-      { targetId: '10030', ok: false, message: '记录已办结，不能修改' },
+      { targetId: '10033', ok: false, message: '记录已办结，不能修改' },
       { targetId: '10026', ok: true },
-      { targetId: '10029', ok: false, message: '记录已办结，不能修改' },
+      { targetId: '10038', ok: false, message: '记录已办结，不能修改' },
     ]);
-    expect(recordOf('10027')).toEqual(beforeWaiting);
-    expect(recordOf('10030')).toEqual(beforeFinish);
+    expect(recordOf('10031')).toEqual(beforeWaiting);
+    expect(recordOf('10033')).toEqual(beforeFinish);
     expect(recordOf('10026').values[LEVEL]).toEqual(levelValue('major'));
     expect(recordOf('10026').rev).toBe(beforeDraft.rev + 1);
   });

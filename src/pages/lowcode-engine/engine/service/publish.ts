@@ -121,6 +121,7 @@ function validateForPublishSafely(
     ledgers: state.ledgers,
     icons: state.platform.icons,
     optionSources: state.platform.optionSources,
+    posts: state.platform.posts,
     // 完整的候选上下文：默认选项、逻辑表单指定选项按真实候选校验（FX3 第 1 节）。
     selectCtx: selectSourceCtxOf(state),
   });

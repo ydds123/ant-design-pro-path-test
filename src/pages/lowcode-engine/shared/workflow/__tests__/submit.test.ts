@@ -1,71 +1,54 @@
 import type { WorkflowConfig } from '../../../engine/types';
 import { initiatorSelectNodes } from '../submit';
 
+const emptySpec = {
+  users: { source: 'none' as const },
+  depts: { source: 'none' as const },
+  posts: { source: 'none' as const },
+  roles: { source: 'none' as const },
+};
+
 const workflow: WorkflowConfig = {
+  statusSourceId: 'os-wf-status',
+  actionStatus: { back: null, withdraw: null, terminate: null },
+  document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
   nodes: [
-    { id: 'start', kind: 'start', name: '开始' },
+    {
+      id: 'start',
+      kind: 'start',
+      name: '开始',
+      position: { x: 0, y: 0 },
+      statusOptionId: 'oi-wf-draft',
+      fieldPermissions: [],
+    },
     {
       id: 'a1',
       kind: 'approval',
       name: '部门负责人审批',
-      assigneeRules: [
-        { kind: 'deptLeader', from: 'initiatorDept', fieldId: null },
-      ],
+      position: { x: 0, y: 0 },
+      defaultComment: '',
+      statusOptionId: 'oi-wf-pending',
+      assignee: emptySpec,
+      sign: { required: false, sameAsApprover: true, signers: emptySpec },
       mode: 'any',
       ratio: null,
       fieldPermissions: [],
-      allowBack: true,
+      operations: { back: true, terminate: true, transfer: false },
     },
     {
-      id: 'a2',
-      kind: 'approval',
-      name: '发起人选审批人',
-      assigneeRules: [
-        { kind: 'initiatorSelect', multiple: false },
-        { kind: 'initiatorSelect', multiple: true },
-      ],
-      mode: 'all',
-      ratio: null,
-      fieldPermissions: [],
-      allowBack: true,
+      id: 'end',
+      kind: 'end',
+      name: '结束',
+      position: { x: 0, y: 0 },
+      result: 'approved',
+      statusOptionId: 'oi-wf-approved',
     },
-    {
-      id: 'cc1',
-      kind: 'cc',
-      name: '抄送发起人选择',
-      recipients: [{ kind: 'initiatorSelect', multiple: false }],
-    },
-    { id: 'end', kind: 'end', name: '结束', result: 'approved' },
   ],
   edges: [],
 };
 
-describe('提交审批弹窗：发起人自选节点（P05）', () => {
-  it('按流程节点顺序找出审批与抄送节点上的「发起人自选」规则', () => {
-    expect(initiatorSelectNodes(workflow)).toEqual([
-      { nodeId: 'a2', nodeName: '发起人选审批人', multiple: true },
-      { nodeId: 'cc1', nodeName: '抄送发起人选择', multiple: false },
-    ]);
-  });
-
-  it('流程没有发起人自选节点时返回空数组（只需确认提交）', () => {
-    const noSelect: WorkflowConfig = {
-      nodes: [
-        { id: 'start', kind: 'start', name: '开始' },
-        {
-          id: 'a1',
-          kind: 'approval',
-          name: '审批',
-          assigneeRules: [{ kind: 'users', userIds: ['u1'] }],
-          mode: 'any',
-          ratio: null,
-          fieldPermissions: [],
-          allowBack: true,
-        },
-        { id: 'end', kind: 'end', name: '结束', result: 'approved' },
-      ],
-      edges: [],
-    };
-    expect(initiatorSelectNodes(noSelect)).toEqual([]);
+describe('提交审批弹窗（契约 v2.0）', () => {
+  it('v2.0 取消发起人自选，提交时不需要再选择节点办理人', () => {
+    expect(initiatorSelectNodes(workflow)).toEqual([]);
   });
 });

@@ -62,10 +62,10 @@ function RecordDetail({
   );
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
-  const todoReq = useServiceRequest(
-    () => ledgerService.listTodo({ ledgerId: meta.ledger.id, terminal: 'web' }),
-    [meta.ledger.id, currentUserId],
-  );
+  // TODO(Q04)：待办查询改走 listWorkflowDocs；Q01 暂不读取待办。
+  const todoReq = useServiceRequest<
+    Array<{ recordId: string; task: { id: string } }>
+  >(() => Promise.resolve([]), [meta.ledger.id, currentUserId]);
   const todoItem = todoReq.data?.find((item) => item.recordId === recordId);
   const snapshot = meta.version.snapshot;
   const approvalInvolved = isApprovalInvolved(snapshot);
@@ -74,8 +74,16 @@ function RecordDetail({
       users: usersReq.data ?? [],
       depts: deptsReq.data ?? [],
       currentVersion: meta.ledger.currentVersion,
+      optionSources: sourcesReq.data,
+      statusSourceId: snapshot.workflow.statusSourceId,
     }),
-    [usersReq.data, deptsReq.data, meta.ledger.currentVersion],
+    [
+      usersReq.data,
+      deptsReq.data,
+      meta.ledger.currentVersion,
+      snapshot.workflow.statusSourceId,
+      sourcesReq.data,
+    ],
   );
 
   const back = () => navigate(`/lowcode-engine/ledger/${code}`);
@@ -147,26 +155,9 @@ function RecordDetail({
       setApprovalTaskId(todoItem.task.id);
       return;
     }
-    try {
-      const fresh = await ledgerService.listTodo({
-        ledgerId: meta.ledger.id,
-        terminal: 'web',
-      });
-      const item = fresh.find((entry) => entry.recordId === recordId);
-      if (!item) {
-        message.warning('该记录暂无待办任务');
-        reloadAfterChange();
-        return;
-      }
-      setApprovalTaskId(item.task.id);
-    } catch (failure) {
-      const error = failure as ServiceError;
-      message.error(error.message);
-      if (error.code === 'FORBIDDEN') {
-        onMetaReload?.();
-      }
-      reloadAfterChange();
-    }
+    // TODO(Q04)：待办查询改走 listWorkflowDocs。
+    message.warning('该记录暂无待办任务');
+    reloadAfterChange();
   };
 
   const handleSubmitFieldIssues = (issues: ValidationIssue[]) => {
@@ -257,7 +248,11 @@ function RecordDetail({
           <Space size={16} wrap>
             <span>
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>状态：</span>
-              <StatusTag status={record.sys.status} />
+              <StatusTag
+                status={record.sys.status}
+                optionSources={sourcesReq.data}
+                statusSourceId={snapshot.workflow.statusSourceId}
+              />
             </span>
             <span>
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>当前节点：</span>

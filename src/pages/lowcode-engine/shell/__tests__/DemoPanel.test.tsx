@@ -26,11 +26,15 @@ beforeEach(() => {
 
 const NEW_OPS: Array<[string, string]> = [
   ['submitRecord', '提交审批'],
+  ['saveTaskDraft', '暂存审批表单'],
   ['approveTask', '同意'],
   ['backTask', '退回'],
-  ['withdrawInstance', '撤回'],
   ['terminateTask', '终止'],
-  ['listTodo', '读取待办'],
+  ['transferTask', '转办'],
+  ['withdrawInstance', '撤回'],
+  ['listWorkflowDocs', '读取流程审批列表'],
+  ['listWorkflowDocFilters', '读取流程审批筛选项'],
+  ['listNodeCandidates', '读取可参与审批人员'],
   ['getWorkflowDetail', '读取审批记录'],
   ['getApprovalForm', '读取审批表单'],
 ];
@@ -57,18 +61,25 @@ describe('演示控制面板（P07）', () => {
     ).toBeTruthy();
   });
 
-  it('失败注入下拉包含 8 个流程新操作', async () => {
+  it('失败注入下拉包含流程新操作，并支持按中文标签搜索', async () => {
     openDemoPanel();
 
     const opInput = await screen.findByRole('combobox', { name: '操作' });
     fireEvent.mouseDown(opInput);
 
-    for (const [opKey, label] of NEW_OPS) {
-      fireEvent.change(opInput, { target: { value: opKey } });
+    for (const [, label] of NEW_OPS) {
+      fireEvent.change(opInput, { target: { value: label } });
       await waitFor(() => {
         expect(screen.getByText(label)).toBeTruthy();
       });
     }
+
+    // 验收：输入「审批」能搜到对应操作（按中文标签过滤，不再按英文方法名）
+    fireEvent.change(opInput, { target: { value: '审批' } });
+    await waitFor(() => {
+      expect(screen.getByText('提交审批')).toBeTruthy();
+      expect(screen.getByText('读取审批记录')).toBeTruthy();
+    });
   });
 
   it('可通过失败注入下拉为流程操作添加一次性规则', async () => {
@@ -76,7 +87,7 @@ describe('演示控制面板（P07）', () => {
 
     const opInput = await screen.findByRole('combobox', { name: '操作' });
     fireEvent.mouseDown(opInput);
-    fireEvent.change(opInput, { target: { value: 'submitRecord' } });
+    fireEvent.change(opInput, { target: { value: '提交审批' } });
     fireEvent.click(await screen.findByText('提交审批'));
 
     const messageInput = await screen.findByLabelText('提示文字');

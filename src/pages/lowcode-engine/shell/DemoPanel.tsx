@@ -343,7 +343,7 @@ export default function DemoPanel() {
               value={op}
               options={opOptions}
               onChange={setOp}
-              showSearch
+              showSearch={{ optionFilterProp: 'label' }}
             />
           </Form.Item>
           <Form.Item label="失败方式" htmlFor="demo-fault-mode">

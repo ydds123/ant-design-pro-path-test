@@ -4,7 +4,8 @@
  */
 import type { PublishPreview } from '../serviceContract';
 import type {
-  AssigneeRule,
+  AssigneeDimension,
+  AssigneeSpec,
   ConfigSnapshot,
   FieldConfig,
   FormConfig,
@@ -112,24 +113,38 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
   return false;
 }
 
-function assigneeUsesField(rule: AssigneeRule, fieldId: ID): boolean {
-  if (rule.kind === 'formField') {
-    return rule.fieldId === fieldId;
-  }
+function dimensionUsesField(
+  dimension: AssigneeDimension,
+  fieldId: ID,
+): boolean {
   return (
-    rule.kind === 'deptLeader' &&
-    rule.from === 'formField' &&
-    rule.fieldId === fieldId
+    dimension.source === 'formField' && dimension.fieldIds.includes(fieldId)
   );
 }
 
-/** 流程配置是否引用该字段：节点字段权限、出线条件、办理人规则。 */
+function specUsesField(spec: AssigneeSpec, fieldId: ID): boolean {
+  return (
+    dimensionUsesField(spec.users, fieldId) ||
+    dimensionUsesField(spec.depts, fieldId) ||
+    dimensionUsesField(spec.posts, fieldId) ||
+    dimensionUsesField(spec.roles, fieldId)
+  );
+}
+
+/** 流程配置是否引用该字段：节点字段权限、出线条件、办理人维度、文档字段。 */
 function workflowReferencesField(
   workflow: WorkflowConfig,
   fieldId: ID,
 ): boolean {
+  if (
+    workflow.document.titleFieldId === fieldId ||
+    workflow.document.codeFieldId === fieldId ||
+    workflow.document.deptFieldId === fieldId
+  ) {
+    return true;
+  }
   for (const node of workflow.nodes) {
-    if (node.kind === 'approval') {
+    if (node.kind === 'approval' || node.kind === 'start') {
       if (
         node.fieldPermissions.some(
           (permission) =>
@@ -139,13 +154,14 @@ function workflowReferencesField(
       ) {
         return true;
       }
-      if (node.assigneeRules.some((rule) => assigneeUsesField(rule, fieldId))) {
+      if (
+        node.kind === 'approval' &&
+        (specUsesField(node.assignee, fieldId) ||
+          specUsesField(node.sign.signers, fieldId))
+      ) {
         return true;
       }
-    } else if (
-      node.kind === 'cc' &&
-      node.recipients.some((rule) => assigneeUsesField(rule, fieldId))
-    ) {
+    } else if (node.kind === 'cc' && specUsesField(node.recipients, fieldId)) {
       return true;
     }
   }

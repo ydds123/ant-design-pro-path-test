@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v1.4，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v2.0，由 Claude 维护；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -8,6 +8,7 @@
  *   占位抛 ServiceError('NOT_IMPLEMENTED')。
  */
 import type {
+  ApprovalNode,
   AttachmentValue,
   BusinessSourceType,
   ConfigSnapshot,
@@ -25,12 +26,14 @@ import type {
   OptionItem,
   OptionSource,
   PlatformMenu,
+  Post,
   PublishedVersion,
   Role,
   Terminal,
   User,
   WorkflowAction,
   WorkflowConfig,
+  WorkflowEdge,
   WorkflowInstance,
   WorkflowNode,
   WorkflowTask,
@@ -85,7 +88,7 @@ export interface ConsoleRow {
   updatedAtLabel: string; // yyyy-MM-dd HH:mm 或 —（2.5 日期时间到分钟）
   ops: Array<'add' | 'edit' | 'versionNotes'>;
   isDraftOnly: boolean;
-  /** 已发布台账存在未发布的草稿改动（R3 已有字段，契约 v1.3 文本暂缺，待 Claude 确认） */
+  /** 已发布台账存在未发布的草稿改动（R3 起已用，v1.4.1 补入契约文本） */
   hasUnpublishedDraft?: boolean;
   children?: ConsoleRow[];
 }
@@ -198,23 +201,132 @@ export interface DuplicateGroup {
 // 流程与审批（v1.3）
 // ------------------------------------------------------------
 
-export interface TodoItem {
-  task: WorkflowTask;
-  instance: WorkflowInstance;
+/** v2.0：流程审批集中页（Web「业务配置 → 流程审批」、APP「任务列表」） */
+export type WorkflowDocTab = 'draft' | 'started' | 'todo' | 'done' | 'all';
+
+/**
+ * 页签范围（只含「是否涉及审批」为是的台账，且记录未删除）：
+ * draft 我的暂存：我创建、当前没有进行中的实例（未提交、已撤回、退回发起人）；
+ * started 我发起的：我提交过的（按最近一次实例）；
+ * todo 我的待办：当前 pending 任务的办理人含我，或任务 openToAll；
+ * done 我的已办：我做过 approve、back、terminate、transfer 的记录；
+ * all 全部：在我数据范围内、且当前端有「查看」权限的记录。
+ */
+export interface WorkflowDocQuery {
+  tab: WorkflowDocTab;
+  terminal: Terminal;
+  /** 匹配单据名称或单据编号 */
+  keyword?: string;
+  initiatorIds?: ID[];
+  nodeNames?: string[];
+  statusOptionIds?: ID[];
+  page: number;
+  pageSize: number;
+}
+
+export type WorkflowDocOp =
+  | 'view'
+  | 'edit'
+  | 'submit'
+  | 'approve'
+  | 'progress'
+  | 'withdraw'
+  | 'delete';
+
+export interface WorkflowDocRow {
   ledgerId: ID;
   ledgerName: string;
-  ledgerCode: string;
   recordId: ID;
-  /** 记录摘要：APP 主标题字段的显示值，没有则为记录 ID */
-  recordLabel: string;
+  /** 单据名称：WorkflowConfig.document.titleFieldId 的显示值，为空时用台账名称 */
+  title: string;
+  /** 单据编号：codeFieldId 的显示值，为空时用 sys.businessNo，再为空时为 null */
+  code: string | null;
+  /** 发起人：最近一次实例的 startedBy；未提交时为创建人 */
+  initiatorId: ID;
+  initiatorName: string;
+  /** 所属部门/区域：deptFieldId 的显示值，为空时用发起人部门 */
+  deptName: string;
+  currentNodeName: string | null;
+  status: {
+    optionId: ID;
+    label: string;
+    color: NonNullable<OptionItem['color']>;
+  } | null;
+  /** 最近一次提交时间；未提交为 null */
+  startedAt: DateTimeStr | null;
+  updatedAt: DateTimeStr;
+  /** 按实例阶段、当前用户身份和按钮权限算好的可用操作 */
+  ops: WorkflowDocOp[];
+}
+
+export interface WorkflowDocPage {
+  rows: WorkflowDocRow[];
+  total: number;
+  /** 各页签数量（APP 页签角标、首页待办数） */
+  tabCounts: Record<WorkflowDocTab, number>;
+}
+
+export interface WorkflowDocFilters {
+  initiators: Array<{ id: ID; name: string }>;
+  nodeNames: string[];
+  statuses: Array<{ optionId: ID; label: string }>;
+}
+
+/** 审批进度 · 流程节点：按实例启动版本的流程图着色 */
+export interface ProgressNode {
+  node: WorkflowNode;
+  /** done 已完成；active 进行中；pending 未完成；skipped 未经过（条件分支没走到） */
+  state: 'done' | 'active' | 'pending' | 'skipped';
+  /** 最近一次处理：办理人、动作、意见、时间（被退回后重走的节点取最近一次） */
+  handlerNames: string[];
+  actionLabel: string | null;
+  comment: string | null;
+  arrivedAt: DateTimeStr | null;
+  completedAt: DateTimeStr | null;
+  /** 如「12分38秒」「1小时23分」；进行中为已耗时 */
+  durationText: string | null;
+  /** 审批节点的可参与审批人员数（按当前记录值解析）；openToAll 时为 null */
+  candidateCount: number | null;
+  openToAll: boolean;
+  modeLabel: string | null;
+}
+
+/** 审批进度 · 流转记录：一行一个处理环节（会签多人各一行），按抵达时间排序 */
+export interface FlowRecordRow {
+  seq: number;
+  nodeName: string;
+  handlerName: string;
+  /** 已办理：动作中文（提交、同意、退回、撤回、终止、转办、抄送）；未办理：办理中、待办理 */
+  actionLabel: string;
+  state: 'done' | 'active' | 'pending';
+  comment: string | null;
+  arrivedAt: DateTimeStr | null;
+  completedAt: DateTimeStr | null;
+  durationText: string | null;
+  attachments: AttachmentValue[];
+  signatures: Array<{ userId: ID; image: string }>;
 }
 
 export interface WorkflowDetail {
-  instances: WorkflowInstance[];
-  tasks: WorkflowTask[];
-  actions: WorkflowAction[];
-  /** key 为实例 id */
-  definitions: Record<ID, WorkflowConfig>;
+  /** 最近一次实例；从未提交时为 null（此时 nodes 按当前正式版画出，全部 pending） */
+  instance: WorkflowInstance | null;
+  definition: WorkflowConfig;
+  nodes: ProgressNode[];
+  /** traversed：本次实例走过的连线，画为绿色 */
+  edges: Array<WorkflowEdge & { traversed: boolean }>;
+  /** 全部实例的流转记录 */
+  records: FlowRecordRow[];
+}
+
+export interface NodeCandidatePage {
+  total: number;
+  openToAll: boolean;
+  rows: Array<{
+    userId: ID;
+    name: string;
+    deptName: string;
+    postNames: string[];
+  }>;
 }
 
 export interface ApprovalForm {
@@ -223,9 +335,11 @@ export interface ApprovalForm {
   record: LedgerRecord;
   /** 实例启动版本的表单 */
   form: FormConfig;
-  node: Extract<WorkflowNode, { kind: 'approval' }>;
+  node: ApprovalNode;
   /** 可退回的目标：start 与本实例已完成的审批节点 */
   backTargets: Array<{ nodeId: ID; nodeName: string }>;
+  /** 本人在本节点需签字时的签字人候选；sameAsApprover 时只有本人 */
+  signers: Array<{ userId: ID; name: string }>;
 }
 
 export interface LedgerService {
@@ -238,6 +352,8 @@ export interface LedgerService {
   listBusinessData(): Promise<Record<BusinessSourceType, OptionItem[]>>;
   listDepts(): Promise<Dept[]>;
   listUsers(): Promise<User[]>;
+  /** v2.0：岗位 */
+  listPosts(): Promise<Post[]>;
   /** 当前用户可见的 Web/APP 侧栏菜单（按角色授权、排除按钮和停用） */
   listVisibleMenus(terminal: Terminal): Promise<PlatformMenu[]>;
 
@@ -329,15 +445,21 @@ export interface LedgerService {
     terminal: Terminal;
   }): Promise<BatchResultItem[]>;
 
-  // ---- 流程与审批【P04】（v1.3）----
-  /** 提交审批：记录须为 null／draft／back／cancel 状态；selectedAssignees 为「发起人自选」节点的选人 */
+  // ---- 流程与审批（v2.0）----
+  /** 提交审批：只有创建人；记录当前没有进行中的实例。按开始节点的表单内容校验必填 */
   submitRecord(input: {
     ledgerId: ID;
     recordId: ID;
     terminal: Terminal;
-    selectedAssignees: Record<ID, ID[]>;
   }): Promise<LedgerRecord>;
-  /** 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验 */
+  /** 审批弹窗「暂存」：只写当前节点可编辑字段，不校验必填、不流转，rev+1 */
+  saveTaskDraft(input: {
+    taskId: ID;
+    terminal: Terminal;
+    baseRev: number;
+    values: Record<ID, FieldValue>;
+  }): Promise<LedgerRecord>;
+  /** 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验必填；需签字时 signatures 必填 */
   approveTask(input: {
     taskId: ID;
     terminal: Terminal;
@@ -345,8 +467,10 @@ export interface LedgerService {
     values: Record<ID, FieldValue>;
     comment: string;
     attachments: AttachmentValue[];
+    ccUserIds: ID[];
+    signatures: Array<{ userId: ID; image: string }>;
   }): Promise<LedgerRecord>;
-  /** 退回：targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */
+  /** 退回：节点 operations.back 为真；targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */
   backTask(input: {
     taskId: ID;
     terminal: Terminal;
@@ -354,27 +478,46 @@ export interface LedgerService {
     comment: string;
     attachments: AttachmentValue[];
   }): Promise<LedgerRecord>;
-  /** 撤回：仅发起人，实例 running 时 */
-  withdrawInstance(input: {
-    instanceId: ID;
-    terminal: Terminal;
-    comment: string;
-  }): Promise<LedgerRecord>;
-  /** 终止：仅当前办理人 */
+  /** 终止：节点 operations.terminate 为真 */
   terminateTask(input: {
     taskId: ID;
     terminal: Terminal;
     comment: string;
     attachments: AttachmentValue[];
   }): Promise<LedgerRecord>;
-  /** 当前用户的待办；ledgerId 为空时返回全部台账 */
-  listTodo(input: {
-    ledgerId: ID | null;
+  /** 转办：节点 operations.transfer 为真；把我在本任务中的办理身份交给 targetUserId（openToAll 任务转办后变为只给对方） */
+  transferTask(input: {
+    taskId: ID;
     terminal: Terminal;
-  }): Promise<TodoItem[]>;
-  /** 记录的流程详情：全部实例、任务、审批记录，以及各实例启动版本的流程配置 */
-  getWorkflowDetail(ledgerId: ID, recordId: ID): Promise<WorkflowDetail>;
-  /** 审批表单：实例启动版本的表单、当前节点字段权限、记录 */
+    targetUserId: ID;
+    comment: string;
+  }): Promise<LedgerRecord>;
+  /** 撤回：仅发起人，实例 running 时 */
+  withdrawInstance(input: {
+    instanceId: ID;
+    terminal: Terminal;
+    comment: string;
+  }): Promise<LedgerRecord>;
+  /** 流程审批集中页 */
+  listWorkflowDocs(query: WorkflowDocQuery): Promise<WorkflowDocPage>;
+  listWorkflowDocFilters(terminal: Terminal): Promise<WorkflowDocFilters>;
+  /** 审批进度：要求记录在数据范围内，且当前端有「审批记录」权限 */
+  getWorkflowDetail(
+    ledgerId: ID,
+    recordId: ID,
+    terminal: Terminal,
+  ): Promise<WorkflowDetail>;
+  /** 可参与审批人员：按当前记录值解析该节点的审批人员（APP「可参与审批人员」、Web 进度节点悬浮） */
+  listNodeCandidates(input: {
+    ledgerId: ID;
+    recordId: ID;
+    nodeId: ID;
+    terminal: Terminal;
+    keyword?: string;
+    page: number;
+    pageSize: number;
+  }): Promise<NodeCandidatePage>;
+  /** 审批表单：实例启动版本的表单、当前节点、记录 */
   getApprovalForm(taskId: ID): Promise<ApprovalForm>;
 
   // ---- 唯一性与重复清理【T13】----

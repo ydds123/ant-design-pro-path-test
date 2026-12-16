@@ -6,7 +6,8 @@
 import { deepClone } from '../clone';
 import { LEDGER_OP_LABELS } from '../constants';
 import type {
-  AssigneeRule,
+  AssigneeDimension,
+  AssigneeSpec,
   ConfigSnapshot,
   DateTimeStr,
   DemoState,
@@ -75,23 +76,32 @@ function nextOrder(
   return max + 10;
 }
 
-/** 办理人规则是否引用待删除字段（表单字段取人 / 部门负责人取字段）。 */
-function assigneeUsesDeletedField(
-  rule: AssigneeRule,
+/** 裁剪办理人维度里引用待删除字段的字段 id；裁剪后维度为空回到 none。 */
+function trimDimension(
+  dimension: AssigneeDimension,
   deleted: Set<ID>,
-): boolean {
-  if (rule.kind === 'formField') {
-    return deleted.has(rule.fieldId);
+): AssigneeDimension {
+  if (dimension.source !== 'formField') {
+    return dimension;
   }
-  return (
-    rule.kind === 'deptLeader' &&
-    rule.from === 'formField' &&
-    rule.fieldId !== null &&
-    deleted.has(rule.fieldId)
+  const fieldIds = dimension.fieldIds.filter(
+    (fieldId) => !deleted.has(fieldId),
   );
+  return fieldIds.length > 0
+    ? { source: 'formField', fieldIds }
+    : { source: 'none' };
 }
 
-/** 流程中引用待删除字段的字段权限、条件行与办理人规则自动裁剪（PRD 5.1 延伸）。 */
+function trimSpec(spec: AssigneeSpec, deleted: Set<ID>): AssigneeSpec {
+  return {
+    users: trimDimension(spec.users, deleted),
+    depts: trimDimension(spec.depts, deleted),
+    posts: trimDimension(spec.posts, deleted),
+    roles: trimDimension(spec.roles, deleted),
+  };
+}
+
+/** 流程中引用待删除字段的字段权限、条件行与办理人维度自动裁剪（PRD 5.1 延伸）。 */
 function trimWorkflowPendingDelete(
   workflow: WorkflowConfig,
   deleted: Set<ID>,
@@ -103,12 +113,18 @@ function trimWorkflowPendingDelete(
           permission.ref.kind !== 'field' ||
           !deleted.has(permission.ref.fieldId),
       );
-      node.assigneeRules = node.assigneeRules.filter(
-        (rule) => !assigneeUsesDeletedField(rule, deleted),
-      );
+      node.assignee = trimSpec(node.assignee, deleted);
+      node.sign = {
+        ...node.sign,
+        signers: trimSpec(node.sign.signers, deleted),
+      };
     } else if (node.kind === 'cc') {
-      node.recipients = node.recipients.filter(
-        (rule) => !assigneeUsesDeletedField(rule, deleted),
+      node.recipients = trimSpec(node.recipients, deleted);
+    } else if (node.kind === 'start') {
+      node.fieldPermissions = node.fieldPermissions.filter(
+        (permission) =>
+          permission.ref.kind !== 'field' ||
+          !deleted.has(permission.ref.fieldId),
       );
     }
   }
@@ -120,6 +136,24 @@ function trimWorkflowPendingDelete(
       (rule) => rule.ref.kind !== 'field' || !deleted.has(rule.ref.fieldId),
     );
     edge.condition = rules.length > 0 ? { ...edge.condition, rules } : null;
+  }
+  if (
+    workflow.document.titleFieldId !== null &&
+    deleted.has(workflow.document.titleFieldId)
+  ) {
+    workflow.document.titleFieldId = null;
+  }
+  if (
+    workflow.document.codeFieldId !== null &&
+    deleted.has(workflow.document.codeFieldId)
+  ) {
+    workflow.document.codeFieldId = null;
+  }
+  if (
+    workflow.document.deptFieldId !== null &&
+    deleted.has(workflow.document.deptFieldId)
+  ) {
+    workflow.document.deptFieldId = null;
   }
 }
 

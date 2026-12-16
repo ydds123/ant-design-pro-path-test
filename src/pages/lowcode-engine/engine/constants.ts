@@ -1,10 +1,5 @@
 import type { LedgerService } from './serviceContract';
-import type {
-  LedgerOpKey,
-  SelectSourceType,
-  SystemFieldKey,
-  WorkflowStatusKey,
-} from './types';
+import type { LedgerOpKey, SelectSourceType, SystemFieldKey } from './types';
 
 /** localStorage 唯一存储键。 */
 export const STORAGE_KEY = 'lowcode-demo:v1';
@@ -87,15 +82,39 @@ export const LEDGER_OP_LABELS: Record<LedgerOpKey, string> = {
   approvalRecord: '审批记录',
 };
 
-/** 记录流程状态的界面文字（契约 v1.3）。 */
-export const WORKFLOW_STATUS_LABELS: Record<WorkflowStatusKey, string> = {
-  draft: '草稿',
-  waiting: '审批中',
-  back: '已退回',
-  cancel: '已撤回',
-  finish: '已通过',
-  termination: '已终止',
+/** 默认状态字典 id（契约 v2.0）。 */
+export const WORKFLOW_STATUS_DICT_ID = 'os-wf-status';
+
+/** 默认状态字典的七个选项 id，顺序：草稿、待审批、审批中、已通过、已驳回、已撤回、已终止。 */
+export const WORKFLOW_STATUS_OPTION_IDS = {
+  draft: 'oi-wf-draft',
+  pending: 'oi-wf-pending',
+  processing: 'oi-wf-processing',
+  approved: 'oi-wf-approved',
+  rejected: 'oi-wf-rejected',
+  withdrawn: 'oi-wf-withdrawn',
+  terminated: 'oi-wf-terminated',
+} as const;
+
+/** 默认状态字典选项 id → 中文标签（无字典数据时的兜底显示）。 */
+export const DEFAULT_WORKFLOW_STATUS_LABELS: Record<string, string> = {
+  [WORKFLOW_STATUS_OPTION_IDS.draft]: '草稿',
+  [WORKFLOW_STATUS_OPTION_IDS.pending]: '待审批',
+  [WORKFLOW_STATUS_OPTION_IDS.processing]: '审批中',
+  [WORKFLOW_STATUS_OPTION_IDS.approved]: '已通过',
+  [WORKFLOW_STATUS_OPTION_IDS.rejected]: '已驳回',
+  [WORKFLOW_STATUS_OPTION_IDS.withdrawn]: '已撤回',
+  [WORKFLOW_STATUS_OPTION_IDS.terminated]: '已终止',
 };
+
+/** 种子岗位 id（契约 v2.0）。 */
+export const SEED_POST_IDS = {
+  deptLeader: 'post-dept-leader',
+  safetyManager: 'post-safety-manager',
+  equipManager: 'post-equip-manager',
+  teamLeader: 'post-team-leader',
+  safetyOfficer: 'post-safety-officer',
+} as const;
 
 /** 来源类型的中文名；未命中时返回类型本身。 */
 export function selectSourceTypeLabel(type: SelectSourceType | null): string {
@@ -174,6 +193,7 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   listBusinessData: '读取业务数据',
   listDepts: '读取部门',
   listUsers: '读取人员',
+  listPosts: '读取岗位',
   listVisibleMenus: '读取可见菜单',
   // 演示控制
   demoSwitchUser: '切换当前用户',
@@ -212,11 +232,15 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   purgeDuplicateRecords: '清理重复记录',
   // 流程与审批
   submitRecord: '提交审批',
+  saveTaskDraft: '暂存审批表单',
   approveTask: '同意',
   backTask: '退回',
-  withdrawInstance: '撤回',
   terminateTask: '终止',
-  listTodo: '读取待办',
+  transferTask: '转办',
+  withdrawInstance: '撤回',
+  listWorkflowDocs: '读取流程审批列表',
+  listWorkflowDocFilters: '读取流程审批筛选项',
+  listNodeCandidates: '读取可参与审批人员',
   getWorkflowDetail: '读取审批记录',
   getApprovalForm: '读取审批表单',
   // 伪操作

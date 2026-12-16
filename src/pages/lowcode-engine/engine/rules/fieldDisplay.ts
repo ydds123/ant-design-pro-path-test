@@ -2,15 +2,20 @@
  * 字段值的显示格式化（PRD 2.6、3.3、5.1）：纯函数，T10 列表单元格复用。
  */
 import { DASH, fmtDate, fmtDateTime } from '../../shared/format';
-import { WORKFLOW_STATUS_LABELS } from '../constants';
+import {
+  DEFAULT_WORKFLOW_STATUS_LABELS,
+  WORKFLOW_STATUS_DICT_ID,
+} from '../constants';
 import type {
   AttachmentValue,
   Dept,
   FieldConfig,
   FieldValue,
+  ID,
   LedgerRecord,
   MapValue,
   OptionRef,
+  OptionSource,
   SystemFieldKey,
   User,
 } from '../types';
@@ -20,6 +25,10 @@ export interface DisplayCtx {
   depts: Dept[];
   /** 台账当前正式版本号，用于「数据版本」字段 */
   currentVersion: number;
+  /** 平台选项来源；用于按状态字典显示流程状态 */
+  optionSources?: OptionSource[];
+  /** 台账使用的状态字典 id（workflow.statusSourceId） */
+  statusSourceId?: ID;
 }
 
 function isOptionRefArray(value: FieldValue | undefined): value is OptionRef[] {
@@ -183,18 +192,34 @@ export function formatSystemValue(
       return record.sys.businessNo && record.sys.businessNo.length > 0
         ? record.sys.businessNo
         : DASH;
-    case 'status':
-      return record.sys.status
-        ? WORKFLOW_STATUS_LABELS[record.sys.status]
-        : DASH;
+    case 'status': {
+      if (!record.sys.status) {
+        return DASH;
+      }
+      const source = ctx.optionSources?.find(
+        (item) => item.id === (ctx.statusSourceId ?? WORKFLOW_STATUS_DICT_ID),
+      );
+      const option = source?.items.find(
+        (item) => item.id === record.sys.status,
+      );
+      return (
+        option?.label ??
+        DEFAULT_WORKFLOW_STATUS_LABELS[record.sys.status] ??
+        record.sys.status
+      );
+    }
     case 'taskNodeName':
       return record.sys.taskNodeName && record.sys.taskNodeName.length > 0
         ? record.sys.taskNodeName
         : DASH;
     case 'taskAssignee': {
       const assignees = record.sys.taskAssignee;
-      if (!assignees || assignees.length === 0) {
+      if (!assignees) {
         return DASH;
+      }
+      // v2.0：任务 openToAll 时办理人为空数组，界面显示「所有人」。
+      if (assignees.length === 0) {
+        return '所有人';
       }
       const names = assignees
         .map((userId) => userName(ctx.users, userId))

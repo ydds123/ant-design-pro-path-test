@@ -110,7 +110,7 @@ describe('saveRecord 失败注入不写入（FX1 自动验收 1）', () => {
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     expect(activeRecordCount()).toBe(before);
-    expect(getState().records.some((item) => item.id === '10232')).toBe(false);
+    expect(getState().records.some((item) => item.id === '10239')).toBe(false);
   });
 
   it('注入的失败规则只生效一次，再次保存正常写入', async () => {

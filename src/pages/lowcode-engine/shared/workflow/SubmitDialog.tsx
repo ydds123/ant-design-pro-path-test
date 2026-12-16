@@ -159,11 +159,11 @@ export default function SubmitDialog({
     }
     setSubmitting(true);
     try {
+      void selectedAssignees;
       const record = await ledgerService.submitRecord({
         ledgerId,
         recordId,
         terminal,
-        selectedAssignees,
       });
       message.success('已提交审批');
       onSubmitted(record);

@@ -3,6 +3,8 @@
  * 依次收集保存校验、数据表、字段属性、列表列、APP 主标题、分类的发布问题，
  * 全部收集完再返回，不遇到第一条就停。
  */
+
+import { WORKFLOW_STATUS_OPTION_IDS } from '../constants';
 import type { ValidationIssue } from '../serviceContract';
 import type {
   ConfigSnapshot,
@@ -15,6 +17,7 @@ import type {
   ListColumn,
   OptionSource,
   PlatformMenu,
+  Post,
   SystemFieldKey,
 } from '../types';
 import { categoryTightening, validateCategoryForPublish } from './category';
@@ -46,6 +49,8 @@ export interface PublishValidationInput {
   ledgers: LedgerFunction[];
   icons: IconOption[];
   optionSources: OptionSource[];
+  /** v2.0：岗位数据，供流程办理人校验；不传时跳过岗位存在性检查 */
+  posts?: Post[];
   /**
    * 完整的选择器上下文。缺省时人员/部门/13 种业务来源只做来源级校验；
    * service 会传入字典、业务数据、人员、部门、角色（FX3 第 1 节）。
@@ -84,7 +89,11 @@ function approvalClosureIssues(
     (record) =>
       !record.deleted &&
       record.ledgerId === input.ledger.id &&
-      (record.sys.status === 'waiting' || record.sys.status === 'back'),
+      (record.sys.status === 'waiting' ||
+        record.sys.status === 'back' ||
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.pending ||
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.processing ||
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.rejected),
   ).length;
   if (count === 0) {
     return [];
@@ -312,8 +321,16 @@ export function validateForPublish(
     ),
   );
 
-  // 9. 流程与审批（v1.3、P03）：结构 publish 级与字段引用失效。
-  issues.push(...validateWorkflowForPublish(input.snapshot));
+  // 9. 流程与审批（v2.0）：结构、字段引用、字典选项与平台实体存在性。
+  issues.push(
+    ...validateWorkflowForPublish(input.snapshot, {
+      optionSources: input.optionSources,
+      users: input.selectCtx?.users,
+      depts: input.selectCtx?.depts,
+      roles: input.selectCtx?.roles,
+      posts: input.posts,
+    }),
+  );
 
   // 10. 关闭审批时仍有审批中或已退回的记录（v1.4、FX5）。
   issues.push(...approvalClosureIssues(input));

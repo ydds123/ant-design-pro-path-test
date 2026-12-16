@@ -1,4 +1,4 @@
-import { BellOutlined, RightOutlined } from '@ant-design/icons';
+import { RightOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
 import { Alert, Button, Empty, Spin, Tooltip } from 'antd';
@@ -27,10 +27,7 @@ export default function AppHome() {
     () => ledgerService.listMenus('app'),
     [currentUserId],
   );
-  const todoReq = useServiceRequest(
-    () => ledgerService.listTodo({ ledgerId: null, terminal: 'app' }),
-    [currentUserId],
-  );
+  // TODO(Q05)：APP 任务列表（我的暂存/我发起的/我的待办/我的已办/全部）由 Q05 接入 listWorkflowDocs。
 
   const loading = visibleReq.loading || menusReq.loading;
   const error = visibleReq.error ?? menusReq.error;
@@ -47,74 +44,8 @@ export default function AppHome() {
     menusReq.reload();
   };
 
-  const todoEntry = todoReq.error ? (
-    <Alert
-      type="error"
-      showIcon
-      title="待办加载失败，请重新加载"
-      action={
-        <Button size="small" onClick={todoReq.reload}>
-          重新加载
-        </Button>
-      }
-      style={{ marginBottom: 12 }}
-    />
-  ) : (
-    <button
-      type="button"
-      aria-label="我的待办"
-      onClick={() => navigate('/lowcode-engine/app/workflow/todo')}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        width: '100%',
-        minHeight: 56,
-        marginBottom: 12,
-        padding: '10px 12px',
-        border: 'none',
-        borderRadius: 6,
-        background: '#fff',
-        font: 'inherit',
-        textAlign: 'left',
-        cursor: 'pointer',
-        color: '#000',
-      }}
-    >
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 36,
-          height: 36,
-          borderRadius: 6,
-          background: '#eef0ff',
-          color: '#4c5efd',
-          fontSize: 18,
-        }}
-      >
-        <BellOutlined />
-      </span>
-      <span
-        style={{
-          flex: 1,
-          minWidth: 0,
-          fontSize: 15,
-          fontWeight: 500,
-        }}
-      >
-        {todoReq.loading
-          ? '我的待办（…）'
-          : `我的待办（${todoReq.data?.length ?? 0}）`}
-      </span>
-      <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
-    </button>
-  );
-
   const body = (
     <div style={{ padding: 8 }}>
-      {todoEntry}
       {loading ? (
         <div style={{ padding: '64px 0', textAlign: 'center' }}>
           <Spin />
