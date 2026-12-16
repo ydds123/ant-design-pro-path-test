@@ -45,6 +45,10 @@ import {
   createGroupId,
   defaultFieldName,
 } from '../../engine/rules/fieldFactory';
+import {
+  deleteFieldWithRefCleanup,
+  fieldRefCleanupMessage,
+} from '../../engine/rules/fieldRefCleanup';
 import { fieldHasRecordValues } from '../../engine/rules/publishCompat';
 import { pendingDeleteImpacts } from '../../engine/rules/publishPreview';
 import { ledgerService } from '../../engine/service';
@@ -572,10 +576,20 @@ export default function FormDesignerTab() {
     const hasValues = await fieldHasValues(fieldId);
     if (!hasValues) {
       // 用户设计的两条删除路径（Q4-Q5 评审 Q06-4、UX1 1.5-4 保留）：
-      // 没有记录值的字段不弹确认，直接从画布移除。
-      applyForm(deleteCustomField(form, fieldId, []));
+      // 没有记录值的字段不弹确认，直接从画布移除，并在同一次操作里清理草稿
+      // 中对它的引用（FX8 / UX1-2），避免保存或发布时报引用失效。
+      const cleaned = deleteFieldWithRefCleanup(snapshot, fieldId);
+      updateSnapshot((draft) => {
+        draft.form = cleaned.snapshot.form;
+        draft.list = cleaned.snapshot.list;
+        draft.workflow = cleaned.snapshot.workflow;
+      });
       setSelected(null);
-      message.success(`字段「${field.name}」已删除`);
+      if (cleaned.summary.total > 0) {
+        message.info(fieldRefCleanupMessage(field.name, cleaned.summary));
+      } else {
+        message.success(`字段「${field.name}」已删除`);
+      }
       return;
     }
     const impacts = pendingDeleteImpacts(snapshot, fieldId);

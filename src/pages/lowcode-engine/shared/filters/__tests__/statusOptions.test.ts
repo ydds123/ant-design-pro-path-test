@@ -59,14 +59,14 @@ describe('状态字典筛选选项（契约 v2.0）', () => {
       value: 'custom-reviewing',
       label: '审核中',
     });
-    // 默认字典与自定义字典同名标签都带字典名。
+    // 默认字典与自定义字典同名标签都用「 · 字典名」区分，避免括号套括号。
     expect(options.find((item) => item.value === 'oi-wf-pending')).toEqual({
       value: 'oi-wf-pending',
-      label: '待审批（流程状态（通用））',
+      label: '待审批 · 流程状态（通用）',
     });
     expect(options.find((item) => item.value === 'custom-pending')).toEqual({
       value: 'custom-pending',
-      label: '待审批（检修审批状态）',
+      label: '待审批 · 检修审批状态',
     });
     // 没有平台字典数据时退回默认七项。
     expect(buildStatusFilterOptions(undefined)).toEqual(
