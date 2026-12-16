@@ -123,4 +123,4 @@
 | `modal-width` | Modal 宽度不在 560、720、`min(1080px, 92vw)` 三档内 |
 | `drawer-web` | Web 端新增 Drawer（APP 目录和已登记的「边看边改」抽屉除外） |
 
-已有代码的违规记录在 `scripts/lowcode/taste-baseline.json` 里，不会报错；新增的违规会报出来。**`raw-color` 从 2026-12-16 起阻断**：`verify` 遇到新增的写死颜色直接判为失败。`modal-width`、`drawer-web` 暂时只告警，UX1 合并后再改为阻断。
+已有代码的违规记录在 `scripts/lowcode/taste-baseline.json` 里，不会报错；新增的违规会报出来。**三项规则全部阻断**（raw-color 从 2026-12-16 起，另两项从 UX1 合并后起）：`verify` 遇到新增违规直接判为失败。基线只降不升：违规被改掉后，由规划方刷新基线，改掉的就不能再加回来。

@@ -157,4 +157,5 @@
 | Q4 | lowcode-Q05 → tasks/Q05-APP流程审批.md → reports/Q05.md | Q05 界面验收全部 |
 | Q5 | lowcode-Q06 → tasks/Q06-流程v2走查.md → reports/Q06.md | 走查第 1、4、5 条现场复核 |
 | UX-a | lowcode-UX1 → tasks/UX1-流程审批界面对齐DESIGN.md → reports/UX1.md | UX1 界面验收第 1～3 条，对照改动前截图；`verify` 输出里范围内文件的「界面约定检查」没有新违规 |
+| FX-e | lowcode-FX8 → tasks/FX8-UX1收尾.md → reports/FX8.md | FX8 界面验收全部；界面约定检查三项全部阻断，不能有新违规 |
 
