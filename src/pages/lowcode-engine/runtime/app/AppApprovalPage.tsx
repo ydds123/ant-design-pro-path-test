@@ -371,7 +371,7 @@ export default function AppApprovalPage() {
       <Drawer
         open={moreOpen}
         placement="bottom"
-        size="auto"
+        size="48%"
         title="更多操作"
         onClose={() => setMoreOpen(false)}
         closable={false}

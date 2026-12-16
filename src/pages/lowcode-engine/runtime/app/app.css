@@ -130,6 +130,20 @@
 #lowcode-app-phone-screen .ant-modal-root {
   position: absolute !important;
   inset: 0 !important;
+  pointer-events: none;
+}
+
+#lowcode-app-phone-screen .ant-modal-root .ant-modal-wrap {
+  pointer-events: auto;
+}
+
+#lowcode-app-phone-screen .ant-drawer {
+  pointer-events: none;
+}
+
+#lowcode-app-phone-screen .ant-drawer .ant-drawer-mask,
+#lowcode-app-phone-screen .ant-drawer .ant-drawer-content-wrapper {
+  pointer-events: auto;
 }
 
 #lowcode-app-phone-screen .ant-modal-mask {
@@ -204,15 +218,18 @@
   font-size: 15px;
   font-weight: 600;
   color: #000;
+  background: #f5f7fa;
+}
+
+.lc-app-approval-form .ant-collapse-content,
+.lc-app-approval-form .ant-collapse-panel {
+  border-top: 0;
   background: #fff;
 }
 
-.lc-app-approval-form .ant-collapse-content {
-  border-top: 0;
-}
-
-.lc-app-approval-form .ant-collapse-content-box {
-  padding: 0 12px 4px !important;
+.lc-app-approval-form .ant-collapse-content-box,
+.lc-app-approval-form .ant-collapse-body {
+  padding: 10px 12px 4px !important;
 }
 
 .lc-app-approval-form .ant-card {
@@ -220,15 +237,18 @@
   box-shadow: none;
 }
 
-.lc-app-approval-form .ant-collapse-content-box .ant-card {
+.lc-app-approval-form .ant-collapse-content-box .ant-card,
+.lc-app-approval-form .ant-collapse-body .ant-card {
   margin-bottom: 0 !important;
 }
 
-.lc-app-approval-form .ant-collapse-content-box .ant-card-head {
+.lc-app-approval-form .ant-collapse-content-box .ant-card-head,
+.lc-app-approval-form .ant-collapse-body .ant-card-head {
   display: none;
 }
 
-.lc-app-approval-form .ant-collapse-content-box .ant-card-body {
+.lc-app-approval-form .ant-collapse-content-box .ant-card-body,
+.lc-app-approval-form .ant-collapse-body .ant-card-body {
   padding: 0 !important;
 }
 

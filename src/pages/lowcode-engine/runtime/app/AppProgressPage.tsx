@@ -624,15 +624,17 @@ export default function AppProgressPage() {
             <span style={{ fontSize: 15, fontWeight: 600, color: '#000' }}>
               {`${row.seq}. ${row.nodeName}`}
             </span>
+          </div>
+          <InfoLine icon={<UserOutlined />} label="办理人">
+            {row.handlerName || DASH}
+          </InfoLine>
+          <InfoLine icon={<CheckSquareOutlined />} label="办理动作">
             <Tag
               color={actionColor(row.actionLabel, row.state)}
               style={{ marginInlineEnd: 0 }}
             >
               {row.actionLabel}
             </Tag>
-          </div>
-          <InfoLine icon={<UserOutlined />} label="办理人">
-            {row.handlerName || DASH}
           </InfoLine>
           <InfoLine icon={<MessageOutlined />} label="办理意见">
             {flowCommentText(row)}
