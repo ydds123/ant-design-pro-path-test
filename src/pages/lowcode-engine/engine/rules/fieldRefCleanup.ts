@@ -1,6 +1,6 @@
 /**
- * 直接删除无记录值字段时同步清理草稿引用（FX8 / UX1-2）。
- * 与发布写入 clearPendingDeleteFields 的裁剪范围保持一致：
+ * 删除/发布清除字段时同步清理草稿引用（FX8 / UX1-2 / FX9）。
+ * 直接删除字段与发布写入共用同一套裁剪规则：
  * - 流程：节点字段权限、审批/签字/抄送人员维度引用表单字段、连线条件、文档字段；
  * - 列表：列（含筛选属性）、默认排序、分类来源、批量白名单；
  * - 表单：逻辑表单目标、条件默认赋值项、日期比较参考字段。
@@ -36,19 +36,30 @@ export interface FieldRefCleanupResult {
   summary: FieldRefCleanupSummary;
 }
 
+export interface FieldRefCleanupOptions {
+  /** 是否同时把字段及画布节点从表单中彻底移除（发布写入用） */
+  deleteFields?: boolean;
+}
+
 interface DimensionTrimResult {
   dimension: AssigneeDimension;
   removed: number;
 }
 
+function toFieldIdSet(fieldIds: ID | ReadonlySet<ID>): Set<ID> {
+  return typeof fieldIds === 'string'
+    ? new Set<ID>([fieldIds])
+    : new Set<ID>(fieldIds);
+}
+
 function trimDimension(
   dimension: AssigneeDimension,
-  fieldId: ID,
+  deleted: Set<ID>,
 ): DimensionTrimResult {
   if (dimension.source !== 'formField') {
     return { dimension, removed: 0 };
   }
-  const fieldIds = dimension.fieldIds.filter((id) => id !== fieldId);
+  const fieldIds = dimension.fieldIds.filter((id) => !deleted.has(id));
   const removed = dimension.fieldIds.length - fieldIds.length;
   if (removed === 0) {
     return { dimension, removed: 0 };
@@ -64,12 +75,12 @@ function trimDimension(
 
 function trimSpec(
   spec: AssigneeSpec,
-  fieldId: ID,
+  deleted: Set<ID>,
 ): { spec: AssigneeSpec; removed: number } {
-  const users = trimDimension(spec.users, fieldId);
-  const depts = trimDimension(spec.depts, fieldId);
-  const posts = trimDimension(spec.posts, fieldId);
-  const roles = trimDimension(spec.roles, fieldId);
+  const users = trimDimension(spec.users, deleted);
+  const depts = trimDimension(spec.depts, deleted);
+  const posts = trimDimension(spec.posts, deleted);
+  const roles = trimDimension(spec.roles, deleted);
   return {
     spec: {
       users: users.dimension,
@@ -81,29 +92,27 @@ function trimSpec(
   };
 }
 
-function trimWorkflow(workflow: WorkflowConfig, fieldId: ID): number {
+function trimWorkflow(workflow: WorkflowConfig, deleted: Set<ID>): number {
   let removed = 0;
   for (const node of workflow.nodes) {
     if (node.kind === 'start' || node.kind === 'approval') {
       const before = node.fieldPermissions.length;
       node.fieldPermissions = node.fieldPermissions.filter(
         (permission) =>
-          !(
-            permission.ref.kind === 'field' &&
-            permission.ref.fieldId === fieldId
-          ),
+          permission.ref.kind !== 'field' ||
+          !deleted.has(permission.ref.fieldId),
       );
       removed += before - node.fieldPermissions.length;
     }
     if (node.kind === 'approval') {
-      const assignee = trimSpec(node.assignee, fieldId);
+      const assignee = trimSpec(node.assignee, deleted);
       node.assignee = assignee.spec;
       removed += assignee.removed;
-      const signers = trimSpec(node.sign.signers, fieldId);
+      const signers = trimSpec(node.sign.signers, deleted);
       node.sign = { ...node.sign, signers: signers.spec };
       removed += signers.removed;
     } else if (node.kind === 'cc') {
-      const recipients = trimSpec(node.recipients, fieldId);
+      const recipients = trimSpec(node.recipients, deleted);
       node.recipients = recipients.spec;
       removed += recipients.removed;
     }
@@ -114,7 +123,7 @@ function trimWorkflow(workflow: WorkflowConfig, fieldId: ID): number {
     }
     const before = edge.condition.rules.length;
     const rules = edge.condition.rules.filter(
-      (rule) => !(rule.ref.kind === 'field' && rule.ref.fieldId === fieldId),
+      (rule) => rule.ref.kind !== 'field' || !deleted.has(rule.ref.fieldId),
     );
     const count = before - rules.length;
     if (count > 0) {
@@ -122,15 +131,24 @@ function trimWorkflow(workflow: WorkflowConfig, fieldId: ID): number {
       edge.condition = rules.length > 0 ? { ...edge.condition, rules } : null;
     }
   }
-  if (workflow.document.titleFieldId === fieldId) {
+  if (
+    workflow.document.titleFieldId !== null &&
+    deleted.has(workflow.document.titleFieldId)
+  ) {
     workflow.document.titleFieldId = null;
     removed += 1;
   }
-  if (workflow.document.codeFieldId === fieldId) {
+  if (
+    workflow.document.codeFieldId !== null &&
+    deleted.has(workflow.document.codeFieldId)
+  ) {
     workflow.document.codeFieldId = null;
     removed += 1;
   }
-  if (workflow.document.deptFieldId === fieldId) {
+  if (
+    workflow.document.deptFieldId !== null &&
+    deleted.has(workflow.document.deptFieldId)
+  ) {
     workflow.document.deptFieldId = null;
     removed += 1;
   }
@@ -140,29 +158,28 @@ function trimWorkflow(workflow: WorkflowConfig, fieldId: ID): number {
 function trimList(
   list: ListConfig,
   form: FormConfig,
-  fieldId: ID,
+  deleted: Set<ID>,
 ): { list: ListConfig; removed: number } {
   let removed = 0;
 
   const columns = list.columns.filter(
-    (column) =>
-      !(column.ref.kind === 'field' && column.ref.fieldId === fieldId),
+    (column) => column.ref.kind !== 'field' || !deleted.has(column.ref.fieldId),
   );
   removed += list.columns.length - columns.length;
 
   const sortRef = list.defaultSort.ref;
-  if (sortRef.kind === 'field' && sortRef.fieldId === fieldId) {
+  if (sortRef.kind === 'field' && deleted.has(sortRef.fieldId)) {
     removed += 1;
   }
 
   let category = list.category;
-  if (category?.fieldId === fieldId) {
+  if (category?.fieldId && deleted.has(category.fieldId)) {
     category = null;
     removed += 1;
   }
 
-  const web = list.batchWhitelist.web.filter((id) => id !== fieldId);
-  const app = list.batchWhitelist.app.filter((id) => id !== fieldId);
+  const web = list.batchWhitelist.web.filter((id) => !deleted.has(id));
+  const app = list.batchWhitelist.app.filter((id) => !deleted.has(id));
   removed +=
     list.batchWhitelist.web.length -
     web.length +
@@ -177,10 +194,14 @@ function trimList(
   return { list: normalizeSort(next, form).list, removed };
 }
 
-function trimFormRules(form: FormConfig, fieldId: ID): number {
+function trimFormRules(form: FormConfig, deleted: Set<ID>): number {
   let removed = 0;
   for (const field of Object.values(form.fields)) {
-    if (field.type === 'datetime' && field.refFieldId === fieldId) {
+    if (
+      field.type === 'datetime' &&
+      field.refFieldId !== null &&
+      deleted.has(field.refFieldId)
+    ) {
       field.refFieldId = null;
       if (field.logic !== 'normal') {
         field.logic = 'normal';
@@ -196,10 +217,10 @@ function trimFormRules(form: FormConfig, fieldId: ID): number {
     for (const rule of field.conditionalDefaults) {
       const assignments = rule.assignments.filter(
         (assignment) =>
-          assignment.targetFieldId !== fieldId &&
+          !deleted.has(assignment.targetFieldId) &&
           !(
             assignment.sourceRef.kind === 'field' &&
-            assignment.sourceRef.fieldId === fieldId
+            deleted.has(assignment.sourceRef.fieldId)
           ),
       );
       const count = rule.assignments.length - assignments.length;
@@ -221,7 +242,7 @@ function trimFormRules(form: FormConfig, fieldId: ID): number {
       const nextLogicRules: LogicRule[] = [];
       for (const rule of logicRules) {
         const targetFieldIds = rule.targetFieldIds.filter(
-          (id) => id !== fieldId,
+          (id) => !deleted.has(id),
         );
         const count = rule.targetFieldIds.length - targetFieldIds.length;
         if (count > 0) {
@@ -242,12 +263,12 @@ function trimFormRules(form: FormConfig, fieldId: ID): number {
 
 function applyCleanup(
   snapshot: ConfigSnapshot,
-  fieldId: ID,
+  deleted: Set<ID>,
 ): FieldRefCleanupSummary {
-  const workflow = trimWorkflow(snapshot.workflow, fieldId);
-  const listResult = trimList(snapshot.list, snapshot.form, fieldId);
+  const workflow = trimWorkflow(snapshot.workflow, deleted);
+  const listResult = trimList(snapshot.list, snapshot.form, deleted);
   snapshot.list = listResult.list;
-  const form = trimFormRules(snapshot.form, fieldId);
+  const form = trimFormRules(snapshot.form, deleted);
   return {
     workflow,
     list: listResult.removed,
@@ -256,13 +277,25 @@ function applyCleanup(
   };
 }
 
-/** 只清理草稿中对该字段的引用，返回新快照与清理计数。 */
+/**
+ * 一次清理草稿中对给定字段集合的全部引用，返回新快照与清理计数。
+ * 传 `deleteFields: true` 时同时把字段与画布节点从表单中彻底移除。
+ */
 export function cleanupFieldReferences(
   snapshot: ConfigSnapshot,
-  fieldId: ID,
+  fieldIds: ID | ReadonlySet<ID>,
+  options?: FieldRefCleanupOptions,
 ): FieldRefCleanupResult {
+  const deleted = toFieldIdSet(fieldIds);
   const next = deepClone(snapshot);
-  const summary = applyCleanup(next, fieldId);
+  if (options?.deleteFields) {
+    for (const fieldId of deleted) {
+      if (next.form.fields[fieldId]) {
+        next.form = deleteCustomField(next.form, fieldId, []);
+      }
+    }
+  }
+  const summary = applyCleanup(next, deleted);
   return { snapshot: next, summary };
 }
 
@@ -274,10 +307,7 @@ export function deleteFieldWithRefCleanup(
   snapshot: ConfigSnapshot,
   fieldId: ID,
 ): FieldRefCleanupResult {
-  const next = deepClone(snapshot);
-  next.form = deleteCustomField(next.form, fieldId, []);
-  const summary = applyCleanup(next, fieldId);
-  return { snapshot: next, summary };
+  return cleanupFieldReferences(snapshot, fieldId, { deleteFields: true });
 }
 
 /** 删除字段后的提示文案；没有引用时退回普通删除提示。 */
