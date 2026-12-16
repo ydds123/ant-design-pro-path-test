@@ -310,3 +310,18 @@
 - 报告「待 Claude 确认」：Q02 7 条、Q03 8 条
 - 合并过程：两次合并均无冲突；依赖变化 `bpmn-js@16.4.0`（按 Q-通用说明决定 6 允许，已 `npm install`）；Q02 新增 `shared/workflow/canvas/**` 与画布/节点配置面板、字段必填置灰；Q03 实现流程动作服务、集中页查询/进度/候选人、按节点必填、发布校验与裁剪、待删除字段引用处理
 - 清理：lowcode-Q02 / lowcode-Q03 工作区已移除，远端分支保留；开发服务器已停止
+
+## Q3（Q04 Web 流程审批集中页、审批弹窗与审批进度）
+
+- 合并提交：`2c7a10e6`（Q04）；拉取 Q1-Q3 评审文档合并 `a8a47d00`；起点 `fa62e5f7`
+- verify --full：104 套件 / 700 用例，含生产构建，全绿（Q04 合并后与拉取评审文档后各跑一次）
+- 合并前检查（Q04）：首个提交 `91d04fc0` 为交互对照表 `docs/lowcode-engine-demo/research/interaction-Q04.md`（111 行），每条有差异的行均写明原因，逐项标注 `E:\HSE\welleyao-hse-web` 文件与行号；报告含「参考的现有代码」、附图并排对比截图（`reports/Q04/并排-*.png`）与「交互对照表最终版」，确认 worker 已读到 E:\HSE
+- 冒烟（工作区开发服务器重置演示数据后，schemaVersion=5；Q04 界面验收第 1、2 条通过，第 3 条因参与人规则缺口阻塞）：
+  - 1 📸 `/lowcode-engine/workflow` 默认「我的待办」，五页签数量 `我的暂存(3)/我发起的(5)/我的待办(1)/我的已办(0)/全部(13)`，状态列为字典值标签「待审批」，操作列含查看/审批/进度/撤回；与 `web-01` 结构一致
+  - 2 📸 张三「+ 新增」选择「设备检修申请」新增一般检修「QA空压机A」并提交（我发起的 5→6）；切孙七「我的待办」出现该记录；打开审批弹窗「设备检修申请审批」显示分组表单与「更多/暂存/审批」，点暂存提示「已暂存」且弹窗不关闭，点审批进入「审批确认」且审批意见预填「同意。」，确认后提示「审批成功」，回到张三「我发起的」该记录状态「已通过」
+  - 3 ⛔ 阻塞（按 `reviews/Q1-Q3-review.md` 裁定新增「流程参与人」规则，由 FX7 落地后补做 3～7 条）：新增重大检修「QA风机B」→ 孙七同意 → 李四（设备部）审批时「审批说明」必填校验生效，填写后手写签字（显示「已签字」）并通过，记录状态「已通过」，服务端流转记录含「抄送安环部 → 赵六」；但切到赵六后「全部 (0)」显示「暂无数据」（页签 `我的暂存(0)/我发起的(0)/我的待办(2)/我的已办(0)/全部(0)`），原因是 r-admin（赵六）无 L4 查看权限而「全部」要求查看权限。裁定：新增流程参与人规则（参与人含发起人、办理人、转办接收人、被抄送人，可查看与看进度，不受数据范围和按钮权限限制；「全部」包含我参与的记录），契约升 v2.1，交 FX7；另裁定转办状态按「状态不变」为准（验收文字更正：转办后显示「待审批（新办理人）」）
+  - 截图：`%TEMP%\q-smoke\q3-zhaoliu-all-empty.png`；6.2.4～6.2.7 因第 3 条阻塞未继续，随 FX7 后补做
+- antd lint：`total=3 deprecated=3`，3 条均为未改动文件的存量 warning；Q04 改动/新建文件无 deprecated
+- 报告「待 Claude 确认」：Q04 5 条（已由 `reviews/Q1-Q3-review.md` 全部裁定，落地见 FX7）
+- 合并过程：无冲突；无依赖变更；新增 `workflow-center/**`、`shared/workflow/{ApprovalModal,ApprovalConfirm,BackDialog,TerminateDialog,TransferDialog,ProgressView,FlowRecordTable,SignaturePad,ApprovalAttachments}.tsx`、`shell/WorkflowPageWrapper.tsx`、`research/interaction-Q04.md`；旧组件 `ApprovalPanel/SubmitDialog/WorkflowTimeline` 暂留供 APP 兼容，由 Q05 迁移后删除
+- 清理：lowcode-Q04 工作区已移除，远端分支保留；开发服务器已停止
