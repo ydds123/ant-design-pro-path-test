@@ -10,6 +10,7 @@ import {
   WORKFLOW_STATUS_OPTION_IDS,
 } from '../../engine/constants';
 import { resolveStatusOption } from '../../engine/rules/workflowStatus';
+import type { WorkflowDocFilters } from '../../engine/serviceContract';
 import type { ID, OptionSource } from '../../engine/types';
 
 export const WORKFLOW_STATUS_ORDER = [
@@ -38,16 +39,37 @@ function isStatusSource(source: OptionSource, statusSourceId?: ID): boolean {
   );
 }
 
-/**
- * 台账列表「流程状态」筛选候选（Q06-3）：
- * 汇总状态类字典的选项，用 resolveStatusOption 取标签；
- * 同名标签追加「 · 字典名」区分；没有平台字典数据时退回默认七项。
- */
-export function buildStatusFilterOptions(
-  optionSources?: OptionSource[] | null,
+export interface StatusFilterOption {
+  value: ID;
+  label: string;
+}
+
+function withDistinctSourceNames(
+  entries: Array<{
+    optionId: ID;
+    label: string;
+    sourceName: string;
+  }>,
+): StatusFilterOption[] {
+  const labelCounts = new Map<string, number>();
+  for (const entry of entries) {
+    labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
+  }
+  return entries.map((entry) => ({
+    value: entry.optionId,
+    label:
+      (labelCounts.get(entry.label) ?? 0) > 1 && entry.sourceName.length > 0
+        ? `${entry.label} · ${entry.sourceName}`
+        : entry.label,
+  }));
+}
+
+/** 台账列表「流程状态」筛选候选：汇总状态类字典的选项。 */
+function buildOptionsFromSources(
+  optionSources: OptionSource[],
   statusSourceId?: ID,
-): Array<{ value: ID; label: string }> {
-  const sources = (optionSources ?? []).filter((source) =>
+): StatusFilterOption[] {
+  const sources = optionSources.filter((source) =>
     isStatusSource(source, statusSourceId),
   );
   if (sources.length === 0) {
@@ -75,15 +97,43 @@ export function buildStatusFilterOptions(
       });
     }
   }
-  const labelCounts = new Map<string, number>();
-  for (const entry of entries) {
-    labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
+  return withDistinctSourceNames(entries);
+}
+
+/** 流程审批集中页「流程状态」筛选候选：按已有筛选结果解析并区分同名标签。 */
+function buildOptionsFromStatuses(
+  statuses: WorkflowDocFilters['statuses'],
+  optionSources: OptionSource[],
+): StatusFilterOption[] {
+  const entries = statuses.map((item) => {
+    const option = resolveStatusOption(item.optionId, { optionSources });
+    return {
+      optionId: item.optionId,
+      label:
+        optionSources.length > 0 ? (option?.label ?? item.label) : item.label,
+      sourceName: option?.sourceName ?? '',
+    };
+  });
+  return withDistinctSourceNames(entries);
+}
+
+/**
+ * 状态筛选候选（Q06-3），同名标签统一追加「 · 字典名」区分：
+ * - 台账列表：传 `(optionSources, statusSourceId?)`，汇总全部状态字典；
+ * - 流程审批集中页：传 `(statuses, optionSources)`，按选项所属字典解析。
+ */
+export function buildStatusFilterOptions(
+  first?: OptionSource[] | WorkflowDocFilters['statuses'] | null,
+  second?: ID | OptionSource[] | null,
+): StatusFilterOption[] {
+  if (Array.isArray(second)) {
+    return buildOptionsFromStatuses(
+      (first ?? []) as WorkflowDocFilters['statuses'],
+      second,
+    );
   }
-  return entries.map((entry) => ({
-    value: entry.optionId,
-    label:
-      (labelCounts.get(entry.label) ?? 0) > 1 && entry.sourceName.length > 0
-        ? `${entry.label} · ${entry.sourceName}`
-        : entry.label,
-  }));
+  return buildOptionsFromSources(
+    (first ?? []) as OptionSource[],
+    second as ID | undefined,
+  );
 }

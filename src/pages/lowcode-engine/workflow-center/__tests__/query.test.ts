@@ -1,6 +1,6 @@
 import { createSeedStatusSource } from '../../engine/seed';
+import { buildStatusFilterOptions } from '../../shared/filters/statusOptions';
 import {
-  buildStatusFilterOptions,
   buildWorkflowDocQuery,
   EMPTY_WORKFLOW_CENTER_FILTERS,
   formatCount,
@@ -115,8 +115,8 @@ describe('流程审批集中页查询参数（Q04 验收 6.1.1）', () => {
       optionSources,
     );
     expect(filters).toEqual([
-      { value: 'new-approved', label: '已通过（新审批状态）' },
-      { value: 'old-approved', label: '已通过（旧审批状态）' },
+      { value: 'new-approved', label: '已通过 · 新审批状态' },
+      { value: 'old-approved', label: '已通过 · 旧审批状态' },
       { value: 'oi-wf-draft', label: '草稿' },
     ]);
 

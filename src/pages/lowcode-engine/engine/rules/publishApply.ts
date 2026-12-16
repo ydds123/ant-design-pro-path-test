@@ -6,8 +6,6 @@
 import { deepClone } from '../clone';
 import { LEDGER_OP_LABELS } from '../constants';
 import type {
-  AssigneeDimension,
-  AssigneeSpec,
   ConfigSnapshot,
   DateTimeStr,
   DemoState,
@@ -18,10 +16,9 @@ import type {
   PublishedVersion,
   Role,
   Terminal,
-  WorkflowConfig,
 } from '../types';
 import { normalizeCategoryDepth } from './category';
-import { normalizeSort } from './listColumns';
+import { cleanupFieldReferences } from './fieldRefCleanup';
 import { normalizeMultiLine } from './valueRules';
 import { isApprovalInvolved } from './workflow';
 
@@ -76,93 +73,12 @@ function nextOrder(
   return max + 10;
 }
 
-/** 裁剪办理人维度里引用待删除字段的字段 id；裁剪后维度为空回到 none。 */
-function trimDimension(
-  dimension: AssigneeDimension,
-  deleted: Set<ID>,
-): AssigneeDimension {
-  if (dimension.source !== 'formField') {
-    return dimension;
-  }
-  const fieldIds = dimension.fieldIds.filter(
-    (fieldId) => !deleted.has(fieldId),
-  );
-  return fieldIds.length > 0
-    ? { source: 'formField', fieldIds }
-    : { source: 'none' };
-}
-
-function trimSpec(spec: AssigneeSpec, deleted: Set<ID>): AssigneeSpec {
-  return {
-    users: trimDimension(spec.users, deleted),
-    depts: trimDimension(spec.depts, deleted),
-    posts: trimDimension(spec.posts, deleted),
-    roles: trimDimension(spec.roles, deleted),
-  };
-}
-
-/** 流程中引用待删除字段的字段权限、条件行与办理人维度自动裁剪（PRD 5.1 延伸）。 */
-function trimWorkflowPendingDelete(
-  workflow: WorkflowConfig,
-  deleted: Set<ID>,
-): void {
-  for (const node of workflow.nodes) {
-    if (node.kind === 'approval') {
-      node.fieldPermissions = node.fieldPermissions.filter(
-        (permission) =>
-          permission.ref.kind !== 'field' ||
-          !deleted.has(permission.ref.fieldId),
-      );
-      node.assignee = trimSpec(node.assignee, deleted);
-      node.sign = {
-        ...node.sign,
-        signers: trimSpec(node.sign.signers, deleted),
-      };
-    } else if (node.kind === 'cc') {
-      node.recipients = trimSpec(node.recipients, deleted);
-    } else if (node.kind === 'start') {
-      node.fieldPermissions = node.fieldPermissions.filter(
-        (permission) =>
-          permission.ref.kind !== 'field' ||
-          !deleted.has(permission.ref.fieldId),
-      );
-    }
-  }
-  for (const edge of workflow.edges) {
-    if (!edge.condition) {
-      continue;
-    }
-    const rules = edge.condition.rules.filter(
-      (rule) => rule.ref.kind !== 'field' || !deleted.has(rule.ref.fieldId),
-    );
-    edge.condition = rules.length > 0 ? { ...edge.condition, rules } : null;
-  }
-  if (
-    workflow.document.titleFieldId !== null &&
-    deleted.has(workflow.document.titleFieldId)
-  ) {
-    workflow.document.titleFieldId = null;
-  }
-  if (
-    workflow.document.codeFieldId !== null &&
-    deleted.has(workflow.document.codeFieldId)
-  ) {
-    workflow.document.codeFieldId = null;
-  }
-  if (
-    workflow.document.deptFieldId !== null &&
-    deleted.has(workflow.document.deptFieldId)
-  ) {
-    workflow.document.deptFieldId = null;
-  }
-}
-
-/** 1. 清除待删除字段及其关联配置、历史值（PRD 5.1）。 */
+/** 1. 清除待删除字段及其关联配置、历史值（PRD 5.1）：收集集合后统一清理引用。 */
 function clearPendingDeleteFields(
   state: DemoState,
   ledgerId: ID,
   snapshot: ConfigSnapshot,
-): void {
+): ConfigSnapshot {
   const deleted = new Set<ID>();
   for (const field of Object.values(snapshot.form.fields)) {
     if (field.pendingDelete) {
@@ -170,76 +86,6 @@ function clearPendingDeleteFields(
     }
   }
   if (deleted.size > 0) {
-    for (const fieldId of deleted) {
-      delete snapshot.form.fields[fieldId];
-    }
-    snapshot.form.canvas = snapshot.form.canvas
-      .map((node) =>
-        node.kind === 'group'
-          ? {
-              ...node,
-              fieldIds: node.fieldIds.filter(
-                (fieldId) => !deleted.has(fieldId),
-              ),
-            }
-          : node,
-      )
-      .filter((node) => node.kind === 'group' || !deleted.has(node.fieldId));
-
-    snapshot.list.columns = snapshot.list.columns.filter(
-      (column) =>
-        column.ref.kind !== 'field' || !deleted.has(column.ref.fieldId),
-    );
-    snapshot.list.batchWhitelist = {
-      web: snapshot.list.batchWhitelist.web.filter(
-        (fieldId) => !deleted.has(fieldId),
-      ),
-      app: snapshot.list.batchWhitelist.app.filter(
-        (fieldId) => !deleted.has(fieldId),
-      ),
-    };
-
-    // 条件默认里引用被删字段的赋值项一并移除；规则没有赋值项后整条移除。
-    for (const field of Object.values(snapshot.form.fields)) {
-      if (field.type !== 'select' && field.type !== 'categoryTree') {
-        continue;
-      }
-      field.conditionalDefaults = field.conditionalDefaults
-        .map((rule) => ({
-          ...rule,
-          assignments: rule.assignments.filter(
-            (assignment) =>
-              !deleted.has(assignment.targetFieldId) &&
-              !(
-                assignment.sourceRef.kind === 'field' &&
-                deleted.has(assignment.sourceRef.fieldId)
-              ),
-          ),
-        }))
-        .filter((rule) => rule.assignments.length > 0);
-    }
-
-    // 逻辑表单：待删除字段从目标中移除，规则没有目标后整条移除（R3 第 5 节）。
-    for (const field of Object.values(snapshot.form.fields)) {
-      if (
-        (field.type !== 'select' && field.type !== 'categoryTree') ||
-        (field.logicRules?.length ?? 0) === 0
-      ) {
-        continue;
-      }
-      field.logicRules = (field.logicRules ?? [])
-        .map((rule) => ({
-          ...rule,
-          targetFieldIds: rule.targetFieldIds.filter(
-            (fieldId) => !deleted.has(fieldId),
-          ),
-        }))
-        .filter((rule) => rule.targetFieldIds.length > 0);
-    }
-
-    // 流程：字段权限移除、条件行移除、表单字段取人规则移除（PRD 5.1 延伸）。
-    trimWorkflowPendingDelete(snapshot.workflow, deleted);
-
     const recordIds = new Set(
       state.records
         .filter((record) => record.ledgerId === ledgerId)
@@ -257,9 +103,9 @@ function clearPendingDeleteFields(
       (row) => !(deleted.has(row.fieldId) && recordIds.has(row.recordId)),
     );
   }
-
-  // 默认排序字段失效（删除、停用等）后回退到「最近更新时间」降序（PRD 3.4）。
-  snapshot.list = normalizeSort(snapshot.list, snapshot.form).list;
+  // 字段配置、画布、流程/列表/表单引用与默认排序统一由字段引用清理处理。
+  return cleanupFieldReferences(snapshot, deleted, { deleteFields: true })
+    .snapshot;
 }
 
 interface MenuRegistrationResult {
@@ -481,14 +327,14 @@ export function applyPublish(
   if (!ledger?.draft) {
     throw new Error('applyPublish 需要存在草稿的台账');
   }
-  const snapshot = deepClone(ledger.draft);
-  if (snapshot.list.category) {
-    snapshot.list.category.maxDepth = normalizeCategoryDepth(
-      snapshot.list.category.maxDepth,
+  const draft = deepClone(ledger.draft);
+  if (draft.list.category) {
+    draft.list.category.maxDepth = normalizeCategoryDepth(
+      draft.list.category.maxDepth,
     );
   }
 
-  clearPendingDeleteFields(state, ledgerId, snapshot);
+  const snapshot = clearPendingDeleteFields(state, ledgerId, draft);
 
   const version = ledger.currentVersion + 1;
   const published: PublishedVersion = {

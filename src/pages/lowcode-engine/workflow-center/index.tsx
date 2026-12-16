@@ -36,6 +36,7 @@ import { useDemoState } from '../engine/store';
 import type { ID, LedgerRecord } from '../engine/types';
 import type { RecordFormMode } from '../runtime/web/RecordFormDrawer';
 import RecordFormDrawer from '../runtime/web/RecordFormDrawer';
+import { buildStatusFilterOptions } from '../shared/filters/statusOptions';
 import { DASH, fmtDateTime } from '../shared/format';
 import { useServiceRequest } from '../shared/useServiceRequest';
 import ApprovalModal from '../shared/workflow/ApprovalModal';
@@ -43,7 +44,6 @@ import { WORKFLOW_DOC_OP_LABELS } from '../shared/workflow/docRow';
 import ProgressView from '../shared/workflow/ProgressView';
 import StatusTag from '../shared/workflow/StatusTag';
 import {
-  buildStatusFilterOptions,
   buildWorkflowDocQuery,
   EMPTY_WORKFLOW_CENTER_FILTERS,
   formatCount,

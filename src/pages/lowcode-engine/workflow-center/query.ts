@@ -3,7 +3,6 @@
  */
 import { resolveStatusOption } from '../engine/rules/workflowStatus';
 import type {
-  WorkflowDocFilters,
   WorkflowDocQuery,
   WorkflowDocRow,
   WorkflowDocTab,
@@ -63,42 +62,6 @@ export function buildWorkflowDocQuery({
 /** 页签/角标计数：超过 999 显示 999+。 */
 export function formatCount(count: number): string {
   return count > 999 ? '999+' : String(count);
-}
-
-export interface StatusFilterOption {
-  value: ID;
-  label: string;
-}
-
-/**
- * 集中页「流程状态」筛选候选（Q06-3）：
- * 用 resolveStatusOption 在全部字典里按选项所属字典取标签；
- * 候选里出现同名标签时追加「（字典名）」区分。
- */
-export function buildStatusFilterOptions(
-  statuses: WorkflowDocFilters['statuses'],
-  optionSources: OptionSource[],
-): StatusFilterOption[] {
-  const resolved = statuses.map((item) => {
-    const option = resolveStatusOption(item.optionId, { optionSources });
-    return {
-      optionId: item.optionId,
-      label:
-        optionSources.length > 0 ? (option?.label ?? item.label) : item.label,
-      sourceName: option?.sourceName ?? '',
-    };
-  });
-  const labelCounts = new Map<string, number>();
-  for (const item of resolved) {
-    labelCounts.set(item.label, (labelCounts.get(item.label) ?? 0) + 1);
-  }
-  return resolved.map((item) => ({
-    value: item.optionId,
-    label:
-      (labelCounts.get(item.label) ?? 0) > 1 && item.sourceName.length > 0
-        ? `${item.label}（${item.sourceName}）`
-        : item.label,
-  }));
 }
 
 /** 行状态按选项 id 所属字典解析，避免切换字典后回退成默认标签（Q06-3）。 */
