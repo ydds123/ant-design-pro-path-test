@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v1.4，由 Claude 维护；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v1.4.1，由 Claude 维护；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -85,7 +85,7 @@ export interface ConsoleRow {
   updatedAtLabel: string; // yyyy-MM-dd HH:mm 或 —（2.5 日期时间到分钟）
   ops: Array<'add' | 'edit' | 'versionNotes'>;
   isDraftOnly: boolean;
-  /** 已发布台账存在未发布的草稿改动（R3 已有字段，契约 v1.3 文本暂缺，待 Claude 确认） */
+  /** 已发布台账存在未发布的草稿改动（R3 起已用，v1.4.1 补入契约文本） */
   hasUnpublishedDraft?: boolean;
   children?: ConsoleRow[];
 }
@@ -373,7 +373,12 @@ export interface LedgerService {
     terminal: Terminal;
   }): Promise<TodoItem[]>;
   /** 记录的流程详情：全部实例、任务、审批记录，以及各实例启动版本的流程配置 */
-  getWorkflowDetail(ledgerId: ID, recordId: ID): Promise<WorkflowDetail>;
+  /** v1.4.1 增加 terminal：按当前端的「审批记录」按钮权限判断，并要求记录在数据范围内 */
+  getWorkflowDetail(
+    ledgerId: ID,
+    recordId: ID,
+    terminal: Terminal,
+  ): Promise<WorkflowDetail>;
   /** 审批表单：实例启动版本的表单、当前节点字段权限、记录 */
   getApprovalForm(taskId: ID): Promise<ApprovalForm>;
 

@@ -171,7 +171,7 @@ describe('submitRecord 与 L4 全链路', () => {
     expect(instanceAfter.currentNodeId).toBeNull();
     expect(instanceAfter.endedAt).not.toBeNull();
 
-    const detail = await ledgerService.getWorkflowDetail('L4', saved.id);
+    const detail = await ledgerService.getWorkflowDetail('L4', saved.id, 'web');
     expect(detail.instances).toHaveLength(1);
     expect(detail.actions.map((action) => action.action)).toEqual([
       'submit',
@@ -272,7 +272,7 @@ describe('submitRecord 与 L4 全链路', () => {
     expect(approved.sys.version).toBe(1);
     expect(approved.rev).toBe(afterDept.rev + 1);
 
-    const detail = await ledgerService.getWorkflowDetail('L4', saved.id);
+    const detail = await ledgerService.getWorkflowDetail('L4', saved.id, 'web');
     expect(detail.actions.map((action) => action.action)).toEqual([
       'submit',
       'approve',
@@ -739,7 +739,7 @@ describe('backTask 退回', () => {
     expect(resubmitted.sys.taskAssignee).toEqual(['u-sunqi']);
     expect(resubmitted.sys.workflowInstanceId).not.toBe('wfi-l4-01');
 
-    const detail = await ledgerService.getWorkflowDetail('L4', '10027');
+    const detail = await ledgerService.getWorkflowDetail('L4', '10027', 'web');
     expect(detail.instances).toHaveLength(2);
     expect(detail.instances.map((instance) => instance.status)).toEqual([
       'back',
@@ -1136,13 +1136,13 @@ describe('listTodo 与审批记录查询权限', () => {
 
   it('getWorkflowDetail：需同时满足数据范围与 approvalRecord 按钮权限', async () => {
     // 张三在数据范围内且有 approvalRecord 按钮权限，可查看。
-    const allowed = await ledgerService.getWorkflowDetail('L4', '10027');
+    const allowed = await ledgerService.getWorkflowDetail('L4', '10027', 'web');
     expect(allowed.instances.length).toBeGreaterThan(0);
 
     // 赵六无业务菜单与按钮权限，被拒。
     switchUser('u-zhaoliu');
     const denied = await capture(
-      ledgerService.getWorkflowDetail('L4', '10027'),
+      ledgerService.getWorkflowDetail('L4', '10027', 'web'),
     );
     expect(denied.code).toBe('FORBIDDEN');
     expect(denied.message).toBe('当前无权查看该记录的审批记录');
@@ -1158,7 +1158,7 @@ describe('listTodo 与审批记录查询权限', () => {
       }
     });
     const asAssignee = await capture(
-      ledgerService.getWorkflowDetail('L4', '10027'),
+      ledgerService.getWorkflowDetail('L4', '10027', 'web'),
     );
     expect(asAssignee.code).toBe('FORBIDDEN');
     expect(asAssignee.message).toBe('当前无权查看该记录的审批记录');
@@ -1214,7 +1214,8 @@ describe('失败注入（run 包在最外层）', () => {
         }),
       listTodo: () =>
         ledgerService.listTodo({ ledgerId: null, terminal: 'web' }),
-      getWorkflowDetail: () => ledgerService.getWorkflowDetail('L4', '10027'),
+      getWorkflowDetail: () =>
+        ledgerService.getWorkflowDetail('L4', '10027', 'web'),
       getApprovalForm: () => ledgerService.getApprovalForm('wft-l4-01-dept'),
     };
 

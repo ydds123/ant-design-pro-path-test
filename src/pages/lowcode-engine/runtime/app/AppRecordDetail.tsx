@@ -31,6 +31,11 @@ import { type AppDetailOpKey, appDetailOps } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
 import { BLOCK_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 
+/** APP 弹窗留在手机外框内：与 FX2 详情抽屉使用同一个手机外框内容容器。 */
+function appPhoneContainer(): HTMLElement {
+  return document.getElementById(APP_PHONE_CONTENT_ID) ?? document.body;
+}
+
 /**
  * APP 记录详情（PRD 4.2「查看与编辑」+ P06 审批）：
  * 按正式表单分组只读展示；启用审批时顶部显示状态、当前节点、当前办理人，
@@ -387,6 +392,7 @@ export default function AppRecordDetail() {
       <ApprovalPanel
         taskId={approvalTaskId}
         terminal="app"
+        getContainer={appPhoneContainer}
         onDone={() => {
           setApprovalTaskId(null);
           reloadAfterChange();
@@ -550,6 +556,7 @@ export default function AppRecordDetail() {
             metaReq.reload();
           }}
           onFieldIssues={handleSubmitFieldIssues}
+          getContainer={appPhoneContainer}
         />
       ) : null}
       <Modal

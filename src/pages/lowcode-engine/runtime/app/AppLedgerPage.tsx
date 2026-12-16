@@ -40,6 +40,7 @@ import type {
   ID,
   LedgerRecord,
 } from '../../engine/types';
+import { APP_PHONE_CONTENT_ID } from '../../shared/detail/DetailTableDrawer';
 import { DASH } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { batchSelectBlockReason } from '../../shared/workflow/operations';
@@ -858,7 +859,9 @@ export default function AppLedgerPage() {
         }
       >
         <div
+          id={APP_PHONE_CONTENT_ID}
           style={{
+            position: 'relative',
             padding: 12,
             // A-07：为右下角「+」预留空间，避免压住最后一张卡片或「加载更多」。
             paddingBottom: canAdd && !batchMode ? 88 : 12,

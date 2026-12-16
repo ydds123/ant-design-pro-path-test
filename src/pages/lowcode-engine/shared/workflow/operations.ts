@@ -24,7 +24,7 @@ export interface RecordOpContext {
   allowedOps: readonly LedgerOpKey[];
   /** 列表配置中启用的行操作；不传视为 view/edit/delete 均可 */
   configuredRowOps?: readonly ('view' | 'edit' | 'delete')[];
-  /** 当前用户是否为本记录流程发起人（撤回用） */
+  /** 当前用户是否为本记录创建人（提交、撤回用：服务端要求发起人＝创建人） */
   isInitiator?: boolean;
   /** 当前用户是否有本记录的待办任务（审批用） */
   hasTodo?: boolean;
@@ -78,7 +78,8 @@ export function visibleRecordOps(ctx: RecordOpContext): RecordOpKey[] {
   if (
     ctx.involveApproval &&
     allowed.has('submit') &&
-    isSubmittableStatus(ctx.status)
+    isSubmittableStatus(ctx.status) &&
+    ctx.isInitiator === true
   ) {
     ops.push('submit');
   }

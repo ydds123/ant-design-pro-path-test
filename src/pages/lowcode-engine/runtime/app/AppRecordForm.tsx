@@ -20,6 +20,7 @@ import type {
   ServiceError,
   ValidationIssue,
 } from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
 import type {
   FieldValue,
   FormConfig,
@@ -28,6 +29,7 @@ import type {
   OptionSource,
   Role,
 } from '../../engine/types';
+import { APP_PHONE_CONTENT_ID } from '../../shared/detail/DetailTableDrawer';
 import FormRenderer from '../../shared/FormRenderer';
 import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
@@ -43,6 +45,11 @@ export type AppRecordFormMode = 'create' | 'edit';
 
 /** 空业务数据只建一次，避免每次渲染都换引用导致初始值副作用反复触发。 */
 const EMPTY_BUSINESS_DATA = emptyBusinessData();
+
+/** APP 弹窗留在手机外框内：与 FX2 详情抽屉使用同一个手机外框内容容器。 */
+function appPhoneContainer(): HTMLElement {
+  return document.getElementById(APP_PHONE_CONTENT_ID) ?? document.body;
+}
 
 export interface AppRecordFormProps {
   mode: AppRecordFormMode;
@@ -86,6 +93,7 @@ export default function AppRecordForm({
   onRefresh,
 }: AppRecordFormProps) {
   const { message, modal } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const businessRequest = useServiceRequest(
     () => ledgerService.listBusinessData(),
     [],
@@ -303,8 +311,11 @@ export default function AppRecordForm({
   };
 
   const approvalInvolved = isApprovalInvolved(runtime.version.snapshot);
+  // 只有创建人能提交（FX6 第 2 节）；新增时当前用户一定是创建人。
   const canSaveAndSubmit =
-    approvalInvolved && runtime.allowedOps.includes('submit');
+    approvalInvolved &&
+    runtime.allowedOps.includes('submit') &&
+    (mode === 'create' || record?.sys.createBy === currentUserId);
 
   return (
     <>
@@ -426,6 +437,7 @@ export default function AppRecordForm({
           onSubmitted={(submitted) => finishPendingSubmit(submitted)}
           onRefresh={() => onRefresh?.()}
           onFieldIssues={handleSubmitFieldIssues}
+          getContainer={appPhoneContainer}
         />
       ) : null}
     </>

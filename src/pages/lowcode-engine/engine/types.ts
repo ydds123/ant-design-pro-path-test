@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v1.4，由 Claude 维护；v1.2 重构选择器；v1.3 新增流程与审批；
+ * 低代码引擎 demo · 数据契约（v1.4.1，由 Claude 维护；v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
  *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
  * 规则：
@@ -555,7 +555,7 @@ export interface CategoryTreeField extends FieldBase {
   nodes: CategoryNode[];
   defaultOptionIds: ID[];
   conditionalDefaults: ConditionalDefaultRule[];
-  /** 逻辑表单规则；分类树固定单选，规则触发项为分类节点（R3 已有字段，契约 v1.3 文本暂缺，待 Claude 确认） */
+  /** 逻辑表单规则；分类树固定单选，规则触发项为分类节点（R3 起已用，v1.4.1 补入契约文本） */
   logicRules?: LogicRule[];
   /** 被列表「自定义新增分类」引用时为 true，此时 required 锁定为 true */
   requiredLockedByCategory: boolean;

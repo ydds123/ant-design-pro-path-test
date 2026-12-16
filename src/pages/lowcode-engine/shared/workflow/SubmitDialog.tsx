@@ -13,6 +13,7 @@ import type {
 } from '../../engine/types';
 import { buildUserTree } from '../filters/FilterControl';
 import { useServiceRequest } from '../useServiceRequest';
+import { CONTAINED_MODAL_STYLES, scrollContainerToTop } from './modalContainer';
 import { type InitiatorSelectNode, initiatorSelectNodes } from './submit';
 
 export interface SubmitDialogProps {
@@ -29,6 +30,8 @@ export interface SubmitDialogProps {
   onRefresh?: () => void;
   /** 表单字段校验失败时交给外层定位到字段 */
   onFieldIssues?: (issues: ValidationIssue[]) => void;
+  /** 弹窗渲染容器；APP 端传入手机外框容器，Web 端不传 */
+  getContainer?: () => HTMLElement;
 }
 
 interface TreeOption {
@@ -71,6 +74,7 @@ export default function SubmitDialog({
   onSubmitted,
   onRefresh,
   onFieldIssues,
+  getContainer,
 }: SubmitDialogProps) {
   const { message } = App.useApp();
   const initiatorNodes = useMemo(
@@ -99,7 +103,10 @@ export default function SubmitDialog({
     setErrors({});
     setIssues([]);
     setSubmitting(false);
-  }, [open, recordId]);
+    if (getContainer) {
+      scrollContainerToTop(getContainer);
+    }
+  }, [open, recordId, getContainer]);
 
   const userTree: TreeOption[] = useMemo(
     () =>
@@ -221,6 +228,9 @@ export default function SubmitDialog({
       open={open}
       title="提交审批"
       onCancel={close}
+      getContainer={getContainer}
+      style={getContainer ? { maxWidth: '100%' } : undefined}
+      styles={getContainer ? CONTAINED_MODAL_STYLES : undefined}
       mask={{ closable: false }}
       closable={!submitting}
       keyboard={!submitting}

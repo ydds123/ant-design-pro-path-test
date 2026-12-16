@@ -681,7 +681,7 @@ describe('FX5 验收 8：getWorkflowDetail 需同时满足数据范围与审批�
     });
     expect(allowedOps(getState(), l4(), 'web')).toContain('approvalRecord');
     const error = await capture(
-      ledgerService.getWorkflowDetail('L4', L4_RECORD_WAITING),
+      ledgerService.getWorkflowDetail('L4', L4_RECORD_WAITING, 'web'),
     );
     expect(error.code).toBe('FORBIDDEN');
     expect(error.message).toBe('当前无权查看该记录的审批记录');
@@ -700,7 +700,7 @@ describe('FX5 验收 8：getWorkflowDetail 需同时满足数据范围与审批�
     });
     expect(allowedOps(getState(), l4(), 'web')).not.toContain('approvalRecord');
     const error = await capture(
-      ledgerService.getWorkflowDetail('L4', L4_RECORD_WAITING),
+      ledgerService.getWorkflowDetail('L4', L4_RECORD_WAITING, 'web'),
     );
     expect(error.code).toBe('FORBIDDEN');
     expect(error.message).toBe('当前无权查看该记录的审批记录');

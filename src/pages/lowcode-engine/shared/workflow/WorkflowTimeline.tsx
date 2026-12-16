@@ -80,8 +80,8 @@ export default function WorkflowTimeline({
   refreshKey,
 }: WorkflowTimelineProps) {
   const detailReq = useServiceRequest(
-    () => ledgerService.getWorkflowDetail(ledgerId, recordId),
-    [ledgerId, recordId, refreshKey],
+    () => ledgerService.getWorkflowDetail(ledgerId, recordId, terminal),
+    [ledgerId, recordId, terminal, refreshKey],
   );
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
 

@@ -1404,8 +1404,15 @@ function roles(): Role[] {
         'a-inspect-ledger',
         'w-hazard-plan',
         'a-hazard-plan',
+        HAZARD_SEED_WEB_MENU_ID,
+        HAZARD_SEED_APP_MENU_ID,
       ],
-      buttonPermKeys: ['ledger:LDG0001:view', 'ledger:LDG0001:app:view'],
+      buttonPermKeys: [
+        'ledger:LDG0001:view',
+        'ledger:LDG0001:app:view',
+        'ledger:LDG0005:view',
+        'ledger:LDG0005:app:view',
+      ],
       dataScope: 'deptAndChildren',
       consolePerms: {
         enter: false,

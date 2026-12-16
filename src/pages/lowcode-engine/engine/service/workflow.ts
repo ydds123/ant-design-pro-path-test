@@ -347,6 +347,9 @@ export const workflowService: Pick<
       if (!canSeeRecord(state, record)) {
         throw new ServiceError('FORBIDDEN', FORBIDDEN_ACCESS);
       }
+      if (record.sys.createBy !== user.id) {
+        throw new ServiceError('FORBIDDEN', '只有创建人可以提交该记录');
+      }
       const status = record.sys.status;
       if (
         status !== null &&
@@ -1266,7 +1269,7 @@ export const workflowService: Pick<
     });
   },
 
-  getWorkflowDetail(ledgerId, recordId) {
+  getWorkflowDetail(ledgerId, recordId, terminal) {
     return run('getWorkflowDetail', () => {
       const state = getState();
       currentUserOf(state);
@@ -1276,9 +1279,11 @@ export const workflowService: Pick<
       if (!canSeeRecord(state, record)) {
         throw new ServiceError('FORBIDDEN', forbiddenMessage);
       }
-      const hasApprovalRecordPerm = (['web', 'app'] as const).some((terminal) =>
-        allowedOps(state, ledger, terminal).includes('approvalRecord'),
-      );
+      const hasApprovalRecordPerm = allowedOps(
+        state,
+        ledger,
+        terminal,
+      ).includes('approvalRecord');
       if (!hasApprovalRecordPerm) {
         throw new ServiceError('FORBIDDEN', forbiddenMessage);
       }

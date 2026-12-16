@@ -1,6 +1,5 @@
 import { Alert, App, Button, Input, Modal, Select, Space, Spin } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ATTACHMENT_EXTS } from '../../engine/constants';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   type FormValues,
@@ -16,7 +15,6 @@ import { applyFieldPermissions } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type { ServiceError } from '../../engine/serviceContract';
 import type {
-  AttachmentField as AttachmentFieldConfig,
   AttachmentValue,
   FieldValue,
   ID,
@@ -31,6 +29,8 @@ import {
   validationCountText,
 } from '../formErrors';
 import { useServiceRequest } from '../useServiceRequest';
+import { APPROVAL_ATTACHMENT_FIELD } from './approvalAttachments';
+import { CONTAINED_MODAL_STYLES, scrollContainerToTop } from './modalContainer';
 
 export type ApprovalPanelAction = 'approve' | 'back' | 'terminate';
 
@@ -43,27 +43,12 @@ export interface ApprovalPanelProps {
   onRefresh?: () => void;
   /** 冲突或无权限时可选关闭面板 */
   onClose?: () => void;
+  /** 弹窗渲染容器；APP 端传入手机外框容器，Web 端不传 */
+  getContainer?: () => HTMLElement;
 }
 
 const COMMENT_MAX = 500;
 const EMPTY_BUSINESS_DATA = emptyBusinessData();
-
-const APPROVAL_ATTACHMENT_FIELD: AttachmentFieldConfig = {
-  id: 'workflow-approval-attachments',
-  type: 'attachment',
-  name: '附件',
-  status: 'enabled',
-  pendingDelete: false,
-  removedFromCanvas: false,
-  required: false,
-  widthRatio: 100,
-  tipHtml: '',
-  createdAt: '',
-  binding: { kind: 'none' },
-  maxCount: 10,
-  accept: [...ATTACHMENT_EXTS],
-  forcePhoto: false,
-};
 
 interface FieldIssueMap {
   [fieldId: ID]: string;
@@ -80,6 +65,7 @@ export default function ApprovalPanel({
   onDone,
   onRefresh,
   onClose,
+  getContainer,
 }: ApprovalPanelProps) {
   const { message } = App.useApp();
   const approvalReq = useServiceRequest(
@@ -144,6 +130,12 @@ export default function ApprovalPanel({
     setBackError(undefined);
     setTerminateOpen(false);
   }, [approval]);
+
+  useEffect(() => {
+    if (getContainer && (backOpen || terminateOpen)) {
+      scrollContainerToTop(getContainer);
+    }
+  }, [backOpen, terminateOpen, getContainer]);
 
   const optionSources = sourcesReq.data ?? [];
   const users = usersReq.data ?? [];
@@ -544,6 +536,9 @@ export default function ApprovalPanel({
         open={backOpen}
         title="退回"
         width={480}
+        getContainer={getContainer}
+        style={getContainer ? { maxWidth: '100%' } : undefined}
+        styles={getContainer ? CONTAINED_MODAL_STYLES : undefined}
         onCancel={() => {
           if (busy) {
             return;
@@ -610,6 +605,9 @@ export default function ApprovalPanel({
         open={terminateOpen}
         title="终止流程"
         width={480}
+        getContainer={getContainer}
+        style={getContainer ? { maxWidth: '100%' } : undefined}
+        styles={getContainer ? CONTAINED_MODAL_STYLES : undefined}
         onCancel={() => {
           if (busy) {
             return;

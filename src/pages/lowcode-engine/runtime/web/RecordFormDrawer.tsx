@@ -19,6 +19,7 @@ import type {
   ServiceError,
   ValidationIssue,
 } from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
 import type {
   FieldValue,
   ID,
@@ -85,6 +86,7 @@ export default function RecordFormDrawer({
   onRefresh,
 }: RecordFormDrawerProps) {
   const { message, modal } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<ID, string>>({});
@@ -307,8 +309,11 @@ export default function RecordFormDrawer({
 
   const errorCount = Object.values(errors).filter(Boolean).length;
   const approvalInvolved = isApprovalInvolved(runtime.version.snapshot);
+  // 只有创建人能提交（FX6 第 2 节）；新增时当前用户一定是创建人。
   const canSaveAndSubmit =
-    approvalInvolved && runtime.allowedOps.includes('submit');
+    approvalInvolved &&
+    runtime.allowedOps.includes('submit') &&
+    (mode === 'create' || record?.sys.createBy === currentUserId);
 
   // 外部带入字段错误时，等表单渲染完成后定位到第一个出错字段。
   useEffect(() => {

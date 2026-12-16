@@ -57,18 +57,31 @@ describe('演示控制面板（P07）', () => {
     ).toBeTruthy();
   });
 
-  it('失败注入下拉包含 8 个流程新操作', async () => {
+  it('失败注入下拉包含 8 个流程新操作，且可按中文标签搜索', async () => {
     openDemoPanel();
 
     const opInput = await screen.findByRole('combobox', { name: '操作' });
     fireEvent.mouseDown(opInput);
 
-    for (const [opKey, label] of NEW_OPS) {
-      fireEvent.change(opInput, { target: { value: opKey } });
+    for (const [, label] of NEW_OPS) {
+      fireEvent.change(opInput, { target: { value: label } });
       await waitFor(() => {
         expect(screen.getByText(label)).toBeTruthy();
       });
     }
+  });
+
+  it('失败注入「操作」输入「审批」能搜到对应操作（FX6 第 6 节）', async () => {
+    openDemoPanel();
+
+    const opInput = await screen.findByRole('combobox', { name: '操作' });
+    fireEvent.mouseDown(opInput);
+    fireEvent.change(opInput, { target: { value: '审批' } });
+
+    expect(await screen.findByText('提交审批')).toBeTruthy();
+    expect(screen.getByText('读取审批记录')).toBeTruthy();
+    expect(screen.getByText('读取审批表单')).toBeTruthy();
+    expect(screen.queryByText('撤回')).toBeNull();
   });
 
   it('可通过失败注入下拉为流程操作添加一次性规则', async () => {
@@ -76,7 +89,7 @@ describe('演示控制面板（P07）', () => {
 
     const opInput = await screen.findByRole('combobox', { name: '操作' });
     fireEvent.mouseDown(opInput);
-    fireEvent.change(opInput, { target: { value: 'submitRecord' } });
+    fireEvent.change(opInput, { target: { value: '提交审批' } });
     fireEvent.click(await screen.findByText('提交审批'));
 
     const messageInput = await screen.findByLabelText('提示文字');

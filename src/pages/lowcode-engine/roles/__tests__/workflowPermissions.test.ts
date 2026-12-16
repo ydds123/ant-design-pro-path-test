@@ -76,7 +76,7 @@ describe('角色授权撤销流程按钮后的权限对照（P07）', () => {
       message: '当前无权审批该记录',
     });
     await expect(
-      ledgerService.getWorkflowDetail('L4', '10028'),
+      ledgerService.getWorkflowDetail('L4', '10028', 'web'),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
       message: '当前无权查看该记录的审批记录',
@@ -100,7 +100,7 @@ describe('角色授权撤销流程按钮后的权限对照（P07）', () => {
     expect(meta.allowedOps).toEqual(
       expect.arrayContaining(['approve', 'approvalRecord']),
     );
-    const detail = await ledgerService.getWorkflowDetail('L4', '10028');
+    const detail = await ledgerService.getWorkflowDetail('L4', '10028', 'web');
     expect(detail.instances.length).toBeGreaterThan(0);
   });
 });

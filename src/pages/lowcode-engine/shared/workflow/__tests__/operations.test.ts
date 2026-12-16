@@ -37,9 +37,21 @@ describe('记录操作按钮可见性（状态 × 权限 × 是否办理人）',
           involveApproval: true,
           status,
           allowedOps: ALL_OPS,
+          isInitiator: true,
         }),
       ).toEqual(['view', 'submit', 'approvalRecord', 'edit', 'delete']);
     }
+  });
+
+  it('非创建人即使有提交权限也不显示「提交」（FX6 第 2 节）', () => {
+    expect(
+      visibleRecordOps({
+        involveApproval: true,
+        status: 'draft',
+        allowedOps: ALL_OPS,
+        isInitiator: false,
+      }),
+    ).toEqual(['view', 'approvalRecord', 'edit', 'delete']);
   });
 
   it('审批中发起人可撤回，但没有编辑、删除', () => {
@@ -115,6 +127,7 @@ describe('记录操作按钮可见性（状态 × 权限 × 是否办理人）',
         involveApproval: true,
         status: 'draft',
         allowedOps: ['view', 'edit', 'delete'],
+        isInitiator: true,
       }),
     ).toEqual(['view', 'edit', 'delete']);
   });
