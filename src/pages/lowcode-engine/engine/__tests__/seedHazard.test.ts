@@ -66,6 +66,13 @@ describe('种子 L5「隐患治理」', () => {
     expect(appIcons.has('AlertOutlined')).toBe(true);
     expect(snapshot.menu.involveApproval).toBe(false);
     expect(snapshot.workflow).toEqual({
+      statusSourceId: 'os-wf-status',
+      actionStatus: {
+        back: 'oi-wf-rejected',
+        withdraw: 'oi-wf-withdrawn',
+        terminate: 'oi-wf-terminated',
+      },
+      document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],
     });
@@ -75,9 +82,9 @@ describe('种子 L5「隐患治理」', () => {
   it('L5 有 200 条确定性的记录，名称为 4 组重复（每组 50 条）', () => {
     const records = seed.records.filter((record) => record.ledgerId === 'L5');
     expect(records).toHaveLength(200);
-    expect(records[0].id).toBe('10032');
-    expect(records[199].id).toBe('10231');
-    expect(seed.sequences.recordId).toBe(10231);
+    expect(records[0].id).toBe('10039');
+    expect(records[199].id).toBe('10238');
+    expect(seed.sequences.recordId).toBe(10238);
     const nameField = fieldByName(l5Snapshot(seed), '隐患名称');
     expect(nameField).toBeDefined();
     const nameCounts = new Map<string, number>();

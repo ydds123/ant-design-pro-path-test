@@ -1,5 +1,4 @@
 import { createSeedState } from '../../../engine/seed';
-import type { TodoItem } from '../../../engine/serviceContract';
 import type { LedgerOpKey, User } from '../../../engine/types';
 import {
   appCardRecordOps,
@@ -133,39 +132,17 @@ describe('APP 审批规则（P06）', () => {
         name: '张三',
         deptId: 'd-it',
         roleIds: ['r-config'],
+        postIds: [],
         enabled: true,
       },
     ];
-    const item: TodoItem = {
-      task: {
-        id: 't-1',
-        instanceId: 'i-1',
-        nodeId: 'n-1',
-        nodeName: '部门负责人审批',
-        status: 'pending',
-        assigneeIds: ['u-sunqi'],
-        mode: 'any',
-        ratio: null,
-        approvedByIds: [],
-        createdAt: '2026-12-15 09:10:00',
-        completedAt: null,
-      },
+    const item = {
+      task: { nodeName: '部门负责人审批' },
       instance: {
-        id: 'i-1',
-        ledgerId: 'L4',
-        recordId: '10027',
-        definitionVersion: 1,
-        status: 'running',
-        currentNodeId: 'n-1',
         startedBy: 'u-zhangsan',
         startedAt: '2026-12-15 09:10:05',
-        endedAt: null,
-        selectedAssignees: {},
       },
-      ledgerId: 'L4',
       ledgerName: '设备检修申请',
-      ledgerCode: 'LDG0004',
-      recordId: '10027',
       recordLabel: '2号空压机',
     };
     expect(todoCardView(item, users)).toEqual({

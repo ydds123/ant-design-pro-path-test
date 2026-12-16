@@ -81,21 +81,26 @@ export default function AppRecordDetail() {
   );
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
-  const todoReq = useServiceRequest(
-    () =>
-      meta
-        ? ledgerService.listTodo({ ledgerId: meta.ledger.id, terminal: 'app' })
-        : Promise.resolve([]),
-    [meta?.ledger.id, currentUserId],
-  );
+  // TODO(Q05)：待办数据改走 listWorkflowDocs；Q01 暂不读取待办。
+  const todoReq = useServiceRequest<
+    Array<{ recordId: string; task: { id: string } }>
+  >(() => Promise.resolve([]), [meta?.ledger.id, currentUserId]);
 
   const displayCtx: DisplayCtx = useMemo(
     () => ({
       users: usersReq.data ?? [],
       depts: deptsReq.data ?? [],
       currentVersion: meta?.ledger.currentVersion ?? 0,
+      optionSources: sourcesReq.data,
+      statusSourceId: meta?.version.snapshot.workflow.statusSourceId,
     }),
-    [usersReq.data, deptsReq.data, meta?.ledger.currentVersion],
+    [
+      usersReq.data,
+      deptsReq.data,
+      meta?.ledger.currentVersion,
+      meta?.version.snapshot.workflow.statusSourceId,
+      sourcesReq.data,
+    ],
   );
 
   // 从待办进入时带 taskId 直接打开审批；从待办之外的「审批」入口只带 approve=1，
@@ -271,17 +276,10 @@ export default function AppRecordDetail() {
       return;
     }
     try {
-      const fresh = await ledgerService.listTodo({
-        ledgerId: meta.ledger.id,
-        terminal: 'app',
-      });
-      const item = fresh.find((entry) => entry.recordId === recordId);
-      if (!item) {
-        message.warning('该记录暂无待办任务');
-        reloadAfterChange();
-        return;
-      }
-      setApprovalTaskId(item.task.id);
+      // TODO(Q05)：待办查询由 listWorkflowDocs 提供。
+      message.warning('该记录暂无待办任务');
+      reloadAfterChange();
+      return;
     } catch (failure) {
       const error = failure as ServiceError;
       message.error(error.message);
@@ -489,7 +487,11 @@ export default function AppRecordDetail() {
                   }}
                 >
                   <span style={{ color: 'rgba(0,0,0,0.65)' }}>状态：</span>
-                  <StatusTag status={record.sys.status} />
+                  <StatusTag
+                    status={record.sys.status}
+                    optionSources={sourcesReq.data}
+                    statusSourceId={snapshot.workflow.statusSourceId}
+                  />
                 </div>
                 <div
                   style={{

@@ -4,8 +4,13 @@
  * 不依赖 React 与 DOM，便于单元测试。
  */
 import { refKey } from '../../engine/rules/listColumns';
-import type { TodoItem } from '../../engine/serviceContract';
-import type { ConfigSnapshot, FieldRef, User } from '../../engine/types';
+import type {
+  ConfigSnapshot,
+  DateTimeStr,
+  FieldRef,
+  ID,
+  User,
+} from '../../engine/types';
 import { type FilterSpec, filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH, fmtDateTime } from '../../shared/format';
 import {
@@ -69,6 +74,13 @@ export function isStatusColumnRef(ref: FieldRef): boolean {
   return ref.kind === 'system' && ref.key === 'status';
 }
 
+export interface TodoCardInput {
+  ledgerName: string;
+  recordLabel: string;
+  task: { nodeName: string };
+  instance: { startedBy: ID; startedAt: DateTimeStr };
+}
+
 export interface TodoCardView {
   ledgerName: string;
   recordLabel: string;
@@ -78,7 +90,7 @@ export interface TodoCardView {
 }
 
 /** 待办卡片展示字段：台账名、记录摘要、当前节点、发起人、提交时间。 */
-export function todoCardView(item: TodoItem, users: User[]): TodoCardView {
+export function todoCardView(item: TodoCardInput, users: User[]): TodoCardView {
   const initiator = users.find((user) => user.id === item.instance.startedBy);
   return {
     ledgerName: item.ledgerName,

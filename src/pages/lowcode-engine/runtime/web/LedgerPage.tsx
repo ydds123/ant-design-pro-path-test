@@ -173,13 +173,10 @@ export default function LedgerPage() {
   const optionSources = sourcesReq.data ?? [];
   const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
   const effectiveTodoOnly = todoOnly && approvalInvolved;
-  const todoReq = useServiceRequest(
-    () =>
-      meta
-        ? ledgerService.listTodo({ ledgerId: meta.ledger.id, terminal: 'web' })
-        : Promise.resolve([]),
-    [meta?.ledger.id, currentUserId, refreshTick],
-  );
+  // TODO(Q04)：待办查询改走 listWorkflowDocs；Q01 暂不读取待办。
+  const todoReq = useServiceRequest<
+    Array<{ recordId: string; task: { id: string } }>
+  >(() => Promise.resolve([]), [meta?.ledger.id, currentUserId, refreshTick]);
   const todoItems = todoReq.data ?? [];
   const todoByRecord = useMemo(
     () => new Map(todoItems.map((item) => [item.recordId, item])),
@@ -322,8 +319,16 @@ export default function LedgerPage() {
       users: usersReq.data ?? [],
       depts: deptsReq.data ?? [],
       currentVersion: meta?.ledger.currentVersion ?? 0,
+      optionSources: sourcesReq.data,
+      statusSourceId: snapshot?.workflow.statusSourceId,
     }),
-    [usersReq.data, deptsReq.data, meta?.ledger.currentVersion],
+    [
+      usersReq.data,
+      deptsReq.data,
+      meta?.ledger.currentVersion,
+      snapshot?.workflow.statusSourceId,
+      sourcesReq.data,
+    ],
   );
 
   // 运行端有效批量字段（PRD 5.7）：无有效字段时隐藏入口。
@@ -418,26 +423,10 @@ export default function LedgerPage() {
       setApprovalTaskId(existing.task.id);
       return;
     }
-    try {
-      const fresh = await ledgerService.listTodo({
-        ledgerId: meta?.ledger.id ?? '',
-        terminal: 'web',
-      });
-      const item = fresh.find((entry) => entry.recordId === record.id);
-      if (!item) {
-        message.warning('该记录暂无待办任务');
-        refresh();
-        return;
-      }
-      setApprovalTaskId(item.task.id);
-    } catch (failure) {
-      const error = failure as ServiceError;
-      message.error(error.message);
-      if (error.code === 'FORBIDDEN') {
-        metaReq.reload();
-      }
-      refresh();
-    }
+    // TODO(Q04)：待办查询改走 listWorkflowDocs。
+    void record;
+    message.warning('该记录暂无待办任务');
+    refresh();
   };
 
   const handleSubmitFieldIssues = (
@@ -553,7 +542,13 @@ export default function LedgerPage() {
         isTime = systemKey === 'createTime' || systemKey === 'updateTime';
         render = (record) => {
           if (systemKey === 'status') {
-            return <StatusTag status={record.sys.status} />;
+            return (
+              <StatusTag
+                status={record.sys.status}
+                optionSources={optionSources}
+                statusSourceId={snapshot.workflow.statusSourceId}
+              />
+            );
           }
           if (systemKey === 'version') {
             const text = formatSystemValue(systemKey, record, displayCtx);

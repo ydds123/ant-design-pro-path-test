@@ -31,6 +31,7 @@ export const platformService: Pick<
   | 'listBusinessData'
   | 'listDepts'
   | 'listUsers'
+  | 'listPosts'
   | 'listVisibleMenus'
   | 'listRoles'
   | 'updateRole'
@@ -91,6 +92,12 @@ export const platformService: Pick<
 
   listUsers() {
     return run('listUsers', () => [...getState().platform.users]);
+  },
+
+  listPosts() {
+    return run('listPosts', () => {
+      throw new ServiceError('FAILED', '未实现（Q03）');
+    });
   },
 
   listVisibleMenus(terminal: Terminal) {

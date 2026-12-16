@@ -20,8 +20,8 @@ import type { SelectSourceCtx } from '../../engine/rules/selectSource';
 import {
   defaultWorkflow,
   isApprovalInvolved,
-  validateWorkflowStructure,
 } from '../../engine/rules/workflow';
+import { validateWorkflowGraph } from '../../engine/rules/workflowValidate';
 import { ledgerService } from '../../engine/service';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type { ID, WorkflowConfig, WorkflowNode } from '../../engine/types';
@@ -155,11 +155,20 @@ export default function WorkflowTab() {
     });
   }, [involved, workflow.nodes.length, updateSnapshot]);
 
-  // 画布上方：validateWorkflowStructure 的 publish 级问题清单。
-  const validation = useMemo(
-    () => validateWorkflowStructure(workflow, form, involved),
-    [workflow, form, involved],
-  );
+  // 画布上方：流程配置校验问题清单（Q02 重做设计器时按现有系统接入完整交互）。
+  const validation = useMemo(() => {
+    const platform = platformRequest.data;
+    if (!involved || !platform) {
+      return { save: [], publish: [] };
+    }
+    const issues = validateWorkflowGraph(workflow, form, {
+      optionSources: platform.optionSources,
+      users: platform.users,
+      depts: platform.depts,
+      roles: platform.roles,
+    });
+    return { save: issues, publish: issues };
+  }, [workflow, form, involved, platformRequest.data]);
 
   // 保存 / 发布回传的 workflow 页签问题（P03 接入后出现）。
   const contextWorkflowIssues = useMemo(

@@ -133,6 +133,13 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     const oldSnapshot = oldLedger.versions[0].snapshot;
     const newSnapshot = newLedger.versions[0].snapshot;
     expect(newSnapshot.workflow).toEqual({
+      statusSourceId: 'os-wf-status',
+      actionStatus: {
+        back: 'oi-wf-rejected',
+        withdraw: 'oi-wf-withdrawn',
+        terminate: 'oi-wf-terminated',
+      },
+      document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],
     });
@@ -176,7 +183,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     expect(afterL1.rev).toBe(2);
     expect(afterL1.sys.updateTime).toBe('2026-12-12 11:22:00');
 
-    expect(migrated.workflowInstances).toHaveLength(5);
+    expect(migrated.workflowInstances).toHaveLength(11);
     expect(
       migrated.platform.depts.find((dept) => dept.id === 'd-it')?.leaderId,
     ).toBe('u-sunqi');
@@ -240,7 +247,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     const l4Records = migrated.records.filter(
       (record) => record.ledgerId === l4Ledger.id,
     );
-    expect(l4Records).toHaveLength(6);
+    expect(l4Records).toHaveLength(13);
     const l4RecordIds = new Set(l4Records.map((record) => record.id));
     const allRecordIds = migrated.records.map((record) => record.id);
     expect(new Set(allRecordIds).size).toBe(allRecordIds.length);
@@ -265,7 +272,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     const l4Instances = migrated.workflowInstances.filter(
       (instance) => instance.ledgerId === l4Ledger.id,
     );
-    expect(l4Instances).toHaveLength(5);
+    expect(l4Instances).toHaveLength(11);
     for (const instance of l4Instances) {
       expect(l4RecordIds.has(instance.recordId)).toBe(true);
     }
@@ -292,15 +299,33 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     );
   });
 
-  it('种子的隐患治理包没有补入（用户已有同名台账），记录总数为 34', () => {
+  it('种子的隐患治理包没有补入（用户已有同名台账），记录总数为 41', () => {
     const migrated = (migrateState(fixture) as { state: DemoState }).state;
     expect(
       migrated.ledgers.filter((item) => ledgerName(item) === '隐患治理'),
     ).toHaveLength(1);
     expect(migrated.ledgers.some((item) => item.id === 'L5')).toBe(false);
-    expect(migrated.records).toHaveLength(34);
+    expect(migrated.records).toHaveLength(41);
     expect(migrated.records.some((record) => record.id === '10231')).toBe(
       false,
+    );
+    expect(migrated.platform.posts).toHaveLength(5);
+    expect(
+      migrated.platform.optionSources.some(
+        (source) => source.id === 'os-wf-status',
+      ),
+    ).toBe(true);
+    const readonly = migrated.platform.roles.find(
+      (role) => role.id === 'r-biz-dept',
+    );
+    expect(readonly?.menuIds).toEqual(
+      expect.arrayContaining(['w-hazard-plan', 'a-hazard-plan']),
+    );
+    expect(readonly?.buttonPermKeys).toEqual(
+      expect.arrayContaining([
+        'ledger:LDG0004:view',
+        'ledger:LDG0004:app:view',
+      ]),
     );
   });
 
@@ -338,7 +363,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
   it('loadState 迁移 v2 夹具：备份原始数据，张三能打开 L4 的 Web 列表', async () => {
     const storage = memoryStorage({ [STORAGE_KEY]: fixtureRaw });
     __resetStoreForTest(storage);
-    expect(getState().schemaVersion).toBe(4);
+    expect(getState().schemaVersion).toBe(5);
     expect(readBackupText()).toBe(fixtureRaw);
     const meta = await ledgerService.getRuntimeMeta('LDG0005', 'web');
     expect(meta.ledger.id).toBe('L4');
@@ -353,7 +378,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
       page: 1,
       pageSize: 50,
     });
-    expect(page.total).toBe(6);
+    expect(page.total).toBe(13);
   });
 
   it('exportStateText、readBackupText 与 importStateText', () => {
@@ -361,18 +386,18 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     __resetStoreForTest(storage);
     expect(readBackupText()).toBeNull();
     const exported = JSON.parse(exportStateText()) as DemoState;
-    expect(exported.schemaVersion).toBe(4);
+    expect(exported.schemaVersion).toBe(5);
     expect(exported.ledgers).toHaveLength(5);
 
     const imported = importStateText(fixtureRaw);
-    expect(imported.schemaVersion).toBe(4);
+    expect(imported.schemaVersion).toBe(5);
     expect(
       imported.ledgers.some((item) => ledgerName(item) === '设备检修申请'),
     ).toBe(true);
     expect(
       imported.ledgers.some((item) => ledgerName(item) === '隐患治理'),
     ).toBe(true);
-    expect(imported.records).toHaveLength(34);
+    expect(imported.records).toHaveLength(41);
     expect(storage.getItem(STORAGE_KEY)).toBe(JSON.stringify(getState()));
 
     expect(() => importStateText('{"foo":1}')).toThrow(

@@ -3,8 +3,9 @@
  * 纯函数：状态 × 权限 × 是否办理人/发起人 → 应显示的行操作。
  * 页面只负责按结果渲染按钮。
  */
+import { WORKFLOW_STATUS_OPTION_IDS } from '../../engine/constants';
 import { recordWorkflowBlockMessage } from '../../engine/rules/dataScope';
-import type { LedgerOpKey, WorkflowStatusKey } from '../../engine/types';
+import type { LedgerOpKey } from '../../engine/types';
 
 export type RecordOpKey =
   | 'view'
@@ -18,8 +19,8 @@ export type RecordOpKey =
 export interface RecordOpContext {
   /** 正式版快照的 menu.involveApproval */
   involveApproval: boolean;
-  /** 记录 sys.status；未涉及审批或「否 → 是」前的记录为 null */
-  status: WorkflowStatusKey | null;
+  /** 记录 sys.status（状态字典选项 id）；未涉及审批或「否 → 是」前的记录为 null */
+  status: string | null;
   /** 当前用户在该端的可用操作（RuntimeMeta.allowedOps） */
   allowedOps: readonly LedgerOpKey[];
   /** 列表配置中启用的行操作；不传视为 view/edit/delete 均可 */
@@ -36,25 +37,37 @@ export interface RecordOpContext {
   isAssignee?: boolean;
 }
 
-/** 「提交」可用的记录状态：null（含否→是）、草稿、已退回、已撤回。 */
-export function isSubmittableStatus(status: WorkflowStatusKey | null): boolean {
-  return (
-    status === null ||
-    status === 'draft' ||
-    status === 'back' ||
-    status === 'cancel'
-  );
+const SUBMITTABLE_STATUSES = new Set<string>([
+  'draft',
+  'back',
+  'cancel',
+  WORKFLOW_STATUS_OPTION_IDS.draft,
+  WORKFLOW_STATUS_OPTION_IDS.rejected,
+  WORKFLOW_STATUS_OPTION_IDS.withdrawn,
+]);
+
+const RUNNING_STATUSES = new Set<string>([
+  'waiting',
+  WORKFLOW_STATUS_OPTION_IDS.pending,
+  WORKFLOW_STATUS_OPTION_IDS.processing,
+]);
+
+/** 「提交」可用的记录状态：null（含否→是）、草稿、已驳回、已撤回。 */
+export function isSubmittableStatus(status: string | null): boolean {
+  return status === null || SUBMITTABLE_STATUSES.has(status);
+}
+
+function isRunningStatus(status: string | null): boolean {
+  return status !== null && RUNNING_STATUSES.has(status);
 }
 
 /** 审批中、已通过、已终止时不能普通编辑、删除、批量修改。 */
-export function isEditBlockedStatus(status: WorkflowStatusKey | null): boolean {
+export function isEditBlockedStatus(status: string | null): boolean {
   return recordWorkflowBlockMessage(status) !== null;
 }
 
 /** 批量模式下记录不可勾选的原因；可勾选返回 null。 */
-export function batchSelectBlockReason(
-  status: WorkflowStatusKey | null,
-): string | null {
+export function batchSelectBlockReason(status: string | null): string | null {
   return recordWorkflowBlockMessage(status);
 }
 
@@ -86,7 +99,7 @@ export function visibleRecordOps(ctx: RecordOpContext): RecordOpKey[] {
     ctx.involveApproval &&
     allowed.has('approve') &&
     ctx.hasTodo === true &&
-    ctx.status === 'waiting'
+    isRunningStatus(ctx.status)
   ) {
     ops.push('approve');
   }
@@ -95,7 +108,7 @@ export function visibleRecordOps(ctx: RecordOpContext): RecordOpKey[] {
   }
   if (
     ctx.involveApproval &&
-    ctx.status === 'waiting' &&
+    isRunningStatus(ctx.status) &&
     ctx.isInitiator === true
   ) {
     ops.push('withdraw');

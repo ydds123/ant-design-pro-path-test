@@ -82,7 +82,7 @@ function nodeMeta(
         <>
           <div>
             {assigneeSummary(
-              node.assigneeRules,
+              node.assignee,
               form,
               platform.users,
               platform.roles,

@@ -30,6 +30,7 @@ import type {
 import AssigneeRulesEditor from './AssigneeRulesEditor';
 import {
   APPROVAL_MODE_LABELS,
+  assigneeSummary,
   conditionSummary,
   END_RESULT_LABELS,
   moveEdge,
@@ -311,7 +312,7 @@ export default function NodePropertyPanel({
                 style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
                 value={node.mode}
                 onChange={(event) => {
-                  const mode = event.target.value as 'any' | 'all' | 'ratio';
+                  const mode = event.target.value as 'any' | 'ratio';
                   update((target) => {
                     if (target.kind !== 'approval') {
                       return;
@@ -327,7 +328,6 @@ export default function NodePropertyPanel({
                 }}
                 options={[
                   { value: 'any', label: APPROVAL_MODE_LABELS.any },
-                  { value: 'all', label: APPROVAL_MODE_LABELS.all },
                   { value: 'ratio', label: APPROVAL_MODE_LABELS.ratio },
                 ]}
               />
@@ -356,18 +356,13 @@ export default function NodePropertyPanel({
             </Section>
             <Section title="办理人规则">
               <AssigneeRulesEditor
-                rules={node.assigneeRules}
-                allowInitiatorSelect
-                form={form}
-                users={platform.users}
-                roles={platform.roles}
-                onChange={(rules) =>
-                  update((target) => {
-                    if (target.kind === 'approval') {
-                      target.assigneeRules = rules;
-                    }
-                  })
-                }
+                spec={node.assignee}
+                summary={assigneeSummary(
+                  node.assignee,
+                  form,
+                  platform.users,
+                  platform.roles,
+                )}
               />
             </Section>
             <Section
@@ -386,26 +381,43 @@ export default function NodePropertyPanel({
                 表单字段权限
               </Button>
             </Section>
-            <Section title="退回设置">
+            <Section title="节点操作">
               <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
+                  flexDirection: 'column',
                   gap: 8,
                 }}
               >
-                <Switch
-                  checked={node.allowBack}
-                  aria-label="允许退回"
-                  onChange={(checked) =>
-                    update((target) => {
-                      if (target.kind === 'approval') {
-                        target.allowBack = checked;
+                {(
+                  [
+                    ['back', '允许退回'],
+                    ['terminate', '允许终止'],
+                    ['transfer', '允许转办'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div
+                    key={key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <Switch
+                      checked={node.operations[key]}
+                      aria-label={label}
+                      onChange={(checked) =>
+                        update((target) => {
+                          if (target.kind === 'approval') {
+                            target.operations[key] = checked;
+                          }
+                        })
                       }
-                    })
-                  }
-                />
-                <span style={{ fontSize: 13 }}>允许退回</span>
+                    />
+                    <span style={{ fontSize: 13 }}>{label}</span>
+                  </div>
+                ))}
               </div>
             </Section>
           </>
@@ -414,18 +426,13 @@ export default function NodePropertyPanel({
         {node.kind === 'cc' ? (
           <Section title="抄送对象">
             <AssigneeRulesEditor
-              rules={node.recipients}
-              allowInitiatorSelect={false}
-              form={form}
-              users={platform.users}
-              roles={platform.roles}
-              onChange={(rules) =>
-                update((target) => {
-                  if (target.kind === 'cc') {
-                    target.recipients = rules;
-                  }
-                })
-              }
+              spec={node.recipients}
+              summary={assigneeSummary(
+                node.recipients,
+                form,
+                platform.users,
+                platform.roles,
+              )}
             />
           </Section>
         ) : null}

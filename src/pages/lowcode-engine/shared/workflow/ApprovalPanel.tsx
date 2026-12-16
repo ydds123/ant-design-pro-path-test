@@ -254,6 +254,8 @@ export default function ApprovalPanel({
         values: normalized,
         comment: comment.trim(),
         attachments,
+        ccUserIds: [],
+        signatures: [],
       });
       message.success('审批成功');
       onDone?.(record, 'approve');
@@ -514,7 +516,7 @@ export default function ApprovalPanel({
         >
           {pendingAction === 'approve' ? '处理中…' : '同意'}
         </Button>
-        {node.allowBack ? (
+        {node.operations.back ? (
           <Button
             loading={pendingAction === 'back'}
             disabled={busy && pendingAction !== 'back'}

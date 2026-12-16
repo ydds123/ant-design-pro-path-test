@@ -119,8 +119,16 @@ export default function AppLedgerPage() {
       users: usersReq.data ?? [],
       depts: deptsReq.data ?? [],
       currentVersion: meta?.ledger.currentVersion ?? 0,
+      optionSources: sourcesReq.data,
+      statusSourceId: snapshot?.workflow.statusSourceId,
     }),
-    [usersReq.data, deptsReq.data, meta?.ledger.currentVersion],
+    [
+      usersReq.data,
+      deptsReq.data,
+      meta?.ledger.currentVersion,
+      snapshot?.workflow.statusSourceId,
+      sourcesReq.data,
+    ],
   );
 
   const appCard = useMemo(
@@ -618,7 +626,11 @@ export default function AppLedgerPage() {
                     >
                       <span style={{ flex: '0 0 auto' }}>{`${label}：`}</span>
                       {isStatus ? (
-                        <StatusTag status={record.sys.status} />
+                        <StatusTag
+                          status={record.sys.status}
+                          optionSources={optionSources}
+                          statusSourceId={snapshot.workflow.statusSourceId}
+                        />
                       ) : isVersion ? (
                         record.sys.version === null ||
                         record.sys.version === undefined ? (

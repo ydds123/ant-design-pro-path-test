@@ -1,3 +1,4 @@
+import { WORKFLOW_STATUS_OPTION_IDS } from '../constants';
 import {
   countCategories,
   effectiveCountScope,
@@ -467,7 +468,9 @@ export const runtimeService: Pick<
             updateTime: now,
             businessNo: rules.sysPatch.businessNo ?? null,
             version: ledger.currentVersion,
-            status: isApprovalInvolved(snapshot) ? 'draft' : null,
+            status: isApprovalInvolved(snapshot)
+              ? WORKFLOW_STATUS_OPTION_IDS.draft
+              : null,
             taskNodeName: null,
             taskAssignee: null,
             workflowInstanceId: null,

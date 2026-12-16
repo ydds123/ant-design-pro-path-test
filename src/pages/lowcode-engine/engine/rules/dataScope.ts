@@ -3,6 +3,7 @@
  * 菜单与按钮权限来自模拟平台的「菜单管理」「角色管理」，配置开关取当前正式版快照。
  */
 
+import { WORKFLOW_STATUS_OPTION_IDS } from '../constants';
 import type {
   DemoState,
   Dept,
@@ -12,7 +13,6 @@ import type {
   Role,
   Terminal,
   User,
-  WorkflowStatusKey,
   WorkflowTask,
 } from '../types';
 import { isApprovalInvolved } from './workflow';
@@ -149,29 +149,45 @@ export function allowedOps(
 }
 
 /**
- * 记录流程状态限制（P-通用说明第 1 节决定 4）：
+ * 记录流程状态限制：
  * 审批中禁止普通编辑、删除、批量；已通过、已终止只读。可操作时返回 null。
+ * v2.0 起权限只看内部阶段 WorkflowInstance.status；这里同时兼容旧的六态键与
+ * 默认状态字典的选项 id，供尚未改造（Q04/Q05）的旧界面调用。
  */
 export function recordWorkflowBlockMessage(
-  status: WorkflowStatusKey | null,
+  status: string | null | undefined,
 ): string | null {
-  if (status === 'waiting') {
+  if (!status) {
+    return null;
+  }
+  if (
+    status === 'waiting' ||
+    status === 'pending' ||
+    status === 'processing' ||
+    status === WORKFLOW_STATUS_OPTION_IDS.pending ||
+    status === WORKFLOW_STATUS_OPTION_IDS.processing
+  ) {
     return '记录正在审批中，请先撤回';
   }
-  if (status === 'finish' || status === 'termination') {
+  if (
+    status === 'finish' ||
+    status === 'termination' ||
+    status === WORKFLOW_STATUS_OPTION_IDS.approved ||
+    status === WORKFLOW_STATUS_OPTION_IDS.terminated
+  ) {
     return '记录已办结，不能修改';
   }
   return null;
 }
 
-/** 任务是否为某用户的待办：pending、办理人含该用户、且该用户尚未同意。 */
+/** 任务是否为某用户的待办：pending、办理人含该用户或任务 openToAll、且该用户尚未同意。 */
 export function isPendingTaskForUser(
   task: WorkflowTask,
   userId: string,
 ): boolean {
   return (
     task.status === 'pending' &&
-    task.assigneeIds.includes(userId) &&
+    (task.openToAll || task.assigneeIds.includes(userId)) &&
     !task.approvedByIds.includes(userId)
   );
 }

@@ -1,15 +1,23 @@
 import { Tag } from 'antd';
-import type { WorkflowStatusKey } from '../../engine/types';
+import type { ID, OptionSource } from '../../engine/types';
 import { DASH } from '../format';
 import { statusTagOf } from './status';
 
 export interface StatusTagProps {
-  status: WorkflowStatusKey | null | undefined;
+  status: ID | null | undefined;
+  /** 平台状态字典列表；不传时按默认字典兜底 */
+  optionSources?: OptionSource[];
+  /** 台账的状态字典 id（workflow.statusSourceId） */
+  statusSourceId?: ID;
 }
 
-/** 记录流程状态标签：六种状态的颜色与文字来自 statusTagOf，空值显示「—」。 */
-export default function StatusTag({ status }: StatusTagProps) {
-  const info = statusTagOf(status);
+/** 记录流程状态标签：文字与颜色来自状态字典，空值显示「—」。 */
+export default function StatusTag({
+  status,
+  optionSources,
+  statusSourceId,
+}: StatusTagProps) {
+  const info = statusTagOf(status, optionSources, statusSourceId);
   if (!info) {
     return <span>{DASH}</span>;
   }

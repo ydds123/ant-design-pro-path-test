@@ -18,7 +18,7 @@ function dept(
 }
 
 function user(id: string, name: string, deptId: string): User {
-  return { id, name, deptId, roleIds: [], enabled: true };
+  return { id, name, deptId, roleIds: [], postIds: [], enabled: true };
 }
 
 describe('筛选人员树（PRD 2.7）', () => {

@@ -4,12 +4,88 @@ import { createSeedState } from '../seed';
 describe('种子数据', () => {
   const seed = createSeedState();
 
-  it('基础数量：5 个台账、231 条记录、6 个选项来源、6 个用户、4 个角色', () => {
+  it('基础数量：5 个台账、238 条记录、7 个选项来源、7 个用户、4 个角色、5 个岗位', () => {
     expect(seed.ledgers).toHaveLength(5);
-    expect(seed.records).toHaveLength(231);
-    expect(seed.platform.optionSources).toHaveLength(6);
-    expect(seed.platform.users).toHaveLength(6);
+    expect(seed.records).toHaveLength(238);
+    expect(seed.platform.optionSources).toHaveLength(7);
+    expect(seed.platform.users).toHaveLength(7);
     expect(seed.platform.roles).toHaveLength(4);
+    expect(seed.platform.posts).toHaveLength(5);
+    expect(seed.schemaVersion).toBe(5);
+  });
+
+  it('状态字典 os-wf-status 与岗位种子符合契约 v2.0', () => {
+    const status = seed.platform.optionSources.find(
+      (item) => item.id === 'os-wf-status',
+    );
+    expect(status?.items.map((item) => item.label)).toEqual([
+      '草稿',
+      '待审批',
+      '审批中',
+      '已通过',
+      '已驳回',
+      '已撤回',
+      '已终止',
+    ]);
+    expect(status?.items.map((item) => item.color)).toEqual([
+      'default',
+      'warning',
+      'processing',
+      'success',
+      'error',
+      'default',
+      'error',
+    ]);
+    expect(seed.platform.posts.map((item) => item.name)).toEqual([
+      '部门负责人',
+      '安全主管',
+      '设备主管',
+      '班组长',
+      '安全员',
+    ]);
+    const sunba = seed.platform.users.find((item) => item.id === 'u-sunba');
+    expect(sunba).toMatchObject({ name: '孙八', deptId: 'd-safe' });
+    expect(sunba?.roleIds).toContain('r-biz-all');
+  });
+
+  it('L4 种子覆盖全部状态、openToAll、签字与转办记录，发起人含三人', () => {
+    const l4Records = seed.records.filter((item) => item.ledgerId === 'L4');
+    expect(l4Records.length).toBeGreaterThanOrEqual(12);
+    const statuses = new Set(l4Records.map((item) => item.sys.status));
+    for (const id of [
+      'oi-wf-draft',
+      'oi-wf-pending',
+      'oi-wf-processing',
+      'oi-wf-approved',
+      'oi-wf-rejected',
+      'oi-wf-withdrawn',
+      'oi-wf-terminated',
+    ]) {
+      expect(statuses.has(id)).toBe(true);
+    }
+    expect(new Set(l4Records.map((item) => item.sys.createBy))).toEqual(
+      new Set(['u-zhangsan', 'u-lisi2', 'u-wangwu']),
+    );
+    expect(seed.workflowTasks.some((item) => item.openToAll)).toBe(true);
+    expect(
+      seed.workflowActions.some((item) => item.signatures.length > 0),
+    ).toBe(true);
+    expect(
+      seed.workflowActions.some((item) => item.action === 'transfer'),
+    ).toBe(true);
+  });
+
+  it('「业务用户（本部门只读）」拥有 L5 两端查看权限与菜单', () => {
+    const role = seed.platform.roles.find((item) => item.id === 'r-biz-dept');
+    expect(role?.menuIds).toEqual(
+      expect.arrayContaining(['w-hazard-manage', 'a-hazard-manage']),
+    );
+    expect(role?.buttonPermKeys).toEqual(
+      expect.arrayContaining([
+        'ledger:LDG0005:view',
+        'ledger:LDG0005:app:view',
+      ]),
+    );
   });
 
   it('Web 与 APP 菜单的 counterpartId 双向闭合', () => {

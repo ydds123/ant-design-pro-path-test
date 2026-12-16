@@ -6,31 +6,53 @@
  * 以后升级结构只需在 migrationSteps 追加一步（FX5 追加 v3→v4）。
  */
 import { deepClone } from './clone';
-import { LEDGER_OP_LABELS } from './constants';
-import { createSeedDepartments, createSeedState } from './seed';
+import {
+  LEDGER_OP_LABELS,
+  SEED_POST_IDS,
+  WORKFLOW_STATUS_DICT_ID,
+  WORKFLOW_STATUS_OPTION_IDS,
+} from './constants';
+import { visibleFormLayout } from './rules/formValues';
+import { autoLayout } from './rules/workflowLayout';
+import {
+  createEmptyWorkflowConfig,
+  createSeedDepartments,
+  createSeedPosts,
+  createSeedState,
+  createSeedStatusSource,
+  createSeedUsers,
+} from './seed';
 import type {
+  AssigneeDimension,
+  AssigneeSpec,
   ConfigSnapshot,
   DemoState,
   DetailRow,
+  FieldConfig,
+  FieldRef,
+  FormConfig,
   ID,
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
+  NodeFieldPermission,
   PlatformMenu,
   Role,
   User,
   WorkflowAction,
   WorkflowConfig,
+  WorkflowEdge,
   WorkflowInstance,
+  WorkflowNode,
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
 function emptyWorkflow(): WorkflowConfig {
-  return { nodes: [], edges: [] };
+  return createEmptyWorkflowConfig();
 }
 
 function patchSnapshot(snapshot: ConfigSnapshot | null | undefined): void {
@@ -213,7 +235,7 @@ function migrateV2ToV3(state: DemoState): DemoState {
 }
 
 /** v1.3 的流程配置带有 enabled，v1.4 改为菜单上的 involveApproval。 */
-type LegacyWorkflowConfig = WorkflowConfig & { enabled?: boolean };
+type LegacyEnabledWorkflowConfig = WorkflowConfig & { enabled?: boolean };
 
 function migrateSnapshotV3ToV4(
   snapshot: ConfigSnapshot | null | undefined,
@@ -221,7 +243,7 @@ function migrateSnapshotV3ToV4(
   if (!snapshot) {
     return;
   }
-  const legacy = snapshot.workflow as LegacyWorkflowConfig | undefined;
+  const legacy = snapshot.workflow as LegacyEnabledWorkflowConfig | undefined;
   if (snapshot.menu) {
     snapshot.menu.involveApproval = legacy?.enabled === true;
   }
@@ -241,10 +263,499 @@ function migrateV3ToV4(state: DemoState): DemoState {
   return state;
 }
 
+// ============================================================
+// v4 → v5：流程与审批 v2.0 迁移
+// ============================================================
+
+interface LegacyAssigneeRule {
+  kind: 'users' | 'roles' | 'deptLeader' | 'formField' | 'initiatorSelect';
+  userIds?: ID[];
+  roleIds?: ID[];
+  from?: 'initiatorDept' | 'formField';
+  fieldId?: ID | null;
+  multiple?: boolean;
+}
+
+interface LegacyWorkflowNode {
+  id: ID;
+  name: string;
+  kind: string;
+  assigneeRules?: LegacyAssigneeRule[];
+  recipients?: LegacyAssigneeRule[];
+  allowBack?: boolean;
+  mode?: 'any' | 'all' | 'ratio';
+  ratio?: number | null;
+  fieldPermissions?: NodeFieldPermission[];
+  result?: 'approved' | 'terminated';
+  defaultComment?: string;
+  statusOptionId?: ID | null;
+  position?: { x: number; y: number };
+}
+
+interface LegacyWorkflowConfig {
+  statusSourceId?: ID;
+  actionStatus?: {
+    back?: ID | null;
+    withdraw?: ID | null;
+    terminate?: ID | null;
+  };
+  document?: {
+    titleFieldId?: ID | null;
+    codeFieldId?: ID | null;
+    deptFieldId?: ID | null;
+  };
+  nodes?: LegacyWorkflowNode[];
+  edges?: WorkflowEdge[];
+}
+
+const MIGRATION_NOW = '2026-12-16 00:00:00';
+
+function emptyAssigneeSpec(): AssigneeSpec {
+  return {
+    users: { source: 'none' },
+    depts: { source: 'none' },
+    posts: { source: 'none' },
+    roles: { source: 'none' },
+  };
+}
+
+function systemFieldRefOf(field: FieldConfig): FieldRef {
+  return field.type === 'system'
+    ? { kind: 'system', key: field.systemKey }
+    : { kind: 'field', fieldId: field.id };
+}
+
+function ensureSystemFieldId(form: FormConfig, key: 'createDept'): ID {
+  const existing = Object.values(form.fields).find(
+    (field) => field.type === 'system' && field.systemKey === key,
+  );
+  if (existing) {
+    return existing.id;
+  }
+  let id = `fld-sys-${key}`;
+  let suffix = 1;
+  while (form.fields[id]) {
+    suffix += 1;
+    id = `fld-sys-${key}-${suffix}`;
+  }
+  const field: FieldConfig = {
+    id,
+    type: 'system',
+    name: '创建部门',
+    status: 'enabled',
+    pendingDelete: false,
+    removedFromCanvas: true,
+    required: false,
+    widthRatio: 50,
+    tipHtml: '',
+    createdAt: MIGRATION_NOW,
+    binding: { kind: 'system', systemKey: key },
+    systemKey: key,
+  };
+  form.fields[id] = field;
+  return id;
+}
+
+function startPermissionsFromFields(form: FormConfig): NodeFieldPermission[] {
+  const permissions: NodeFieldPermission[] = [];
+  for (const item of visibleFormLayout(form)) {
+    const fields = item.kind === 'group' ? item.fields : [item.field];
+    for (const field of fields) {
+      permissions.push({
+        ref: systemFieldRefOf(field),
+        visible: true,
+        editable: true,
+        required: field.required,
+      });
+    }
+  }
+  return permissions;
+}
+
+function dedupeIds(ids: ID[]): ID[] {
+  const seen = new Set<ID>();
+  const result: ID[] = [];
+  for (const id of ids) {
+    if (id.trim().length > 0 && !seen.has(id)) {
+      seen.add(id);
+      result.push(id);
+    }
+  }
+  return result;
+}
+
+function convertLegacyRules(
+  rules: LegacyAssigneeRule[],
+  form: FormConfig,
+): AssigneeSpec {
+  const fixed: Record<'users' | 'depts' | 'posts' | 'roles', ID[]> = {
+    users: [],
+    depts: [],
+    posts: [],
+    roles: [],
+  };
+  const formFields: Record<'users' | 'depts' | 'posts' | 'roles', ID[]> = {
+    users: [],
+    depts: [],
+    posts: [],
+    roles: [],
+  };
+  for (const rule of rules) {
+    switch (rule.kind) {
+      case 'users':
+        fixed.users.push(...(rule.userIds ?? []));
+        break;
+      case 'roles':
+        fixed.roles.push(...(rule.roleIds ?? []));
+        break;
+      case 'deptLeader':
+        fixed.posts.push(SEED_POST_IDS.deptLeader);
+        if (rule.from === 'initiatorDept') {
+          formFields.depts.push(ensureSystemFieldId(form, 'createDept'));
+        } else if (rule.fieldId && rule.fieldId.trim().length > 0) {
+          formFields.depts.push(rule.fieldId);
+        }
+        break;
+      case 'formField':
+        if (rule.fieldId && rule.fieldId.trim().length > 0) {
+          formFields.users.push(rule.fieldId);
+        }
+        break;
+      case 'initiatorSelect':
+        // v2.0 取消「发起人自选」，迁移时删除该规则。
+        break;
+    }
+  }
+  const dimensionOf = (
+    key: 'users' | 'depts' | 'posts' | 'roles',
+  ): AssigneeDimension => {
+    const fixedIds = dedupeIds(fixed[key]);
+    if (fixedIds.length > 0) {
+      return { source: 'fixed', ids: fixedIds };
+    }
+    const fieldIds = dedupeIds(formFields[key]);
+    if (fieldIds.length > 0) {
+      return { source: 'formField', fieldIds };
+    }
+    return { source: 'none' };
+  };
+  return {
+    users: dimensionOf('users'),
+    depts: dimensionOf('depts'),
+    posts: dimensionOf('posts'),
+    roles: dimensionOf('roles'),
+  };
+}
+
+function convertLegacyNode(
+  legacy: LegacyWorkflowNode,
+  form: FormConfig,
+): WorkflowNode {
+  const base = {
+    id: legacy.id,
+    name: legacy.name,
+    position: legacy.position ?? { x: 0, y: 0 },
+  };
+  switch (legacy.kind) {
+    case 'start':
+      return {
+        ...base,
+        kind: 'start',
+        statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
+        fieldPermissions: startPermissionsFromFields(form),
+      };
+    case 'approval': {
+      const legacyMode = legacy.mode ?? 'any';
+      const mode = legacyMode === 'all' ? 'ratio' : legacyMode;
+      const ratio =
+        legacyMode === 'all'
+          ? 100
+          : mode === 'ratio'
+            ? (legacy.ratio ?? null)
+            : null;
+      return {
+        ...base,
+        kind: 'approval',
+        defaultComment: legacy.defaultComment ?? '',
+        statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
+        fieldPermissions: Array.isArray(legacy.fieldPermissions)
+          ? deepClone(legacy.fieldPermissions)
+          : [],
+        operations: {
+          back: legacy.allowBack === true,
+          terminate: true,
+          transfer: false,
+        },
+        assignee: convertLegacyRules(legacy.assigneeRules ?? [], form),
+        sign: {
+          required: false,
+          sameAsApprover: true,
+          signers: emptyAssigneeSpec(),
+        },
+        mode,
+        ratio,
+      };
+    }
+    case 'condition':
+      return { ...base, kind: 'condition' };
+    case 'cc':
+      return {
+        ...base,
+        kind: 'cc',
+        recipients: convertLegacyRules(legacy.recipients ?? [], form),
+      };
+    case 'end': {
+      const result = legacy.result === 'terminated' ? 'terminated' : 'approved';
+      return {
+        ...base,
+        kind: 'end',
+        result,
+        statusOptionId:
+          result === 'terminated'
+            ? WORKFLOW_STATUS_OPTION_IDS.terminated
+            : WORKFLOW_STATUS_OPTION_IDS.approved,
+      };
+    }
+    default:
+      throw new Error(`未知的流程节点类型：${legacy.kind}`);
+  }
+}
+
+function migrateWorkflowV4ToV5(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  const legacy = snapshot.workflow as unknown as
+    | LegacyWorkflowConfig
+    | undefined;
+  const actionStatus = legacy?.actionStatus
+    ? {
+        back: legacy.actionStatus.back ?? null,
+        withdraw: legacy.actionStatus.withdraw ?? null,
+        terminate: legacy.actionStatus.terminate ?? null,
+      }
+    : {
+        back: WORKFLOW_STATUS_OPTION_IDS.rejected,
+        withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
+        terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
+      };
+  const document = legacy?.document
+    ? {
+        titleFieldId: legacy.document.titleFieldId ?? null,
+        codeFieldId: legacy.document.codeFieldId ?? null,
+        deptFieldId: legacy.document.deptFieldId ?? null,
+      }
+    : { titleFieldId: null, codeFieldId: null, deptFieldId: null };
+  const nodes = Array.isArray(legacy?.nodes)
+    ? legacy.nodes.map((node) => convertLegacyNode(node, snapshot.form))
+    : [];
+  const edges = Array.isArray(legacy?.edges) ? legacy.edges : [];
+  const config: WorkflowConfig = {
+    statusSourceId: legacy?.statusSourceId ?? WORKFLOW_STATUS_DICT_ID,
+    actionStatus,
+    document,
+    nodes,
+    edges,
+  };
+  snapshot.workflow = autoLayout(config);
+}
+
+function waitingStatusOptionId(state: DemoState, record: LedgerRecord): ID {
+  const ledger = state.ledgers.find((item) => item.id === record.ledgerId);
+  if (!ledger) {
+    return WORKFLOW_STATUS_OPTION_IDS.processing;
+  }
+  const instance =
+    state.workflowInstances.find(
+      (item) =>
+        item.id === record.sys.workflowInstanceId &&
+        item.recordId === record.id,
+    ) ??
+    state.workflowInstances
+      .filter(
+        (item) => item.ledgerId === ledger.id && item.recordId === record.id,
+      )
+      .slice()
+      .sort((left, right) =>
+        left.startedAt === right.startedAt
+          ? 0
+          : left.startedAt < right.startedAt
+            ? -1
+            : 1,
+      )
+      .pop();
+  let snapshot: ConfigSnapshot | undefined;
+  if (instance) {
+    snapshot = ledger.versions.find(
+      (version) => version.version === instance.definitionVersion,
+    )?.snapshot;
+  }
+  if (!snapshot) {
+    snapshot =
+      ledger.versions.find(
+        (version) => version.version === ledger.currentVersion,
+      )?.snapshot ??
+      ledger.draft ??
+      undefined;
+  }
+  const workflow = snapshot?.workflow;
+  if (!workflow) {
+    return WORKFLOW_STATUS_OPTION_IDS.processing;
+  }
+  let node =
+    instance?.currentNodeId !== undefined && instance?.currentNodeId !== null
+      ? workflow.nodes.find((item) => item.id === instance.currentNodeId)
+      : undefined;
+  if (!node && record.sys.taskNodeName) {
+    node = workflow.nodes.find(
+      (item) =>
+        item.kind === 'approval' && item.name === record.sys.taskNodeName,
+    );
+  }
+  if (node && node.kind === 'approval' && node.statusOptionId) {
+    return node.statusOptionId;
+  }
+  return WORKFLOW_STATUS_OPTION_IDS.processing;
+}
+
+function migrateRecordStatusV4ToV5(
+  state: DemoState,
+  record: LedgerRecord,
+): void {
+  const status: unknown = record.sys.status;
+  if (status === null || status === undefined) {
+    record.sys.status = null;
+    return;
+  }
+  if (typeof status !== 'string') {
+    record.sys.status = null;
+    return;
+  }
+  switch (status) {
+    case 'draft':
+      record.sys.status = WORKFLOW_STATUS_OPTION_IDS.draft;
+      return;
+    case 'back':
+      record.sys.status = WORKFLOW_STATUS_OPTION_IDS.rejected;
+      return;
+    case 'cancel':
+      record.sys.status = WORKFLOW_STATUS_OPTION_IDS.withdrawn;
+      return;
+    case 'finish':
+      record.sys.status = WORKFLOW_STATUS_OPTION_IDS.approved;
+      return;
+    case 'termination':
+      record.sys.status = WORKFLOW_STATUS_OPTION_IDS.terminated;
+      return;
+    case 'waiting':
+      record.sys.status = waitingStatusOptionId(state, record);
+      return;
+    default:
+      // 已经是选项 id（或未知值）时保持原值。
+      return;
+  }
+}
+
+/** v4 → v5：补齐岗位、用户岗位、状态字典；流程配置与运行数据转换为 v2.0。 */
+function migrateV4ToV5(state: DemoState): DemoState {
+  // 平台岗位
+  const seedPosts = createSeedPosts();
+  if (!Array.isArray(state.platform.posts)) {
+    state.platform.posts = [];
+  }
+  for (const post of seedPosts) {
+    if (!state.platform.posts.some((item) => item.id === post.id)) {
+      state.platform.posts.push(deepClone(post));
+    }
+  }
+
+  // 用户岗位
+  const seedPostsByUser = new Map(
+    createSeedUsers().map((user) => [user.id, user.postIds]),
+  );
+  const leaderIds = new Set(
+    state.platform.depts
+      .map((dept) => dept.leaderId)
+      .filter((id): id is ID => Boolean(id)),
+  );
+  for (const user of state.platform.users) {
+    const base = [...(seedPostsByUser.get(user.id) ?? [])];
+    if (leaderIds.has(user.id) && !base.includes(SEED_POST_IDS.deptLeader)) {
+      base.push(SEED_POST_IDS.deptLeader);
+    }
+    user.postIds = dedupeIds(base);
+  }
+
+  // 状态字典
+  if (
+    !state.platform.optionSources.some(
+      (source) => source.id === WORKFLOW_STATUS_DICT_ID,
+    )
+  ) {
+    state.platform.optionSources.push(createSeedStatusSource());
+  }
+
+  // 流程配置（草稿与每个版本快照）
+  for (const ledger of state.ledgers) {
+    migrateWorkflowV4ToV5(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateWorkflowV4ToV5(version.snapshot);
+    }
+  }
+
+  // 记录状态
+  for (const record of state.records) {
+    migrateRecordStatusV4ToV5(state, record);
+  }
+
+  // 任务：all → ratio 100，补 openToAll
+  for (const task of state.workflowTasks) {
+    const legacy = task as unknown as {
+      mode?: 'any' | 'all' | 'ratio';
+      ratio?: number | null;
+      openToAll?: boolean;
+    };
+    if (legacy.mode === 'all') {
+      task.mode = 'ratio';
+      task.ratio = 100;
+    }
+    if (typeof legacy.openToAll !== 'boolean') {
+      task.openToAll = false;
+    }
+  }
+
+  // 实例：删除 selectedAssignees
+  for (const instance of state.workflowInstances) {
+    const legacy = instance as unknown as { selectedAssignees?: unknown };
+    if ('selectedAssignees' in legacy) {
+      delete legacy.selectedAssignees;
+    }
+  }
+
+  // 流转记录：补 transferToId、signatures
+  for (const action of state.workflowActions) {
+    const legacy = action as unknown as {
+      transferToId?: ID | null;
+      signatures?: Array<{ userId: ID; image: string }>;
+    };
+    if (legacy.transferToId === undefined) {
+      legacy.transferToId = null;
+    }
+    if (!Array.isArray(legacy.signatures)) {
+      legacy.signatures = [];
+    }
+  }
+
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
     3: migrateV3ToV4,
+    4: migrateV4ToV5,
   };
 
 // ============================================================
@@ -679,6 +1190,35 @@ function advanceSequences(state: DemoState): void {
   state.sequences.generic = maxGeneric;
 }
 
+/**
+ * FX6：隐患治理台账对「业务用户（本部门只读）」开放两端查看权限与菜单。
+ * 种子已内置；迁移或补齐旧数据时在这里幂等补齐。
+ */
+function ensureHazardReadonlyGrants(state: DemoState): void {
+  const hazard = state.ledgers.find(
+    (ledger) => ledgerDisplayName(ledger) === '隐患治理',
+  );
+  if (!hazard) {
+    return;
+  }
+  const role = state.platform.roles.find((item) => item.id === 'r-biz-dept');
+  if (!role) {
+    return;
+  }
+  const menuIds = [hazard.registeredMenuIds.web, hazard.registeredMenuIds.app];
+  for (const menuId of menuIds) {
+    if (menuId && !role.menuIds.includes(menuId)) {
+      role.menuIds.push(menuId);
+    }
+  }
+  for (const terminal of ['web', 'app'] as const) {
+    const permKey = hazard.registeredButtons[terminal]?.view;
+    if (permKey && !role.buttonPermKeys.includes(permKey)) {
+      role.buttonPermKeys.push(permKey);
+    }
+  }
+}
+
 /** 补入缺失的演示台账包（流程演示包、隐患治理包）；幂等。 */
 export function ensureDemoBundles(state: DemoState): DemoState {
   let seed: DemoState | null = null;
@@ -695,6 +1235,7 @@ export function ensureDemoBundles(state: DemoState): DemoState {
     }
     addBundle(state, getSeed(), name);
   }
+  ensureHazardReadonlyGrants(state);
   advanceSequences(state);
   return state;
 }
