@@ -405,3 +405,19 @@
 - 报告「待 Claude 确认」：FX8 2 条（`workflow-center/query.ts` 另有一份同名标签后缀仍为括号形式；`publishApply.ts` 发布裁剪与新建 `fieldRefCleanup.ts` 目前两份实现，均受可改文件范围限制）
 - 合并过程：无冲突；无依赖变更；新增 `engine/rules/fieldRefCleanup.ts` 及 `fx8-field-ref-cleanup.test.ts`、`fx8-seed-app-columns.test.ts`，修改 `workbench/form-designer/index.tsx`、`shared/filters/statusOptions.ts`、`engine/seed.ts` 及对应测试，报告与 `reports/FX8/` 走查截图
 - 清理：lowcode-FX8 工作区已移除，远端分支保留；开发服务器已停止
+
+## FX-f（FX9 合并两处重复实现）
+
+- 合并提交：`1cb5deb5`，起点 `b7495cda`（FX8 补记评审与 FX9 规格）
+- verify --full：116 套件 / 754 用例，含生产构建，全绿
+- 界面约定检查（三项均阻断）：`raw-color 367，modal-width 9，drawer-web 1（含基线）`，`没有超出基线的新违规`
+- 去重检查：`grep -rn "function buildStatusFilterOptions\|function trimSpec\|function trimDimension" src/pages/lowcode-engine` 仅 3 行定义（`shared/filters/statusOptions.ts` 的 `buildStatusFilterOptions`、`engine/rules/fieldRefCleanup.ts` 的 `trimDimension` / `trimSpec`）；`workflow-center/query.ts` 与 `publishApply.ts` 的重复定义已删除
+- 冒烟（工作区开发服务器重置演示数据后，schemaVersion=5；按第 4.5 节 FX-f 行做 FX9 验收第 3 条）：
+  - 在演示数据中注入同名状态字典「检修审批状态」（选项「待审批」）并把 L4 记录 10029 的状态置为该选项后：
+    - 集中页 `/lowcode-engine/workflow` 的「流程状态」筛选下拉显示「待审批 · 流程状态（通用）」「待审批 · 检修审批状态」；
+    - 台账列表 `/lowcode-engine/ledger/LDG0004` 的「状态」筛选下拉（滚动到底）同样显示「待审批 · 流程状态（通用）」「待审批 · 检修审批状态」；两端同名标签格式一致
+  - 控制台过滤 React Intl 缺失提示后仅既有 antd Spin `tip` deprecation 警告，无运行时错误
+- antd lint：`total=3 deprecated=3` 均为未改动存量文件；FX9 改动/新建文件 0 deprecated
+- 报告「待 Claude 确认」：0 条；报告偏差注明合并后发布写入也会清理引用待删除字段的日期比较 `refFieldId`、分类来源与批量白名单（此前 `publishPreview` 已列入待删除影响、删除字段清理已处理；既有发布/迁移/删除字段测试全部通过，未改断言结论）
+- 合并过程：无冲突；无依赖变更；`shared/filters/statusOptions.ts` 统一实现并兼容集中页/台账列表两种调用，`engine/rules/fieldRefCleanup.ts` 统一字段引用清理并兼容待删除字段集合；新增 `fx9-cleanup-consistency.test.ts`；报告与 `reports/FX9/` 两张走查截图
+- 清理：lowcode-FX9 工作区已移除，远端分支保留；开发服务器已停止
