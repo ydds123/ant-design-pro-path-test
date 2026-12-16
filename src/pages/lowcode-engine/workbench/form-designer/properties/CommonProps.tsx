@@ -27,6 +27,10 @@ import InfoTip from '../../../shared/InfoTip';
 import RichTextEditor from '../../../shared/RichTextEditor';
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { useWorkbench } from '../../WorkbenchContext';
+import {
+  isFieldRequiredLockedByWorkflow,
+  WORKFLOW_LOCATE_EVENT,
+} from '../../workflow/ops';
 
 /** 属性面板统一的错误、发布提醒与灰字说明样式。 */
 export const ERROR_STYLE: CSSProperties = {
@@ -172,6 +176,7 @@ export function PropSwitch({
   checked,
   disabled,
   hint,
+  footer,
   onChange,
 }: {
   label: string;
@@ -179,6 +184,7 @@ export function PropSwitch({
   checked: boolean;
   disabled?: boolean;
   hint?: string;
+  footer?: ReactNode;
   onChange?: (checked: boolean) => void;
 }) {
   return (
@@ -206,13 +212,22 @@ export function PropSwitch({
           {label}
           {hint ? <InfoTip title={hint} label={label} /> : null}
         </span>
-        <Switch
-          aria-label={label}
-          checked={checked}
-          disabled={disabled}
-          onChange={onChange}
-        />
+        <span
+          style={{
+            display: 'inline-flex',
+            opacity: disabled ? 0.45 : 1,
+            filter: disabled ? 'grayscale(1)' : undefined,
+          }}
+        >
+          <Switch
+            aria-label={label}
+            checked={checked}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        </span>
       </div>
+      {footer ? <div style={{ marginTop: 2 }}>{footer}</div> : null}
     </div>
   );
 }
@@ -227,7 +242,8 @@ export default function CommonProps({
   field,
   onUpdateField,
 }: CommonPropsProps) {
-  const { ledger } = useWorkbench();
+  const { ledger, snapshot, gotoTab } = useWorkbench();
+  const requiredLockedByWorkflow = isFieldRequiredLockedByWorkflow(snapshot);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [dedupeOpen, setDedupeOpen] = useState(false);
   const messages = validateFieldForSave(field);
@@ -307,13 +323,41 @@ export default function CommonProps({
           label="必填"
           required
           checked={categoryLocked ? true : field.required}
-          disabled={categoryLocked}
+          disabled={categoryLocked || requiredLockedByWorkflow}
           hint={
             categoryLocked
               ? '列表分类来源为「自定义新增分类」，必填锁定开启'
               : field.type === 'serialNo'
                 ? '必填时，取号失败不保存记录'
                 : undefined
+          }
+          footer={
+            requiredLockedByWorkflow ? (
+              <div style={HINT_STYLE}>
+                <div>由流程配置：开始节点和各审批节点的表单内容</div>
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: 'auto' }}
+                  onClick={() => {
+                    gotoTab('workflow');
+                    const startNode = snapshot.workflow.nodes.find(
+                      (node) => node.kind === 'start',
+                    );
+                    const target = startNode?.id ?? 'workflow';
+                    window.setTimeout(() => {
+                      window.dispatchEvent(
+                        new CustomEvent<string>(WORKFLOW_LOCATE_EVENT, {
+                          detail: target,
+                        }),
+                      );
+                    }, 0);
+                  }}
+                >
+                  去流程配置
+                </Button>
+              </div>
+            ) : undefined
           }
           onChange={(checked) => {
             update((target) => {
