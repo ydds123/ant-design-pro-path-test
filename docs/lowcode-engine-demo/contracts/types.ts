@@ -301,7 +301,7 @@ export interface WorkflowCondition {
   rules: Array<{ ref: FieldRef; op: 'eq' | 'ne'; value: FieldValue }>;
 }
 
-/** 画布坐标（节点左上角，单位 px，缩放 100% 时） */
+/** 画布坐标（bpmn-js 图形左上角，单位 px，缩放 100% 时） */
 export interface CanvasPosition {
   x: number;
   y: number;
@@ -365,6 +365,8 @@ export interface WorkflowEdge {
   targetId: ID;
   condition: WorkflowCondition | null;
   isDefault: boolean;
+  /** 连线折点（来自 bpmn-js 的 waypoints）；为空时按正交路由自动生成 */
+  waypoints?: CanvasPosition[];
 }
 
 export interface WorkflowConfig {

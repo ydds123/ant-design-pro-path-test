@@ -2,7 +2,14 @@
 
 > 单任务。执行流程：`docs/lowcode-engine-demo/WORKER.md`。工作区名 `lowcode-Q05`，报告 `reports/Q05.md`。
 > 先读 `tasks/Q-通用说明.md`；对照图 `mockups/workflow-v2/app-01`、`app-02`、`app-03`。
-> 依赖 Q04 的共享组件。所有弹窗、底部面板都要显示在手机外框内（传 `getContainer`），触控区不小于 44px。
+> 依赖 Q04 的共享组件。
+> **交互以现有系统为准**（Q-通用说明第 0 节）。第一个提交是 `research/interaction-Q05.md`，盘点以下内容：
+> - `appk` 的 `ApprovalFrg`（待办和我发起的列表、点击进入）；
+> - `BaseJobFrg`、`BaseJobVm`（暂存、提交、审批按钮怎么切换，审批前校验，终止、驳回、转办的流程）；
+> - 消息页「审批待办」角标；
+> - 人脸签字和位置校验（只盘点；本 demo 用手写签字代替，写明差异）。
+>
+> 下面写的细节和现有 APP 不一致时，按现有 APP 做，并写进对照表。所有弹窗、底部面板都要显示在手机外框内（传 `getContainer`），触控区不小于 44px。
 
 ## 1. 任务列表（替换 `AppTodoPage`，路由沿用 `/lowcode-engine/app/workflow/todo`，并支持 `?tab=` 参数）
 
@@ -44,6 +51,7 @@
 
 - `runtime/app/**`
 - `shared/workflow/**`（只做 APP 适配所需的最小改动，写进报告）
+- 新建 `docs/lowcode-engine-demo/research/interaction-Q05.md`
 - `config/routes.ts`
 - 对应测试
 

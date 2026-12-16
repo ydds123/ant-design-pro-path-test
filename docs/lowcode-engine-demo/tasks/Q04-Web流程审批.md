@@ -3,6 +3,14 @@
 > 单任务。执行流程：`docs/lowcode-engine-demo/WORKER.md`。工作区名 `lowcode-Q04`，报告 `reports/Q04.md`。
 > 先读 `tasks/Q-通用说明.md`；对照图 `mockups/workflow-v2/web-01`、`web-03`、`web-04`、`web-05`。
 > 依赖 Q02 的 `shared/workflow/canvas/FlowCanvas`（只读模式），以及 Q03 的全部服务。
+> **交互以现有系统为准**（Q-通用说明第 0 节）。第一个提交是 `research/interaction-Q04.md`，盘点以下内容：
+> - 审批弹窗 `submitVerify.vue`：按钮按任务状态显示的规则、意见、附件、抄送、退回选节点、转办选人的步骤；
+> - 审批记录 `approvalRecord.vue`；
+> - 审批进度流程图组件：着色方式、图例、工具条；
+> - 待办、已办、我发起的页面 `src/views/workflow/task/*`：查询条件、操作列、跳转方式；
+> - 业务页审批入口：例如 `hazardTreatment/index.vue` 里「审批」「进度」按钮出现的条件。
+>
+> 下面写的细节和现有系统不一致时，按现有系统做，并写进对照表。
 
 ## 1. 共享组件（`shared/workflow/**`，重写，APP 复用）
 
@@ -16,6 +24,7 @@
 - **`ProgressView`**：两个页签。
   - 「流程节点」：用 `FlowCanvas` 只读模式着色。图例为未完成、进行中、已完成，未经过的节点用灰色虚线。工具条有适应、放大、缩小、重置。节点悬浮时显示办理人、动作和时间，待办节点显示「可参与审批人员 N 人」。
   - 「流转记录」：表格列为序号、节点名称、办理人、办理动作、办理意见、节点抵达时间、办理完成时间、耗时。最左侧一列是状态圆点，已完成打勾、进行中实心、待办理空心。办理动作用带图标的标签；有附件和签字时，在行内展开查看。
+- 「流程节点」图用 Q02 的 bpmn-js 只读模式。着色、图例、工具条按现有进度图组件和附图。
 - 所有弹窗都接受可选的 `getContainer`，Web 不传，APP 传手机外框容器。
 - 旧组件（`ApprovalPanel`、`SubmitDialog`、`WorkflowTimeline`）删除或改写，引用都要更新。
 
@@ -53,6 +62,7 @@
 ## 5. 可改文件
 
 - `shared/workflow/**`（canvas 目录只做只读模式所需的最小改动，写进报告）
+- 新建 `docs/lowcode-engine-demo/research/interaction-Q04.md`
 - `runtime/web/**`
 - 新建 `workflow-center/**`
 - `config/routes.ts`、`src/locales/**`
