@@ -65,4 +65,5 @@ export default {
   'menu.safety-measure': '安全対策',
   'menu.data-report-record': 'データ報告記録',
   'menu.jsa-sign': 'JSA項目別署名',
+  'menu.lowcode-workflow': 'ワークフロー承認',
 };

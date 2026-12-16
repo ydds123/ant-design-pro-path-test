@@ -81,4 +81,5 @@ export default {
   'menu.data-report-record': '数据上报记录',
   'menu.jsa-sign': 'JSA逐项签字',
   'menu.lowcode-engine': '台账配置引擎',
+  'menu.lowcode-workflow': '流程审批',
 };

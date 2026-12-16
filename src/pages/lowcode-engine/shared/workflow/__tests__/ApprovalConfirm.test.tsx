@@ -1,0 +1,180 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { App } from 'antd';
+import React from 'react';
+import { ledgerService } from '../../../engine/service';
+import type { ApprovalForm } from '../../../engine/serviceContract';
+import type {
+  ApprovalNode,
+  LedgerRecord,
+  WorkflowInstance,
+  WorkflowTask,
+} from '../../../engine/types';
+
+let ApprovalConfirm: typeof import('../ApprovalConfirm').default;
+
+beforeAll(() => {
+  (globalThis as { React?: typeof React }).React = React;
+  ApprovalConfirm = jest.requireActual<{
+    default: typeof ApprovalConfirm;
+  }>('../ApprovalConfirm').default;
+});
+
+const buttonName = (text: string) =>
+  new RegExp(`^${text.split('').join('\\s*')}$`);
+
+const RECORD: LedgerRecord = {
+  id: '10001',
+  ledgerId: 'L4',
+  values: {},
+  sys: {
+    createDeptId: 'd-it',
+    createBy: 'u-zhangsan',
+    updateDeptId: 'd-it',
+    updateBy: 'u-zhangsan',
+    createTime: '2026-12-16 09:00:00',
+    updateTime: '2026-12-16 09:00:00',
+    businessNo: 'BX-1',
+    version: 1,
+    status: 'oi-wf-pending',
+    taskNodeName: '部门负责人审批',
+    taskAssignee: ['u-sunqi'],
+    workflowInstanceId: 'wfi-1',
+  },
+  deleted: false,
+  rev: 1,
+};
+
+const TASK: WorkflowTask = {
+  id: 'wft-1',
+  instanceId: 'wfi-1',
+  nodeId: 'wf-dept',
+  nodeName: '部门负责人审批',
+  status: 'pending',
+  assigneeIds: ['u-sunqi'],
+  openToAll: false,
+  mode: 'any',
+  ratio: null,
+  approvedByIds: [],
+  createdAt: '2026-12-16 09:00:00',
+  completedAt: null,
+};
+
+const INSTANCE: WorkflowInstance = {
+  id: 'wfi-1',
+  ledgerId: 'L4',
+  recordId: '10001',
+  definitionVersion: 1,
+  status: 'running',
+  currentNodeId: 'wf-dept',
+  startedBy: 'u-zhangsan',
+  startedAt: '2026-12-16 09:00:00',
+  endedAt: null,
+};
+
+function approvalFixture(signRequired: boolean): ApprovalForm {
+  const node: ApprovalNode = {
+    id: 'wf-dept',
+    kind: 'approval',
+    name: '部门负责人审批',
+    position: { x: 0, y: 0 },
+    defaultComment: '同意。',
+    statusOptionId: 'oi-wf-pending',
+    fieldPermissions: [],
+    operations: { back: true, terminate: true, transfer: true },
+    assignee: {
+      users: { source: 'fixed', ids: ['u-sunqi'] },
+      depts: { source: 'none' },
+      posts: { source: 'none' },
+      roles: { source: 'none' },
+    },
+    sign: {
+      required: signRequired,
+      sameAsApprover: true,
+      signers: {
+        users: { source: 'none' },
+        depts: { source: 'none' },
+        posts: { source: 'none' },
+        roles: { source: 'none' },
+      },
+    },
+    mode: 'any',
+    ratio: null,
+  };
+  return {
+    task: TASK,
+    instance: INSTANCE,
+    record: RECORD,
+    form: { canvas: [], fields: {} },
+    node,
+    backTargets: [{ nodeId: 'wf-start', nodeName: '发起人' }],
+    signers: [{ userId: 'u-sunqi', name: '孙七' }],
+  };
+}
+
+beforeEach(() => {
+  jest.restoreAllMocks();
+  jest.spyOn(ledgerService, 'listUsers').mockResolvedValue([]);
+});
+
+describe('审批确认弹窗（Q04 验收 6.1.3）', () => {
+  it('附件选择 png 被拒绝并提示', async () => {
+    const approveSpy = jest
+      .spyOn(ledgerService, 'approveTask')
+      .mockResolvedValue(RECORD);
+    render(
+      <App>
+        <ApprovalConfirm
+          open
+          taskId="wft-1"
+          approval={approvalFixture(false)}
+          values={{}}
+          baseRev={1}
+          onCancel={jest.fn()}
+          onDone={jest.fn()}
+        />
+      </App>,
+    );
+
+    const input = document.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement;
+    expect(input).toBeTruthy();
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['x'], 'photo.png', { type: 'image/png' })],
+      },
+    });
+    expect(
+      (await screen.findAllByText('不支持该文件格式，请选择支持的文件')).length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText('photo.png')).toBeNull();
+    expect(approveSpy).not.toHaveBeenCalled();
+  });
+
+  it('节点需要签字但未签时不能确认，也不调用审批接口', async () => {
+    const approveSpy = jest
+      .spyOn(ledgerService, 'approveTask')
+      .mockResolvedValue(RECORD);
+    render(
+      <App>
+        <ApprovalConfirm
+          open
+          taskId="wft-1"
+          approval={approvalFixture(true)}
+          values={{}}
+          baseRev={1}
+          onCancel={jest.fn()}
+          onDone={jest.fn()}
+        />
+      </App>,
+    );
+
+    expect(screen.getByText('孙七')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: buttonName('确认') }));
+
+    expect(await screen.findByText('请完成签字')).toBeTruthy();
+    await waitFor(() => {
+      expect(approveSpy).not.toHaveBeenCalled();
+    });
+  });
+});

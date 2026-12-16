@@ -77,4 +77,5 @@ export default {
   'menu.safety-measure': 'Safety Measures',
   'menu.data-report-record': 'Data Report Records',
   'menu.jsa-sign': 'JSA Item-by-Item Signing',
+  'menu.lowcode-workflow': 'Workflow Approval',
 };

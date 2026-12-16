@@ -109,41 +109,50 @@
   cursor: default;
 }
 
+/* bpmn-js 渲染器把 fill/stroke 写在 inline style 上，状态着色需 !important */
 .lc-wf-canvas .lc-state-done .djs-visual > :first-child {
-  stroke: #52c41a;
-  fill: #f6ffed;
-  stroke-width: 2px;
+  stroke: #52c41a !important;
+  fill: #f6ffed !important;
+  stroke-width: 2px !important;
 }
 
 .lc-wf-canvas .lc-state-done .djs-visual path,
 .lc-wf-canvas .lc-state-done .djs-visual circle {
-  stroke: #52c41a;
+  stroke: #52c41a !important;
 }
 
 .lc-wf-canvas .lc-state-active .djs-visual > :first-child {
-  stroke: #fa8c16;
-  fill: #fff7e6;
-  stroke-width: 2px;
+  stroke: #fa8c16 !important;
+  fill: #fff7e6 !important;
+  stroke-width: 2px !important;
 }
 
 .lc-wf-canvas .lc-state-active .djs-visual path,
 .lc-wf-canvas .lc-state-active .djs-visual circle {
-  stroke: #fa8c16;
+  stroke: #fa8c16 !important;
 }
 
 .lc-wf-canvas .lc-state-pending .djs-visual > :first-child {
-  stroke: #bfbfbf;
-  fill: #fafafa;
+  stroke: #bfbfbf !important;
+  fill: #fafafa !important;
+}
+
+.lc-wf-canvas .lc-state-skipped {
+  opacity: 0.78;
 }
 
 .lc-wf-canvas .lc-state-skipped .djs-visual > :first-child {
-  stroke: #bfbfbf;
-  stroke-dasharray: 4 3;
-  fill: #fafafa;
-  opacity: 0.75;
+  stroke: #bfbfbf !important;
+  stroke-dasharray: 4 3 !important;
+  fill: #fafafa !important;
+}
+
+.lc-wf-canvas .lc-state-skipped .djs-visual path,
+.lc-wf-canvas .lc-state-skipped .djs-visual circle {
+  stroke: #bfbfbf !important;
 }
 
 .lc-wf-canvas .lc-edge-traversed .djs-visual path {
-  stroke: #52c41a;
-  stroke-width: 2.5px;
+  stroke: #52c41a !important;
+  stroke-width: 2.5px !important;
 }

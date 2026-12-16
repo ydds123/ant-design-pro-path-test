@@ -65,4 +65,5 @@ export default {
   'menu.safety-measure': '安全措施',
   'menu.data-report-record': '資料上報記錄',
   'menu.jsa-sign': 'JSA逐項簽字',
+  'menu.lowcode-workflow': '流程審批',
 };
