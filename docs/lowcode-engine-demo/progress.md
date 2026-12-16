@@ -391,3 +391,17 @@
 - 报告「待 Claude 确认」：UX1 5 条
 - 合并过程：无冲突；无依赖变更；新增 `shared/workflow/tokens.ts`、`workbench/form-designer/deleteConfirm.ts`、`reviews/UX1-ui-review.md`、`reports/UX1.md` 与 before/after/并排/压测截图；范围外必要改动（`shared/filters/*`、`runtime/web/LedgerPage.tsx` 仅状态筛选传参、`runtime/app/app.css` 仅页签布局）已在报告说明
 - 清理：lowcode-UX1 工作区已移除，远端分支保留；开发服务器已停止
+
+## FX-e（FX8 UX1 收尾）
+
+- 合并提交：`781913b1`，起点 `0bc56846`（UX1 评审、界面约定三项全部阻断、基线刷新与 FX8 规格）
+- verify --full：115 套件 / 753 用例，含生产构建，全绿
+- 界面约定检查（三项均阻断）：`raw-color 367，modal-width 9，drawer-web 1（含基线）`，`没有超出基线的新违规`
+- 冒烟（工作区开发服务器重置演示数据后，schemaVersion=5；按第 4.5 节 FX-e 行做 FX8 界面验收全部）：
+  - 1 📸 字段删除同步清理引用：L4 表单设计器新增字段「临时字段」；开始节点表单内容勾选显示/编辑后为「可见 6 · 可编辑 5 · 必填 2」；列表设置添加该字段后「已勾选 10/30」，确认后自动保存并发布 L4 V2（提示「已发布 V2」，快照中开始节点字段权限与列表列均引用该字段 id）；切回表单页签删除该字段：未弹任何确认框（`.ant-modal` 数量 0），字段立即从画布移除（6→5 个字段），顶部提示「已移除「临时字段」，并同步清理 2 处引用：流程 1、列表 1」；点击「保存草稿」提示「草稿已保存」且无校验问题；再点击「发布」确认提示「已发布 V3」；发布快照与草稿均不再包含该字段 id 及其引用
+  - 2 📸 APP 任务列表：L4 卡片显示主标题「LNG储罐 T-101」+ 节点/状态标签「部门负责人审批」「待审批」+ 4 行副标题「检修等级：一般」「计划日期：2026-12-22」「创建部门：示例化工有限公司」「创建人：张三」，状态不重复出现在副标题中
+  - 3：`verify --full` 通过；控制台过滤 React Intl 缺失提示后仅既有 antd Spin `tip` / Collapse `expandIconPosition` deprecation 警告，无运行时错误
+- antd lint：`total=3 deprecated=3` 均为未改动存量文件；FX8 改动/新建文件 0 deprecated
+- 报告「待 Claude 确认」：FX8 2 条（`workflow-center/query.ts` 另有一份同名标签后缀仍为括号形式；`publishApply.ts` 发布裁剪与新建 `fieldRefCleanup.ts` 目前两份实现，均受可改文件范围限制）
+- 合并过程：无冲突；无依赖变更；新增 `engine/rules/fieldRefCleanup.ts` 及 `fx8-field-ref-cleanup.test.ts`、`fx8-seed-app-columns.test.ts`，修改 `workbench/form-designer/index.tsx`、`shared/filters/statusOptions.ts`、`engine/seed.ts` 及对应测试，报告与 `reports/FX8/` 走查截图
+- 清理：lowcode-FX8 工作区已移除，远端分支保留；开发服务器已停止
