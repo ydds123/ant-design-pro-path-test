@@ -4,7 +4,6 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
-import { useNavigate } from '@umijs/max';
 import {
   Alert,
   App,
@@ -37,12 +36,7 @@ import RecordFormDrawer from '../runtime/web/RecordFormDrawer';
 import { DASH, fmtDateTime } from '../shared/format';
 import { useServiceRequest } from '../shared/useServiceRequest';
 import ApprovalModal from '../shared/workflow/ApprovalModal';
-import {
-  docRowInstanceId,
-  docRowLedgerCode,
-  docRowTaskId,
-  WORKFLOW_DOC_OP_LABELS,
-} from '../shared/workflow/docRow';
+import { WORKFLOW_DOC_OP_LABELS } from '../shared/workflow/docRow';
 import ProgressView from '../shared/workflow/ProgressView';
 import StatusTag from '../shared/workflow/StatusTag';
 import {
@@ -51,11 +45,12 @@ import {
   WORKFLOW_TABS,
   type WorkflowCenterFilters,
 } from './query';
+import RecordViewModal from './RecordViewModal';
 
 interface AddableLedger {
-  code: string;
   ledgerId: ID;
-  name: string;
+  ledgerCode: string;
+  ledgerName: string;
 }
 
 interface DrawerState {
@@ -100,7 +95,6 @@ function QueryField({
  * 审批/进度/编辑/查看/提交/撤回/删除按 row.ops 展示。
  */
 export default function WorkflowCenterPage() {
-  const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [activeTab, setActiveTab] = useState<WorkflowDocTab>('todo');
@@ -122,6 +116,10 @@ export default function WorkflowCenterPage() {
     ledgerName: string;
   } | null>(null);
   const [progressTarget, setProgressTarget] = useState<{
+    ledgerId: ID;
+    recordId: ID;
+  } | null>(null);
+  const [viewTarget, setViewTarget] = useState<{
     ledgerId: ID;
     recordId: ID;
   } | null>(null);
@@ -153,34 +151,7 @@ export default function WorkflowCenterPage() {
     if (!addOpen) {
       return [];
     }
-    const docs = await ledgerService.listWorkflowDocs({
-      tab: 'all',
-      terminal: 'web',
-      page: 1,
-      pageSize: 1000,
-    });
-    const unique = new Map<string, AddableLedger>();
-    for (const row of docs.rows) {
-      const code = docRowLedgerCode(row);
-      if (code && !unique.has(code)) {
-        unique.set(code, {
-          code,
-          ledgerId: row.ledgerId,
-          name: row.ledgerName,
-        });
-      }
-    }
-    const checked = await Promise.all(
-      [...unique.values()].map(async (item) => {
-        try {
-          const meta = await ledgerService.getRuntimeMeta(item.code, 'web');
-          return meta.allowedOps.includes('add') ? item : null;
-        } catch {
-          return null;
-        }
-      }),
-    );
-    return checked.filter((item): item is AddableLedger => item !== null);
+    return ledgerService.listAddableWorkflowLedgers('web');
   }, [addOpen, currentUserId, refreshTick]);
 
   const rowData = listReq.data;
@@ -216,7 +187,7 @@ export default function WorkflowCenterPage() {
     ledgerService.getRuntimeMeta(code, 'web');
 
   const openEdit = async (row: WorkflowDocRow, errors?: Record<ID, string>) => {
-    const code = docRowLedgerCode(row);
+    const code = row.ledgerCode;
     if (!code) {
       message.error('缺少台账编码，无法打开编辑');
       return;
@@ -293,7 +264,7 @@ export default function WorkflowCenterPage() {
   };
 
   const handleWithdrawRow = (row: WorkflowDocRow) => {
-    const instanceId = docRowInstanceId(row);
+    const instanceId = row.instanceId;
     if (!instanceId) {
       message.error('流程实例不存在');
       refresh();
@@ -350,7 +321,7 @@ export default function WorkflowCenterPage() {
   };
 
   const handleApproveRow = (row: WorkflowDocRow) => {
-    const taskId = docRowTaskId(row);
+    const taskId = row.taskId;
     if (!taskId) {
       message.warning('该记录暂无待办任务');
       refresh();
@@ -361,15 +332,9 @@ export default function WorkflowCenterPage() {
 
   const handleOp = (op: WorkflowDocRow['ops'][number], row: WorkflowDocRow) => {
     switch (op) {
-      case 'view': {
-        const code = docRowLedgerCode(row);
-        if (code) {
-          navigate(`/lowcode-engine/ledger/${code}/record/${row.recordId}`);
-        } else {
-          message.error('缺少台账编码，无法打开详情');
-        }
+      case 'view':
+        setViewTarget({ ledgerId: row.ledgerId, recordId: row.recordId });
         break;
-      }
       case 'edit':
         void openEdit(row);
         break;
@@ -399,7 +364,7 @@ export default function WorkflowCenterPage() {
       return;
     }
     const target = (addLedgersReq.data ?? []).find(
-      (item) => item.code === selectedLedgerCode,
+      (item) => item.ledgerCode === selectedLedgerCode,
     );
     if (!target) {
       message.warning('请选择台账');
@@ -407,7 +372,7 @@ export default function WorkflowCenterPage() {
     }
     setAdding(true);
     try {
-      const meta = await ledgerMeta(target.code);
+      const meta = await ledgerMeta(target.ledgerCode);
       if (!meta.allowedOps.includes('add')) {
         message.error('当前用户没有该台账的新增权限');
         return;
@@ -415,7 +380,7 @@ export default function WorkflowCenterPage() {
       setDrawer({
         open: true,
         mode: 'create',
-        code: target.code,
+        code: target.ledgerCode,
         meta,
         record: null,
       });
@@ -435,7 +400,7 @@ export default function WorkflowCenterPage() {
       width: 230,
       render: (_value, row) => (
         <a
-          href={`/lowcode-engine/ledger/${docRowLedgerCode(row) ?? ''}/record/${row.recordId}`}
+          href={`/lowcode-engine/ledger/${row.ledgerCode}/record/${row.recordId}`}
           onClick={(event) => {
             event.preventDefault();
             handleOp('view', row);
@@ -829,8 +794,8 @@ export default function WorkflowCenterPage() {
               showSearch={{ optionFilterProp: 'label' }}
               placeholder="请选择台账"
               options={(addLedgersReq.data ?? []).map((item) => ({
-                value: item.code,
-                label: item.name,
+                value: item.ledgerCode,
+                label: item.ledgerName,
               }))}
               value={selectedLedgerCode}
               onChange={(value) => setSelectedLedgerCode(value)}
@@ -884,6 +849,17 @@ export default function WorkflowCenterPage() {
           terminal="web"
           refreshKey={refreshTick}
           onCancel={() => setProgressTarget(null)}
+        />
+      ) : null}
+
+      {viewTarget ? (
+        <RecordViewModal
+          ledgerId={viewTarget.ledgerId}
+          recordId={viewTarget.recordId}
+          optionSources={optionSources}
+          users={users}
+          depts={depts}
+          onCancel={() => setViewTarget(null)}
         />
       ) : null}
     </PageContainer>

@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v2.0，由 Claude 维护；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v2.1，由 Claude 维护；v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -210,7 +210,10 @@ export type WorkflowDocTab = 'draft' | 'started' | 'todo' | 'done' | 'all';
  * started 我发起的：我提交过的（按最近一次实例）；
  * todo 我的待办：当前 pending 任务的办理人含我，或任务 openToAll；
  * done 我的已办：我做过 approve、back、terminate、transfer 的记录；
- * all 全部：在我数据范围内、且当前端有「查看」权限的记录。
+ * all 全部：在我数据范围内、且当前端有「查看」权限的记录，加上我参与的记录。
+ *
+ * v2.1「流程参与人」：最近任一实例的发起人、任一任务的办理人（含实际处理了 openToAll 任务的人、转办接收人）、被抄送人。
+ * 参与人对该记录可「查看」「进度」（只读），不受数据范围和按钮权限限制；审批、编辑等其他操作仍按原规则。
  */
 export interface WorkflowDocQuery {
   tab: WorkflowDocTab;
@@ -235,8 +238,14 @@ export type WorkflowDocOp =
 
 export interface WorkflowDocRow {
   ledgerId: ID;
+  /** v2.1：台账功能编码，跳转编辑、详情用 */
+  ledgerCode: string;
   ledgerName: string;
   recordId: ID;
+  /** v2.1：最近一次实例 id；从未提交为 null（撤回用） */
+  instanceId: ID | null;
+  /** v2.1：当前用户可办理的 pending 任务 id；没有为 null（审批用） */
+  taskId: ID | null;
   /** 单据名称：WorkflowConfig.document.titleFieldId 的显示值，为空时用台账名称 */
   title: string;
   /** 单据编号：codeFieldId 的显示值，为空时用 sys.businessNo，再为空时为 null */
@@ -501,7 +510,7 @@ export interface LedgerService {
   /** 流程审批集中页 */
   listWorkflowDocs(query: WorkflowDocQuery): Promise<WorkflowDocPage>;
   listWorkflowDocFilters(terminal: Terminal): Promise<WorkflowDocFilters>;
-  /** 审批进度：要求记录在数据范围内，且当前端有「审批记录」权限 */
+  /** 审批进度：记录在数据范围内且当前端有「审批记录」权限；或当前用户是流程参与人（v2.1） */
   getWorkflowDetail(
     ledgerId: ID,
     recordId: ID,
@@ -517,6 +526,19 @@ export interface LedgerService {
     page: number;
     pageSize: number;
   }): Promise<NodeCandidatePage>;
+  /** v2.1：集中页「新增」可选的台账：涉及审批、已发布、当前端有新增权限 */
+  listAddableWorkflowLedgers(
+    terminal: Terminal,
+  ): Promise<Array<{ ledgerId: ID; ledgerCode: string; ledgerName: string }>>;
+  /**
+   * v2.1：集中页「查看」的只读数据：记录与最近一次实例启动版本的表单（从未提交则用当前正式版）。
+   * 权限同 getWorkflowDetail：数据范围内且当前端有「查看」权限，或流程参与人。
+   */
+  getWorkflowRecordView(
+    ledgerId: ID,
+    recordId: ID,
+    terminal: Terminal,
+  ): Promise<{ ledgerName: string; record: LedgerRecord; form: FormConfig }>;
   /** 审批表单：实例启动版本的表单、当前节点、记录 */
   getApprovalForm(taskId: ID): Promise<ApprovalForm>;
 

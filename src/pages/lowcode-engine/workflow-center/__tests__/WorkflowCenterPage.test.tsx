@@ -101,6 +101,39 @@ describe('流程审批集中页（Q04 验收 6.1.1／6.1.2）', () => {
     );
   });
 
+  it('「+ 新增」调用 listAddableWorkflowLedgers 列出可选台账（含 0 条记录台账）', async () => {
+    mockPlatform(async () => EMPTY_PAGE);
+    const addableSpy = jest
+      .spyOn(ledgerService, 'listAddableWorkflowLedgers')
+      .mockResolvedValue([
+        {
+          ledgerId: 'L6',
+          ledgerCode: 'LDG0006',
+          ledgerName: '零记录审批台账',
+        },
+      ]);
+
+    render(
+      <MemoryRouter>
+        <App>
+          <WorkflowCenterPage />
+        </App>
+      </MemoryRouter>,
+    );
+
+    const addButton = await screen.findByRole('button', { name: /新增/ });
+    fireEvent.click(addButton);
+
+    await waitFor(() => {
+      expect(addableSpy).toHaveBeenCalledWith('web');
+    });
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('选择台账')).toBeTruthy();
+    const select = await within(dialog).findByLabelText('台账');
+    fireEvent.mouseDown(select);
+    expect(await screen.findByText('零记录审批台账')).toBeTruthy();
+  });
+
   it('操作列按 row.ops 渲染；删除需要二次确认', async () => {
     const row: WorkflowDocPage['rows'][number] & {
       ledgerCode: string;

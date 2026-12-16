@@ -4,6 +4,7 @@ import {
   WORKFLOW_STATUS_OPTION_IDS,
 } from './constants';
 import { autoLayout } from './rules/workflowLayout';
+import { ensureSystemFieldRecords } from './rules/workflowSystemFields';
 import {
   buildHazardDemoRecords,
   buildHazardSeedSnapshot,
@@ -792,7 +793,7 @@ function icons(): IconOption[] {
 export function createSeedStatusSource(): OptionSource {
   return {
     id: WORKFLOW_STATUS_DICT_ID,
-    name: '流程状态',
+    name: '流程状态（通用）',
     kind: 'dict',
     selectMode: 'single',
     hierarchical: false,
@@ -4203,6 +4204,15 @@ export function createSeedState(): DemoState {
       faults: [],
     },
   };
+  // v2.1：每个台账（含草稿与全部正式版本快照）都补齐五个常驻系统字段记录。
+  for (const ledger of state.ledgers) {
+    if (ledger.draft) {
+      ledger.draft.form = ensureSystemFieldRecords(ledger.draft.form);
+    }
+    for (const version of ledger.versions) {
+      version.snapshot.form = ensureSystemFieldRecords(version.snapshot.form);
+    }
+  }
   const hazard = state.ledgers.find((ledger) => ledger.id === L5_ID);
   const hazardSnapshot = hazard?.versions[0]?.snapshot;
   if (hazard && hazardSnapshot) {

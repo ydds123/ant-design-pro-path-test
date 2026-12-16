@@ -596,23 +596,23 @@ describe('Q03 验收 5：暂存不校验必填，审批按节点校验必填', (
     expect(getState().workflowActions).toHaveLength(actionCount);
     expect(taskOf('wft-l4-05-equip').status).toBe('pending');
 
-    const extra = await capture(
-      ledgerService.saveTaskDraft({
-        taskId: 'wft-l4-05-equip',
-        terminal: 'web',
-        baseRev: saved.rev,
-        values: { [DEVICE]: '不允许改的设备' },
-      }),
-    );
-    expect(extra.code).toBe('VALIDATION');
+    // Q03-4 裁定：不可编辑字段的值静默忽略，不报错也不写入。
+    const ignored = await ledgerService.saveTaskDraft({
+      taskId: 'wft-l4-05-equip',
+      terminal: 'web',
+      baseRev: saved.rev,
+      values: { [DEVICE]: '不允许改的设备' },
+    });
+    expect(ignored.rev).toBe(saved.rev + 1);
+    expect(ignored.values[DEVICE]).toBe(before.values[DEVICE]);
 
     const cleared = await ledgerService.saveTaskDraft({
       taskId: 'wft-l4-05-equip',
       terminal: 'web',
-      baseRev: saved.rev,
+      baseRev: ignored.rev,
       values: { [REMARK]: null },
     });
-    expect(cleared.rev).toBe(saved.rev + 1);
+    expect(cleared.rev).toBe(ignored.rev + 1);
     expect(cleared.values[REMARK]).toBeNull();
 
     const missing = await capture(
@@ -1070,11 +1070,12 @@ describe('Q03 验收 7：getWorkflowDetail 进度、重走、耗时与权限', (
       }
     });
     switchUser('u-zhangsan');
+    // v2.1：发起人属于流程参与人，不受按钮权限限制；这里用未参与过的 10034 验证按端判断。
     await expect(
-      ledgerService.getWorkflowDetail('L4', '10033', 'web'),
-    ).resolves.toMatchObject({ instance: { id: 'wfi-l4-06' } });
+      ledgerService.getWorkflowDetail('L4', '10034', 'web'),
+    ).resolves.toMatchObject({ instance: { id: 'wfi-l4-07' } });
     await expect(
-      ledgerService.getWorkflowDetail('L4', '10033', 'app'),
+      ledgerService.getWorkflowDetail('L4', '10034', 'app'),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
       message: '当前无权查看该记录的审批记录',

@@ -25,6 +25,8 @@ export interface DocOpsInput {
   allowedOps: readonly LedgerOpKey[];
   /** 列表配置中启用的行操作；不传视为 view/edit/delete 均可 */
   configuredRowOps?: readonly ('view' | 'edit' | 'delete')[];
+  /** v2.1：当前用户是流程参与人（发起人、办理人、转办接收人、被抄送人） */
+  isParticipant?: boolean;
 }
 
 const EDITABLE_STAGES: ReadonlyArray<RecordStage> = [null, 'withdrawn', 'back'];
@@ -35,21 +37,25 @@ export function isEditableStage(stage: RecordStage): boolean {
 }
 
 export function docOps(input: DocOpsInput): WorkflowDocOp[] {
-  if (!input.inDataScope) {
-    return [];
-  }
   const involved = input.involveApproval !== false;
   const allowed = new Set<LedgerOpKey>(input.allowedOps);
   const configured = new Set(
     input.configuredRowOps ?? ['view', 'edit', 'delete'],
   );
+  const isParticipant = input.isParticipant === true;
+  const inScope = input.inDataScope;
   const ops: WorkflowDocOp[] = [];
   const editableStage = isEditableStage(input.stage);
 
-  if (input.inDataScope && allowed.has('view') && configured.has('view')) {
+  // 查看、进度：数据范围内且有对应按钮权限，或当前用户是流程参与人（只读）。
+  if (
+    (inScope && allowed.has('view') && configured.has('view')) ||
+    isParticipant
+  ) {
     ops.push('view');
   }
   if (
+    inScope &&
     input.isCreator &&
     editableStage &&
     allowed.has('edit') &&
@@ -57,17 +63,28 @@ export function docOps(input: DocOpsInput): WorkflowDocOp[] {
   ) {
     ops.push('edit');
   }
-  if (involved && input.isCreator && editableStage && allowed.has('submit')) {
+  if (
+    involved &&
+    inScope &&
+    input.isCreator &&
+    editableStage &&
+    allowed.has('submit')
+  ) {
     ops.push('submit');
   }
+  // 审批：只看办理人身份（含 openToAll）和「审批」按钮权限，不看数据范围。
   if (involved && input.hasPendingTask && allowed.has('approve')) {
     ops.push('approve');
   }
-  if (involved && input.inDataScope && allowed.has('approvalRecord')) {
+  if (
+    involved &&
+    ((inScope && allowed.has('approvalRecord')) || isParticipant)
+  ) {
     ops.push('progress');
   }
   if (
     involved &&
+    inScope &&
     input.isInitiator &&
     input.stage === 'running' &&
     allowed.has('submit')
@@ -75,6 +92,7 @@ export function docOps(input: DocOpsInput): WorkflowDocOp[] {
     ops.push('withdraw');
   }
   if (
+    inScope &&
     input.isCreator &&
     editableStage &&
     allowed.has('delete') &&

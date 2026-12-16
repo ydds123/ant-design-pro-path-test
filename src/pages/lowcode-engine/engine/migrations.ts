@@ -14,6 +14,7 @@ import {
 } from './constants';
 import { visibleFormLayout } from './rules/formValues';
 import { autoLayout } from './rules/workflowLayout';
+import { ensureSystemFieldRecords } from './rules/workflowSystemFields';
 import {
   createEmptyWorkflowConfig,
   createSeedDepartments,
@@ -751,6 +752,29 @@ function migrateV4ToV5(state: DemoState): DemoState {
   return state;
 }
 
+/**
+ * v2.1 幂等补齐（结构版本仍为 5）：
+ * - 状态字典 `os-wf-status` 仍叫「流程状态」时改名为「流程状态（通用）」；
+ * - 每个台账的草稿与正式版本快照都补齐五个常驻系统字段记录。
+ */
+function normalizeWorkflowV21State(state: DemoState): DemoState {
+  const statusSource = state.platform.optionSources.find(
+    (source) => source.id === WORKFLOW_STATUS_DICT_ID,
+  );
+  if (statusSource?.name === '流程状态') {
+    statusSource.name = '流程状态（通用）';
+  }
+  for (const ledger of state.ledgers) {
+    if (ledger.draft) {
+      ledger.draft.form = ensureSystemFieldRecords(ledger.draft.form);
+    }
+    for (const version of ledger.versions) {
+      version.snapshot.form = ensureSystemFieldRecords(version.snapshot.form);
+    }
+  }
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
@@ -1268,7 +1292,8 @@ export function migrateState(
     return null;
   }
   if (version === CURRENT_SCHEMA_VERSION) {
-    return { state: source as DemoState, from: version };
+    const current = normalizeWorkflowV21State(deepClone(source as DemoState));
+    return { state: current, from: version };
   }
   let current = deepClone(source as DemoState);
   try {
@@ -1285,6 +1310,7 @@ export function migrateState(
     }
     current.schemaVersion = CURRENT_SCHEMA_VERSION;
     ensureDemoBundles(current);
+    normalizeWorkflowV21State(current);
   } catch {
     // 结构损坏或无法识别：交给调用方备份后重置
     return null;

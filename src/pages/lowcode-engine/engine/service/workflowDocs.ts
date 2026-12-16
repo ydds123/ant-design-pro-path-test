@@ -6,6 +6,7 @@ import { DASH } from '../../shared/format';
 import { DEFAULT_WORKFLOW_STATUS_LABELS } from '../constants';
 import {
   allowedOps,
+  canEnterLedger,
   canSeeRecord,
   isPendingTaskForUser,
   latestInstanceOf,
@@ -15,6 +16,7 @@ import { currentSnapshotOf } from '../rules/publishPreview';
 import { normalizeSingleLine } from '../rules/valueRules';
 import { resolveAssignees } from '../rules/workflowAssignees';
 import { docOps, isEditableStage } from '../rules/workflowOps';
+import { workflowParticipants } from '../rules/workflowParticipants';
 import {
   type NodeCandidatePage,
   ServiceError,
@@ -27,6 +29,7 @@ import {
 import type {
   ConfigSnapshot,
   DemoState,
+  FormConfig,
   ID,
   LedgerFunction,
   LedgerRecord,
@@ -37,6 +40,7 @@ import type {
 const NOT_FOUND_LEDGER = '台账不存在或尚未发布';
 const NOT_FOUND_RECORD = '记录已删除';
 const FORBIDDEN_DETAIL = '当前无权查看该记录的审批记录';
+const FORBIDDEN_VIEW = '当前无权查看该记录';
 const NOT_FOUND_NODE = '审批节点不存在';
 
 export const WORKFLOW_DOC_TABS: readonly WorkflowDocTab[] = [
@@ -180,6 +184,13 @@ function buildCandidates(
           DONE_ACTIONS.has(action.action),
       );
       const initiatorId = latest?.startedBy ?? record.sys.createBy;
+      const participants = workflowParticipants(
+        record.id,
+        state.workflowInstances,
+        state.workflowTasks,
+        state.workflowActions,
+      );
+      const isParticipant = participants.has(user.id);
       const initiator = state.platform.users.find(
         (item) => item.id === initiatorId,
       );
@@ -216,17 +227,13 @@ function buildCandidates(
         record.sys.taskNodeName && record.sys.taskNodeName.trim().length > 0
           ? record.sys.taskNodeName
           : null;
-      // Q04 补充：界面打开审批弹窗/撤回/新增抽屉需要 taskId、最近实例 id 与台账编码。
-      // 契约 WorkflowDocRow 尚未声明这三个字段，暂以附加属性返回（见 Q04 报告待确认）。
-      const row: WorkflowDocRow & {
-        taskId: ID | null;
-        instanceId: ID | null;
-        ledgerCode: string;
-      } = {
+      const row: WorkflowDocRow = {
         ledgerId: ledger.id,
-        ledgerName,
         ledgerCode: ledger.code,
+        ledgerName,
         recordId: record.id,
+        instanceId: latest?.id ?? null,
+        taskId: pendingTask?.id ?? null,
         title,
         code,
         initiatorId,
@@ -236,8 +243,6 @@ function buildCandidates(
         status: statusOf(state, snapshot, record.sys.status),
         startedAt: latest?.startedAt ?? null,
         updatedAt: record.sys.updateTime,
-        taskId: pendingTask?.id ?? null,
-        instanceId: latest?.id ?? null,
         ops: docOps({
           involveApproval: true,
           stage,
@@ -247,6 +252,7 @@ function buildCandidates(
           hasPendingTask,
           allowedOps: ledgerOps,
           configuredRowOps,
+          isParticipant,
         }),
       };
       const tabs = emptyTabs();
@@ -254,7 +260,8 @@ function buildCandidates(
       tabs.started = latest !== null && latest.startedBy === user.id;
       tabs.todo = hasPendingTask;
       tabs.done = done;
-      tabs.all = inDataScope && ledgerOps.includes('view');
+      // 「全部」：原数据范围 + 查看权限，加上我参与的记录（v2.1），按记录去重。
+      tabs.all = (inDataScope && ledgerOps.includes('view')) || isParticipant;
       candidates.push({ row, tabs });
     }
   }
@@ -364,6 +371,14 @@ export function listWorkflowDocFiltersImpl(
   const nodeNames: string[] = [];
   const statuses: WorkflowDocFilters['statuses'] = [];
   const statusSeen = new Set<ID>();
+  const statusOrder = new Map<ID, number>();
+  for (const source of state.platform.optionSources) {
+    source.items.forEach((item, index) => {
+      if (!statusOrder.has(item.id)) {
+        statusOrder.set(item.id, item.order ?? index);
+      }
+    });
+  }
   for (const candidate of candidates) {
     const { row } = candidate;
     if (!initiatorSeen.has(row.initiatorId)) {
@@ -384,7 +399,20 @@ export function listWorkflowDocFiltersImpl(
       });
     }
   }
-  return { initiators, nodeNames, statuses };
+  // 状态按字典顺序排列；字典中找不到的项保持首次出现顺序排在最后。
+  const orderedStatuses = statuses
+    .map((item, index) => ({
+      item,
+      index,
+      order: statusOrder.get(item.optionId) ?? Number.MAX_SAFE_INTEGER,
+    }))
+    .sort((left, right) =>
+      left.order === right.order
+        ? left.index - right.index
+        : left.order - right.order,
+    )
+    .map((entry) => entry.item);
+  return { initiators, nodeNames, statuses: orderedStatuses };
 }
 
 export function listNodeCandidatesImpl(
@@ -413,9 +441,19 @@ export function listNodeCandidatesImpl(
   if (!record) {
     throw new ServiceError('NOT_FOUND', NOT_FOUND_RECORD);
   }
+  const participants = workflowParticipants(
+    record.id,
+    state.workflowInstances,
+    state.workflowTasks,
+    state.workflowActions,
+  );
+  const isParticipant = participants.has(state.demo.currentUserId);
   if (
-    !canSeeRecord(state, record) ||
-    !allowedOps(state, ledger, input.terminal).includes('approvalRecord')
+    !(
+      (canSeeRecord(state, record) &&
+        allowedOps(state, ledger, input.terminal).includes('approvalRecord')) ||
+      isParticipant
+    )
   ) {
     throw new ServiceError('FORBIDDEN', FORBIDDEN_DETAIL);
   }
@@ -489,5 +527,87 @@ export function listNodeCandidatesImpl(
     total: filtered.length,
     openToAll: false,
     rows: filtered.slice(start, start + pageSize),
+  };
+}
+
+/** v2.1：集中页「新增」可选的台账（涉及审批、已发布、当前端有新增权限）。 */
+export function listAddableWorkflowLedgersImpl(
+  state: DemoState,
+  terminal: 'web' | 'app',
+): Array<{ ledgerId: ID; ledgerCode: string; ledgerName: string }> {
+  const result: Array<{
+    ledgerId: ID;
+    ledgerCode: string;
+    ledgerName: string;
+  }> = [];
+  for (const ledger of state.ledgers) {
+    const snapshot = currentSnapshotOf(ledger);
+    if (!snapshot || !snapshot.menu.involveApproval) {
+      continue;
+    }
+    if (!canEnterLedger(state, ledger, terminal)) {
+      continue;
+    }
+    if (!allowedOps(state, ledger, terminal).includes('add')) {
+      continue;
+    }
+    result.push({
+      ledgerId: ledger.id,
+      ledgerCode: ledger.code,
+      ledgerName: snapshot.menu.name,
+    });
+  }
+  return result;
+}
+
+/**
+ * v2.1：集中页「查看」的只读数据：记录与最近一次实例启动版本的表单
+ * （从未提交则用当前正式版）。权限同 getWorkflowDetail：
+ * 数据范围内且当前端有「查看」权限，或流程参与人。
+ */
+export function getWorkflowRecordViewImpl(
+  state: DemoState,
+  ledgerId: ID,
+  recordId: ID,
+  terminal: 'web' | 'app',
+  user: User,
+): { ledgerName: string; record: LedgerRecord; form: FormConfig } {
+  const ledger = state.ledgers.find((item) => item.id === ledgerId);
+  if (!ledger) {
+    throw new ServiceError('NOT_FOUND', NOT_FOUND_LEDGER);
+  }
+  const snapshot = currentSnapshotOf(ledger);
+  if (!snapshot) {
+    throw new ServiceError('NOT_FOUND', NOT_FOUND_LEDGER);
+  }
+  const record = state.records.find(
+    (item) =>
+      item.id === recordId && item.ledgerId === ledger.id && !item.deleted,
+  );
+  if (!record) {
+    throw new ServiceError('NOT_FOUND', NOT_FOUND_RECORD);
+  }
+  const latest = latestInstanceOf(state, ledger.id, record.id);
+  const displaySnapshot = latest
+    ? (ledger.versions.find(
+        (version) => version.version === latest.definitionVersion,
+      )?.snapshot ?? snapshot)
+    : snapshot;
+  const participants = workflowParticipants(
+    record.id,
+    state.workflowInstances,
+    state.workflowTasks,
+    state.workflowActions,
+  );
+  const allowed =
+    canSeeRecord(state, record) &&
+    allowedOps(state, ledger, terminal).includes('view');
+  if (!allowed && !participants.has(user.id)) {
+    throw new ServiceError('FORBIDDEN', FORBIDDEN_VIEW);
+  }
+  return {
+    ledgerName: displaySnapshot.menu.name,
+    record,
+    form: displaySnapshot.form,
   };
 }

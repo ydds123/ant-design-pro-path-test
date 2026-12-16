@@ -2,6 +2,7 @@ import { deepClone } from '../engine/clone';
 import { normalizeCanvas } from '../engine/rules/canvasOps';
 import { normalizeCategoryDepth } from '../engine/rules/category';
 import { normalizeSystemFieldNames } from '../engine/rules/systemFieldNames';
+import { ensureSystemFieldRecords } from '../engine/rules/workflowSystemFields';
 import type { ConfigSnapshot } from '../engine/types';
 
 /**
@@ -13,7 +14,9 @@ import type { ConfigSnapshot } from '../engine/types';
  */
 export function normalizeSnapshot(snapshot: ConfigSnapshot): ConfigSnapshot {
   const next = deepClone(snapshot);
-  next.form = normalizeSystemFieldNames(normalizeCanvas(next.form));
+  next.form = ensureSystemFieldRecords(
+    normalizeSystemFieldNames(normalizeCanvas(next.form)),
+  );
   if (next.list.category) {
     next.list.category = {
       ...next.list.category,
