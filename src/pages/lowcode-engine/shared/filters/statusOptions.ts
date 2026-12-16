@@ -2,7 +2,7 @@
  * 状态系统字段的筛选选项：默认状态字典 os-wf-status 的七个选项 id 与文字。
  * 换用其他状态字典的台账由 Q04 的集中页/列表按台账配置动态读取；
  * Q06-3 起筛选候选统一用 resolveStatusOption 按选项所属字典取标签，
- * 同名标签追加「（字典名）」。
+ * 同名标签追加「 · 字典名」。
  */
 import {
   DEFAULT_WORKFLOW_STATUS_LABELS,
@@ -41,7 +41,7 @@ function isStatusSource(source: OptionSource, statusSourceId?: ID): boolean {
 /**
  * 台账列表「流程状态」筛选候选（Q06-3）：
  * 汇总状态类字典的选项，用 resolveStatusOption 取标签；
- * 同名标签追加「（字典名）」区分；没有平台字典数据时退回默认七项。
+ * 同名标签追加「 · 字典名」区分；没有平台字典数据时退回默认七项。
  */
 export function buildStatusFilterOptions(
   optionSources?: OptionSource[] | null,
@@ -83,7 +83,7 @@ export function buildStatusFilterOptions(
     value: entry.optionId,
     label:
       (labelCounts.get(entry.label) ?? 0) > 1 && entry.sourceName.length > 0
-        ? `${entry.label}（${entry.sourceName}）`
+        ? `${entry.label} · ${entry.sourceName}`
         : entry.label,
   }));
 }

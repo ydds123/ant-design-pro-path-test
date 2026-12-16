@@ -112,7 +112,13 @@ describe('APP 任务列表参数与卡片字段（Q05）', () => {
       record: record10028,
       ctx: ctxOf(l4Snapshot),
     });
-    expect(fields.map((field) => field.label)).toEqual(['检修等级']);
+    // FX8 调整种子 L4 的 APP 列：副标题依次为检修等级、计划日期、创建部门、创建人。
+    expect(fields.map((field) => field.label)).toEqual([
+      '检修等级',
+      '计划日期',
+      '创建部门',
+      '创建人',
+    ]);
     expect(fields[0].value).toBe('一般');
     expect(fields.some((field) => field.label === '检修设备')).toBe(false);
     expect(fields.some((field) => field.label === '状态')).toBe(false);
@@ -209,7 +215,12 @@ describe('APP 任务列表参数与卡片字段（Q05）', () => {
       record: null,
       ctx: null,
     });
-    expect(fields.map((field) => field.label)).toEqual(['检修等级']);
+    expect(fields.map((field) => field.label)).toEqual([
+      '检修等级',
+      '计划日期',
+      '创建部门',
+      '创建人',
+    ]);
     expect(fields[0].value).toBe('—');
   });
 

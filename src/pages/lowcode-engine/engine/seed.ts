@@ -2629,13 +2629,25 @@ function l4Snapshot(): ConfigSnapshot {
           ref: { kind: 'field', fieldId: L4_FIELD.planDate },
           width: 140,
           filterable: false,
-          appStyle: 'hidden',
+          appStyle: 'subtitle',
+        },
+        {
+          ref: { kind: 'system', key: 'createDept' },
+          width: 160,
+          filterable: false,
+          appStyle: 'subtitle',
+        },
+        {
+          ref: { kind: 'system', key: 'createBy' },
+          width: 120,
+          filterable: false,
+          appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'status' },
           width: 120,
           filterable: true,
-          appStyle: 'subtitle',
+          appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'taskNodeName' },
