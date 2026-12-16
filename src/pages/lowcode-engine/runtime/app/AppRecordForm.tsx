@@ -15,11 +15,8 @@ import {
 } from '../../engine/rules/selectSource';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
-import type {
-  RuntimeMeta,
-  ServiceError,
-  ValidationIssue,
-} from '../../engine/serviceContract';
+import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
 import type {
   FieldValue,
   FormConfig,
@@ -29,13 +26,13 @@ import type {
   Role,
 } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
-import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
-import SubmitDialog from '../../shared/workflow/SubmitDialog';
+import { getPhoneContainer } from './phoneContainer';
 import {
   BLOCK_BUTTON_STYLE,
   ICON_BUTTON_STYLE,
   TEXT_BUTTON_STYLE,
+  TOUCH_SIZE,
 } from './touchTargets';
 import { summarizeValidationErrors } from './validationFeedback';
 
@@ -67,9 +64,19 @@ function hasVisibleSerialNo(form: RuntimeMeta['version']['snapshot']['form']) {
   });
 }
 
+/** 暂存不校验必填，但格式、唯一性等其他校验照常做（Q-通用说明决定 3）。 */
+function withoutRequiredFields(form: FormConfig): FormConfig {
+  const fields: FormConfig['fields'] = {};
+  for (const [fieldId, field] of Object.entries(form.fields)) {
+    fields[fieldId] = { ...field, required: false };
+  }
+  return { ...form, fields };
+}
+
 /**
- * APP 新增／编辑（PRD 4.2「新增」「查看与编辑」）：外框内整页表单。
- * 保存校验、错误提示与编辑期间发布新版的处理同 Web 的 RecordFormDrawer；
+ * APP 新增／编辑（PRD 4.2「新增」「查看与编辑」，Q05 第 2 节）：
+ * 外框内整页表单；涉及审批的台账底部为「暂存」「提交」，校验规则同 Web：
+ * 暂存不校验必填、提交按开始节点校验必填，提交只给创建人；
  * 有未保存输入时返回先确认「本次填写尚未保存」。
  */
 export default function AppRecordForm({
@@ -86,6 +93,7 @@ export default function AppRecordForm({
   onRefresh,
 }: AppRecordFormProps) {
   const { message, modal } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const businessRequest = useServiceRequest(
     () => ledgerService.listBusinessData(),
     [],
@@ -105,12 +113,14 @@ export default function AppRecordForm({
     ? { ...record.values }
     : initialValues(meta.version.snapshot.form, optionSources, selectCtx);
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
+  const [persistedRecord, setPersistedRecord] = useState<LedgerRecord | null>(
+    record,
+  );
   const [values, setValues] = useState<FormValues>(initial);
   const [initialJson, setInitialJson] = useState(() => JSON.stringify(initial));
   const [errors, setErrors] = useState<Record<ID, string>>(initialErrors ?? {});
-  const [saving, setSaving] = useState<'save' | 'saveSubmit' | null>(null);
-  const [pendingSubmit, setPendingSubmit] = useState<LedgerRecord | null>(null);
-  const submitting = saving !== null || pendingSubmit !== null;
+  const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
+  const submitting = saving !== null;
   const [configUpdated, setConfigUpdated] = useState(false);
   // 业务数据异步到达时才补齐默认值，用户已输入时不覆盖。
   const dirtyRef = useRef(false);
@@ -153,6 +163,7 @@ export default function AppRecordForm({
       okButtonProps: { danger: true },
       cancelText: '继续编辑',
       focusable: { autoFocusButton: 'cancel' },
+      getContainer: getPhoneContainer,
       onOk: () => onClose(),
     });
   };
@@ -192,39 +203,15 @@ export default function AppRecordForm({
     // 只在挂载时定位外部带入的字段错误；后续输入变化由字段 onChange 清除。
   }, []);
 
-  const finishPendingSubmit = (submitted?: LedgerRecord) => {
-    const target = submitted ?? pendingSubmit;
-    setPendingSubmit(null);
-    if (target) {
-      onSaved(target, mode);
-    }
-  };
-
-  /** 提交校验失败时回到表单并定位到出错字段（P05/P06 失败处理）。 */
-  const handleSubmitFieldIssues = (issues: ValidationIssue[]) => {
-    const next: Record<ID, string> = {};
-    const formFields = runtime.version.snapshot.form.fields;
-    for (const issue of issues) {
-      if (issue.tab === 'form' && formFields[issue.target]) {
-        next[issue.target] = issue.message;
-      }
-    }
-    if (Object.keys(next).length === 0) {
-      return;
-    }
-    setPendingSubmit(null);
-    setErrors(next);
-    window.setTimeout(() => {
-      revealValidationErrors(next, runtime.version.snapshot.form);
-    }, 0);
-  };
-
   const handleSave = async (submitAfter: boolean) => {
     if (submitting) {
       return;
     }
     const normalized = normalizeFormValues(form, values, mode);
-    const localErrors = validateFormValues(form, normalized, {
+    const approvalInvolved = isApprovalInvolved(snapshot);
+    const validationForm =
+      submitAfter || !approvalInvolved ? form : withoutRequiredFields(form);
+    const localErrors = validateFormValues(validationForm, normalized, {
       mode,
       optionSources,
       selectCtx,
@@ -234,29 +221,55 @@ export default function AppRecordForm({
       revealValidationErrors(localErrors, form);
       return;
     }
-    setSaving(submitAfter ? 'saveSubmit' : 'save');
+    setSaving(submitAfter ? 'submit' : 'draft');
     try {
       const saved = await ledgerService.saveRecord({
         ledgerId: runtime.ledger.id,
-        recordId: mode === 'edit' ? (record?.id ?? undefined) : undefined,
-        baseRev: mode === 'edit' ? record?.rev : undefined,
+        recordId: persistedRecord?.id,
+        baseRev: persistedRecord?.rev,
         values: normalized,
         terminal: 'app',
       });
+      setPersistedRecord(saved);
       if (submitAfter) {
-        setPendingSubmit(saved);
-      } else {
-        if (mode === 'create') {
-          if (hasVisibleSerialNo(form) && saved.sys.businessNo === null) {
-            message.warning('记录已保存，业务编号未生成。');
-          } else {
-            message.success('创建成功');
+        try {
+          const submitted = await ledgerService.submitRecord({
+            ledgerId: runtime.ledger.id,
+            recordId: saved.id,
+            terminal: 'app',
+          });
+          message.success('已提交审批');
+          onSaved(submitted, mode);
+        } catch (submitFailure) {
+          const submitError = submitFailure as ServiceError;
+          if (submitError.code === 'VALIDATION') {
+            const next: Record<ID, string> = {};
+            for (const issue of submitError.issues ?? []) {
+              if (issue.tab === 'form' && form.fields[issue.target]) {
+                next[issue.target] = issue.message;
+              }
+            }
+            if (Object.keys(next).length > 0) {
+              setErrors(next);
+              revealValidationErrors(next, form);
+            }
           }
-        } else {
-          message.success('保存成功');
+          message.error(submitError.message);
         }
-        onSaved(saved, mode);
+        return;
       }
+      if (approvalInvolved) {
+        message.success('已暂存');
+      } else if (mode === 'create') {
+        if (hasVisibleSerialNo(form) && saved.sys.businessNo === null) {
+          message.warning('记录已保存，业务编号未生成。');
+        } else {
+          message.success('创建成功');
+        }
+      } else {
+        message.success('保存成功');
+      }
+      onSaved(saved, mode);
     } catch (failure) {
       const error = failure as ServiceError;
       if (error.code === 'VALIDATION') {
@@ -303,131 +316,144 @@ export default function AppRecordForm({
   };
 
   const approvalInvolved = isApprovalInvolved(runtime.version.snapshot);
-  const canSaveAndSubmit =
-    approvalInvolved && runtime.allowedOps.includes('submit');
+  const canSubmit =
+    approvalInvolved &&
+    runtime.allowedOps.includes('submit') &&
+    (mode === 'create' || record?.sys.createBy === currentUserId);
 
   return (
-    <>
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        background: '#f5f5f5',
+        zIndex: 20,
+      }}
+    >
       <div
         style={{
-          position: 'absolute',
-          inset: 0,
           display: 'flex',
-          flexDirection: 'column',
-          background: '#f5f5f5',
-          zIndex: 20,
+          alignItems: 'center',
+          gap: 4,
+          height: 52,
+          flex: '0 0 52px',
+          paddingInline: 8,
+          background: '#fff',
+          borderBottom: '1px solid #f0f0f0',
         }}
       >
+        <Tooltip title="返回">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowLeftOutlined />}
+            aria-label="返回"
+            style={ICON_BUTTON_STYLE}
+            onClick={handleBack}
+          />
+        </Tooltip>
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 4,
-            height: 52,
-            flex: '0 0 52px',
-            paddingInline: 8,
-            background: '#fff',
-            borderBottom: '1px solid #f0f0f0',
+            flex: 1,
+            textAlign: 'center',
+            fontSize: 16,
+            fontWeight: 600,
           }}
         >
-          <Tooltip title="返回">
-            <Button
-              type="text"
-              size="small"
-              icon={<ArrowLeftOutlined />}
-              aria-label="返回"
-              style={ICON_BUTTON_STYLE}
-              onClick={handleBack}
-            />
-          </Tooltip>
-          <div
-            style={{
-              flex: 1,
-              textAlign: 'center',
-              fontSize: 16,
-              fontWeight: 600,
-            }}
-          >
-            {mode === 'create' ? '新增' : '编辑'}
-          </div>
+          {mode === 'create' ? '新增' : '编辑'}
+        </div>
+        {approvalInvolved ? (
+          <span style={{ width: ICON_BUTTON_STYLE.width }} />
+        ) : (
           <Button
             type="primary"
             size="small"
-            loading={saving === 'save'}
-            disabled={submitting && saving !== 'save'}
+            loading={saving === 'draft'}
+            disabled={submitting && saving !== 'draft'}
             style={TEXT_BUTTON_STYLE}
             onClick={() => {
               void handleSave(false);
             }}
           >
-            {saving === 'save' ? '保存中…' : '保存'}
+            {saving === 'draft' ? '保存中…' : '保存'}
           </Button>
-        </div>
-        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12 }}>
-          {configUpdated ? (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 12 }}
-              title="台账配置已更新，已按新版表单重新显示，请核对后重新保存"
-            />
-          ) : null}
-          <FormRenderer
-            form={form}
-            mode={mode}
-            values={values}
-            onChange={handleChange}
-            errors={errors}
-            record={record}
-            optionSources={optionSources}
-            selectCtx={selectCtx}
-            ctx={displayCtx}
-            layout="app"
-            terminal="app"
+        )}
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 12 }}>
+        {configUpdated ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title="台账配置已更新，已按新版表单重新显示，请核对后重新保存"
           />
-        </div>
-        {canSaveAndSubmit ? (
-          <div
+        ) : null}
+        <FormRenderer
+          form={form}
+          mode={mode}
+          values={values}
+          onChange={handleChange}
+          errors={errors}
+          record={record}
+          optionSources={optionSources}
+          selectCtx={selectCtx}
+          ctx={displayCtx}
+          layout="app"
+          terminal="app"
+        />
+      </div>
+      {approvalInvolved ? (
+        <div
+          style={{
+            flex: '0 0 auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 12px',
+            background: '#fff',
+            borderTop: '1px solid #f0f0f0',
+          }}
+        >
+          <Button
+            loading={saving === 'draft'}
+            disabled={submitting && saving !== 'draft'}
             style={{
-              flex: '0 0 auto',
-              padding: 12,
-              background: '#fff',
-              borderTop: '1px solid #f0f0f0',
+              ...BLOCK_BUTTON_STYLE,
+              height: TOUCH_SIZE + 8,
+              flex: 1,
+              background: '#eef1ff',
+              border: 'none',
+              color: '#4c5efd',
+              fontWeight: 500,
+            }}
+            onClick={() => {
+              void handleSave(false);
             }}
           >
+            {saving === 'draft' ? '保存中…' : '暂存'}
+          </Button>
+          {canSubmit ? (
             <Button
-              block
               type="primary"
-              loading={saving === 'saveSubmit'}
-              disabled={submitting && saving !== 'saveSubmit'}
-              style={BLOCK_BUTTON_STYLE}
+              loading={saving === 'submit'}
+              disabled={submitting && saving !== 'submit'}
+              style={{
+                ...BLOCK_BUTTON_STYLE,
+                height: TOUCH_SIZE + 8,
+                flex: 1,
+                fontWeight: 500,
+              }}
               onClick={() => {
                 void handleSave(true);
               }}
             >
-              {saving === 'saveSubmit' ? '保存中…' : '保存并提交'}
+              {saving === 'submit' ? '处理中…' : '提交'}
             </Button>
-          </div>
-        ) : null}
-      </div>
-      {pendingSubmit ? (
-        <SubmitDialog
-          open
-          ledgerId={runtime.ledger.id}
-          recordId={pendingSubmit.id}
-          workflow={runtime.version.snapshot.workflow}
-          terminal="app"
-          recordLabel={recordLabel(
-            pendingSubmit,
-            runtime.version.snapshot,
-            displayCtx,
-          )}
-          onCancel={() => finishPendingSubmit()}
-          onSubmitted={(submitted) => finishPendingSubmit(submitted)}
-          onRefresh={() => onRefresh?.()}
-          onFieldIssues={handleSubmitFieldIssues}
-        />
+          ) : null}
+        </div>
       ) : null}
-    </>
+    </div>
   );
 }

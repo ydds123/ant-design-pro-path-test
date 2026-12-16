@@ -1,4 +1,4 @@
-import { RightOutlined } from '@ant-design/icons';
+import { BellOutlined, RightOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
 import { Alert, Button, Empty, Spin, Tooltip } from 'antd';
@@ -27,7 +27,19 @@ export default function AppHome() {
     () => ledgerService.listMenus('app'),
     [currentUserId],
   );
-  // TODO(Q05)：APP 任务列表（我的暂存/我发起的/我的待办/我的已办/全部）由 Q05 接入 listWorkflowDocs。
+  // Q05：首页待办入口显示 tabCounts.todo，点击进入任务列表「我的待办」。
+  const todoReq = useServiceRequest(
+    () =>
+      ledgerService
+        .listWorkflowDocs({
+          tab: 'todo',
+          terminal: 'app',
+          page: 1,
+          pageSize: 1,
+        })
+        .then((page) => page.tabCounts.todo),
+    [currentUserId],
+  );
 
   const loading = visibleReq.loading || menusReq.loading;
   const error = visibleReq.error ?? menusReq.error;
@@ -46,6 +58,97 @@ export default function AppHome() {
 
   const body = (
     <div style={{ padding: 8 }}>
+      <div style={{ marginBottom: 12 }}>
+        <button
+          type="button"
+          onClick={() => navigate('/lowcode-engine/app/workflow/todo?tab=todo')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            width: '100%',
+            minHeight: 56,
+            padding: '10px 12px',
+            border: 'none',
+            borderRadius: 6,
+            background: '#fff',
+            font: 'inherit',
+            textAlign: 'left',
+            cursor: 'pointer',
+            color: '#000',
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 36,
+              height: 36,
+              borderRadius: 6,
+              background: '#eef0ff',
+              color: '#4c5efd',
+              fontSize: 18,
+            }}
+          >
+            <BellOutlined />
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 14 }}>我的待办</span>
+            <span
+              style={{
+                display: 'block',
+                marginTop: 2,
+                fontSize: 12,
+                color: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              任务列表
+            </span>
+          </span>
+          {todoReq.loading ? (
+            <Spin size="small" />
+          ) : todoReq.error ? (
+            <span style={{ fontSize: 12, color: '#cf1322' }}>
+              待办数加载失败
+            </span>
+          ) : (
+            <span
+              role="status"
+              aria-label={`待办数 ${todoReq.data ?? 0}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minWidth: 22,
+                height: 22,
+                padding: '0 6px',
+                borderRadius: 11,
+                background: (todoReq.data ?? 0) > 0 ? '#ff4d4f' : '#f0f0f0',
+                color: (todoReq.data ?? 0) > 0 ? '#fff' : 'rgba(0,0,0,0.45)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {todoReq.data ?? 0}
+            </span>
+          )}
+          <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
+        </button>
+        {todoReq.error ? (
+          <div style={{ marginTop: 4, textAlign: 'right' }}>
+            <Button
+              type="link"
+              size="small"
+              style={{ paddingInline: 4 }}
+              onClick={todoReq.reload}
+            >
+              重新加载待办数
+            </Button>
+          </div>
+        ) : null}
+      </div>
       {loading ? (
         <div style={{ padding: '64px 0', textAlign: 'center' }}>
           <Spin />

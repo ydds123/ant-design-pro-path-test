@@ -173,6 +173,16 @@ export default [
         hideInMenu: true,
       },
       {
+        path: '/lowcode-engine/app/workflow/approval/:code/:recordId',
+        component: './lowcode-engine/runtime/app/AppApprovalPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/workflow/progress/:ledgerId/:recordId',
+        component: './lowcode-engine/runtime/app/AppProgressPage',
+        hideInMenu: true,
+      },
+      {
         path: '/lowcode-engine/app/ledger/:code',
         component: './lowcode-engine/runtime/app/AppLedgerPage',
         hideInMenu: true,
