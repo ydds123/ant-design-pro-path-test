@@ -5,6 +5,7 @@ import type {
   FieldConfig,
   FormConfig,
   ID,
+  LedgerFunction,
   SystemFieldKey,
 } from '../types';
 import { createGroupId, createSystemField } from './fieldFactory';
@@ -402,6 +403,19 @@ export function removeSystemField(form: FormConfig, fieldId: ID): FormConfig {
     field.removedFromCanvas = true;
   }
   return next;
+}
+
+/** 当前正式版包含的字段 id：删除时据此区分「置待删除」与「彻底删除」。 */
+export function publishedFieldIdsOf(
+  ledger: Pick<LedgerFunction, 'currentVersion' | 'versions'> | null,
+): ID[] {
+  if (!ledger || ledger.currentVersion === 0) {
+    return [];
+  }
+  const published = ledger.versions.find(
+    (item) => item.version === ledger.currentVersion,
+  );
+  return published ? Object.keys(published.snapshot.form.fields) : [];
 }
 
 /**

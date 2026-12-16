@@ -33,6 +33,7 @@ import {
   moveField,
   moveGroup,
   normalizeCanvas,
+  publishedFieldIdsOf,
   removeGroup,
   removeSystemField,
   resolveClickTarget,
@@ -566,9 +567,18 @@ export default function FormDesignerTab() {
     }
     const hasValues = await fieldHasValues(fieldId);
     if (!hasValues) {
-      applyForm(deleteCustomField(form, fieldId, []));
-      setSelected(null);
-      message.success(`字段「${field.name}」已删除`);
+      // 已发布过的字段即使暂无记录值，也应置为待删除并走发布影响清单，
+      // 否则流程等配置对它的引用会被直接打断（Q06 走查修复）。
+      const publishedFieldIds = publishedFieldIdsOf(ledger);
+      const published = publishedFieldIds.includes(fieldId);
+      applyForm(deleteCustomField(form, fieldId, publishedFieldIds));
+      if (published) {
+        setSelected({ kind: 'field', id: fieldId });
+        message.success(`字段「${field.name}」已标记为待删除`);
+      } else {
+        setSelected(null);
+        message.success(`字段「${field.name}」已删除`);
+      }
       return;
     }
     modal.confirm({
