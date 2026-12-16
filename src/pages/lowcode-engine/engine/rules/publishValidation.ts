@@ -19,6 +19,7 @@ import type {
   PlatformMenu,
   Post,
   SystemFieldKey,
+  WorkflowInstance,
 } from '../types';
 import { categoryTightening, validateCategoryForPublish } from './category';
 import {
@@ -45,6 +46,8 @@ export interface PublishValidationInput {
   published: ConfigSnapshot | null;
   /** 本台账记录，供改版兼容检查（T10） */
   records?: LedgerRecord[];
+  /** v2.0：流程实例，关闭审批时按内部阶段判断是否有未结束实例；不传时按旧状态值兜底 */
+  instances?: WorkflowInstance[];
   menus: PlatformMenu[];
   ledgers: LedgerFunction[];
   icons: IconOption[];
@@ -85,16 +88,35 @@ function approvalClosureIssues(
   if (input.snapshot.menu.involveApproval) {
     return [];
   }
-  const count = (input.records ?? []).filter(
-    (record) =>
-      !record.deleted &&
-      record.ledgerId === input.ledger.id &&
-      (record.sys.status === 'waiting' ||
+  const liveRecords = (input.records ?? []).filter(
+    (record) => !record.deleted && record.ledgerId === input.ledger.id,
+  );
+  let count: number;
+  if (input.instances) {
+    // 只看内部阶段：最近一次实例为 running 或 back 视为未结束（Q-通用说明决定 1）。
+    count = liveRecords.filter((record) => {
+      let latest: WorkflowInstance | null = null;
+      for (const instance of input.instances ?? []) {
+        if (
+          instance.ledgerId === input.ledger.id &&
+          instance.recordId === record.id &&
+          (latest === null || instance.startedAt >= latest.startedAt)
+        ) {
+          latest = instance;
+        }
+      }
+      return latest?.status === 'running' || latest?.status === 'back';
+    }).length;
+  } else {
+    count = liveRecords.filter(
+      (record) =>
+        record.sys.status === 'waiting' ||
         record.sys.status === 'back' ||
         record.sys.status === WORKFLOW_STATUS_OPTION_IDS.pending ||
         record.sys.status === WORKFLOW_STATUS_OPTION_IDS.processing ||
-        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.rejected),
-  ).length;
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.rejected,
+    ).length;
+  }
   if (count === 0) {
     return [];
   }

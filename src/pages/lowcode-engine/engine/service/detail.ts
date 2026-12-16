@@ -2,7 +2,7 @@ import {
   allowedOps,
   canEnterLedger,
   canSeeRecord,
-  recordWorkflowBlockMessage,
+  recordStageBlockMessage,
 } from '../rules/dataScope';
 import { validateDetailRows } from '../rules/detailTable';
 import { currentSnapshotOf } from '../rules/publishPreview';
@@ -144,7 +144,7 @@ export const detailService: Pick<
       ) {
         throw new ServiceError('FORBIDDEN', SAVE_FORBIDDEN);
       }
-      const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+      const blockMessage = recordStageBlockMessage(state, record);
       if (blockMessage) {
         throw new ServiceError('FORBIDDEN', blockMessage);
       }
@@ -221,7 +221,7 @@ export const detailService: Pick<
       }
       const ledger = findLedger(state, record.ledgerId);
       const { field } = findDetailField(ledger, input.fieldId);
-      const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+      const blockMessage = recordStageBlockMessage(state, record);
 
       const user = state.platform.users.find(
         (item) => item.id === state.demo.currentUserId,

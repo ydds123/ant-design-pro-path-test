@@ -6,11 +6,18 @@ import {
 import {
   allowedOps,
   canSeeRecord,
+  recordStageBlockMessage,
   recordWorkflowBlockMessage,
 } from '../rules/dataScope';
 import { checkDateCompare } from '../rules/dateCompare';
-import { type FormValues, normalizeFormValues } from '../rules/formValues';
+import {
+  type FormValues,
+  normalizeFormValues,
+  validateFormValues,
+} from '../rules/formValues';
 import { currentSnapshotOf } from '../rules/publishPreview';
+import { effectiveFormFor } from '../rules/recordSave/permissions';
+import { isApprovalInvolved } from '../rules/workflow';
 import {
   type BatchResultItem,
   type LedgerService,
@@ -61,10 +68,18 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
       const ops = allowedOps(state, ledger, input.terminal);
       const permitted =
         Boolean(user) && ops.includes('batchEdit') && ops.includes('edit');
+      const approvalInvolved = isApprovalInvolved(snapshot);
+      // 涉及审批时，批量修改按开始节点的表单内容：可编辑字段与必填校验。
+      const startForm = approvalInvolved
+        ? effectiveFormFor(snapshot, 'start')
+        : null;
+      const startEditable = startForm
+        ? new Set(startForm.editableFieldIds)
+        : null;
       const effectiveIds = new Set(
-        effectiveBatchFields(snapshot.form, snapshot.list, input.terminal).map(
-          (field) => field.id,
-        ),
+        effectiveBatchFields(snapshot.form, snapshot.list, input.terminal)
+          .map((field) => field.id)
+          .filter((fieldId) => !startEditable || startEditable.has(fieldId)),
       );
       const fieldsAvailable = submittedIds.every((fieldId) =>
         effectiveIds.has(fieldId),
@@ -97,12 +112,22 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
           });
           continue;
         }
-        const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+        const blockMessage = approvalInvolved
+          ? recordStageBlockMessage(state, record)
+          : recordWorkflowBlockMessage(record.sys.status);
         if (blockMessage) {
           results.push({
             targetId: recordId,
             ok: false,
             message: blockMessage,
+          });
+          continue;
+        }
+        if (approvalInvolved && (!user || record.sys.createBy !== user.id)) {
+          results.push({
+            targetId: recordId,
+            ok: false,
+            message: PERMISSION_MESSAGE,
           });
           continue;
         }
@@ -123,6 +148,22 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
           continue;
         }
         const merged = { ...record.values, ...values };
+        if (startForm) {
+          const formErrors = validateFormValues(startForm.form, merged, {
+            mode: 'edit',
+            optionSources: state.platform.optionSources,
+            selectCtx: selectSourceCtxOf(state),
+          });
+          const firstFormError = Object.values(formErrors)[0];
+          if (firstFormError) {
+            results.push({
+              targetId: recordId,
+              ok: false,
+              message: firstFormError,
+            });
+            continue;
+          }
+        }
         const dateErrors = checkDateCompare(snapshot.form, merged, now);
         const firstError = Object.values(dateErrors)[0];
         if (firstError) {

@@ -1,4 +1,3 @@
-import { WORKFLOW_STATUS_OPTION_IDS } from '../constants';
 import {
   countCategories,
   effectiveCountScope,
@@ -10,7 +9,7 @@ import {
   canEnterLedger,
   canSeeRecord,
   recordHasTodo,
-  recordWorkflowBlockMessage,
+  recordStageBlockMessage,
 } from '../rules/dataScope';
 import { rowsFromTemplate } from '../rules/detailTable';
 import {
@@ -23,9 +22,14 @@ import {
 import { currentSnapshotOf } from '../rules/publishPreview';
 import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { runSaveRules } from '../rules/recordSave';
+import {
+  effectiveFormFor,
+  pickEditableByPermission,
+} from '../rules/recordSave/permissions';
 import type { SelectSourceCtx } from '../rules/selectSource';
 import { normalizeSystemFieldNames } from '../rules/systemFieldNames';
 import { isApprovalInvolved } from '../rules/workflow';
+import { nextStatus } from '../rules/workflowStatus';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
@@ -34,6 +38,7 @@ import type {
   CustomTableField,
   DemoState,
   FieldConfig,
+  FieldValue,
   FormConfig,
   ID,
   LedgerRecord,
@@ -188,12 +193,14 @@ export const runtimeService: Pick<
       if (!version) {
         throw new ServiceError('NOT_FOUND', NOT_FOUND_LEDGER);
       }
+      const normalized = withNormalizedFieldNames(version.snapshot);
+      // 涉及审批时，新增、编辑的字段可见与必填按开始节点的表单内容返回给界面。
+      const snapshot = isApprovalInvolved(normalized)
+        ? { ...normalized, form: effectiveFormFor(normalized, 'start').form }
+        : normalized;
       return {
         ledger,
-        version: {
-          ...version,
-          snapshot: withNormalizedFieldNames(version.snapshot),
-        },
+        version: { ...version, snapshot },
         terminal,
         allowedOps: allowedOps(state, ledger, terminal),
       };
@@ -364,18 +371,44 @@ export const runtimeService: Pick<
         if (!canSeeRecord(state, existing)) {
           throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
         }
-        const blockMessage = recordWorkflowBlockMessage(existing.sys.status);
+        const blockMessage = recordStageBlockMessage(state, existing);
         if (blockMessage) {
           throw new ServiceError('FORBIDDEN', blockMessage);
+        }
+        if (isApprovalInvolved(snapshot) && existing.sys.createBy !== user.id) {
+          throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
         }
         if (input.baseRev !== existing.rev) {
           throw new ServiceError('CONFLICT', CONFLICT_RECORD);
         }
       }
 
-      const form = snapshot.form;
-      const normalized = normalizeFormValues(form, input.values, mode);
-      const fieldErrors = validateFormValues(form, normalized, {
+      const approvalInvolved = isApprovalInvolved(snapshot);
+      const effective = approvalInvolved
+        ? effectiveFormFor(snapshot, 'start')
+        : null;
+      const relaxForm = approvalInvolved
+        ? effectiveFormFor(snapshot, 'start', { relaxRequired: true }).form
+        : snapshot.form;
+      const editableIds = new Set(effective?.editableFieldIds ?? []);
+      const form = effective ? effective.form : snapshot.form;
+      let normalized: FormValues;
+      if (approvalInvolved) {
+        const allowedInput: FormValues = {};
+        for (const [fieldId, value] of Object.entries(input.values)) {
+          if (editableIds.has(fieldId)) {
+            allowedInput[fieldId] = value;
+          }
+        }
+        normalized = normalizeFormValues(form, allowedInput, mode);
+      } else {
+        normalized = normalizeFormValues(form, input.values, mode);
+      }
+      const validateValues: FormValues =
+        mode === 'edit' && existing
+          ? { ...existing.values, ...normalized }
+          : normalized;
+      const fieldErrors = validateFormValues(relaxForm, validateValues, {
         mode,
         optionSources: state.platform.optionSources,
         selectCtx: selectSourceCtxOf(state),
@@ -386,7 +419,7 @@ export const runtimeService: Pick<
         ledger,
         form,
         mode,
-        values: normalized,
+        values: approvalInvolved ? validateValues : normalized,
         existing,
         user,
         now,
@@ -409,9 +442,14 @@ export const runtimeService: Pick<
 
       let saved: LedgerRecord | null = null;
       if (mode === 'edit' && existing) {
-        const nextValues = pickEditableValues(form, normalized, {
-          ...existing.values,
-        });
+        const picked = approvalInvolved
+          ? (pickEditableByPermission(normalized, editableIds) as FormValues)
+          : normalized;
+        const nextValues = approvalInvolved
+          ? { ...existing.values, ...picked }
+          : pickEditableValues(form, picked, {
+              ...existing.values,
+            });
         if (sameValues(nextValues, existing.values)) {
           // 主记录没有实际变更：系统字段保持不变（PRD 2.6）。
           return existing;
@@ -426,7 +464,9 @@ export const runtimeService: Pick<
           if (!target) {
             throw new ServiceError('NOT_FOUND', NOT_FOUND_RECORD);
           }
-          target.values = pickEditableValues(form, normalized, target.values);
+          target.values = approvalInvolved
+            ? { ...target.values, ...picked }
+            : pickEditableValues(form, picked, target.values);
           target.sys.updateDeptId = user.deptId;
           target.sys.updateBy = user.id;
           target.sys.updateTime = now;
@@ -452,13 +492,24 @@ export const runtimeService: Pick<
         );
       }
 
+      const initialStatus = approvalInvolved
+        ? (() => {
+            const result = nextStatus(snapshot.workflow, { type: 'saveDraft' });
+            return result.action === 'set' ? result.statusOptionId : null;
+          })()
+        : null;
       updateState((draft) => {
         const id = String(draft.sequences.recordId + 1);
         draft.sequences.recordId += 1;
         const record: LedgerRecord = {
           id,
           ledgerId: input.ledgerId,
-          values: pickEditableValues(form, normalized, {}),
+          values: approvalInvolved
+            ? (pickEditableByPermission(normalized, editableIds) as Record<
+                ID,
+                FieldValue
+              >)
+            : pickEditableValues(form, normalized, {}),
           sys: {
             createDeptId: user.deptId,
             createBy: user.id,
@@ -468,9 +519,7 @@ export const runtimeService: Pick<
             updateTime: now,
             businessNo: rules.sysPatch.businessNo ?? null,
             version: ledger.currentVersion,
-            status: isApprovalInvolved(snapshot)
-              ? WORKFLOW_STATUS_OPTION_IDS.draft
-              : null,
+            status: initialStatus,
             taskNodeName: null,
             taskAssignee: null,
             workflowInstanceId: null,
@@ -523,9 +572,18 @@ export const runtimeService: Pick<
       if (!canSeeRecord(state, record)) {
         throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
       }
-      const blockMessage = recordWorkflowBlockMessage(record.sys.status);
+      const blockMessage = recordStageBlockMessage(state, record);
       if (blockMessage) {
         throw new ServiceError('FORBIDDEN', blockMessage);
+      }
+      const user = state.platform.users.find(
+        (item) => item.id === state.demo.currentUserId,
+      );
+      if (
+        isApprovalInvolved(snapshot) &&
+        (!user || record.sys.createBy !== user.id)
+      ) {
+        throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
       }
       updateState((draft) => {
         const target = draft.records.find(
