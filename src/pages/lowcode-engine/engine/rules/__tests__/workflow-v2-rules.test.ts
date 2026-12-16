@@ -1,6 +1,6 @@
 import { createSeedState } from '../../seed';
 import { ledgerService } from '../../service';
-import { __resetStoreForTest, getState, updateState } from '../../store';
+import { __resetStoreForTest, updateState } from '../../store';
 import type {
   ApprovalNode,
   AssigneeSpec,
@@ -1019,47 +1019,37 @@ describe('占位服务方法与权限（Q01 适配）', () => {
     __resetStoreForTest();
   });
 
-  it('新增服务方法抛出 FAILED 未实现（Q03）', async () => {
-    const calls: Array<() => Promise<unknown>> = [
-      () => ledgerService.listPosts(),
-      () =>
-        ledgerService.saveTaskDraft({
-          taskId: 't',
-          terminal: 'web',
-          baseRev: 1,
-          values: {},
-        }),
-      () =>
-        ledgerService.transferTask({
-          taskId: 't',
-          terminal: 'web',
-          targetUserId: 'u',
-          comment: '',
-        }),
-      () =>
-        ledgerService.listWorkflowDocs({
-          tab: 'todo',
-          terminal: 'web',
-          page: 1,
-          pageSize: 10,
-        }),
-      () => ledgerService.listWorkflowDocFilters('web'),
-      () =>
-        ledgerService.listNodeCandidates({
-          ledgerId: 'L4',
-          recordId: '10026',
-          nodeId: 'wf-l4-dept',
-          terminal: 'web',
-          page: 1,
-          pageSize: 10,
-        }),
-    ];
-    for (const call of calls) {
-      await expect(call()).rejects.toMatchObject({
-        code: 'FAILED',
-        message: '未实现（Q03）',
-      });
-    }
+  it('Q03 服务方法已实现：listPosts、流程审批集中页与可参与审批人员不再抛未实现', async () => {
+    const posts = await ledgerService.listPosts();
+    expect(posts.map((item) => item.name)).toEqual([
+      '部门负责人',
+      '安全主管',
+      '设备主管',
+      '班组长',
+      '安全员',
+    ]);
+    const page = await ledgerService.listWorkflowDocs({
+      tab: 'all',
+      terminal: 'web',
+      page: 1,
+      pageSize: 10,
+    });
+    expect(page.total).toBeGreaterThan(0);
+    expect(page.tabCounts.all).toBeGreaterThan(0);
+    const filters = await ledgerService.listWorkflowDocFilters('web');
+    expect(filters.initiators.length).toBeGreaterThan(0);
+    expect(filters.nodeNames.length).toBeGreaterThan(0);
+    expect(filters.statuses.length).toBeGreaterThan(0);
+    const candidates = await ledgerService.listNodeCandidates({
+      ledgerId: 'L4',
+      recordId: '10026',
+      nodeId: 'wf-l4-dept',
+      terminal: 'web',
+      page: 1,
+      pageSize: 10,
+    });
+    expect(candidates.openToAll).toBe(false);
+    expect(candidates.total).toBe(1);
   });
 
   it('getWorkflowDetail 按端判断审批记录权限：APP 无权限时 FORBIDDEN', async () => {
@@ -1082,10 +1072,19 @@ describe('占位服务方法与权限（Q01 适配）', () => {
     });
   });
 
-  it('只有记录创建人不能提交（服务行为暂未限制，报告待 Q03）', () => {
-    // Q01 按要求只做签名适配、行为保持现状；此用例防止误判旧状态键逻辑。
-    const state = getState();
-    const l4 = state.ledgers.find((item) => item.id === 'L4');
-    expect(l4).toBeDefined();
+  it('非创建人提交返回 FORBIDDEN「只有创建人可以提交该记录」', async () => {
+    updateState((draft) => {
+      draft.demo.currentUserId = 'u-sunqi';
+    });
+    await expect(
+      ledgerService.submitRecord({
+        ledgerId: 'L4',
+        recordId: '10026',
+        terminal: 'web',
+      }),
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      message: '只有创建人可以提交该记录',
+    });
   });
 });

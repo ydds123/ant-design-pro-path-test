@@ -13,6 +13,7 @@ import type {
   Role,
   Terminal,
   User,
+  WorkflowInstance,
   WorkflowTask,
 } from '../types';
 import { isApprovalInvolved } from './workflow';
@@ -175,6 +176,53 @@ export function recordWorkflowBlockMessage(
     status === WORKFLOW_STATUS_OPTION_IDS.approved ||
     status === WORKFLOW_STATUS_OPTION_IDS.terminated
   ) {
+    return '记录已办结，不能修改';
+  }
+  return null;
+}
+
+/**
+ * 某条记录最近一次流程实例（按启动时间，同一秒按状态中的追加顺序取后者）。
+ * 权限只看内部阶段 WorkflowInstance.status，不看状态字典值（Q-通用说明决定 1）。
+ */
+export function latestInstanceOf(
+  state: DemoState,
+  ledgerId: string,
+  recordId: string,
+): WorkflowInstance | null {
+  let latest: WorkflowInstance | null = null;
+  for (const instance of state.workflowInstances) {
+    if (instance.ledgerId !== ledgerId || instance.recordId !== recordId) {
+      continue;
+    }
+    if (latest === null || instance.startedAt >= latest.startedAt) {
+      latest = instance;
+    }
+  }
+  return latest;
+}
+
+/** 记录当前所处的流程阶段；从未提交（无实例）返回 null。 */
+export function recordWorkflowStage(
+  state: DemoState,
+  record: Pick<LedgerRecord, 'id' | 'ledgerId'>,
+): WorkflowInstance['status'] | null {
+  return latestInstanceOf(state, record.ledgerId, record.id)?.status ?? null;
+}
+
+/**
+ * 按内部阶段判断记录能否普通编辑、删除、批量修改：
+ * running 提示审批中，approved / terminated 提示已办结；其余阶段可编辑。
+ */
+export function recordStageBlockMessage(
+  state: DemoState,
+  record: Pick<LedgerRecord, 'id' | 'ledgerId'>,
+): string | null {
+  const stage = recordWorkflowStage(state, record);
+  if (stage === 'running') {
+    return '记录正在审批中，请先撤回';
+  }
+  if (stage === 'approved' || stage === 'terminated') {
     return '记录已办结，不能修改';
   }
   return null;

@@ -2,6 +2,7 @@
  * 发布确认框的数据（PRD 3.5）：版本号、分类来源变更、待删除字段及其影响。
  * 纯函数，不依赖 React 与 store。
  */
+import { deepClone } from '../clone';
 import type { PublishPreview } from '../serviceContract';
 import type {
   AssigneeDimension,
@@ -270,10 +271,25 @@ function jsonEqual(a: unknown, b: unknown): boolean {
 }
 
 /**
- * 流程变更标记（契约 v1.4）：
+ * 比较流程结构时忽略纯视觉信息：节点坐标（position）与连线折点（waypoints）
+ * 变化不影响审批行为，不算流程变更（Q03 第 4 节）。
+ */
+function comparableWorkflow(workflow: WorkflowConfig): unknown {
+  const copy = deepClone(workflow);
+  for (const node of copy.nodes) {
+    delete (node as { position?: unknown }).position;
+  }
+  for (const edge of copy.edges) {
+    delete (edge as { waypoints?: unknown }).waypoints;
+  }
+  return copy;
+}
+
+/**
+ * 流程变更标记（契约 v1.4、Q03 第 4 节）：
  * - 首发且涉及审批 → true；
  * - 是否涉及审批改变（是→否 / 否→是）→ true；
- * - 前后都涉及审批且流程配置有差异 → true；
+ * - 前后都涉及审批且流程结构有差异（忽略节点坐标与连线折点）→ true；
  * - 前后都不涉及审批 → 恒为 false（这时编辑流程不提示）。
  */
 export function workflowChanged(
@@ -291,7 +307,10 @@ export function workflowChanged(
   if (!before) {
     return false;
   }
-  return !jsonEqual(published.workflow, draft.workflow);
+  return !jsonEqual(
+    comparableWorkflow(published.workflow),
+    comparableWorkflow(draft.workflow),
+  );
 }
 
 /** 组装 PublishPreview；ledger.draft 必须存在。 */

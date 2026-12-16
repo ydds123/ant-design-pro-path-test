@@ -292,7 +292,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     expect(newTask?.openToAll).toBe(false);
   });
 
-  it('节点关闭退回时返回 VALIDATION「当前节点不允许退回」', async () => {
+  it('节点关闭退回时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
     updateState((draft) => {
       const ledger = draft.ledgers.find((item) => item.id === 'L4');
       const version = ledger?.versions.find(
@@ -315,8 +315,8 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
         attachments: [],
       }),
     ).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '当前节点不允许退回',
+      code: 'FORBIDDEN',
+      message: '当前节点不允许该操作',
     });
   });
 

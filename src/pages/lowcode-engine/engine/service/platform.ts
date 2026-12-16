@@ -95,9 +95,7 @@ export const platformService: Pick<
   },
 
   listPosts() {
-    return run('listPosts', () => {
-      throw new ServiceError('FAILED', '未实现（Q03）');
-    });
+    return run('listPosts', () => sortByOrder(getState().platform.posts));
   },
 
   listVisibleMenus(terminal: Terminal) {
