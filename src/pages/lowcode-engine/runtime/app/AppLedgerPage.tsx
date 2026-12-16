@@ -1,6 +1,6 @@
 import { FilterOutlined, MoreOutlined, PlusOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
-import { useNavigate, useParams } from '@umijs/max';
+import { useLocation, useNavigate, useParams } from '@umijs/max';
 import {
   App,
   Button,
@@ -53,6 +53,7 @@ import {
   isStatusColumnRef,
 } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
+import { getPhoneContainer } from './phoneContainer';
 import {
   BLOCK_BUTTON_STYLE,
   ICON_BUTTON_STYLE,
@@ -95,8 +96,11 @@ function columnText(
 export default function AppLedgerPage() {
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { message, modal } = App.useApp();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const createFlag = new URLSearchParams(location.search).get('create') === '1';
+  const createHandled = useRef(false);
 
   const metaReq = useServiceRequest(
     () => ledgerService.getRuntimeMeta(code, 'app'),
@@ -198,6 +202,21 @@ export default function AppLedgerPage() {
       order: snapshot.list.defaultSort.order,
     });
   }, [snapshot]);
+
+  // Q05：任务列表右下角「+」选择台账后带 create=1 进入本页，直接打开新增页。
+  useEffect(() => {
+    if (!createFlag || createHandled.current || !meta || !snapshot) {
+      return;
+    }
+    createHandled.current = true;
+    if (!meta.allowedOps.includes('add')) {
+      message.warning('当前用户没有该台账的新增权限');
+      navigate(`/lowcode-engine/app/ledger/${code}`, { replace: true });
+      return;
+    }
+    setFormOverlay({ mode: 'create', record: null });
+    navigate(`/lowcode-engine/app/ledger/${code}`, { replace: true });
+  }, [createFlag, meta, snapshot, code, message, navigate]);
 
   const filtersKey = JSON.stringify(appliedFilters);
   const sortKey = sort ? `${sort.refKey}:${sort.order}` : '';
@@ -369,6 +388,7 @@ export default function AppLedgerPage() {
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { danger: true },
+      getContainer: getPhoneContainer,
       onOk: async () => {
         try {
           await ledgerService.deleteRecord(meta?.ledger.id ?? '', record.id);

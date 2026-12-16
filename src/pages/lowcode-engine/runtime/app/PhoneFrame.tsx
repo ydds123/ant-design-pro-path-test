@@ -4,7 +4,8 @@ import {
   WifiOutlined,
 } from '@ant-design/icons';
 import { Button, Tooltip } from 'antd';
-import type { ReactNode, UIEvent } from 'react';
+import type { ReactNode, TouchEvent, UIEvent } from 'react';
+import { useRef, useState } from 'react';
 import './app.css';
 import { ICON_BUTTON_STYLE } from './touchTargets';
 
@@ -27,6 +28,11 @@ export interface PhoneFrameProps {
   overlay?: ReactNode;
   /** 内容区滚动事件，供「滚动到底加载下一批」使用 */
   onContentScroll?: (event: UIEvent<HTMLDivElement>) => void;
+  /** 下拉刷新（Q05 任务列表）：触屏/鼠标在内容区顶部向下拉时触发 */
+  pullRefresh?: {
+    refreshing: boolean;
+    onRefresh: () => void;
+  };
   children: ReactNode;
 }
 
@@ -42,8 +48,66 @@ export default function PhoneFrame({
   footer,
   overlay,
   onContentScroll,
+  pullRefresh,
   children,
 }: PhoneFrameProps) {
+  const screenRef = useRef<HTMLDivElement>(null);
+  const startYRef = useRef<number | null>(null);
+  const distanceRef = useRef(0);
+  const [pullDistance, setPullDistance] = useState(0);
+  const PULL_THRESHOLD = 44;
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (!pullRefresh) {
+      return;
+    }
+    const screen = screenRef.current;
+    if (screen && screen.scrollTop <= 0) {
+      startYRef.current = event.touches[0]?.clientY ?? null;
+    } else {
+      startYRef.current = null;
+    }
+  };
+
+  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    if (!pullRefresh || startYRef.current === null) {
+      return;
+    }
+    const screen = screenRef.current;
+    if (screen && screen.scrollTop > 0) {
+      startYRef.current = null;
+      distanceRef.current = 0;
+      setPullDistance(0);
+      return;
+    }
+    const currentY = event.touches[0]?.clientY ?? startYRef.current;
+    const delta = currentY - startYRef.current;
+    const next = delta > 0 ? Math.min(72, delta * 0.5) : 0;
+    distanceRef.current = next;
+    setPullDistance(next);
+  };
+
+  const handleTouchEnd = () => {
+    if (!pullRefresh) {
+      return;
+    }
+    const shouldRefresh =
+      distanceRef.current >= PULL_THRESHOLD && !pullRefresh.refreshing;
+    startYRef.current = null;
+    distanceRef.current = 0;
+    setPullDistance(0);
+    if (shouldRefresh) {
+      pullRefresh.onRefresh();
+    }
+  };
+
+  const pullText = pullRefresh?.refreshing
+    ? '正在刷新…'
+    : pullDistance >= PULL_THRESHOLD
+      ? '松开刷新'
+      : '下拉刷新';
+  const pullHeight = pullRefresh?.refreshing ? 44 : pullDistance;
+
   return (
     <div
       style={{
@@ -178,6 +242,7 @@ export default function PhoneFrame({
           </div>
         </div>
         <div
+          ref={screenRef}
           className="lc-app-screen"
           style={{
             flex: 1,
@@ -186,7 +251,28 @@ export default function PhoneFrame({
             background: '#f6f8fa',
           }}
           onScroll={onContentScroll}
+          onTouchStart={pullRefresh ? handleTouchStart : undefined}
+          onTouchMove={pullRefresh ? handleTouchMove : undefined}
+          onTouchEnd={pullRefresh ? handleTouchEnd : undefined}
+          onTouchCancel={pullRefresh ? handleTouchEnd : undefined}
         >
+          {pullRefresh ? (
+            <div
+              aria-live="polite"
+              style={{
+                height: pullHeight,
+                overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'rgba(0,0,0,0.45)',
+                fontSize: 12,
+                transition: startYRef.current === null ? 'height 0.2s' : 'none',
+              }}
+            >
+              {pullHeight > 0 ? pullText : null}
+            </div>
+          ) : null}
           {children}
         </div>
         {footer ?? null}

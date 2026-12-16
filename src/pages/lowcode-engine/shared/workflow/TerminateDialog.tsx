@@ -105,6 +105,7 @@ export default function TerminateDialog({
       okText: '确认终止',
       cancelText: '取消',
       okButtonProps: { danger: true },
+      getContainer,
       onOk: () => submit(),
     });
   };

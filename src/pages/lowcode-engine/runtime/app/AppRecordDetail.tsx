@@ -17,25 +17,23 @@ import FormRenderer from '../../shared/FormRenderer';
 import { DASH } from '../../shared/format';
 import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
-import ApprovalPanel from '../../shared/workflow/ApprovalPanel';
 import {
   isEditBlockedStatus,
   recordOpLabel,
 } from '../../shared/workflow/operations';
 import StatusTag from '../../shared/workflow/StatusTag';
-import SubmitDialog from '../../shared/workflow/SubmitDialog';
-import WorkflowTimeline from '../../shared/workflow/WorkflowTimeline';
 import AppOverlay from './AppOverlay';
 import AppRecordForm from './AppRecordForm';
 import { type AppDetailOpKey, appDetailOps } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
+import { getPhoneContainer } from './phoneContainer';
 import { BLOCK_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 
 /**
- * APP 记录详情（PRD 4.2「查看与编辑」+ P06 审批）：
+ * APP 记录详情（PRD 4.2「查看与编辑」）：
  * 按正式表单分组只读展示；启用审批时顶部显示状态、当前节点、当前办理人，
  * 底部固定操作栏按状态与权限显示提交、审批、审批记录、撤回；
- * 审批与审批记录在手机外框内整页打开。
+ * 审批进入独立的 APP 审批页，审批进度进入独立的 APP 审批进度页。
  */
 export default function AppRecordDetail() {
   const { code = '', recordId = '' } = useParams<{
@@ -53,13 +51,10 @@ export default function AppRecordDetail() {
   const [editing, setEditing] = useState(false);
   const [editingErrors, setEditingErrors] = useState<Record<ID, string>>({});
   const [submitOpen, setSubmitOpen] = useState(false);
-  const [approvalTaskId, setApprovalTaskId] = useState<ID | null>(
-    () => queryTaskId,
-  );
+  const [submitSubmitting, setSubmitSubmitting] = useState(false);
   const [autoApprovePending, setAutoApprovePending] = useState(
     () => autoApproveFlag && !queryTaskId,
   );
-  const [timelineOpen, setTimelineOpen] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
 
@@ -81,10 +76,18 @@ export default function AppRecordDetail() {
   );
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
-  // TODO(Q05)：待办数据改走 listWorkflowDocs；Q01 暂不读取待办。
-  const todoReq = useServiceRequest<
-    Array<{ recordId: string; task: { id: string } }>
-  >(() => Promise.resolve([]), [meta?.ledger.id, currentUserId]);
+  const todoReq = useServiceRequest(
+    () =>
+      meta && isApprovalInvolved(meta.version.snapshot)
+        ? ledgerService.listWorkflowDocs({
+            tab: 'todo',
+            terminal: 'app',
+            page: 1,
+            pageSize: 1000,
+          })
+        : Promise.resolve(null),
+    [meta?.ledger.id, currentUserId],
+  );
 
   const displayCtx: DisplayCtx = useMemo(
     () => ({
@@ -103,19 +106,22 @@ export default function AppRecordDetail() {
     ],
   );
 
-  // 从待办进入时带 taskId 直接打开审批；从待办之外的「审批」入口只带 approve=1，
-  // 等待办数据到达后再打开。打开后清掉查询参数，避免刷新后重复打开。
+  const back = () => navigate(`/lowcode-engine/app/ledger/${code}`);
+  const title = meta?.version.snapshot.menu.name ?? '记录详情';
+
+  // 从待办进入时带 taskId，直接转到 APP 审批页；带 approve=1 时等待办数据到达后再转。
   useEffect(() => {
-    if (!queryTaskId && !autoApproveFlag) {
+    if (!queryTaskId || !meta) {
       return;
     }
-    if (queryTaskId) {
-      setApprovalTaskId(queryTaskId);
-    }
-    navigate(`/lowcode-engine/app/ledger/${code}/record/${recordId}`, {
-      replace: true,
-    });
-  }, [autoApproveFlag, code, navigate, queryTaskId, recordId]);
+    const ledgerName = meta.version.snapshot.menu.name;
+    navigate(
+      `/lowcode-engine/app/workflow/approval/${code}/${recordId}?taskId=${encodeURIComponent(
+        queryTaskId,
+      )}&ledgerName=${encodeURIComponent(ledgerName)}`,
+      { replace: true },
+    );
+  }, [queryTaskId, meta, code, recordId, navigate]);
 
   useEffect(() => {
     if (!autoApprovePending) {
@@ -130,25 +136,34 @@ export default function AppRecordDetail() {
       return;
     }
     setAutoApprovePending(false);
-    const item = todoReq.data?.find((entry) => entry.recordId === recordId);
-    if (item) {
-      setApprovalTaskId(item.task.id);
+    const item = (todoReq.data?.rows ?? []).find(
+      (row) => row.recordId === recordId && row.ledgerId === meta.ledger.id,
+    );
+    if (item?.taskId) {
+      navigate(
+        `/lowcode-engine/app/workflow/approval/${code}/${recordId}?taskId=${encodeURIComponent(
+          item.taskId,
+        )}&ledgerName=${encodeURIComponent(item.ledgerName)}`,
+        { replace: true },
+      );
     } else {
       message.warning('该记录暂无待办任务');
+      navigate(`/lowcode-engine/app/ledger/${code}/record/${recordId}`, {
+        replace: true,
+      });
     }
   }, [
     autoApprovePending,
     meta,
     message,
+    navigate,
     recordReq.data,
     recordId,
     todoReq.data,
     todoReq.error,
     todoReq.loading,
+    code,
   ]);
-
-  const back = () => navigate(`/lowcode-engine/app/ledger/${code}`);
-  const title = meta?.version.snapshot.menu.name ?? '记录详情';
 
   // A-10：记录已被删除时不再给必然失败的「重新加载」，提示后回到列表（PRD 2.5「记录已删除」）。
   useEffect(() => {
@@ -243,7 +258,9 @@ export default function AppRecordDetail() {
   const record = recordReq.data;
   const snapshot = meta.version.snapshot;
   const approvalInvolved = isApprovalInvolved(snapshot);
-  const todoItem = todoReq.data?.find((item) => item.recordId === record.id);
+  const todoItem = (todoReq.data?.rows ?? []).find(
+    (item) => item.recordId === record.id && item.ledgerId === meta.ledger.id,
+  );
   const canEdit =
     meta.allowedOps.includes('edit') && !isEditBlockedStatus(record.sys.status);
   const detailOps: AppDetailOpKey[] = approvalInvolved
@@ -270,24 +287,17 @@ export default function AppRecordDetail() {
     reloadAfterChange();
   };
 
-  const openApproval = async () => {
-    if (todoItem) {
-      setApprovalTaskId(todoItem.task.id);
+  const openApproval = () => {
+    if (todoItem?.taskId) {
+      navigate(
+        `/lowcode-engine/app/workflow/approval/${code}/${record.id}?taskId=${encodeURIComponent(
+          todoItem.taskId,
+        )}&ledgerName=${encodeURIComponent(snapshot.menu.name)}`,
+      );
       return;
     }
-    try {
-      // TODO(Q05)：待办查询由 listWorkflowDocs 提供。
-      message.warning('该记录暂无待办任务');
-      reloadAfterChange();
-      return;
-    } catch (failure) {
-      const error = failure as ServiceError;
-      message.error(error.message);
-      if (error.code === 'FORBIDDEN') {
-        metaReq.reload();
-      }
-      reloadAfterChange();
-    }
+    message.warning('该记录暂无待办任务');
+    reloadAfterChange();
   };
 
   const handleSubmitFieldIssues = (issues: ValidationIssue[]) => {
@@ -297,13 +307,47 @@ export default function AppRecordDetail() {
         next[issue.target] = issue.message;
       }
     }
-    setSubmitOpen(false);
-    if (Object.keys(next).length === 0) {
-      reloadAfterChange();
+    if (Object.keys(next).length > 0) {
+      setEditingErrors(next);
+      setEditing(true);
+    }
+  };
+
+  const handleSubmitConfirm = async () => {
+    if (submitSubmitting) {
       return;
     }
-    setEditingErrors(next);
-    setEditing(true);
+    setSubmitSubmitting(true);
+    try {
+      await ledgerService.submitRecord({
+        ledgerId: meta.ledger.id,
+        recordId: record.id,
+        terminal: 'app',
+      });
+      message.success('已提交审批');
+      setSubmitOpen(false);
+      reloadAfterChange();
+    } catch (failure) {
+      const error = failure as ServiceError;
+      if (error.code === 'VALIDATION') {
+        message.error(error.message);
+        setSubmitOpen(false);
+        handleSubmitFieldIssues(error.issues ?? []);
+        return;
+      }
+      message.error(error.message);
+      setSubmitOpen(false);
+      if (
+        error.code === 'CONFLICT' ||
+        error.code === 'FORBIDDEN' ||
+        error.code === 'NOT_FOUND'
+      ) {
+        metaReq.reload();
+      }
+      reloadAfterChange();
+    } finally {
+      setSubmitSubmitting(false);
+    }
   };
 
   const handleWithdrawConfirm = async () => {
@@ -346,10 +390,12 @@ export default function AppRecordDetail() {
         setSubmitOpen(true);
         break;
       case 'approve':
-        void openApproval();
+        openApproval();
         break;
       case 'approvalRecord':
-        setTimelineOpen(true);
+        navigate(
+          `/lowcode-engine/app/workflow/progress/${meta.ledger.id}/${record.id}`,
+        );
         break;
       case 'withdraw':
         setWithdrawOpen(true);
@@ -376,39 +422,9 @@ export default function AppRecordDetail() {
         reloadAfterChange();
       }}
     />
-  ) : approvalTaskId ? (
-    <AppOverlay
-      title="审批"
-      contentClassName="lc-app-approval"
-      onBack={() => setApprovalTaskId(null)}
-    >
-      <ApprovalPanel
-        taskId={approvalTaskId}
-        terminal="app"
-        onDone={() => {
-          setApprovalTaskId(null);
-          reloadAfterChange();
-        }}
-        onRefresh={() => {
-          reloadAfterChange();
-          metaReq.reload();
-        }}
-        onClose={() => setApprovalTaskId(null)}
-      />
-    </AppOverlay>
-  ) : timelineOpen ? (
-    <AppOverlay
-      title="审批记录"
-      contentClassName="lc-app-timeline"
-      onBack={() => setTimelineOpen(false)}
-    >
-      <WorkflowTimeline
-        ledgerId={meta.ledger.id}
-        recordId={record.id}
-        terminal="app"
-      />
-    </AppOverlay>
   ) : null;
+
+  const submitLabel = recordLabel(record, snapshot, displayCtx);
 
   return (
     <PageContainer title="APP 模拟器">
@@ -534,30 +550,48 @@ export default function AppRecordDetail() {
           </div>
         </div>
       </PhoneFrame>
-      {submitOpen ? (
-        <SubmitDialog
-          open
-          ledgerId={meta.ledger.id}
-          recordId={record.id}
-          workflow={snapshot.workflow}
-          terminal="app"
-          recordLabel={recordLabel(record, snapshot, displayCtx)}
-          onCancel={() => setSubmitOpen(false)}
-          onSubmitted={() => {
+
+      <Modal
+        open={submitOpen}
+        title="提交审批"
+        getContainer={getPhoneContainer}
+        onCancel={() => {
+          if (!submitSubmitting) {
             setSubmitOpen(false);
-            reloadAfterChange();
-          }}
-          onRefresh={() => {
-            reloadAfterChange();
-            metaReq.reload();
-          }}
-          onFieldIssues={handleSubmitFieldIssues}
-        />
-      ) : null}
+          }
+        }}
+        mask={{ closable: false }}
+        closable={!submitSubmitting}
+        keyboard={!submitSubmitting}
+        footer={
+          <Space style={{ float: 'right' }}>
+            <Button
+              disabled={submitSubmitting}
+              onClick={() => setSubmitOpen(false)}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              loading={submitSubmitting}
+              onClick={() => void handleSubmitConfirm()}
+            >
+              {submitSubmitting ? '处理中…' : '确认提交'}
+            </Button>
+          </Space>
+        }
+      >
+        <div>
+          {submitLabel
+            ? `确认提交「${submitLabel}」进入审批流程？`
+            : '确认提交该记录进入审批流程？'}
+        </div>
+      </Modal>
+
       <Modal
         open={withdrawOpen}
         title="撤回流程"
-        width={480}
+        getContainer={getPhoneContainer}
         onCancel={() => {
           if (!withdrawSubmitting) {
             setWithdrawOpen(false);
