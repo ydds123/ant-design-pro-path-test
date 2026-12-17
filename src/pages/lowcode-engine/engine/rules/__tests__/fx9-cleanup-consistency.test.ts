@@ -137,11 +137,14 @@ function referencedDraft(): ConfigSnapshot {
       assignments: [
         {
           targetFieldId: NEW_FIELD,
-          sourceRef: { kind: 'field', fieldId: KEEP_FIELD },
+          source: {
+            kind: 'field',
+            ref: { kind: 'field', fieldId: KEEP_FIELD },
+          },
         },
         {
           targetFieldId: 'fld-l4-remark',
-          sourceRef: { kind: 'field', fieldId: NEW_FIELD },
+          source: { kind: 'field', ref: { kind: 'field', fieldId: NEW_FIELD } },
         },
       ],
     },

@@ -213,11 +213,17 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
         assignments: [
           {
             targetFieldId: NEW_FIELD,
-            sourceRef: { kind: 'field', fieldId: 'fld-l4-device' },
+            source: {
+              kind: 'field',
+              ref: { kind: 'field', fieldId: 'fld-l4-device' },
+            },
           },
           {
             targetFieldId: 'fld-l4-remark',
-            sourceRef: { kind: 'field', fieldId: NEW_FIELD },
+            source: {
+              kind: 'field',
+              ref: { kind: 'field', fieldId: NEW_FIELD },
+            },
           },
         ],
       },

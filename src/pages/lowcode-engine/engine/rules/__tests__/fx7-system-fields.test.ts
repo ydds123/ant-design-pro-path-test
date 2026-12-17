@@ -132,6 +132,7 @@ describe('ensureSystemFieldRecords（FX7 验收 4）', () => {
   it('v5 数据加载迁移幂等补齐五个系统字段记录并给状态字典改名；同一份数据迁移两次结果不变', () => {
     const seed = createSeedState();
     const raw = deepClone(seed) as DemoState;
+    (raw as unknown as { schemaVersion: number }).schemaVersion = 5;
     const l4 = raw.ledgers.find((item) => item.id === 'L4');
     const snapshot = l4?.versions[0]?.snapshot;
     if (!snapshot) {

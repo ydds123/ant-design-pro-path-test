@@ -779,6 +779,7 @@ describe('validateWorkflowGraph（Q01 验收 7）', () => {
           position: { x: 0, y: 0 },
           statusOptionId: 'oi-wf-draft',
           fieldPermissions: [],
+          fieldDefaults: [],
         });
       }).some((issue) => issue.message.includes('开始节点')),
     ).toBe(true);

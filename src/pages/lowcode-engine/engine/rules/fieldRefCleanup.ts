@@ -1,21 +1,22 @@
 /**
- * 删除/发布清除字段时同步清理草稿引用（FX8 / UX1-2 / FX9）。
+ * 删除/发布清除字段时同步清理草稿引用（FX8 / UX1-2 / FX9 / 契约 v2.2）。
  * 直接删除字段与发布写入共用同一套裁剪规则：
- * - 流程：节点字段权限、审批/签字/抄送人员维度引用表单字段、连线条件、文档字段；
+ * - 流程：节点字段权限、节点默认值（目标与来源）、审批/签字/抄送人员维度引用表单字段、连线条件、文档字段；
  * - 列表：列（含筛选属性）、默认排序、分类来源、批量白名单；
  * - 表单：逻辑表单目标、条件默认赋值项、日期比较参考字段。
+ * 另提供删除自定义选项时清理节点 hiddenOptionIds 的辅助函数。
  * 纯函数，不依赖 React 与 store。
  */
 import { deepClone } from '../clone';
 import type {
   AssigneeDimension,
   AssigneeSpec,
-  ConditionalDefaultRule,
   ConfigSnapshot,
   FormConfig,
   ID,
   ListConfig,
   LogicRule,
+  ValueAssignment,
   WorkflowConfig,
 } from '../types';
 import { deleteCustomField } from './canvasOps';
@@ -92,6 +93,20 @@ function trimSpec(
   };
 }
 
+function assignmentUsesDeletedField(
+  assignment: ValueAssignment,
+  deleted: Set<ID>,
+): boolean {
+  if (deleted.has(assignment.targetFieldId)) {
+    return true;
+  }
+  return (
+    assignment.source.kind === 'field' &&
+    assignment.source.ref.kind === 'field' &&
+    deleted.has(assignment.source.ref.fieldId)
+  );
+}
+
 function trimWorkflow(workflow: WorkflowConfig, deleted: Set<ID>): number {
   let removed = 0;
   for (const node of workflow.nodes) {
@@ -103,6 +118,14 @@ function trimWorkflow(workflow: WorkflowConfig, deleted: Set<ID>): number {
           !deleted.has(permission.ref.fieldId),
       );
       removed += before - node.fieldPermissions.length;
+      const defaults = Array.isArray(node.fieldDefaults)
+        ? node.fieldDefaults
+        : [];
+      const nextDefaults = defaults.filter(
+        (assignment) => !assignmentUsesDeletedField(assignment, deleted),
+      );
+      removed += defaults.length - nextDefaults.length;
+      node.fieldDefaults = nextDefaults;
     }
     if (node.kind === 'approval') {
       const assignee = trimSpec(node.assignee, deleted);
@@ -213,15 +236,10 @@ function trimFormRules(form: FormConfig, deleted: Set<ID>): number {
     }
 
     let conditionalChanged = false;
-    const conditionalDefaults: ConditionalDefaultRule[] = [];
+    const conditionalDefaults = [];
     for (const rule of field.conditionalDefaults) {
       const assignments = rule.assignments.filter(
-        (assignment) =>
-          !deleted.has(assignment.targetFieldId) &&
-          !(
-            assignment.sourceRef.kind === 'field' &&
-            deleted.has(assignment.sourceRef.fieldId)
-          ),
+        (assignment) => !assignmentUsesDeletedField(assignment, deleted),
       );
       const count = rule.assignments.length - assignments.length;
       if (count > 0) {
@@ -308,6 +326,48 @@ export function deleteFieldWithRefCleanup(
   fieldId: ID,
 ): FieldRefCleanupResult {
   return cleanupFieldReferences(snapshot, fieldId, { deleteFields: true });
+}
+
+/**
+ * 删除自定义选项后，清理各节点字段权限 hiddenOptionIds 中对应的选项 id。
+ * 直接修改传入的 workflow，返回清理条数（沿用 FX8 的计数口径：每条移除的 id 记 1 处）。
+ */
+export function removeWorkflowHiddenOptionRefs(
+  workflow: WorkflowConfig,
+  fieldId: ID,
+  removedOptionIds: ReadonlySet<ID>,
+): number {
+  if (removedOptionIds.size === 0) {
+    return 0;
+  }
+  let removed = 0;
+  for (const node of workflow.nodes) {
+    if (node.kind !== 'start' && node.kind !== 'approval') {
+      continue;
+    }
+    for (const permission of node.fieldPermissions) {
+      if (
+        permission.ref.kind !== 'field' ||
+        permission.ref.fieldId !== fieldId ||
+        !permission.hiddenOptionIds?.length
+      ) {
+        continue;
+      }
+      const next = permission.hiddenOptionIds.filter(
+        (id) => !removedOptionIds.has(id),
+      );
+      const count = permission.hiddenOptionIds.length - next.length;
+      if (count > 0) {
+        removed += count;
+        if (next.length > 0) {
+          permission.hiddenOptionIds = next;
+        } else {
+          delete permission.hiddenOptionIds;
+        }
+      }
+    }
+  }
+  return removed;
 }
 
 /** 删除字段后的提示文案；没有引用时退回普通删除提示。 */

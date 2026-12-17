@@ -37,6 +37,7 @@ function startNode(id = 'start'): WorkflowNode {
     position: nodePos(),
     statusOptionId: 'oi-wf-draft',
     fieldPermissions: [],
+    fieldDefaults: [],
   };
 }
 
@@ -68,6 +69,7 @@ function approvalNode(
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
+    fieldDefaults: [],
     operations: { back: true, terminate: true, transfer: false },
     assignee: emptySpec,
     sign: { required: false, sameAsApprover: true, signers: emptySpec },

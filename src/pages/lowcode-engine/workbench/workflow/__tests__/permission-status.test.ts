@@ -256,6 +256,7 @@ describe('预估通过人数三种显示（Q02 验收 8.1.4）', () => {
       defaultComment: '',
       statusOptionId: null,
       fieldPermissions: [],
+      fieldDefaults: [],
       operations: { back: true, terminate: true, transfer: false },
       assignee: emptySpec,
       sign: { required: false, sameAsApprover: true, signers: emptySpec },

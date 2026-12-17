@@ -91,8 +91,9 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
           return true;
         }
         if (
-          assignment.sourceRef.kind === 'field' &&
-          assignment.sourceRef.fieldId === fieldId
+          assignment.source.kind === 'field' &&
+          assignment.source.ref.kind === 'field' &&
+          assignment.source.ref.fieldId === fieldId
         ) {
           return true;
         }
@@ -151,6 +152,17 @@ function workflowReferencesField(
           (permission) =>
             permission.ref.kind === 'field' &&
             permission.ref.fieldId === fieldId,
+        )
+      ) {
+        return true;
+      }
+      if (
+        node.fieldDefaults.some(
+          (assignment) =>
+            assignment.targetFieldId === fieldId ||
+            (assignment.source.kind === 'field' &&
+              assignment.source.ref.kind === 'field' &&
+              assignment.source.ref.fieldId === fieldId),
         )
       ) {
         return true;

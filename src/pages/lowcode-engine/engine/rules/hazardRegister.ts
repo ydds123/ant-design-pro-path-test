@@ -5,6 +5,7 @@ import type {
   ID,
   ListColumn,
   SystemField,
+  ValueSource,
 } from '../types';
 
 /** 隐患治理「隐患登记」分组名与登记人相关字段名（自动同步与规则共用）。 */
@@ -108,6 +109,13 @@ export function syncHazardRegister(
     changed = true;
     return replacements.get(ref.fieldId) as FieldRef;
   };
+  const mapSource = (source: ValueSource): ValueSource => {
+    if (source.kind !== 'field') {
+      return source;
+    }
+    const ref = mapRef(source.ref);
+    return ref === source.ref ? source : { ...source, ref };
+  };
 
   for (const field of Object.values(form.fields)) {
     if (field.type !== 'select' && field.type !== 'categoryTree') {
@@ -122,7 +130,7 @@ export function syncHazardRegister(
         }
         nextAssignments.push({
           ...assignment,
-          sourceRef: mapRef(assignment.sourceRef),
+          source: mapSource(assignment.source),
         });
       }
       rule.assignments = nextAssignments;

@@ -20,6 +20,7 @@ const workflow: WorkflowConfig = {
       position: { x: 0, y: 0 },
       statusOptionId: 'oi-wf-draft',
       fieldPermissions: [],
+      fieldDefaults: [],
     },
     {
       id: 'a1',
@@ -33,6 +34,7 @@ const workflow: WorkflowConfig = {
       mode: 'any',
       ratio: null,
       fieldPermissions: [],
+      fieldDefaults: [],
       operations: { back: true, terminate: true, transfer: false },
     },
     {

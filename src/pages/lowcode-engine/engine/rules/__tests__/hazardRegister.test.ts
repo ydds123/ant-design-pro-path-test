@@ -53,15 +53,24 @@ function buildFixture(): Fixture {
         assignments: [
           {
             targetFieldId: DEADLINE,
-            sourceRef: { kind: 'field', fieldId: CUSTOM_REGIST_TIME },
+            source: {
+              kind: 'field',
+              ref: { kind: 'field', fieldId: CUSTOM_REGIST_TIME },
+            },
           },
           {
             targetFieldId: CUSTOM_REGIST_TIME,
-            sourceRef: { kind: 'field', fieldId: CUSTOM_REGISTRANT },
+            source: {
+              kind: 'field',
+              ref: { kind: 'field', fieldId: CUSTOM_REGISTRANT },
+            },
           },
           {
             targetFieldId: DEADLINE,
-            sourceRef: { kind: 'system', key: 'updateTime' },
+            source: {
+              kind: 'field',
+              ref: { kind: 'system', key: 'updateTime' },
+            },
           },
         ],
       },
@@ -217,11 +226,11 @@ describe('syncHazardRegister', () => {
     expect(opinion.conditionalDefaults[0].assignments).toEqual([
       {
         targetFieldId: DEADLINE,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: DEADLINE,
-        sourceRef: { kind: 'system', key: 'updateTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'updateTime' } },
       },
     ]);
     expect(opinion.logicRules?.[0].targetFieldIds).toEqual([DEADLINE]);

@@ -4,14 +4,34 @@ import { createSeedState } from '../seed';
 describe('种子数据', () => {
   const seed = createSeedState();
 
-  it('基础数量：5 个台账、238 条记录、7 个选项来源、7 个用户、4 个角色、5 个岗位', () => {
+  it('基础数量：5 个台账、238 条记录、8 个选项来源、7 个用户、4 个角色、5 个岗位', () => {
     expect(seed.ledgers).toHaveLength(5);
     expect(seed.records).toHaveLength(238);
-    expect(seed.platform.optionSources).toHaveLength(7);
+    expect(seed.platform.optionSources).toHaveLength(8);
     expect(seed.platform.users).toHaveLength(7);
     expect(seed.platform.roles).toHaveLength(4);
     expect(seed.platform.posts).toHaveLength(5);
-    expect(seed.schemaVersion).toBe(5);
+    expect(seed.schemaVersion).toBe(6);
+  });
+
+  it('v2.2 新增隐患状态字典 os-hazard-status（不分层级、启用、七个选项）', () => {
+    const hazardStatus = seed.platform.optionSources.find(
+      (item) => item.id === 'os-hazard-status',
+    );
+    expect(hazardStatus).toMatchObject({
+      name: '隐患状态',
+      hierarchical: false,
+      enabled: true,
+    });
+    expect(hazardStatus?.items.map((item) => [item.id, item.label])).toEqual([
+      ['hs-pending', '待确认'],
+      ['hs-assign', '待分配'],
+      ['hs-rectify', '整改中'],
+      ['hs-accept', '待验收'],
+      ['hs-done', '已验收'],
+      ['hs-not', '非隐患'],
+      ['hs-terminated', '已终止'],
+    ]);
   });
 
   it('状态字典 os-wf-status 与岗位种子符合契约 v2.0', () => {

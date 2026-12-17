@@ -508,25 +508,37 @@ async function runAutoSync(): Promise<void> {
           if (createTimeId && confirmTimeId) {
             assignments.push({
               targetFieldId: confirmTimeId,
-              sourceRef: { kind: 'system', key: 'createTime' },
+              source: {
+                kind: 'field',
+                ref: { kind: 'system', key: 'createTime' },
+              },
             });
           }
           if (createTimeId && deadlineId) {
             assignments.push({
               targetFieldId: deadlineId,
-              sourceRef: { kind: 'system', key: 'createTime' },
+              source: {
+                kind: 'field',
+                ref: { kind: 'system', key: 'createTime' },
+              },
             });
           }
           if (createTimeId && finishId) {
             assignments.push({
               targetFieldId: finishId,
-              sourceRef: { kind: 'system', key: 'createTime' },
+              source: {
+                kind: 'field',
+                ref: { kind: 'system', key: 'createTime' },
+              },
             });
           }
           if (confirmTimeId && acceptTimeId) {
             assignments.push({
               targetFieldId: acceptTimeId,
-              sourceRef: { kind: 'field', fieldId: confirmTimeId },
+              source: {
+                kind: 'field',
+                ref: { kind: 'field', fieldId: confirmTimeId },
+              },
             });
           }
           pushConditional(immediate, assignments);
@@ -535,7 +547,10 @@ async function runAutoSync(): Promise<void> {
           pushConditional(specified, [
             {
               targetFieldId: confirmTimeId,
-              sourceRef: { kind: 'system', key: 'createTime' },
+              source: {
+                kind: 'field',
+                ref: { kind: 'system', key: 'createTime' },
+              },
             },
           ]);
         }
@@ -543,7 +558,10 @@ async function runAutoSync(): Promise<void> {
           pushConditional(notHazard, [
             {
               targetFieldId: confirmTimeId,
-              sourceRef: { kind: 'system', key: 'createTime' },
+              source: {
+                kind: 'field',
+                ref: { kind: 'system', key: 'createTime' },
+              },
             },
           ]);
         }

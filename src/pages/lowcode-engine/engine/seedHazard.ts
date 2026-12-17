@@ -624,19 +624,22 @@ function buildOpinionField(): SelectField {
     pushConditional(immediate, [
       {
         targetFieldId: F.confirmTime,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: F.deadline,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: F.finishDate,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: F.acceptTime,
-        sourceRef: { kind: 'field', fieldId: F.confirmTime },
+        source: {
+          kind: 'field',
+          ref: { kind: 'field', fieldId: F.confirmTime },
+        },
       },
     ]);
   }
@@ -644,7 +647,7 @@ function buildOpinionField(): SelectField {
     pushConditional(specified, [
       {
         targetFieldId: F.confirmTime,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
     ]);
   }
@@ -652,7 +655,7 @@ function buildOpinionField(): SelectField {
     pushConditional(notHazard, [
       {
         targetFieldId: F.confirmTime,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
     ]);
   }

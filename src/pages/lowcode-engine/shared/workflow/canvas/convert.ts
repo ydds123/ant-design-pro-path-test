@@ -120,6 +120,7 @@ function createFallbackNode(
         position,
         statusOptionId: null,
         fieldPermissions: [],
+        fieldDefaults: [],
       };
     case 'approval':
       return {
@@ -130,6 +131,7 @@ function createFallbackNode(
         defaultComment: '',
         statusOptionId: null,
         fieldPermissions: [],
+        fieldDefaults: [],
         operations: { back: true, terminate: true, transfer: false },
         assignee: emptyAssigneeSpec(),
         sign: {

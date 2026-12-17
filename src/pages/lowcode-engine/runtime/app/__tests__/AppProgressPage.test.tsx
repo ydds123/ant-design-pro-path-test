@@ -41,6 +41,7 @@ function approvalNode(id: string, name: string): ApprovalNode {
     defaultComment: '',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
+    fieldDefaults: [],
     operations: { back: true, terminate: true, transfer: true },
     assignee: EMPTY_SPEC,
     sign: { required: false, sameAsApprover: true, signers: EMPTY_SPEC },
@@ -77,6 +78,7 @@ const START_NODE: WorkflowNode = {
   position: { x: 0, y: 0 },
   statusOptionId: 'oi-wf-draft',
   fieldPermissions: [],
+  fieldDefaults: [],
 };
 const DEPT_NODE = approvalNode('wf-dept', '部门负责人审批');
 const EQUIP_NODE = approvalNode('wf-equip', '设备部审批');

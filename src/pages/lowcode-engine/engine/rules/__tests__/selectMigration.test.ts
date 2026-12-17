@@ -25,8 +25,8 @@ function sources(): OptionSource[] {
 describe('契约 v1.2 的数据迁移（种子）', () => {
   const result = createSeedState();
 
-  it('6. schemaVersion 为 5，13 种业务来源均有示例', () => {
-    expect(result.schemaVersion).toBe(5);
+  it('6. schemaVersion 为 6，13 种业务来源均有示例', () => {
+    expect(result.schemaVersion).toBe(6);
     const types = Object.keys(result.platform.businessData);
     expect(types).toHaveLength(13);
     for (const type of types) {
