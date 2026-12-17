@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { estimateApprovers } from '../../engine/rules/workflowAssignees';
 import type {
   ApprovalNode,
+  AssigneeSpec,
   FormConfig,
   WorkflowConfig,
 } from '../../engine/types';
@@ -13,7 +14,6 @@ import {
   CommittedInput,
   ConfigRow,
   FormField,
-  IssueBanner,
   OperationConfigIcon,
   PanelSection,
   type PatchWorkflow,
@@ -27,7 +27,16 @@ import {
   permissionSummary,
   statusOptionsOf,
 } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
+
+function emptySignerSpec(): AssigneeSpec {
+  return {
+    users: { source: 'none' },
+    depts: { source: 'none' },
+    posts: { source: 'none' },
+    roles: { source: 'none' },
+  };
+}
 
 export default function ApprovalNodePanel({
   node,
@@ -38,7 +47,6 @@ export default function ApprovalNodePanel({
   renameNode,
   onOpenPermissions,
   onOpenOperations,
-  issueMessage,
 }: {
   node: ApprovalNode;
   workflow: WorkflowConfig;
@@ -48,9 +56,12 @@ export default function ApprovalNodePanel({
   renameNode: (name: string) => void;
   onOpenPermissions: () => void;
   onOpenOperations: () => void;
-  issueMessage?: string;
 }) {
   const [estimateLoading, setEstimateLoading] = useState(false);
+  // 对应现有系统的 isSign：关闭时复用审批人员（不展示签字人配置项）。
+  const [designated, setDesignated] = useState(
+    () => node.sign.required && !node.sign.sameAsApprover,
+  );
   const statusOptions = statusOptionsOf(
     platform.optionSources,
     workflow.statusSourceId,
@@ -83,7 +94,6 @@ export default function ApprovalNodePanel({
 
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="节点名称" required>
           <CommittedInput
@@ -175,49 +185,80 @@ export default function ApprovalNodePanel({
           <Switch
             aria-label="需要签字"
             checked={node.sign.required}
-            onChange={(checked) =>
+            onChange={(checked) => {
+              setDesignated(false);
               updateNode((target) => {
                 target.sign.required = checked;
-              })
-            }
+                target.sign.sameAsApprover = true;
+                target.sign.signers = emptySignerSpec();
+              });
+            }}
           />
         </div>
         {node.sign.required ? (
           <>
             <div className="lc-wf-inline-switch-row">
-              <span>和审批人员一致</span>
+              <span>
+                是否指定签字人员
+                <InfoTip
+                  label="是否指定签字人员"
+                  title="开启后可单独配置签字人员；关闭后不展示签字人员配置项。"
+                  fontSize={12}
+                />
+              </span>
               <Switch
-                aria-label="和审批人员一致"
-                checked={node.sign.sameAsApprover}
-                onChange={(checked) =>
+                aria-label="是否指定签字人员"
+                checked={designated}
+                onChange={(checked) => {
+                  setDesignated(checked);
                   updateNode((target) => {
-                    target.sign.sameAsApprover = checked;
                     if (checked) {
-                      target.sign.signers = {
-                        users: { source: 'none' },
-                        depts: { source: 'none' },
-                        posts: { source: 'none' },
-                        roles: { source: 'none' },
-                      };
+                      target.sign.sameAsApprover = false;
+                    } else {
+                      target.sign.sameAsApprover = true;
+                      target.sign.signers = emptySignerSpec();
                     }
-                  })
-                }
+                  });
+                }}
               />
             </div>
-            {!node.sign.sameAsApprover ? (
-              <div style={{ marginTop: 8 }}>
-                <AssigneeRulesEditor
-                  spec={node.sign.signers}
-                  onChange={(next) =>
-                    updateNode((target) => {
-                      target.sign.signers = next;
-                    })
-                  }
-                  form={form}
-                  platform={platform}
-                  targetPrefix="签字"
-                />
-              </div>
+            {designated ? (
+              <>
+                <div className="lc-wf-inline-switch-row">
+                  <span>
+                    是否与审批人员一致
+                    <InfoTip
+                      label="是否与审批人员一致"
+                      title="开启后复用当前节点的审批人员，不再展示签字人员配置项。"
+                      fontSize={12}
+                    />
+                  </span>
+                  <Switch
+                    aria-label="是否与审批人员一致"
+                    checked={node.sign.sameAsApprover}
+                    onChange={(checked) => {
+                      updateNode((target) => {
+                        target.sign.sameAsApprover = checked;
+                      });
+                    }}
+                  />
+                </div>
+                {!node.sign.sameAsApprover ? (
+                  <div style={{ marginTop: 8 }}>
+                    <AssigneeRulesEditor
+                      spec={node.sign.signers}
+                      onChange={(next) =>
+                        updateNode((target) => {
+                          target.sign.signers = next;
+                        })
+                      }
+                      form={form}
+                      platform={platform}
+                      targetPrefix="签字"
+                    />
+                  </div>
+                ) : null}
+              </>
             ) : null}
           </>
         ) : null}

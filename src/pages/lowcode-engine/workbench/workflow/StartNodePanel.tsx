@@ -3,7 +3,6 @@ import {
   CommittedInput,
   ConfigRow,
   FormField,
-  IssueBanner,
   PanelSection,
   type PatchWorkflow,
   SettingsIcon,
@@ -11,7 +10,7 @@ import {
   updateWorkflowNode,
 } from './NodePanelParts';
 import { permissionSummary, statusOptionsOf } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
 
 /** 开始节点面板：节点名称、节点状态、表单内容（决定新增/编辑/提交必填）。 */
 export default function StartNodePanel({
@@ -21,7 +20,6 @@ export default function StartNodePanel({
   patchWorkflow,
   renameNode,
   onOpenPermissions,
-  issueMessage,
 }: {
   node: StartNode;
   workflow: WorkflowConfig;
@@ -29,7 +27,6 @@ export default function StartNodePanel({
   patchWorkflow: PatchWorkflow;
   renameNode: (name: string) => void;
   onOpenPermissions: () => void;
-  issueMessage?: string;
 }) {
   const statusOptions = statusOptionsOf(
     platform.optionSources,
@@ -38,7 +35,6 @@ export default function StartNodePanel({
   const configured = node.fieldPermissions.some((perm) => perm.visible);
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="节点名称" required>
           <CommittedInput

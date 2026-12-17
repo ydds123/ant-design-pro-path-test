@@ -225,6 +225,18 @@ function checkDocumentFields(
   return issues;
 }
 
+function hasAssigneeSelection(spec: AssigneeSpec): boolean {
+  return [spec.users, spec.depts, spec.posts, spec.roles].some((dimension) => {
+    if (dimension.source === 'fixed') {
+      return dimension.ids.length > 0;
+    }
+    if (dimension.source === 'formField') {
+      return dimension.fieldIds.some((id) => id.trim().length > 0);
+    }
+    return false;
+  });
+}
+
 function checkAssigneeSpec(
   target: ID,
   nodeName: string,
@@ -457,15 +469,25 @@ export function validateWorkflowGraph(
       issues.push(
         ...checkAssigneeSpec(node.id, node.name, node.assignee, form, platform),
       );
-      issues.push(
-        ...checkAssigneeSpec(
-          node.id,
-          `${node.name}的签字人员`,
-          node.sign.signers,
-          form,
-          platform,
-        ),
-      );
+      if (node.sign.required && !node.sign.sameAsApprover) {
+        if (!hasAssigneeSelection(node.sign.signers)) {
+          issues.push(
+            issue(
+              node.id,
+              `${node.name || '审批节点'}为需要签字的节点，请指定签字人员`,
+            ),
+          );
+        }
+        issues.push(
+          ...checkAssigneeSpec(
+            node.id,
+            `${node.name}的签字人员`,
+            node.sign.signers,
+            form,
+            platform,
+          ),
+        );
+      }
     } else if (node.kind === 'start') {
       issues.push(...checkFieldPermissions(node, form));
     } else if (node.kind === 'cc') {

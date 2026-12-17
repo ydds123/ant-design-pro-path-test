@@ -698,6 +698,54 @@ describe('validateWorkflowGraph（Q01 验收 7）', () => {
     ).toEqual([]);
   });
 
+  it('签字人员仅在「需要签字 + 指定签字人员 + 不与审批人员一致」时校验并必填', () => {
+    const missingSigner = broken((config) => {
+      const node = config.nodes.find((item) => item.kind === 'approval');
+      if (!node || node.kind !== 'approval') throw new Error('缺少审批节点');
+      node.sign = {
+        required: true,
+        sameAsApprover: false,
+        signers: emptySpec(),
+      };
+    });
+    expect(
+      missingSigner.some((issue) =>
+        issue.message.includes('为需要签字的节点，请指定签字人员'),
+      ),
+    ).toBe(true);
+
+    const sameAsApprover = broken((config) => {
+      const node = config.nodes.find((item) => item.kind === 'approval');
+      if (!node || node.kind !== 'approval') throw new Error('缺少审批节点');
+      node.sign = {
+        required: true,
+        sameAsApprover: true,
+        signers: emptySpec(),
+      };
+    });
+    expect(
+      sameAsApprover.some((issue) => issue.message.includes('请指定签字人员')),
+    ).toBe(false);
+
+    const configuredSigner = broken((config) => {
+      const node = config.nodes.find((item) => item.kind === 'approval');
+      if (!node || node.kind !== 'approval') throw new Error('缺少审批节点');
+      node.sign = {
+        required: true,
+        sameAsApprover: false,
+        signers: {
+          ...emptySpec(),
+          users: { source: 'fixed', ids: ['u-lisi'] },
+        },
+      };
+    });
+    expect(
+      configuredSigner.some((issue) =>
+        issue.message.includes('请指定签字人员'),
+      ),
+    ).toBe(false);
+  });
+
   function broken(mutate: (config: WorkflowConfig, form: FormConfig) => void) {
     const config = JSON.parse(
       JSON.stringify(snapshot.workflow),

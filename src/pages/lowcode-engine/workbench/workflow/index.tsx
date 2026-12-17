@@ -1,11 +1,10 @@
-import { Button, Result, Skeleton, theme } from 'antd';
+import { App, Button, Result, Skeleton, theme } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
   defaultWorkflow,
   isApprovalInvolved,
 } from '../../engine/rules/workflow';
-import { autoLayout } from '../../engine/rules/workflowLayout';
 import { validateWorkflowGraph } from '../../engine/rules/workflowValidate';
 import { ledgerService } from '../../engine/service';
 import type { ValidationIssue } from '../../engine/serviceContract';
@@ -26,17 +25,15 @@ import {
   createWorkflowIdGen,
   resolveIssueTarget,
   WORKFLOW_LOCATE_EVENT,
+  workflowIssueLocationLabel,
 } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
 import WorkflowCanvas from './WorkflowCanvas';
 import './workflow.css';
 
-/** 右栏固定宽度（附图三栏布局：左组件库 240、中画布自适应、右配置面板 400）。 */
-const LEFT_WIDTH = 240;
-const RIGHT_WIDTH = 400;
-
 export default function WorkflowTab() {
   const { token } = theme.useToken();
+  const { notification } = App.useApp();
   const { snapshot, updateSnapshot, issues, gotoTab } = useWorkbench();
   const workflow = snapshot.workflow;
   const form = snapshot.form;
@@ -71,11 +68,6 @@ export default function WorkflowTab() {
   const [permissionNodeId, setPermissionNodeId] = useState<ID | null>(null);
   const [operationsNodeId, setOperationsNodeId] = useState<ID | null>(null);
   const [conditionEdgeId, setConditionEdgeId] = useState<ID | null>(null);
-  const [history, setHistory] = useState({
-    canUndo: false,
-    canRedo: false,
-    zoom: 1,
-  });
 
   const workflowRef = useRef(workflow);
   workflowRef.current = workflow;
@@ -213,6 +205,63 @@ export default function WorkflowTab() {
     canvasRef.current?.locate(location);
   }, []);
 
+  // 实时校验问题同样走 antd 原生通知层；保存/发布失败由 PublishIssues 通知统一展示。
+  useEffect(() => {
+    const key = 'lowcode-workflow-issues';
+    if (
+      liveIssues.length === 0 ||
+      issues.length > 0 ||
+      contextWorkflowIssues.length > 0
+    ) {
+      notification.destroy(key);
+      return;
+    }
+    notification.open({
+      key,
+      type: 'error',
+      title: `流程配置校验未通过（${liveIssues.length} 项）`,
+      duration: 0,
+      placement: 'top',
+      style: { marginTop: 88 },
+      description: (
+        <div className="lc-wf-issue-list">
+          {liveIssues.map((issue) => (
+            <div
+              key={`${issue.target}|${issue.message}`}
+              className="lc-wf-issue-row"
+            >
+              <span className="lc-wf-issue-text">
+                {workflowIssueLocationLabel(issue, workflow)}：{issue.message}
+              </span>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: 'auto', flex: 'none' }}
+                onClick={() => locateTarget(issue.target)}
+              >
+                定位
+              </Button>
+            </div>
+          ))}
+        </div>
+      ),
+    });
+  }, [
+    liveIssues,
+    issues.length,
+    contextWorkflowIssues.length,
+    workflow,
+    locateTarget,
+    notification,
+  ]);
+
+  useEffect(
+    () => () => {
+      notification.destroy('lowcode-workflow-issues');
+    },
+    [notification],
+  );
+
   // 问题清单点「定位」：选中目标节点 / 连线或显示流程设置。
   useEffect(() => {
     const onLocate = (event: Event) => {
@@ -232,16 +281,6 @@ export default function WorkflowTab() {
       locateTarget(first.target);
     }
   }, [contextWorkflowIssues, locateTarget]);
-
-  const handleLayout = useCallback(() => {
-    const laidOut = autoLayout(workflowRef.current);
-    laidOut.edges = laidOut.edges.map((edge) => {
-      const copy = { ...edge };
-      delete copy.waypoints;
-      return copy;
-    });
-    applyWorkflow(laidOut);
-  }, [applyWorkflow]);
 
   if (!involved) {
     return (
@@ -302,19 +341,6 @@ export default function WorkflowTab() {
       style={{ height: fill.height, ...workflowCssVars(token) }}
     >
       <div className="lc-wf-main">
-        <section
-          aria-label="流程组件库"
-          className="lc-wf-left"
-          style={{ width: LEFT_WIDTH, flex: `0 0 ${LEFT_WIDTH}px` }}
-        >
-          <NodeLibrary
-            hasStart={workflow.nodes.some((node) => node.kind === 'start')}
-            onCreate={(kind, event) => {
-              canvasRef.current?.startCreate(kind, event);
-            }}
-          />
-        </section>
-
         <section aria-label="流程画布" className="lc-wf-center">
           <WorkflowCanvas
             workflow={workflow}
@@ -322,28 +348,26 @@ export default function WorkflowTab() {
             selectedTarget={selectedTarget}
             nodeErrors={nodeErrors}
             edgeErrors={edgeErrors}
-            liveIssues={liveIssues}
-            history={history}
             canvasRef={canvasRef}
             onChange={applyWorkflow}
             onSelectionChange={setSelectedTarget}
-            onHistoryChange={setHistory}
-            onLocate={locateTarget}
-            onLayout={handleLayout}
           />
+          <section aria-label="流程组件库" className="lc-wf-left">
+            <NodeLibrary
+              hasStart={workflow.nodes.some((node) => node.kind === 'start')}
+              onCreate={(kind, event) => {
+                canvasRef.current?.startCreate(kind, event);
+              }}
+            />
+          </section>
         </section>
 
-        <section
-          aria-label="流程节点配置"
-          className="lc-wf-right"
-          style={{ width: RIGHT_WIDTH, flex: `0 0 ${RIGHT_WIDTH}px` }}
-        >
+        <section aria-label="流程节点配置" className="lc-wf-right">
           <NodePropertyPanel
             workflow={workflow}
             form={form}
             platform={platform}
             selectedTarget={selectedTarget}
-            issues={liveIssues}
             patchWorkflow={patchWorkflow}
             renameNode={renameNode}
             onOpenPermissions={(nodeId) => setPermissionNodeId(nodeId)}

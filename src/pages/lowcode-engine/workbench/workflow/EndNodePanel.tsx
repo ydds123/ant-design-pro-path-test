@@ -3,14 +3,13 @@ import type { EndNode, WorkflowConfig } from '../../engine/types';
 import {
   CommittedInput,
   FormField,
-  IssueBanner,
   PanelSection,
   type PatchWorkflow,
   StatusSelect,
   updateWorkflowNode,
 } from './NodePanelParts';
 import { END_RESULT_LABELS, statusOptionsOf } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
 
 /** 结束节点面板：节点名称、结束类型（流程结束（通过）/ 终止）、节点状态。 */
 export default function EndNodePanel({
@@ -19,14 +18,12 @@ export default function EndNodePanel({
   platform,
   patchWorkflow,
   renameNode,
-  issueMessage,
 }: {
   node: EndNode;
   workflow: WorkflowConfig;
   platform: WorkflowPlatformData;
   patchWorkflow: PatchWorkflow;
   renameNode: (name: string) => void;
-  issueMessage?: string;
 }) {
   const statusOptions = statusOptionsOf(
     platform.optionSources,
@@ -34,7 +31,6 @@ export default function EndNodePanel({
   );
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="节点名称" required>
           <CommittedInput

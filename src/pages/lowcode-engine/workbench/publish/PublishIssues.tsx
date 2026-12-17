@@ -1,4 +1,4 @@
-import { Alert, Button } from 'antd';
+import { App, Button } from 'antd';
 import { useEffect, useState } from 'react';
 import { issueLabel } from '../../engine/rules/publishValidation';
 import type { ValidationIssue } from '../../engine/serviceContract';
@@ -6,6 +6,8 @@ import type { ConfigSnapshot } from '../../engine/types';
 import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
 import { WORKFLOW_LOCATE_EVENT } from '../workflow/ops';
+
+const NOTIFY_KEY = 'lowcode-publish-issues';
 
 /** 定位后滚动到可视区域，避免字段在画布视口外时用户看不到变化（F-17）。 */
 function revealTarget(issue: ValidationIssue, snapshot: ConfigSnapshot): void {
@@ -40,15 +42,14 @@ function revealTarget(issue: ValidationIssue, snapshot: ConfigSnapshot): void {
 }
 
 /**
- * 校验问题清单（PRD 3.5）：
- * 在工作台页签下方显示，逐条列出「{配置项}：{原因}」，每条带「定位」：
+ * 校验问题通知（PRD 3.5，2026-12-17 用户要求改用 antd 原生提示层）：
+ * 通过 antd notification 浮层逐条列出「{配置项}：{原因}」，每条带「定位」：
  * 切到问题所在页签，表单问题直接选中并滚动到对应字段（F-17）。
  * 再次保存成功或发布成功后由 WorkbenchContext 清空。
- * 清单可收起但不会消失，收起后保留「N 项校验问题」入口，避免没有对应控件的
- * 问题（如「表格」级）关闭后再也找不到。
  */
 export default function PublishIssues() {
   const { issues, snapshot, gotoTab, issueSource } = useWorkbench();
+  const { notification } = App.useApp();
   const [collapsed, setCollapsed] = useState(false);
 
   // 出现新一批问题（保存、发布时重新收集）后重新展开。
@@ -56,94 +57,89 @@ export default function PublishIssues() {
     setCollapsed(false);
   }, [issues]);
 
-  if (issues.length === 0) {
-    return null;
-  }
-
-  const title =
-    issueSource === 'draft'
-      ? '草稿保存校验未通过，请修正后重新保存'
-      : '发布校验未通过，请修正后重新发布';
-
-  const handleLocate = (issue: ValidationIssue) => {
-    gotoTab(issue.tab ?? 'menu');
-    // 等页签切换渲染完成后再选中并滚动。
-    window.setTimeout(() => {
-      if (issue.tab === 'workflow') {
-        window.dispatchEvent(
-          new CustomEvent<string>(WORKFLOW_LOCATE_EVENT, {
-            detail: issue.target,
-          }),
-        );
-        return;
-      }
-      if (issue.tab === 'menu' && issue.target === 'involveApproval') {
-        focusInvolveApprovalField();
-        return;
-      }
-      revealTarget(issue, snapshot);
-    }, 0);
-  };
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 96,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 1100,
-        width: 560,
-        maxWidth: 'calc(100vw - 48px)',
-        filter: 'drop-shadow(0 8px 24px rgba(0,0,0,0.16))',
-      }}
-    >
-      <Alert
-        type="error"
-        showIcon
-        title={`${title}（共 ${issues.length} 项）`}
-        action={
-          <Button
-            type="link"
-            size="small"
-            style={{ padding: 0 }}
-            onClick={() => setCollapsed((previous) => !previous)}
-          >
-            {collapsed ? '展开' : '收起'}
-          </Button>
+  useEffect(() => {
+    if (issues.length === 0) {
+      notification.destroy(NOTIFY_KEY);
+      return;
+    }
+    const title =
+      issueSource === 'draft'
+        ? '草稿保存校验未通过，请修正后重新保存'
+        : '发布校验未通过，请修正后重新发布';
+    const handleLocate = (issue: ValidationIssue) => {
+      gotoTab(issue.tab ?? 'menu');
+      // 等页签切换渲染完成后再选中并滚动。
+      window.setTimeout(() => {
+        if (issue.tab === 'workflow') {
+          window.dispatchEvent(
+            new CustomEvent<string>(WORKFLOW_LOCATE_EVENT, {
+              detail: issue.target,
+            }),
+          );
+          return;
         }
-        description={
-          collapsed ? null : (
-            <div style={{ maxHeight: 200, overflow: 'auto' }}>
-              {issues.map((issue) => (
-                <div
-                  key={`${issue.tab ?? 'none'}-${issue.target}-${issue.message}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 8,
-                    whiteSpace: 'normal',
-                    wordBreak: 'break-word',
-                  }}
-                >
-                  <span style={{ flex: 1 }}>
-                    {issueLabel(issue, snapshot)}：{issue.message}
-                  </span>
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0, height: 'auto', flex: 'none' }}
-                    onClick={() => handleLocate(issue)}
-                  >
-                    定位
-                  </Button>
-                </div>
-              ))}
+        if (issue.tab === 'menu' && issue.target === 'involveApproval') {
+          focusInvolveApprovalField();
+          return;
+        }
+        revealTarget(issue, snapshot);
+      }, 0);
+    };
+
+    notification.open({
+      key: NOTIFY_KEY,
+      type: 'error',
+      title: `${title}（共 ${issues.length} 项）`,
+      duration: 0,
+      placement: 'top',
+      style: { marginTop: 88 },
+      description: collapsed ? null : (
+        <div style={{ maxHeight: 200, overflow: 'auto' }}>
+          {issues.map((issue) => (
+            <div
+              key={`${issue.tab ?? 'none'}-${issue.target}-${issue.message}`}
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                whiteSpace: 'normal',
+                wordBreak: 'break-word',
+              }}
+            >
+              <span style={{ flex: 1 }}>
+                {issueLabel(issue, snapshot)}：{issue.message}
+              </span>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: 'auto', flex: 'none' }}
+                onClick={() => handleLocate(issue)}
+              >
+                定位
+              </Button>
             </div>
-          )
-        }
-        style={{ marginBottom: 0 }}
-      />
-    </div>
+          ))}
+        </div>
+      ),
+      actions: (
+        <Button
+          type="link"
+          size="small"
+          style={{ padding: 0 }}
+          onClick={() => setCollapsed((previous) => !previous)}
+        >
+          {collapsed ? '展开' : '收起'}
+        </Button>
+      ),
+    });
+  }, [issues, snapshot, issueSource, gotoTab, collapsed, notification]);
+
+  useEffect(
+    () => () => {
+      notification.destroy(NOTIFY_KEY);
+    },
+    [notification],
   );
+
+  return null;
 }
