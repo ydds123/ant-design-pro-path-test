@@ -446,3 +446,18 @@
 - antd lint：`total 2, deprecated 2`，均为既有文件（`LowcodeWrapper.tsx` Spin tip、`properties/index.tsx` Collapse expandIconPosition），本次改动/新增文件 0 项；非 i18n 控制台错误仅为既有 Spin deprecated 警告
 - 报告「待 Claude 确认」：6 条
 - 清理：lowcode-H01 工作区已移除，远端分支保留
+
+## H3（H02 隐患治理验证配置与走查）
+
+- 合并提交：`e8cf2839`（随后合入 Claude 新增 docs 提交，最终推送 `e78fc988`）
+- `verify --full`：首次合并后 126 套件 / 793 用例通过；拉取新 docs 提交后重跑仍为 126 套件 / 793 用例通过；界面约定检查 `raw-color 358，modal-width 8，drawer-web 1` 无新违规
+- 合并前检查：代码改动 5 个文件（`engine/rules/dataScope.ts`、`shared/workflow/operations.ts`、`runtime/app/AppLedgerPage.tsx`、`AppRecordDetail.tsx`、`operations.test.ts`）均在报告「引擎 bug 及修复」有对应条目；其余为 fixtures、报告与截图
+- 冒烟结果：
+  - 在协调者开发服务器演示面板「导入演示数据」导入 `fixtures/hazard-verify.json`：导入成功，生成台账 `LDG0006 隐患治理（验证）`（V1，13 条隐患记录）
+  - W1（未处理 + 非隐患，Web）重走通过：李四登记时现场是否处理默认「未处理」、登记人/时间预填；赵六 A1 确认人员/时间预填，属地意见仅提供 3 项且不含「隐患属实，整改有效」；选非隐患后状态「非隐患」（`hs-not`），流程结束
+  - W5（已处理 + 整改有效，APP）重走部分通过（与 H02 报告一致）：李四 APP 登记选已处理 → B1 赵六填写整改结果 → B2 选属地意见「隐患属实，整改有效」后验收情况自动写「同意」、验收人时间自动写确认时间，B1 已填治理期限/整改完成日期/整改资金/整改责任人未被覆盖；验收人姓名因「企业员工→企业员工」条件默认缺口未自动带入，手工选赵六后提交，终态「已验收」（`hs-done`）
+- antd lint：`total 2, deprecated 2`，均为既有文件（`LowcodeWrapper.tsx`、`form-designer/properties/index.tsx`），H02 修改文件 0 项；非 i18n 控制台错误仅为既有 Spin deprecated 警告
+- 报告「待 Claude 确认」：8 条；报告「配不出来」：3 项（员工→员工条件默认、列表缺隐患编码列、责任部门无法单独筛选）
+- 清理：lowcode-H02 工作区已移除，远端分支保留
+
+> 两波总结：H2（H01）与 H3（H02）已合并并推送；验证全绿，H01 冒烟通过与旧数据 v6 迁移确认，H02 完成界面配置与 W1～W14 走查，W3/W5 因「企业员工→企业员工」条件默认能力缺口部分通过并已如实记录。
