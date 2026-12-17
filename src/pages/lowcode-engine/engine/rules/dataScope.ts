@@ -165,6 +165,7 @@ export function recordWorkflowBlockMessage(
     status === 'waiting' ||
     status === 'pending' ||
     status === 'processing' ||
+    status === 'running' ||
     status === WORKFLOW_STATUS_OPTION_IDS.pending ||
     status === WORKFLOW_STATUS_OPTION_IDS.processing
   ) {
@@ -173,6 +174,8 @@ export function recordWorkflowBlockMessage(
   if (
     status === 'finish' ||
     status === 'termination' ||
+    status === 'approved' ||
+    status === 'terminated' ||
     status === WORKFLOW_STATUS_OPTION_IDS.approved ||
     status === WORKFLOW_STATUS_OPTION_IDS.terminated
   ) {

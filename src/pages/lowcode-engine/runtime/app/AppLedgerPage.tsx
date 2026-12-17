@@ -99,6 +99,7 @@ export default function AppLedgerPage() {
   const location = useLocation();
   const { message, modal } = App.useApp();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const workflowInstances = useDemoState((state) => state.workflowInstances);
   const createFlag = new URLSearchParams(location.search).get('create') === '1';
   const createHandled = useRef(false);
 
@@ -472,8 +473,14 @@ export default function AppLedgerPage() {
       : category === 'all' && Object.keys(appliedFilters).length === 0
         ? EMPTY_ALL
         : EMPTY_FILTERED;
+  const opsStatusOf = (record: LedgerRecord): string | null =>
+    approvalInvolved
+      ? (workflowInstances.find(
+          (instance) => instance.id === record.sys.workflowInstanceId,
+        )?.status ?? null)
+      : record.sys.status;
   const selectableIds = rows
-    .filter((row) => batchSelectBlockReason(row.sys.status) === null)
+    .filter((row) => batchSelectBlockReason(opsStatusOf(row)) === null)
     .map((row) => row.id);
   const batchBar = batchMode ? (
     <div
@@ -515,13 +522,14 @@ export default function AppLedgerPage() {
         const titleText = titleColumn
           ? columnText(record, titleColumn.ref, snapshot.form, displayCtx)
           : DASH;
+        const opsStatus = opsStatusOf(record);
         const rowOps = appCardRecordOps({
           involveApproval: approvalInvolved,
-          status: record.sys.status,
+          status: opsStatus,
           allowedOps,
           configuredRowOps,
         });
-        const batchBlockedReason = batchSelectBlockReason(record.sys.status);
+        const batchBlockedReason = batchSelectBlockReason(opsStatus);
         const menuItems: Array<{
           key: string;
           label: string;

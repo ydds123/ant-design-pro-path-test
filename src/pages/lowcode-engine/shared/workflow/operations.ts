@@ -41,6 +41,7 @@ const SUBMITTABLE_STATUSES = new Set<string>([
   'draft',
   'back',
   'cancel',
+  'withdrawn',
   WORKFLOW_STATUS_OPTION_IDS.draft,
   WORKFLOW_STATUS_OPTION_IDS.rejected,
   WORKFLOW_STATUS_OPTION_IDS.withdrawn,
@@ -48,6 +49,7 @@ const SUBMITTABLE_STATUSES = new Set<string>([
 
 const RUNNING_STATUSES = new Set<string>([
   'waiting',
+  'running',
   WORKFLOW_STATUS_OPTION_IDS.pending,
   WORKFLOW_STATUS_OPTION_IDS.processing,
 ]);
