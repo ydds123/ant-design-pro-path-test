@@ -28,7 +28,6 @@ import {
 } from '../rules/workflowOperations';
 import { workflowParticipants } from '../rules/workflowParticipants';
 import { progressStates } from '../rules/workflowProgress';
-import { validateSignatures } from '../rules/workflowSigning';
 import { nextStatus } from '../rules/workflowStatus';
 import {
   type FlowRecordRow,
@@ -256,15 +255,16 @@ function resolveCcRecipients(
     : resolved.userIds;
 }
 
-/** 签字人候选：不限签字为空数组（手写时填签字人姓名，默认本人）；指定签字按配置解析（去重）。 */
+/** 签字人候选：一致时只有本人；否则按签字人配置解析（去重）。 */
 function signerCandidatesOf(
   state: DemoState,
   snapshot: ConfigSnapshot,
   node: ApprovalNode,
   record: LedgerRecord,
+  user: User,
 ): Array<{ userId: ID; name: string }> {
   if (node.sign.scope === 'any') {
-    return [];
+    return [{ userId: user.id, name: user.name }];
   }
   const resolved = resolveAssignees(
     node.sign.signers,
@@ -1359,13 +1359,18 @@ export const workflowService: Pick<
       const evalRecord: LedgerRecord = { ...record, values: nextValues };
 
       if (node.sign.required) {
-        const signers = signerCandidatesOf(state, snapshot, node, evalRecord);
-        const signResult = validateSignatures({
-          sign: node.sign,
-          signers,
-          signatures: input.signatures,
-        });
-        if (!signResult.ok) {
+        const signers = signerCandidatesOf(
+          state,
+          snapshot,
+          node,
+          evalRecord,
+          user,
+        );
+        const signerIds = new Set(signers.map((item) => item.userId));
+        const valid =
+          input.signatures.length > 0 &&
+          input.signatures.every((item) => signerIds.has(item.userId));
+        if (!valid) {
           throw new ServiceError('VALIDATION', SIGN_REQUIRED, [
             workflowIssue(node.id, SIGN_REQUIRED),
           ]);
@@ -2475,7 +2480,7 @@ export const workflowService: Pick<
           instance.id,
           state.workflowTasks,
         ),
-        signers: signerCandidatesOf(state, snapshot, node, record),
+        signers: signerCandidatesOf(state, snapshot, node, record, user),
         operations: effectiveOperations(node, instance.pendingOperation),
         defaultBackTargetId: pendingOperation
           ? pendingOperation.fromNodeId

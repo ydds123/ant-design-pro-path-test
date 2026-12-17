@@ -32,17 +32,6 @@ export interface FlowRecordTableProps {
   rows: FlowRecordRow[];
 }
 
-function signatureRenderKey(signature: {
-  userId: string;
-  image: string;
-}): string {
-  let hash = 0;
-  for (let index = 0; index < signature.image.length; index += 1) {
-    hash = (hash * 31 + signature.image.charCodeAt(index)) | 0;
-  }
-  return `${signature.userId}:${signature.image.length}:${hash}`;
-}
-
 const ACTION_ICON: Record<string, ReactNode> = {
   提交: <SendOutlined />,
   同意: <CheckOutlined />,
@@ -276,7 +265,7 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
                       >
                         {row.signatures.map((signature) => (
                           <img
-                            key={signatureRenderKey(signature)}
+                            key={signature.userId}
                             src={signature.image}
                             alt="签字"
                             style={{

@@ -415,7 +415,7 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
       'wf-l4-start',
       'wf-l4-dept',
     ]);
-    expect(form.signers).toEqual([]);
+    expect(form.signers).toEqual([{ userId: 'u-lisi', name: '李四' }]);
     expect(form.operations).toEqual(form.node.operations);
     expect(form.operations.map((operation) => operation.key)).toEqual([
       'approve',
