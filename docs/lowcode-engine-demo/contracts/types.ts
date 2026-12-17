@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v2.3，由 Claude 维护；v2.3 节点操作列表（文案、主要/其他、审批后生效）、签字方式（不限/指定、单签/多签）、配置状态标记、结构版本 7（2026-12-17 需求文档 requirements/节点操作配置.md）；v2.2v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
+ * 低代码引擎 demo · 数据契约（v2.5，由 Claude 维护；v2.5 签字照现有 APP（逐笔签字人/时间/方式、人员电子签名库、全局识别方式、多签至少 1 人最多 10 人）、列表筛选独立于列、结构版本 8（2026-12-17 R6 与批次复盘）；v2.3v2.3 节点操作列表（文案、主要/其他、审批后生效）、签字方式（不限/指定、单签/多签）、配置状态标记、结构版本 7（2026-12-17 需求文档 requirements/节点操作配置.md）；v2.2v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
  *   v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
  *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
@@ -361,8 +361,8 @@ export interface ApprovalNode extends WorkflowNodeBase {
    * - scope = any「不限签字」：不限制签字人，办理时由办理人（或现场任何人）手写签字，不做人员校验；
    * - scope = designated「指定签字」：签字人须在 signers 解析的范围内，每个维度可「指定」（自定义）或「引用表单字段」，规则同审批人员；
    *   发布时四个维度至少一个有数据；
-   * - multiple = false 单签：一笔签名即可；true 多签：不限签字时至少一笔、可追加多笔；指定签字时范围内解析出的人都要签完才能提交
-   *   （范围解析超过 10 人时只要求至少一笔，并在审批弹窗提示）。
+   * - multiple = false 单签：一人签一笔；true 多签（v2.5 照现有 APP，research/sign-existing.md §3）：同一台设备轮流签，
+   *   至少 1 人、最多 10 人、同一人不能重复；指定签字时每个签字人须在范围内；**不要求范围内的人全部签完**。
    * 迁移：sameAsApprover=true → scope any；false → designated（signers 原样）；multiple=false。
    */
   sign: { required: boolean; scope: 'any' | 'designated'; signers: AssigneeSpec; multiple: boolean };
@@ -480,6 +480,9 @@ export interface WorkflowTask {
 }
 
 /** 流转记录：一次动作一条 */
+/** v2.5 签字识别方式：人脸、定位卡（NFC）、账号密码；handwrite 仅用于迁移来的旧签字 */
+export type SignMethod = 'face' | 'nfc' | 'password' | 'handwrite';
+
 export interface WorkflowAction {
   id: ID;
   instanceId: ID;
@@ -500,8 +503,11 @@ export interface WorkflowAction {
   transferToId: ID | null;
   /** cc 的抄送对象（抄送节点或审批时手动抄送） */
   ccUserIds: ID[];
-  /** 签字：image 为 PNG dataURL */
-  signatures: Array<{ userId: ID; image: string }>;
+  /**
+   * 签字（v2.5 照现有 APP）：每笔一个签字人。image 为 PNG dataURL，取自签字人的电子签名（platform.userSignatures）；
+   * method 为识别方式（demo 为模拟）；迁移：signerName 取用户姓名（找不到为「现场签字」），signedAt 取本动作 createdAt，method 为 handwrite。
+   */
+  signatures: Array<{ userId: ID; signerName: string; image: string; signedAt: DateTimeStr; method: SignMethod }>;
   createdAt: DateTimeStr;
 }
 
@@ -777,7 +783,6 @@ export type FieldRef =
 export interface ListColumn {
   ref: FieldRef;
   width: number; // 80–600，新列 160
-  filterable: boolean;
   appStyle: 'title' | 'subtitle' | 'hidden';
 }
 
@@ -802,6 +807,11 @@ export interface CategoryConfig {
 
 export interface ListConfig {
   columns: ListColumn[];
+  /**
+   * v2.5 筛选项独立于列（H02 缺口：「责任部门」不是列就不能筛选）：顺序即筛选区顺序；可筛选的字段类型规则同原 filterable。
+   * 迁移：取原 columns 里 filterable 为真的 ref，按列顺序。
+   */
+  filters: FieldRef[];
   pageSize: 10 | 20 | 50 | 100;
   fixFirstColumn: boolean;
   defaultSort: { ref: FieldRef; order: 'desc' | 'asc' };
@@ -904,11 +914,11 @@ export interface FaultRule {
 
 export interface DemoState {
   /**
-   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6，v2.3 为 7。
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6，v2.3 为 7，v2.5 为 8。
    * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
    * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
    */
-  schemaVersion: 7;
+  schemaVersion: 8;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
@@ -920,6 +930,13 @@ export interface DemoState {
     roles: Role[];
     /** v2.0 */
     posts: Post[];
+    /**
+     * v2.5 全局签字识别方式（对应现有 WT_SIGNATURE_METHOD）：face 人脸 / nfc 定位卡 / password 账号密码 / mixed 混合（签字页可切换）。
+     * 演示面板可改；迁移补 'face'。
+     */
+    signatureMethod: 'face' | 'nfc' | 'password' | 'mixed';
+    /** v2.5 人员电子签名库：userId → PNG dataURL。识别到的人没有签名时先手写补录（现有「还没有签名,去添加?」）。迁移补 {} */
+    userSignatures: Record<ID, string>;
   };
   ledgers: LedgerFunction[];
   records: LedgerRecord[];
