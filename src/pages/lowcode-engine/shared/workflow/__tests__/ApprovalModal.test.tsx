@@ -63,10 +63,34 @@ const INSTANCE: WorkflowInstance = {
   definitionVersion: 1,
   status: 'running',
   currentNodeId: 'wf-dept',
+  pendingOperation: null,
   startedBy: 'u-zhangsan',
   startedAt: '2026-12-16 09:00:00',
   endedAt: null,
 };
+
+const OPERATION_LABELS = {
+  approve: '审批',
+  draft: '暂存',
+  transfer: '转办',
+  terminate: '终止',
+  back: '退回',
+} as const;
+
+function operationsOf(
+  keys: Array<'back' | 'terminate' | 'transfer'>,
+): ApprovalNode['operations'] {
+  return (
+    ['approve', 'draft', ...keys] as Array<
+      'approve' | 'draft' | 'back' | 'terminate' | 'transfer'
+    >
+  ).map((key) => ({
+    key,
+    label: OPERATION_LABELS[key],
+    category: key === 'approve' || key === 'draft' ? 'primary' : 'other',
+    effectAfterNodeId: null,
+  }));
+}
 
 function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
   const node: ApprovalNode = {
@@ -79,6 +103,8 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     fieldPermissions: [],
     fieldDefaults: [],
     operations,
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: {
       users: { source: 'fixed', ids: ['u-sunqi'] },
       depts: { source: 'none' },
@@ -87,13 +113,14 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     },
     sign: {
       required: false,
-      sameAsApprover: true,
+      scope: 'any',
       signers: {
         users: { source: 'none' },
         depts: { source: 'none' },
         posts: { source: 'none' },
         roles: { source: 'none' },
       },
+      multiple: false,
     },
     mode: 'any',
     ratio: null,
@@ -106,6 +133,9 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     node,
     backTargets: [{ nodeId: 'wf-start', nodeName: '发起人' }],
     signers: [{ userId: 'u-sunqi', name: '孙七' }],
+    operations,
+    defaultBackTargetId: 'wf-start',
+    pendingOperation: null,
   };
 }
 
@@ -138,9 +168,7 @@ beforeEach(() => {
 
 describe('审批弹窗「更多」（Q04 验收 6.1.4）', () => {
   it('按节点操作显示退回/终止/转办', async () => {
-    mockPlatform(
-      approvalFixture({ back: true, terminate: true, transfer: false }),
-    );
+    mockPlatform(approvalFixture(operationsOf(['back', 'terminate'])));
     render(
       <App>
         <ApprovalModal
@@ -161,9 +189,7 @@ describe('审批弹窗「更多」（Q04 验收 6.1.4）', () => {
   });
 
   it('三项都关闭时不显示「更多」', async () => {
-    mockPlatform(
-      approvalFixture({ back: false, terminate: false, transfer: false }),
-    );
+    mockPlatform(approvalFixture(operationsOf([])));
     render(
       <App>
         <ApprovalModal

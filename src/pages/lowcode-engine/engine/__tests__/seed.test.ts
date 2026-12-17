@@ -11,7 +11,7 @@ describe('种子数据', () => {
     expect(seed.platform.users).toHaveLength(7);
     expect(seed.platform.roles).toHaveLength(4);
     expect(seed.platform.posts).toHaveLength(5);
-    expect(seed.schemaVersion).toBe(6);
+    expect(seed.schemaVersion).toBe(7);
   });
 
   it('v2.2 新增隐患状态字典 os-hazard-status（不分层级、启用、七个选项）', () => {

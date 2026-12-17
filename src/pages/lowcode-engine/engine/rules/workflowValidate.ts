@@ -23,6 +23,13 @@ import type {
 import { isFieldEditableInNode } from './nodeDefaults';
 import { emptySelectSourceCtx, selectCandidates } from './selectSource';
 import { checkValueAssignment } from './valueSource';
+import {
+  EFFECT_AFTER_OPERATION_KEYS,
+  effectTargets,
+  NODE_OPERATION_NAMES,
+  nextLevelNodes,
+  normalOutgoingEdges,
+} from './workflowOperations';
 
 export const WORKFLOW_CONDITION_MAX = 10;
 
@@ -336,6 +343,88 @@ function checkAssigneeSpec(
   return issues;
 }
 
+function checkNodeOperations(
+  node: Extract<WorkflowNode, { kind: 'approval' }>,
+  config: WorkflowConfig,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const nodeName = node.name || '审批节点';
+  if (!node.operations.some((operation) => operation.key === 'approve')) {
+    issues.push(
+      issue(node.id, `节点「${nodeName}」没有「审批」操作，流程无法继续`),
+    );
+  }
+  const primaryCount = node.operations.filter(
+    (operation) => operation.category === 'primary',
+  ).length;
+  if (primaryCount > 2) {
+    issues.push(issue(node.id, `节点「${nodeName}」最多只能有 2 个主要操作`));
+  }
+  const nextLevel = nextLevelNodes(config, node.id);
+  const nextLevelIds = new Set(nextLevel.map((item) => item.id));
+  const nodeById = new Map<ID, WorkflowNode>(
+    config.nodes.map((item) => [item.id, item]),
+  );
+  for (const operation of node.operations) {
+    const operationName = NODE_OPERATION_NAMES[operation.key];
+    const label = operation.label.trim();
+    if (label.length === 0 || label.length > 6) {
+      issues.push(
+        issue(
+          node.id,
+          `节点「${nodeName}」的「${operationName}」按钮文案需为 1–6 个字`,
+        ),
+      );
+    }
+    if (operation.effectAfterNodeId === null) {
+      continue;
+    }
+    const target = nodeById.get(operation.effectAfterNodeId);
+    if (
+      !EFFECT_AFTER_OPERATION_KEYS.has(operation.key) ||
+      !nextLevelIds.has(operation.effectAfterNodeId) ||
+      !target
+    ) {
+      issues.push(
+        issue(
+          node.id,
+          `节点「${nodeName}」的「${operationName}」审批后生效只能选择当前节点的下一级节点`,
+        ),
+      );
+      continue;
+    }
+    if (target.kind === 'condition') {
+      const invalidBranch = config.edges.some((edge) => {
+        if (edge.sourceId !== target.id) {
+          return false;
+        }
+        const destination = nodeById.get(edge.targetId);
+        return !destination || destination.kind !== 'approval';
+      });
+      if (invalidBranch) {
+        issues.push(
+          issue(
+            node.id,
+            `节点「${nodeName}」的「${operationName}」审批后生效目标「${target.name}」的分支必须都指向审批节点`,
+          ),
+        );
+      }
+    }
+  }
+  if (
+    effectTargets(node).size > 0 &&
+    normalOutgoingEdges(config, node.id).length === 0
+  ) {
+    issues.push(
+      issue(
+        node.id,
+        '流程配置异常，当前节点的下一级节点中至少有一个不能被配置成审批后生效节点',
+      ),
+    );
+  }
+  return issues;
+}
+
 function hiddenOptionMessages(
   node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
   permission: NodeFieldPermission,
@@ -487,9 +576,24 @@ export function validateWorkflowGraph(
     );
   }
 
+  const effectTargetIds = new Set<ID>();
+  for (const node of config.nodes) {
+    if (node.kind === 'approval') {
+      for (const targetId of effectTargets(node)) {
+        effectTargetIds.add(targetId);
+      }
+    }
+  }
+  const isEffectOnlyTargetApproval = (node: WorkflowNode): boolean =>
+    node.kind === 'approval' && effectTargetIds.has(node.id);
+
   for (const node of config.nodes) {
     const outgoing = outgoingByNode.get(node.id) ?? [];
-    if (node.kind !== 'end' && outgoing.length === 0) {
+    if (
+      node.kind !== 'end' &&
+      outgoing.length === 0 &&
+      !isEffectOnlyTargetApproval(node)
+    ) {
       issues.push(issue(node.id, `${node.name}没有后续节点`));
     }
     if (node.kind === 'condition') {
@@ -523,6 +627,9 @@ export function validateWorkflowGraph(
         continue;
       }
       if (isIsolatedTerminatedEnd(node, config)) {
+        continue;
+      }
+      if (isEffectOnlyTargetApproval(node)) {
         continue;
       }
       issues.push(issue(node.id, `${node.name}无法从开始节点到达`));
@@ -560,15 +667,21 @@ export function validateWorkflowGraph(
       }
       issues.push(...checkFieldPermissions(node, form, platform));
       issues.push(...checkFieldDefaults(node, form, platform));
+      issues.push(...checkNodeOperations(node, config));
       issues.push(
         ...checkAssigneeSpec(node.id, node.name, node.assignee, form, platform),
       );
-      if (node.sign.required && !node.sign.sameAsApprover) {
+      if (!hasAssigneeSelection(node.assignee)) {
+        issues.push(
+          issue(node.id, `节点「${node.name || '审批节点'}」请配置审批人员`),
+        );
+      }
+      if (node.sign.required && node.sign.scope === 'designated') {
         if (!hasAssigneeSelection(node.sign.signers)) {
           issues.push(
             issue(
               node.id,
-              `${node.name || '审批节点'}为需要签字的节点，请指定签字人员`,
+              `节点「${node.name || '审批节点'}」为需要签字的节点，请指定签字人员`,
             ),
           );
         }

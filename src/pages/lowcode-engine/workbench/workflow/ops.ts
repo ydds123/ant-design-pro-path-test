@@ -85,29 +85,6 @@ export const END_RESULT_LABELS: Record<EndResult, string> = {
   terminated: '终止',
 };
 
-/** 节点操作配置（用户决定 4）：退回、终止、转办。 */
-export const NODE_OPERATION_ITEMS: Array<{
-  key: 'back' | 'terminate' | 'transfer';
-  label: string;
-  hint: string;
-}> = [
-  {
-    key: 'back',
-    label: '退回',
-    hint: '允许审批人把任务退回给发起人或已完成的审批节点',
-  },
-  {
-    key: 'terminate',
-    label: '终止',
-    hint: '允许审批人在当前节点终止流程',
-  },
-  {
-    key: 'transfer',
-    label: '转办',
-    hint: '允许审批人把当前任务转办给其他启用用户',
-  },
-];
-
 export const CONDITION_OP_LABELS: Record<'eq' | 'ne', string> = {
   eq: '等于',
   ne: '不等于',
@@ -219,16 +196,32 @@ export function createDefaultNode(
         defaultComment: '',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
         assignee: emptyAssigneeSpec(),
+        operations: [
+          {
+            key: 'approve',
+            label: '审批',
+            category: 'primary',
+            effectAfterNodeId: null,
+          },
+          {
+            key: 'draft',
+            label: '暂存',
+            category: 'primary',
+            effectAfterNodeId: null,
+          },
+        ],
+        operationsConfigured: false,
+        fieldPermissionsConfigured: false,
         sign: {
           required: false,
-          sameAsApprover: true,
+          scope: 'any',
           signers: emptyAssigneeSpec(),
+          multiple: false,
         },
         mode: 'any',
         ratio: null,
         fieldPermissions: defaultFieldPermissions(form),
         fieldDefaults: [],
-        operations: { back: true, terminate: true, transfer: false },
       };
     case 'condition':
       return { id, kind: 'condition', name, position };

@@ -20,6 +20,7 @@ import {
   taskPassed,
 } from '../rules/workflow';
 import type { AssigneeContext } from '../rules/workflowAssignees';
+import { defaultBackTarget } from '../rules/workflowOperations';
 import { workflowParticipants } from '../rules/workflowParticipants';
 import { progressStates } from '../rules/workflowProgress';
 import { nextStatus } from '../rules/workflowStatus';
@@ -254,7 +255,7 @@ function signerCandidatesOf(
   record: LedgerRecord,
   user: User,
 ): Array<{ userId: ID; name: string }> {
-  if (node.sign.sameAsApprover) {
+  if (node.sign.scope === 'any') {
     return [{ userId: user.id, name: user.name }];
   }
   const resolved = resolveAssignees(
@@ -400,6 +401,7 @@ function makeAction(
 
 const ACTION_LABELS: Record<WorkflowAction['action'], string> = {
   submit: '提交',
+  request: '申请',
   approve: '同意',
   back: '退回',
   withdraw: '撤回',
@@ -1030,6 +1032,7 @@ export const workflowService: Pick<
                 ? 'terminated'
                 : 'approved',
           currentNodeId: firstApproval ? firstApproval.node.id : null,
+          pendingOperation: null,
           startedBy: user.id,
           startedAt: now,
           endedAt: firstApproval ? null : now,
@@ -1479,7 +1482,7 @@ export const workflowService: Pick<
       );
       const { user, instance, ledger, record, snapshot, config, node } =
         context;
-      if (!node.operations.back) {
+      if (!node.operations.some((operation) => operation.key === 'back')) {
         throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
       }
       ensureAttachmentsAllowed(input.attachments);
@@ -1635,7 +1638,7 @@ export const workflowService: Pick<
         '当前无权终止该记录',
       );
       const { user, instance, ledger, record, snapshot, node } = context;
-      if (!node.operations.terminate) {
+      if (!node.operations.some((operation) => operation.key === 'terminate')) {
         throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
       }
       ensureAttachmentsAllowed(input.attachments);
@@ -1725,7 +1728,7 @@ export const workflowService: Pick<
         '当前无权转办该记录',
       );
       const { user, task, instance, ledger, record, node } = context;
-      if (!node.operations.transfer) {
+      if (!node.operations.some((operation) => operation.key === 'transfer')) {
         throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
       }
       const targetUser = state.platform.users.find(
@@ -2025,6 +2028,13 @@ export const workflowService: Pick<
           state.workflowTasks,
         ),
         signers: signerCandidatesOf(state, snapshot, node, record, user),
+        operations: node.operations,
+        defaultBackTargetId: defaultBackTarget(
+          instance,
+          state.workflowActions,
+          task.id,
+        ),
+        pendingOperation: instance.pendingOperation,
       };
     });
   },

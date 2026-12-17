@@ -23,6 +23,7 @@ import type {
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
+  NodeOperation,
   OptionItem,
   OptionSource,
   PlatformMenu,
@@ -347,8 +348,14 @@ export interface ApprovalForm {
   node: ApprovalNode;
   /** 可退回的目标：start 与本实例已完成的审批节点 */
   backTargets: Array<{ nodeId: ID; nodeName: string }>;
-  /** 本人在本节点需签字时的签字人候选；sameAsApprover 时只有本人 */
+  /** v2.3 签字：不限签字时为空数组（手写时填签字人姓名，默认本人）；指定签字时为范围内解析出的人 */
   signers: Array<{ userId: ID; name: string }>;
+  /** v2.3 本节点可用的操作（按配置顺序；已按待生效操作等状态过滤） */
+  operations: NodeOperation[];
+  /** v2.3 退回目标默认值：上一节点（把任务送到本节点的那个节点）；没有则为 start */
+  defaultBackTargetId: ID;
+  /** v2.3 本任务是审批后生效的审批：显示「XX 申请终止/转办，原因：…」，同意即生效，退回即作废 */
+  pendingOperation: WorkflowInstance['pendingOperation'];
 }
 
 export interface LedgerService {
@@ -479,6 +486,8 @@ export interface LedgerService {
     ccUserIds: ID[];
     signatures: Array<{ userId: ID; image: string }>;
   }): Promise<LedgerRecord>;
+  /** v2.3：以下三个动作的 comment 即「原因」，必填（trim 后非空）；节点 operations 里要有对应项。
+   * terminate、transfer 的操作项设了 effectAfterNodeId 时不立即生效，改为记一条 request 并流转到目标节点（见 NodeOperation）。 */
   /** 退回：节点 operations.back 为真；targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */
   backTask(input: {
     taskId: ID;

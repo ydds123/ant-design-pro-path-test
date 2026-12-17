@@ -409,6 +409,16 @@ export default function WorkflowTab() {
               }
             });
           }}
+          onConfirm={() => {
+            patchWorkflow((draft) => {
+              const target = draft.nodes.find(
+                (node) => node.id === permissionNodeId,
+              );
+              if (target && target.kind === 'approval') {
+                target.fieldPermissionsConfigured = true;
+              }
+            });
+          }}
         />
       ) : null}
 
@@ -441,6 +451,8 @@ export default function WorkflowTab() {
         <NodeOperationsModal
           open
           nodeName={operationsNode.name}
+          nodeId={operationsNode.id}
+          workflow={workflow}
           operations={operationsNode.operations}
           onCancel={() => setOperationsNodeId(null)}
           onSave={(operations) => {
@@ -450,6 +462,7 @@ export default function WorkflowTab() {
               );
               if (target && target.kind === 'approval') {
                 target.operations = operations;
+                target.operationsConfigured = true;
               }
             });
             setOperationsNodeId(null);

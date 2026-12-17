@@ -32,13 +32,13 @@ describe('演示数据的结构版本迁移（契约 v1.4 / FX4）', () => {
     jest.restoreAllMocks();
   });
 
-  it('schemaVersion 为 6 时沿用本地已存数据，不写备份、不提示', () => {
+  it('schemaVersion 为 7 时沿用本地已存数据，不写备份、不提示', () => {
     const seed = createSeedState();
     const custom = { ...seed, ledgers: seed.ledgers.slice(0, 1) };
     const storage = memoryStorage({ [STORAGE_KEY]: JSON.stringify(custom) });
     const infoSpy = jest.spyOn(message, 'info').mockReturnValue({} as never);
     __resetStoreForTest(storage);
-    expect(getState().schemaVersion).toBe(6);
+    expect(getState().schemaVersion).toBe(7);
     expect(getState().ledgers).toHaveLength(1);
     expect(readBackupText()).toBeNull();
     expect(infoSpy).not.toHaveBeenCalled();
@@ -69,12 +69,12 @@ describe('演示数据的结构版本迁移（契约 v1.4 / FX4）', () => {
     jest.useFakeTimers();
     __resetStoreForTest(storage);
     jest.runAllTimers();
-    expect(getState().schemaVersion).toBe(6);
+    expect(getState().schemaVersion).toBe(7);
     expect(getState().ledgers).toHaveLength(2);
     const stored = JSON.parse(storage.getItem(STORAGE_KEY) ?? '{}') as {
       schemaVersion?: number;
     };
-    expect(stored.schemaVersion).toBe(6);
+    expect(stored.schemaVersion).toBe(7);
     expect(readBackupText()).toBe(raw);
     expect(infoSpy).toHaveBeenCalledWith(UPGRADE_NOTICE);
   });
@@ -86,7 +86,7 @@ describe('演示数据的结构版本迁移（契约 v1.4 / FX4）', () => {
     jest.useFakeTimers();
     __resetStoreForTest(storage);
     jest.runAllTimers();
-    expect(getState().schemaVersion).toBe(6);
+    expect(getState().schemaVersion).toBe(7);
     expect(getState().ledgers).toHaveLength(5);
     expect(readBackupText()).toBe(raw);
     expect(infoSpy).toHaveBeenCalledWith(RESET_NOTICE);
@@ -101,7 +101,7 @@ describe('演示数据的结构版本迁移（契约 v1.4 / FX4）', () => {
       jest.useFakeTimers();
       __resetStoreForTest(storage);
       jest.runAllTimers();
-      expect(getState().schemaVersion).toBe(6);
+      expect(getState().schemaVersion).toBe(7);
       expect(getState().ledgers).toHaveLength(5);
       expect(readBackupText()).toBe(raw);
       expect(infoSpy).toHaveBeenCalledWith(RESET_NOTICE);

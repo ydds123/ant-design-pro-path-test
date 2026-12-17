@@ -26,6 +26,7 @@ import {
   createSeedUsers,
 } from './seed';
 import type {
+  ApprovalNode,
   AssigneeDimension,
   AssigneeSpec,
   ConfigSnapshot,
@@ -39,6 +40,7 @@ import type {
   LedgerOpKey,
   LedgerRecord,
   NodeFieldPermission,
+  NodeOperation,
   PlatformMenu,
   Role,
   User,
@@ -52,7 +54,7 @@ import type {
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 6;
+export const CURRENT_SCHEMA_VERSION = 7;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
@@ -479,25 +481,57 @@ function convertLegacyNode(
           : mode === 'ratio'
             ? (legacy.ratio ?? null)
             : null;
+      const legacyOperations: NodeOperation[] = [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+      ];
+      if (legacy.allowBack === true) {
+        legacyOperations.push({
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        });
+      }
+      // v1.3 旧版默认提供终止操作。
+      legacyOperations.push({
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      });
+      const fieldPermissions = Array.isArray(legacy.fieldPermissions)
+        ? deepClone(legacy.fieldPermissions)
+        : [];
       return {
         ...base,
         kind: 'approval',
         defaultComment: legacy.defaultComment ?? '',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
-        fieldPermissions: Array.isArray(legacy.fieldPermissions)
-          ? deepClone(legacy.fieldPermissions)
-          : [],
+        fieldPermissions,
         fieldDefaults: [],
-        operations: {
-          back: legacy.allowBack === true,
-          terminate: true,
-          transfer: false,
-        },
+        operations: legacyOperations,
+        // 旧版默认开启终止，任一开关为真即视为已配置。
+        operationsConfigured: true,
+        fieldPermissionsConfigured: fieldPermissions.some(
+          (permission) => permission.visible === true,
+        ),
         assignee: convertLegacyRules(legacy.assigneeRules ?? [], form),
         sign: {
           required: false,
-          sameAsApprover: true,
+          scope: 'any',
           signers: emptyAssigneeSpec(),
+          multiple: false,
         },
         mode,
         ratio,
@@ -864,12 +898,153 @@ function migrateV5ToV6(state: DemoState): DemoState {
   return state;
 }
 
+// ============================================================
+// v6 → v7：节点操作列表、配置状态标记、签字方式与待生效操作
+// ============================================================
+
+interface LegacyNodeOperations {
+  back?: boolean;
+  terminate?: boolean;
+  transfer?: boolean;
+}
+
+interface LegacySign {
+  required?: boolean;
+  sameAsApprover?: boolean;
+  signers?: AssigneeSpec;
+  scope?: unknown;
+  multiple?: unknown;
+}
+
+function migrateLegacyOperations(
+  legacy: LegacyNodeOperations,
+): NodeOperation[] {
+  const operations: NodeOperation[] = [
+    {
+      key: 'approve',
+      label: '审批',
+      category: 'primary',
+      effectAfterNodeId: null,
+    },
+    {
+      key: 'draft',
+      label: '暂存',
+      category: 'primary',
+      effectAfterNodeId: null,
+    },
+  ];
+  if (legacy.back === true) {
+    operations.push({
+      key: 'back',
+      label: '退回',
+      category: 'other',
+      effectAfterNodeId: null,
+    });
+  }
+  if (legacy.terminate === true) {
+    operations.push({
+      key: 'terminate',
+      label: '终止',
+      category: 'other',
+      effectAfterNodeId: null,
+    });
+  }
+  if (legacy.transfer === true) {
+    operations.push({
+      key: 'transfer',
+      label: '转办',
+      category: 'other',
+      effectAfterNodeId: null,
+    });
+  }
+  return operations;
+}
+
+function migrateApprovalNodeV6ToV7(node: ApprovalNode): void {
+  const rawOperations: unknown = node.operations;
+  if (!Array.isArray(rawOperations)) {
+    const legacy = (rawOperations ?? {}) as LegacyNodeOperations;
+    node.operations = migrateLegacyOperations(legacy);
+    node.operationsConfigured =
+      legacy.back === true ||
+      legacy.terminate === true ||
+      legacy.transfer === true;
+  }
+  const loose = node as unknown as {
+    operationsConfigured?: unknown;
+    fieldPermissionsConfigured?: unknown;
+  };
+  if (typeof loose.operationsConfigured !== 'boolean') {
+    node.operationsConfigured = false;
+  }
+  if (typeof loose.fieldPermissionsConfigured !== 'boolean') {
+    node.fieldPermissionsConfigured = node.fieldPermissions.some(
+      (permission) => permission.visible === true,
+    );
+  }
+  const rawSign = node.sign as unknown as LegacySign | undefined;
+  if (!rawSign || typeof rawSign !== 'object') {
+    node.sign = {
+      required: false,
+      scope: 'any',
+      signers: emptyAssigneeSpec(),
+      multiple: false,
+    };
+    return;
+  }
+  if (rawSign.scope !== 'any' && rawSign.scope !== 'designated') {
+    node.sign = {
+      required: rawSign.required === true,
+      scope: rawSign.sameAsApprover === false ? 'designated' : 'any',
+      signers: rawSign.signers
+        ? deepClone(rawSign.signers)
+        : emptyAssigneeSpec(),
+      multiple: rawSign.multiple === true,
+    };
+  } else if (typeof rawSign.multiple !== 'boolean') {
+    node.sign = { ...node.sign, multiple: false };
+  }
+}
+
+function migrateSnapshotV6ToV7(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot?.workflow) {
+    return;
+  }
+  for (const node of snapshot.workflow.nodes) {
+    if (node.kind === 'approval') {
+      migrateApprovalNodeV6ToV7(node);
+    }
+  }
+}
+
+/** v6 → v7：节点操作开关转列表、配置状态标记、签字方式与实例待生效操作。 */
+function migrateV6ToV7(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV6ToV7(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV6ToV7(version.snapshot);
+    }
+  }
+  if (!Array.isArray(state.workflowInstances)) {
+    state.workflowInstances = [];
+  }
+  for (const instance of state.workflowInstances) {
+    if (instance.pendingOperation === undefined) {
+      instance.pendingOperation = null;
+    }
+  }
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
     3: migrateV3ToV4,
     4: migrateV4ToV5,
     5: migrateV5ToV6,
+    6: migrateV6ToV7,
   };
 
 // ============================================================

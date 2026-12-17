@@ -60,20 +60,13 @@ export default function ApprovalNodePanel({
   onOpenDefaults: () => void;
 }) {
   const [estimateLoading, setEstimateLoading] = useState(false);
-  // 对应现有系统的 isSign：关闭时复用审批人员（不展示签字人配置项）。
-  const [designated, setDesignated] = useState(
-    () => node.sign.required && !node.sign.sameAsApprover,
-  );
   const statusOptions = statusOptionsOf(
     platform.optionSources,
     workflow.statusSourceId,
   );
-  const formConfigured = node.fieldPermissions.some((perm) => perm.visible);
+  const formConfigured = node.fieldPermissionsConfigured;
   const defaultCount = node.fieldDefaults?.length ?? 0;
-  const operationsConfigured =
-    node.operations.back ||
-    node.operations.terminate ||
-    node.operations.transfer;
+  const operationsConfigured = node.operationsConfigured;
   const estimate = estimateApprovers(node, {
     users: platform.users,
     posts: platform.posts,
@@ -142,10 +135,10 @@ export default function ApprovalNodePanel({
       >
         <ConfigRow
           label="配置"
-          status={formConfigured ? '已配置' : '未配置'}
+          status={formConfigured ? '已配置' : '待配置'}
           icon={<SettingsIcon />}
           onClick={onOpenPermissions}
-          ariaLabel={`配置表单内容：${formConfigured ? '已配置' : '未配置'}`}
+          ariaLabel={`配置表单内容：${formConfigured ? '已配置' : '待配置'}`}
         />
         <div className="lc-wf-hint" style={{ marginTop: 8 }}>
           {permissionSummary(node.fieldPermissions)}
@@ -195,87 +188,96 @@ export default function ApprovalNodePanel({
         />
       </PanelSection>
 
-      <PanelSection title="签字人员" info="控制当前节点是否需要签字">
-        <div className="lc-wf-inline-switch-row">
-          <span>需要签字</span>
-          <Switch
-            aria-label="需要签字"
-            checked={node.sign.required}
-            onChange={(checked) => {
-              setDesignated(false);
-              updateNode((target) => {
-                target.sign.required = checked;
-                target.sign.sameAsApprover = true;
-                target.sign.signers = emptySignerSpec();
-              });
-            }}
-          />
-        </div>
+      <PanelSection
+        title="签字人员"
+        info="控制当前节点是否需要签字"
+        extra={
+          <span className="lc-wf-sign-toggle">
+            需要签字
+            <Switch
+              size="small"
+              aria-label="需要签字"
+              checked={node.sign.required}
+              onChange={(checked) => {
+                updateNode((target) => {
+                  target.sign = checked
+                    ? {
+                        ...target.sign,
+                        required: true,
+                      }
+                    : {
+                        required: false,
+                        scope: 'any',
+                        signers: emptySignerSpec(),
+                        multiple: false,
+                      };
+                });
+              }}
+            />
+          </span>
+        }
+      >
         {node.sign.required ? (
           <>
-            <div className="lc-wf-inline-switch-row">
-              <span>
-                是否指定签字人员
+            <div className="lc-wf-sign-row">
+              <span className="lc-wf-sign-label">
+                签字方式
                 <InfoTip
-                  label="是否指定签字人员"
-                  title="开启后可单独配置签字人员；关闭后不展示签字人员配置项。"
+                  label="签字方式"
+                  title="不限签字：不限制签字人；指定签字：签字人须在范围内。"
                   fontSize={12}
                 />
               </span>
-              <Switch
-                aria-label="是否指定签字人员"
-                checked={designated}
-                onChange={(checked) => {
-                  setDesignated(checked);
+              <Radio.Group
+                value={node.sign.scope}
+                onChange={(event) => {
+                  const scope = event.target
+                    .value as ApprovalNode['sign']['scope'];
                   updateNode((target) => {
-                    if (checked) {
-                      target.sign.sameAsApprover = false;
-                    } else {
-                      target.sign.sameAsApprover = true;
-                      target.sign.signers = emptySignerSpec();
-                    }
+                    target.sign.scope = scope;
                   });
                 }}
-              />
+              >
+                <Radio value="any">不限签字</Radio>
+                <Radio value="designated">指定签字</Radio>
+              </Radio.Group>
             </div>
-            {designated ? (
-              <>
-                <div className="lc-wf-inline-switch-row">
-                  <span>
-                    是否与审批人员一致
-                    <InfoTip
-                      label="是否与审批人员一致"
-                      title="开启后复用当前节点的审批人员，不再展示签字人员配置项。"
-                      fontSize={12}
-                    />
-                  </span>
-                  <Switch
-                    aria-label="是否与审批人员一致"
-                    checked={node.sign.sameAsApprover}
-                    onChange={(checked) => {
-                      updateNode((target) => {
-                        target.sign.sameAsApprover = checked;
-                      });
-                    }}
-                  />
-                </div>
-                {!node.sign.sameAsApprover ? (
-                  <div style={{ marginTop: 8 }}>
-                    <AssigneeRulesEditor
-                      spec={node.sign.signers}
-                      onChange={(next) =>
-                        updateNode((target) => {
-                          target.sign.signers = next;
-                        })
-                      }
-                      form={form}
-                      platform={platform}
-                      targetPrefix="签字"
-                    />
-                  </div>
-                ) : null}
-              </>
+            {node.sign.scope === 'designated' ? (
+              <div style={{ marginBottom: 12 }}>
+                <AssigneeRulesEditor
+                  spec={node.sign.signers}
+                  onChange={(next) =>
+                    updateNode((target) => {
+                      target.sign.signers = next;
+                    })
+                  }
+                  form={form}
+                  platform={platform}
+                  targetPrefix="签字"
+                />
+              </div>
             ) : null}
+            <div className="lc-wf-sign-row">
+              <span className="lc-wf-sign-label">
+                单签/多签
+                <InfoTip
+                  label="单签/多签"
+                  title="单签：一笔签名即可；多签：不限签字时可以签多笔，指定签字时范围内的人都要签。"
+                  fontSize={12}
+                />
+              </span>
+              <Radio.Group
+                value={node.sign.multiple ? 'multiple' : 'single'}
+                onChange={(event) => {
+                  updateNode((target) => {
+                    target.sign.multiple = event.target.value === 'multiple';
+                  });
+                }}
+              >
+                <Radio value="single">单签</Radio>
+                <Radio value="multiple">多签</Radio>
+              </Radio.Group>
+            </div>
           </>
         ) : null}
       </PanelSection>

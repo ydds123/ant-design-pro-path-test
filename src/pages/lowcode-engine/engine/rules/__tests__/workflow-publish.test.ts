@@ -250,18 +250,79 @@ describe('L4 流程种子配置（Q01 第 3 节）', () => {
       name: '部门负责人审批',
       defaultComment: '同意。',
       statusOptionId: 'oi-wf-pending',
-      operations: { back: true, terminate: true, transfer: true },
+      operations: [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'terminate',
+          label: '终止',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'transfer',
+          label: '转办',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ],
+      operationsConfigured: true,
+      fieldPermissionsConfigured: true,
     });
     expect(byId.get('wf-l4-equip')).toMatchObject({
       kind: 'approval',
       name: '设备部审批',
       statusOptionId: 'oi-wf-processing',
-      operations: { back: true, terminate: true, transfer: false },
+      operations: [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'terminate',
+          label: '终止',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ],
+      operationsConfigured: true,
+      fieldPermissionsConfigured: true,
     });
     const equip = approvalNode(snapshot, 'wf-l4-equip');
     expect(equip.sign).toMatchObject({
       required: true,
-      sameAsApprover: true,
+      scope: 'any',
+      multiple: false,
     });
     expect(byId.get('wf-l4-cc')).toMatchObject({
       kind: 'cc',
