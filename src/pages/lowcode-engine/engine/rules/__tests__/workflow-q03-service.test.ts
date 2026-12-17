@@ -507,7 +507,9 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
         (item) => item.id === 'wf-l4-equip',
       );
       if (node?.kind === 'approval') {
-        node.operations.terminate = false;
+        node.operations = node.operations.filter(
+          (operation) => operation.key !== 'terminate',
+        );
       }
     });
     switchUser('u-lisi');

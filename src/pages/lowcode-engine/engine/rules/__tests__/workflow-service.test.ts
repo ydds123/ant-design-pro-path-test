@@ -57,6 +57,7 @@ describe('submitRecord 提交审批（契约 v2.0）', () => {
     expect(instance).toMatchObject({
       status: 'running',
       currentNodeId: 'wf-l4-dept',
+      pendingOperation: null,
       startedBy: 'u-zhangsan',
     });
     const task = getState().workflowTasks.find(
@@ -302,7 +303,9 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
         (item) => item.id === 'wf-l4-equip',
       );
       if (node?.kind === 'approval') {
-        node.operations.back = false;
+        node.operations = node.operations.filter(
+          (operation) => operation.key !== 'back',
+        );
       }
     });
     switchUser('u-lisi');
@@ -413,6 +416,15 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
       'wf-l4-dept',
     ]);
     expect(form.signers).toEqual([{ userId: 'u-lisi', name: '李四' }]);
+    expect(form.operations).toEqual(form.node.operations);
+    expect(form.operations.map((operation) => operation.key)).toEqual([
+      'approve',
+      'draft',
+      'back',
+      'terminate',
+    ]);
+    expect(form.defaultBackTargetId).toBe('wf-l4-dept');
+    expect(form.pendingOperation).toBeNull();
     // openToAll 任务任何启用用户都可查看
     switchUser('u-zhaoliu');
     const openForm = await ledgerService.getApprovalForm('wft-l4-02-dept');

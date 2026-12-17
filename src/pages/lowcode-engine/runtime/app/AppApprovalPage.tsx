@@ -148,7 +148,7 @@ export default function AppApprovalPage() {
     if (!node) {
       return false;
     }
-    return node.operations[item.key];
+    return node.operations.some((operation) => operation.key === item.key);
   });
   const hasOperations = operationItems.length > 0;
   const busy = task.busy;

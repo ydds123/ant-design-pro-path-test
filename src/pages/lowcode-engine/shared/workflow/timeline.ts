@@ -7,6 +7,7 @@ import type { WorkflowAction, WorkflowInstance } from '../../engine/types';
 export const WORKFLOW_ACTION_LABELS: Record<WorkflowAction['action'], string> =
   {
     submit: '提交',
+    request: '申请',
     approve: '同意',
     back: '退回',
     withdraw: '撤回',

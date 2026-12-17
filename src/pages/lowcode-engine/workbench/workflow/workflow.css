@@ -538,23 +538,93 @@
 .lc-wf-operations-modal {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
 }
 
-.lc-wf-operation-row {
+.lc-wf-op-head,
+.lc-wf-op-row {
+  display: grid;
+  grid-template-columns: 24px 56px 104px 168px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 8px;
+}
+
+.lc-wf-op-head {
+  padding: 0 4px 8px;
+  border-bottom: 1px solid var(--lc-wf-color-border-secondary);
+  font-size: 12px;
+  color: var(--lc-wf-color-text-tertiary);
+}
+
+.lc-wf-op-item {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--lc-wf-color-split);
+}
+
+.lc-wf-op-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--lc-wf-color-text-tertiary);
+  font-size: 14px;
+  cursor: grab;
+}
+
+.lc-wf-op-name {
+  font-size: 13px;
+  color: var(--lc-wf-color-text);
+}
+
+.lc-wf-op-radio-wrap {
+  display: inline-flex;
+}
+
+.lc-wf-op-effect {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px;
-  border: 1px solid var(--lc-wf-color-border-secondary);
-  border-radius: 8px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.lc-wf-operation-label {
+.lc-wf-op-effect-switch {
+  display: inline-flex;
+}
+
+.lc-wf-op-error {
+  margin: 4px 0 0 32px;
   font-size: 13px;
-  color: var(--lc-wf-color-text-heading);
-  margin-bottom: 4px;
+  line-height: 20px;
+  color: var(--lc-wf-color-error);
+}
+
+.lc-wf-sign-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--lc-wf-color-text-secondary);
+}
+
+.lc-wf-sign-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 84px;
+}
+
+.lc-wf-sign-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--lc-wf-color-text-secondary);
 }
 
 /* 字段权限弹窗 */

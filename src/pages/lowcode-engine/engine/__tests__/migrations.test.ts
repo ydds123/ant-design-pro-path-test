@@ -384,7 +384,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
   it('loadState 迁移 v2 夹具：备份原始数据，张三能打开 L4 的 Web 列表', async () => {
     const storage = memoryStorage({ [STORAGE_KEY]: fixtureRaw });
     __resetStoreForTest(storage);
-    expect(getState().schemaVersion).toBe(6);
+    expect(getState().schemaVersion).toBe(7);
     expect(readBackupText()).toBe(fixtureRaw);
     const meta = await ledgerService.getRuntimeMeta('LDG0005', 'web');
     expect(meta.ledger.id).toBe('L4');
@@ -407,11 +407,11 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     __resetStoreForTest(storage);
     expect(readBackupText()).toBeNull();
     const exported = JSON.parse(exportStateText()) as DemoState;
-    expect(exported.schemaVersion).toBe(6);
+    expect(exported.schemaVersion).toBe(7);
     expect(exported.ledgers).toHaveLength(5);
 
     const imported = importStateText(fixtureRaw);
-    expect(imported.schemaVersion).toBe(6);
+    expect(imported.schemaVersion).toBe(7);
     expect(
       imported.ledgers.some((item) => ledgerName(item) === '设备检修申请'),
     ).toBe(true);

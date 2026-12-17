@@ -94,7 +94,22 @@ function defaultWorkflowConfig(
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
       fieldPermissions: defaultFieldPermissions(form),
       fieldDefaults: [],
-      operations: { back: true, terminate: true, transfer: false },
+      operations: [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+      ],
+      operationsConfigured: false,
+      fieldPermissionsConfigured: false,
       assignee: {
         users: { source: 'none' },
         depts: createDeptId
@@ -105,13 +120,14 @@ function defaultWorkflowConfig(
       },
       sign: {
         required: false,
-        sameAsApprover: true,
+        scope: 'any',
         signers: {
           users: { source: 'none' },
           depts: { source: 'none' },
           posts: { source: 'none' },
           roles: { source: 'none' },
         },
+        multiple: false,
       },
       mode: 'any',
       ratio: null,

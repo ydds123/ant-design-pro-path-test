@@ -37,17 +37,28 @@ function idGen() {
 }
 
 describe('流程节点定义与新增（契约 v2.0）', () => {
-  it('新审批节点默认：状态审批中、三节点操作、四维度全 none、需要签字关闭', () => {
+  it('新审批节点默认：状态审批中、审批/暂存两个主要操作、四维度全 none、需要签字关闭', () => {
     const node = createDefaultNode('approval', form, 'n1', []);
     expect(node.kind).toBe('approval');
     if (node.kind === 'approval') {
       expect(node.statusOptionId).toBe('oi-wf-processing');
       expect(node.defaultComment).toBe('');
-      expect(node.operations).toEqual({
-        back: true,
-        terminate: true,
-        transfer: false,
-      });
+      expect(node.operations).toEqual([
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+      ]);
+      expect(node.operationsConfigured).toBe(false);
+      expect(node.fieldPermissionsConfigured).toBe(false);
       expect(node.assignee).toEqual({
         users: { source: 'none' },
         depts: { source: 'none' },
@@ -56,13 +67,14 @@ describe('流程节点定义与新增（契约 v2.0）', () => {
       });
       expect(node.sign).toEqual({
         required: false,
-        sameAsApprover: true,
+        scope: 'any',
         signers: {
           users: { source: 'none' },
           depts: { source: 'none' },
           posts: { source: 'none' },
           roles: { source: 'none' },
         },
+        multiple: false,
       });
       expect(node.mode).toBe('any');
       expect(node.fieldPermissions.length).toBeGreaterThan(0);

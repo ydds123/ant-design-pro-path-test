@@ -96,7 +96,34 @@ function nodeOf(
       },
     ],
     fieldDefaults,
-    operations: { back: true, terminate: true, transfer: false },
+    operations: [
+      {
+        key: 'approve',
+        label: '审批',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'draft',
+        label: '暂存',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'back',
+        label: '退回',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+    ],
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: {
       users: { source: 'none' },
       depts: { source: 'none' },
@@ -105,13 +132,14 @@ function nodeOf(
     },
     sign: {
       required: false,
-      sameAsApprover: true,
+      scope: 'any',
       signers: {
         users: { source: 'none' },
         depts: { source: 'none' },
         posts: { source: 'none' },
         roles: { source: 'none' },
       },
+      multiple: false,
     },
     mode: 'any',
     ratio: null,

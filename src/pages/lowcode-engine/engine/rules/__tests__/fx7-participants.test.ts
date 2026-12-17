@@ -50,6 +50,7 @@ function instance(
     definitionVersion: 1,
     status: 'running',
     currentNodeId: 'node-a',
+    pendingOperation: null,
     startedBy,
     startedAt: '2026-12-15 09:00:00',
     endedAt: null,

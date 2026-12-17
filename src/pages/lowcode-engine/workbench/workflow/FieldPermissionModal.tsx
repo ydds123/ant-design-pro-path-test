@@ -27,6 +27,8 @@ export interface FieldPermissionModalProps {
   selectCtx?: SelectSourceCtx;
   onCancel: () => void;
   onChange: (permissions: NodeFieldPermission[]) => void;
+  /** 点「确定」时标记为已配置 */
+  onConfirm?: () => void;
 }
 
 const COLUMN_LABELS: Record<PermissionColumn, string> = {
@@ -64,6 +66,7 @@ export default function FieldPermissionModal({
   selectCtx,
   onCancel,
   onChange,
+  onConfirm,
 }: FieldPermissionModalProps) {
   const { token } = theme.useToken();
   const [perms, setPerms] = useState<NodeFieldPermission[]>(permissions);
@@ -280,7 +283,13 @@ export default function FieldPermissionModal({
           },
         }}
         footer={
-          <Button type="primary" onClick={onCancel}>
+          <Button
+            type="primary"
+            onClick={() => {
+              onConfirm?.();
+              onCancel();
+            }}
+          >
             确定
           </Button>
         }

@@ -2378,7 +2378,40 @@ function l4Workflow(): WorkflowConfig {
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.pending,
       fieldPermissions: l4FieldPermissions('dept'),
       fieldDefaults: [],
-      operations: { back: true, terminate: true, transfer: true },
+      operations: [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'terminate',
+          label: '终止',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'transfer',
+          label: '转办',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ],
+      operationsConfigured: true,
+      fieldPermissionsConfigured: true,
       assignee: {
         users: { source: 'none' },
         depts: { source: 'formField', fieldIds: [L4_FIELD.createDept] },
@@ -2387,8 +2420,9 @@ function l4Workflow(): WorkflowConfig {
       },
       sign: {
         required: false,
-        sameAsApprover: true,
+        scope: 'any',
         signers: emptySpec(),
+        multiple: false,
       },
       mode: 'any',
       ratio: null,
@@ -2408,7 +2442,34 @@ function l4Workflow(): WorkflowConfig {
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
       fieldPermissions: l4FieldPermissions('equip'),
       fieldDefaults: [],
-      operations: { back: true, terminate: true, transfer: false },
+      operations: [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'terminate',
+          label: '终止',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ],
+      operationsConfigured: true,
+      fieldPermissionsConfigured: true,
       assignee: {
         users: { source: 'none' },
         depts: { source: 'fixed', ids: ['d-equip'] },
@@ -2417,8 +2478,9 @@ function l4Workflow(): WorkflowConfig {
       },
       sign: {
         required: true,
-        sameAsApprover: true,
+        scope: 'any',
         signers: emptySpec(),
+        multiple: false,
       },
       mode: 'any',
       ratio: null,
@@ -3558,6 +3620,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: L4_WORKFLOW_NODE.dept,
       startedBy: 'u-zhangsan',
       startedAt: '2026-12-15 09:25:00',
+      pendingOperation: null,
       endedAt: null,
     },
     {
@@ -3569,6 +3632,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: L4_WORKFLOW_NODE.dept,
       startedBy: 'u-zhangsan',
       startedAt: '2026-12-15 10:05:00',
+      pendingOperation: null,
       endedAt: null,
     },
     {
@@ -3580,6 +3644,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: L4_WORKFLOW_NODE.dept,
       startedBy: 'u-wangwu',
       startedAt: '2026-12-15 11:00:00',
+      pendingOperation: null,
       endedAt: null,
     },
     {
@@ -3591,6 +3656,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: L4_WORKFLOW_NODE.equip,
       startedBy: 'u-lisi2',
       startedAt: '2026-12-10 08:35:00',
+      pendingOperation: null,
       endedAt: null,
     },
     {
@@ -3602,6 +3668,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: L4_WORKFLOW_NODE.equip,
       startedBy: 'u-wangwu',
       startedAt: '2026-12-16 14:05:00',
+      pendingOperation: null,
       endedAt: null,
     },
     {
@@ -3613,6 +3680,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: null,
       startedBy: 'u-zhangsan',
       startedAt: '2026-12-14 08:35:00',
+      pendingOperation: null,
       endedAt: '2026-12-14 10:05:00',
     },
     {
@@ -3624,6 +3692,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: null,
       startedBy: 'u-lisi2',
       startedAt: '2026-12-13 09:05:00',
+      pendingOperation: null,
       endedAt: '2026-12-13 09:35:00',
     },
     {
@@ -3635,6 +3704,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: null,
       startedBy: 'u-wangwu',
       startedAt: '2026-12-11 08:35:00',
+      pendingOperation: null,
       endedAt: '2026-12-11 11:30:00',
     },
     {
@@ -3646,6 +3716,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: null,
       startedBy: 'u-zhangsan',
       startedAt: '2026-12-15 13:05:00',
+      pendingOperation: null,
       endedAt: '2026-12-15 13:35:00',
     },
     {
@@ -3657,6 +3728,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: null,
       startedBy: 'u-zhangsan',
       startedAt: '2026-12-16 14:05:00',
+      pendingOperation: null,
       endedAt: '2026-12-16 14:20:00',
     },
     {
@@ -3668,6 +3740,7 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       currentNodeId: null,
       startedBy: 'u-lisi2',
       startedAt: '2026-12-17 08:35:00',
+      pendingOperation: null,
       endedAt: '2026-12-17 09:15:00',
     },
   ];
@@ -4273,7 +4346,7 @@ function l4WorkflowActions(): WorkflowAction[] {
 
 export function createSeedState(): DemoState {
   const state: DemoState = {
-    schemaVersion: 6,
+    schemaVersion: 7,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),

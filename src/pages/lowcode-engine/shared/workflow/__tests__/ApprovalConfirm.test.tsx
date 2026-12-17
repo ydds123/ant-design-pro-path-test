@@ -66,6 +66,7 @@ const INSTANCE: WorkflowInstance = {
   definitionVersion: 1,
   status: 'running',
   currentNodeId: 'wf-dept',
+  pendingOperation: null,
   startedBy: 'u-zhangsan',
   startedAt: '2026-12-16 09:00:00',
   endedAt: null,
@@ -81,7 +82,40 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
     fieldDefaults: [],
-    operations: { back: true, terminate: true, transfer: true },
+    operations: [
+      {
+        key: 'approve',
+        label: '审批',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'draft',
+        label: '暂存',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'back',
+        label: '退回',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'transfer',
+        label: '转办',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+    ],
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: {
       users: { source: 'fixed', ids: ['u-sunqi'] },
       depts: { source: 'none' },
@@ -90,13 +124,14 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
     },
     sign: {
       required: signRequired,
-      sameAsApprover: true,
+      scope: 'any',
       signers: {
         users: { source: 'none' },
         depts: { source: 'none' },
         posts: { source: 'none' },
         roles: { source: 'none' },
       },
+      multiple: false,
     },
     mode: 'any',
     ratio: null,
@@ -109,6 +144,9 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
     node,
     backTargets: [{ nodeId: 'wf-start', nodeName: '发起人' }],
     signers: [{ userId: 'u-sunqi', name: '孙七' }],
+    operations: node.operations,
+    defaultBackTargetId: 'wf-start',
+    pendingOperation: null,
   };
 }
 

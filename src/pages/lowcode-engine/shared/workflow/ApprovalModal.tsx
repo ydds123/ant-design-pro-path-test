@@ -55,22 +55,25 @@ export default function ApprovalModal({
   });
 
   const node = task.approval?.node;
+  const operationKeys = new Set(
+    (node?.operations ?? []).map((operation) => operation.key),
+  );
   const operationItems: MenuProps['items'] = [];
-  if (node?.operations.back) {
+  if (operationKeys.has('back')) {
     operationItems.push({
       key: 'back',
       icon: <RollbackOutlined />,
       label: '退回',
     });
   }
-  if (node?.operations.terminate) {
+  if (operationKeys.has('terminate')) {
     operationItems.push({
       key: 'terminate',
       icon: <StopOutlined />,
       label: '终止',
     });
   }
-  if (node?.operations.transfer) {
+  if (operationKeys.has('transfer')) {
     operationItems.push({
       key: 'transfer',
       icon: <SwapOutlined />,

@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v2.2，由 Claude 维护；v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
+ * 低代码引擎 demo · 数据契约（v2.3，由 Claude 维护；v2.3 节点操作列表（文案、主要/其他、审批后生效）、签字方式（不限/指定、单签/多签）、配置状态标记、结构版本 7（2026-12-17 需求文档 requirements/节点操作配置.md）；v2.2v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
  *   v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
  *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
@@ -353,15 +353,61 @@ export interface ApprovalNode extends WorkflowNodeBase {
    * 先于条件默认：先填节点默认值，之后用户选选项再触发条件默认。迁移补空数组。
    */
   fieldDefaults: ValueAssignment[];
-  /** 节点操作配置：审批弹窗「更多」里提供的操作 */
-  operations: { back: boolean; terminate: boolean; transfer: boolean };
+  /**
+   * v2.3 节点操作（需求 requirements/节点操作配置.md §1、§3）：列表里有的才提供，顺序即按钮顺序。
+   * 新建节点默认 [审批(主要), 暂存(主要)]；迁移时审批、暂存固定加入，原开关为真的 back/terminate/transfer 依次加入（其他操作）。
+   */
+  operations: NodeOperation[];
+  /** v2.3「节点操作配置」入口状态：默认 false（待配置），在弹窗里点过确定即 true（已配置）。迁移：原来开了任一开关为 true */
+  operationsConfigured: boolean;
+  /** v2.3「表单内容」入口状态：默认 false（待配置），在表单内容弹窗里点过确定即 true（已配置）。迁移：原来有任一字段可见为 true */
+  fieldPermissionsConfigured: boolean;
+  /** 审批人员。v2.3：发布时四个维度至少一个有数据（需求 §2.1）；运行时交集为空仍按 openToAll 兜底 */
   assignee: AssigneeSpec;
-  /** 签字人员：required 为真时审批必须签字；sameAsApprover 为真时由办理人本人签，否则按 signers 解析的人签 */
-  sign: { required: boolean; sameAsApprover: boolean; signers: AssigneeSpec };
+  /**
+   * v2.3 签字（用户 2026-12-17）：是否需要签字 → 签字方式 → 单签 / 多签。
+   * - scope = any「不限签字」：不限制签字人，办理时由办理人（或现场任何人）手写签字，不做人员校验；
+   * - scope = designated「指定签字」：签字人须在 signers 解析的范围内，每个维度可「指定」（自定义）或「引用表单字段」，规则同审批人员；
+   *   发布时四个维度至少一个有数据；
+   * - multiple = false 单签：一笔签名即可；true 多签：不限签字时至少一笔、可追加多笔；指定签字时范围内解析出的人都要签完才能提交
+   *   （范围解析超过 10 人时只要求至少一笔，并在审批弹窗提示）。
+   * 迁移：sameAsApprover=true → scope any；false → designated（signers 原样）；multiple=false。
+   */
+  sign: {
+    required: boolean;
+    scope: 'any' | 'designated';
+    signers: AssigneeSpec;
+    multiple: boolean;
+  };
   /** 节点转流方式：any 任意一人审批通过；ratio 指定比例人数审批通过 */
   mode: 'any' | 'ratio';
   /** mode=ratio 时 1–100，其余为 null；任务 openToAll 时按 any 处理 */
   ratio: number | null;
+}
+
+export type NodeOperationKey =
+  | 'approve'
+  | 'draft'
+  | 'transfer'
+  | 'terminate'
+  | 'back';
+
+/**
+ * v2.3 节点操作项。
+ * - label：按钮文案，1–6 个字，默认为操作名（审批、暂存、转办、终止、退回）；
+ * - category：primary 主要操作（直接显示为按钮，一个节点最多 2 个）；other 其他操作（收进「更多」）。默认：审批、暂存为主要，其余为其他；
+ * - effectAfterNodeId：审批后生效。仅 transfer、terminate 可设，其余恒为 null。值为当前节点的「下一级节点」（当前节点出线直接指向的审批节点或条件节点）。
+ *   设置后：点这个操作（填原因、转办还要选接收人）不会立即生效，而是流转到该节点（条件节点按出线求值，命中的必须是审批节点），
+ *   该审批节点「审批」通过后操作才生效（终止：实例终止并写终止后状态；转办：回到发起节点，任务改给接收人）；
+ *   在该审批节点「退回」则操作作废，回到发起节点原办理人。
+ *   正常「审批」流转时，从当前节点出发要跳过这些目标：跳过后没有可走的出线时报错
+ *   「流程配置异常，当前节点的下一级节点中至少有一个不能被配置成审批后生效节点」。
+ */
+export interface NodeOperation {
+  key: NodeOperationKey;
+  label: string;
+  category: 'primary' | 'other';
+  effectAfterNodeId: ID | null;
 }
 
 /** 条件节点：分支条件写在出线上，按出线顺序取第一条命中的，否则走默认出线 */
@@ -423,6 +469,20 @@ export interface WorkflowInstance {
   definitionVersion: number;
   status: 'running' | 'approved' | 'back' | 'withdrawn' | 'terminated';
   currentNodeId: ID | null;
+  /**
+   * v2.3 待生效操作（审批后生效）：从 fromNodeId 发起，流转到审批节点 approvalNodeId 等待审批；
+   * 该节点同意后生效并清空，退回则作废、回到 fromNodeId 并清空。迁移补 null。
+   */
+  pendingOperation: null | {
+    key: 'terminate' | 'transfer';
+    fromNodeId: ID;
+    requestedBy: ID;
+    requestedAt: DateTimeStr;
+    comment: string;
+    /** transfer 的接收人；terminate 为 null */
+    targetUserId: ID | null;
+    approvalNodeId: ID;
+  };
   startedBy: ID;
   startedAt: DateTimeStr;
   endedAt: DateTimeStr | null;
@@ -454,6 +514,7 @@ export interface WorkflowAction {
   taskId: ID | null;
   nodeId: ID;
   nodeName: string;
+  /** v2.3 新增 request：发起需审批后生效的操作（流转记录显示「申请终止」「申请转办」，requestedOperation 记录是哪个） */
   action:
     | 'submit'
     | 'approve'
@@ -461,7 +522,9 @@ export interface WorkflowAction {
     | 'withdraw'
     | 'terminate'
     | 'transfer'
-    | 'cc';
+    | 'cc'
+    | 'request';
+  requestedOperation?: 'terminate' | 'transfer';
   operatorId: ID;
   comment: string;
   attachments: AttachmentValue[];
@@ -876,11 +939,11 @@ export interface FaultRule {
 
 export interface DemoState {
   /**
-   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6。
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6，v2.3 为 7。
    * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
    * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
    */
-  schemaVersion: 6;
+  schemaVersion: 7;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
