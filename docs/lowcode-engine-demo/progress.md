@@ -521,3 +521,20 @@
 - antd lint：`total 2, deprecated 2`，均为既有文件，UX3 改动/新增文件 0 项；控制台无预期外运行错误
 - 报告「待 Claude 确认」：6 条
 - 清理：lowcode-UX3 工作区已移除，远端分支保留
+
+## FX11 签字暂缓（补处理）
+
+- 处理时 FX11 已按旧规格完成并合并（`c31184cc`），且 FX-h、UX-b、UX-c 队列也已推进完毕，无法再通知「进行中的 FX11 worker」；按用户指令撤回已合并的 FX11 签字运行端改动，保持 FX10 最小适配后的签字行为
+- 撤回内容：删除 `engine/rules/workflowSigning.ts`；`shared/workflow/ApprovalConfirm.tsx` 与其测试恢复为 FX10 版本；`engine/service/workflow.ts` 恢复 `signerCandidatesOf` 返回本人及 `approveTask` 简单签字校验、`ApprovalForm.signers` 传当前用户；`FlowRecordTable` 恢复按 `userId` 作为签名 key；移除 FX11 签字纯函数/服务端/组件测试与断言
+- 报告更新：`reports/FX11.md` 顶部与第 3 节注明「签字按要求暂缓」，界面验收 6 标注为暂缓/历史记录；提交 `30a02425`
+- `verify --full`：143 套件 / 891 用例通过，生产构建通过，界面约定检查无新违规
+
+## R6（现有 APP 签字交互调研，只读）
+
+- 合并提交：`3622f881`（R6 提交 `3bba8ea9`）
+- 合并前检查：仅新增 `docs/lowcode-engine-demo/research/sign-existing.md` 与 `docs/lowcode-engine-demo/reports/R6.md`，代码零改动；未新增 `research/assets/sign/` 图片（规格为可选项，布局 XML 已按行号引用，报告已说明）
+- 调研范围：只读 `E:\HSE\welleyao-hse-app`（重点）、`welleyao-hse-plus`、`welleyao-hse-web` 的签字配置项、单签/多签触发时机与交互、展示方式；每条结论带文件:行号，推测内容标注「推测」
+- 交付物：`research/sign-existing.md` 含 6 节（配置项对照表、单签流程、多签流程、展示、差异与建议表、需用户确认的 12 条问题）；报告列出不确定项与偏差
+- 说明：R6 调研基于 `1089d9a8`（FX11 签字撤回前），已在 `research/sign-existing.md` 与 `reports/R6.md` 顶部加协调者注记，说明 demo 现状描述以 `30a02425` 后当前代码为准
+- `verify --full`：合并后 143 套件 / 891 用例通过，生产构建通过；界面约定检查无新违规
+- 清理：lowcode-R6 工作区已移除，远端分支保留
