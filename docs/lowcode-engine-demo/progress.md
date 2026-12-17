@@ -421,3 +421,14 @@
 - 报告「待 Claude 确认」：0 条；报告偏差注明合并后发布写入也会清理引用待删除字段的日期比较 `refFieldId`、分类来源与批量白名单（此前 `publishPreview` 已列入待删除影响、删除字段清理已处理；既有发布/迁移/删除字段测试全部通过，未改断言结论）
 - 合并过程：无冲突；无依赖变更；`shared/filters/statusOptions.ts` 统一实现并兼容集中页/台账列表两种调用，`engine/rules/fieldRefCleanup.ts` 统一字段引用清理并兼容待删除字段集合；新增 `fx9-cleanup-consistency.test.ts`；报告与 `reports/FX9/` 两张走查截图
 - 清理：lowcode-FX9 工作区已移除，远端分支保留；开发服务器已停止
+
+## H1（R5 隐患治理现状调研，只读）
+
+- 合并提交：`4de3fbb4`，起点 `19c56413`
+- 合并前检查：仅新增 `docs/lowcode-engine-demo/research/hazard-existing.md`、`docs/lowcode-engine-demo/research/hazard-confirm.md`、`docs/lowcode-engine-demo/reports/R5.md` 三个文档；未改任何代码、配置或 scripts
+- 调研结论：只读查阅 `E:\HSE\welleyao-hse-plus`、`welleyao-hse-web`、`welleyao-hse-app` 及本仓库 `autoSyncHazard.ts` / `seedHazard.ts`；每条结论附文件:行
+  - 例 1「登记时是否处理 → 整改后照片」：现有字段为「现场是否处理（`clqk`）」，选项「已处理(1)/未处理(0)」，现有代码中没有“选已处理→显示整改后照片”或“选已处理→跳过整改/验收”的联动；唯一 `clqk` 联动是未处理且属地意见为空可编辑时从属地意见候选中移除「隐患属实，整改有效」
+  - 例 2「属地部门处理的选项影响字段」：属地意见（`sdyj`）有 4 个字典选项；现有隐患 Web/APP 表单不消费 `logicFormRules`，显示/编辑/必填由 BPMN 节点「表单内容」字段权限决定（数据库配置，仓库无 BPMN XML）；代码可证的影响是自动回填字段与分支去向，实际节点权限/分支列为待确认
+- 冒烟：无（只读调研）
+- 报告「待 Claude 确认」：5 条（BPMN 前置资料导出、例 1 是否新增需求、状态字典方案、现有系统不一致项裁定、确认清单使用方式）
+- 清理：lowcode-R5 工作区已移除，远端分支保留
