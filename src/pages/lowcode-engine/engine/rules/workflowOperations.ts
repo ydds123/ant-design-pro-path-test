@@ -5,6 +5,7 @@
 import type {
   ApprovalNode,
   ID,
+  NodeOperation,
   NodeOperationKey,
   WorkflowAction,
   WorkflowConfig,
@@ -41,6 +42,119 @@ export function hasNodeOperation(
   key: NodeOperationKey,
 ): boolean {
   return node.operations.some((operation) => operation.key === key);
+}
+
+/** 运行端按钮分组：主要操作最多 2 个，其余（含溢出的主要操作）收进「更多」。 */
+export function approvalActionLayout(operations: NodeOperation[]): {
+  primary: NodeOperation[];
+  other: NodeOperation[];
+} {
+  const primary: NodeOperation[] = [];
+  const other: NodeOperation[] = [];
+  for (const operation of operations) {
+    if (operation.category === 'primary' && primary.length < 2) {
+      primary.push(operation);
+    } else {
+      other.push(operation);
+    }
+  }
+  return { primary, other };
+}
+
+/** 某个操作是否开启了「审批后生效」。 */
+export function operationEffectEnabled(
+  operations: NodeOperation[],
+  key: NodeOperationKey,
+): boolean {
+  return operations.some(
+    (operation) =>
+      operation.key === key && operation.effectAfterNodeId !== null,
+  );
+}
+
+/**
+ * 当前节点实际开放的操作：审批后生效的审批目标节点只保留审批和退回。
+ */
+export function effectiveOperations(
+  node: ApprovalNode,
+  pendingOperation: WorkflowInstance['pendingOperation'],
+): NodeOperation[] {
+  if (pendingOperation && pendingOperation.approvalNodeId === node.id) {
+    return node.operations.filter(
+      (operation) => operation.key === 'approve' || operation.key === 'back',
+    );
+  }
+  return node.operations;
+}
+
+const WORKFLOW_ACTION_LABELS: Record<WorkflowAction['action'], string> = {
+  submit: '提交',
+  request: '申请',
+  approve: '同意',
+  back: '退回',
+  withdraw: '撤回',
+  terminate: '终止',
+  transfer: '转办',
+  cc: '抄送',
+};
+
+/** 流转记录的动作中文：申请动作按 requestedOperation 显示「申请终止」「申请转办」。 */
+export function workflowActionLabel(
+  action: Pick<WorkflowAction, 'action' | 'requestedOperation'>,
+): string {
+  if (action.action === 'request') {
+    if (action.requestedOperation === 'terminate') {
+      return '申请终止';
+    }
+    if (action.requestedOperation === 'transfer') {
+      return '申请转办';
+    }
+  }
+  return WORKFLOW_ACTION_LABELS[action.action];
+}
+
+/** 集中页、详情页当前节点名后的待生效 Tag 文案。 */
+export function pendingOperationTagLabel(
+  key: 'terminate' | 'transfer',
+): string {
+  return key === 'terminate' ? '申请终止中' : '申请转办中';
+}
+
+/** 某条记录最近一次运行中实例的待生效操作（用于集中页/详情页 Tag）。 */
+export function pendingOperationOf(
+  instances: WorkflowInstance[],
+  ledgerId: ID,
+  recordId: ID,
+): NonNullable<WorkflowInstance['pendingOperation']> | null {
+  let latest: WorkflowInstance | null = null;
+  for (const instance of instances) {
+    if (
+      instance.ledgerId !== ledgerId ||
+      instance.recordId !== recordId ||
+      instance.status !== 'running' ||
+      !instance.pendingOperation
+    ) {
+      continue;
+    }
+    if (latest === null || instance.startedAt >= latest.startedAt) {
+      latest = instance;
+    }
+  }
+  return latest?.pendingOperation ?? null;
+}
+
+/** 审批后生效目标节点顶部的提示文案。 */
+export function pendingOperationAlertText(
+  pending: NonNullable<WorkflowInstance['pendingOperation']>,
+  userNameOf: (userId: ID) => string,
+): string {
+  const requester = userNameOf(pending.requestedBy);
+  const reason = pending.comment;
+  if (pending.key === 'transfer') {
+    const target = pending.targetUserId ? userNameOf(pending.targetUserId) : '';
+    return `${requester} 申请转办（转办给 ${target}），原因：${reason}。同意即生效，退回即作废。`;
+  }
+  return `${requester} 申请终止，原因：${reason}。同意即生效，退回即作废。`;
 }
 
 /**

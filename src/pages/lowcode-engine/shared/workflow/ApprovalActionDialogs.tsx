@@ -1,4 +1,5 @@
 import type { ModalProps } from 'antd';
+import { operationEffectEnabled } from '../../engine/rules/workflowOperations';
 import ApprovalConfirm from './ApprovalConfirm';
 import BackDialog from './BackDialog';
 import TerminateDialog from './TerminateDialog';
@@ -43,6 +44,12 @@ export default function ApprovalActionDialogs({
         taskId={approval.task.id}
         terminal={terminal}
         backTargets={approval.backTargets}
+        defaultTargetId={approval.defaultBackTargetId}
+        lockedTargetId={
+          approval.pendingOperation
+            ? approval.pendingOperation.fromNodeId
+            : undefined
+        }
         getContainer={getContainer}
         onCancel={() => task.setOpDialog(null)}
         onDone={(record) => task.finishAction(record, 'back')}
@@ -53,6 +60,7 @@ export default function ApprovalActionDialogs({
         open={task.opDialog === 'terminate'}
         taskId={approval.task.id}
         terminal={terminal}
+        effectAfter={operationEffectEnabled(approval.operations, 'terminate')}
         getContainer={getContainer}
         onCancel={() => task.setOpDialog(null)}
         onDone={(record) => task.finishAction(record, 'terminate')}
@@ -63,6 +71,7 @@ export default function ApprovalActionDialogs({
         open={task.opDialog === 'transfer'}
         taskId={approval.task.id}
         terminal={terminal}
+        effectAfter={operationEffectEnabled(approval.operations, 'transfer')}
         getContainer={getContainer}
         onCancel={() => task.setOpDialog(null)}
         onDone={(record) => task.finishAction(record, 'transfer')}

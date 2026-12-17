@@ -455,7 +455,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
     });
   });
 
-  it('节点关闭转办时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
+  it('节点关闭转办时返回 FORBIDDEN「当前节点未开放该操作」', async () => {
     switchUser('u-lisi');
     await expect(
       ledgerService.transferTask({
@@ -466,7 +466,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
       }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: '当前节点不允许该操作',
+      message: '当前节点未开放该操作',
     });
   });
 
@@ -498,7 +498,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
-  it('节点关闭终止时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
+  it('节点关闭终止时返回 FORBIDDEN「当前节点未开放该操作」', async () => {
     updateState((draft) => {
       const version = draft.ledgers
         .find((item) => item.id === 'L4')
@@ -522,7 +522,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
       }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: '当前节点不允许该操作',
+      message: '当前节点未开放该操作',
     });
   });
 });

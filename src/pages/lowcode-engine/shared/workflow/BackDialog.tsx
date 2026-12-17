@@ -16,6 +16,10 @@ export interface BackDialogProps {
   taskId: ID;
   terminal?: Terminal;
   backTargets: Array<{ nodeId: ID; nodeName: string }>;
+  /** 默认退回目标（上一节点） */
+  defaultTargetId?: ID;
+  /** 审批后生效目标节点：退回目标固定为发起节点，不能改 */
+  lockedTargetId?: ID | null;
   onCancel: () => void;
   onDone: (record: LedgerRecord) => void;
   onRefresh?: () => void;
@@ -23,12 +27,14 @@ export interface BackDialogProps {
   getContainer?: ModalProps['getContainer'];
 }
 
-/** 退回弹窗：选退回目标节点，填退回原因（必填），可加附件。 */
+/** 退回弹窗：选退回目标节点，填原因（必填），可加附件。 */
 export default function BackDialog({
   open,
   taskId,
   terminal = 'web',
   backTargets,
+  defaultTargetId,
+  lockedTargetId = null,
   onCancel,
   onDone,
   onRefresh,
@@ -41,7 +47,6 @@ export default function BackDialog({
   const [comment, setComment] = useState('');
   const [attachments, setAttachments] = useState<AttachmentValue[]>([]);
   const [targetError, setTargetError] = useState<string>();
-  const [commentError, setCommentError] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,20 +54,27 @@ export default function BackDialog({
     if (!open) {
       return;
     }
-    setTargetNodeId(
+    const fallback =
       backTargets.length > 0
         ? backTargets[backTargets.length - 1]?.nodeId
-        : undefined,
-    );
+        : undefined;
+    const preferred =
+      defaultTargetId &&
+      backTargets.some((item) => item.nodeId === defaultTargetId)
+        ? defaultTargetId
+        : fallback;
+    setTargetNodeId(lockedTargetId ?? preferred);
     setComment('');
     setAttachments([]);
     setTargetError(undefined);
-    setCommentError(undefined);
     setActionError(undefined);
     setSubmitting(false);
     // 打开时重置
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, taskId]);
+  }, [open, taskId, defaultTargetId, lockedTargetId]);
+
+  const trimmed = comment.trim();
+  const canSubmit = Boolean(targetNodeId) && trimmed.length > 0;
 
   const handleConfirm = async () => {
     if (submitting) {
@@ -75,12 +87,8 @@ export default function BackDialog({
     } else {
       setTargetError(undefined);
     }
-    const trimmed = comment.trim();
     if (trimmed.length === 0) {
-      setCommentError('请输入退回原因');
       valid = false;
-    } else {
-      setCommentError(undefined);
     }
     if (!valid) {
       return;
@@ -91,7 +99,7 @@ export default function BackDialog({
       const record = await ledgerService.backTask({
         taskId,
         terminal,
-        targetNodeId: targetNodeId ?? '',
+        targetNodeId: lockedTargetId ?? targetNodeId ?? '',
         comment: trimmed,
         attachments,
       });
@@ -116,6 +124,12 @@ export default function BackDialog({
     }
   };
 
+  const targetOptions = lockedTargetId
+    ? backTargets.some((item) => item.nodeId === lockedTargetId)
+      ? backTargets.filter((item) => item.nodeId === lockedTargetId)
+      : [{ nodeId: lockedTargetId, nodeName: lockedTargetId }]
+    : backTargets;
+
   return (
     <Modal
       open={open}
@@ -138,6 +152,7 @@ export default function BackDialog({
           <Button
             type="primary"
             loading={submitting}
+            disabled={!canSubmit}
             onClick={() => void handleConfirm()}
           >
             {submitting ? '处理中…' : '确认退回'}
@@ -179,8 +194,8 @@ export default function BackDialog({
           placeholder="请选择退回目标节点"
           value={targetNodeId}
           status={targetError ? 'error' : undefined}
-          disabled={submitting}
-          options={backTargets.map((item) => ({
+          disabled={submitting || Boolean(lockedTargetId)}
+          options={targetOptions.map((item) => ({
             value: item.nodeId,
             label: item.nodeName,
           }))}
@@ -215,7 +230,7 @@ export default function BackDialog({
           >
             *
           </span>
-          退回原因
+          原因
         </label>
         <Input.TextArea
           id="back-comment"
@@ -224,21 +239,20 @@ export default function BackDialog({
           maxLength={500}
           showCount
           disabled={submitting}
-          status={commentError ? 'error' : undefined}
-          placeholder="请输入退回原因"
+          placeholder="请输入原因"
           onChange={(event) => {
             setComment(event.target.value);
-            if (event.target.value.trim().length > 0) {
-              setCommentError(undefined);
-            }
           }}
         />
-        {commentError ? (
+        {trimmed.length === 0 ? (
           <div
-            role="alert"
-            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
+            style={{
+              color: token.colorTextTertiary,
+              fontSize: 13,
+              marginTop: 4,
+            }}
           >
-            {commentError}
+            请填写原因
           </div>
         ) : null}
       </div>

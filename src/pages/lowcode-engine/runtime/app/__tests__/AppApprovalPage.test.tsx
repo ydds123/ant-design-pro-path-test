@@ -243,4 +243,51 @@ describe('APP 审批页（Q05 验收 5.1.2）', () => {
       screen.getByRole('button', { name: buttonName('审批') }),
     ).toBeTruthy();
   });
+
+  it('按配置排列底部按钮：更多 + 主要操作（文案用 label），其他操作放进底部面板', async () => {
+    mockPlatform(
+      approvalFixture([
+        {
+          key: 'terminate',
+          label: '申请终止',
+          category: 'primary',
+          effectAfterNodeId: 'wf-term',
+        },
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ]),
+    );
+    renderPage();
+
+    const moreButton = await screen.findByRole('button', {
+      name: buttonName('更多'),
+    });
+    const terminateButton = screen.getByRole('button', {
+      name: buttonName('申请终止'),
+    });
+    const approveButton = screen.getByRole('button', {
+      name: buttonName('审批'),
+    });
+    expect(terminateButton.className).not.toContain('ant-btn-primary');
+    expect(approveButton.className).toContain('ant-btn-primary');
+    fireEvent.click(moreButton);
+    expect(await screen.findByText('暂存')).toBeTruthy();
+    expect(screen.getByText('退回')).toBeTruthy();
+  });
 });
