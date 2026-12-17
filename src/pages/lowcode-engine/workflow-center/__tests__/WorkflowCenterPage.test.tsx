@@ -156,6 +156,7 @@ describe('流程审批集中页（Q04 验收 6.1.1／6.1.2）', () => {
       taskId: null,
       instanceId: 'wfi-1',
       ops: ['view', 'delete'],
+      pendingOperationKey: null,
     };
     mockPlatform(async () => ({
       rows: [row],

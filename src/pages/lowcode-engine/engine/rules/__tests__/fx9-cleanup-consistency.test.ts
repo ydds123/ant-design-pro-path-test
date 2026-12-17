@@ -103,9 +103,9 @@ function referencedDraft(): ConfigSnapshot {
   snapshot.list.columns.push({
     ref: { kind: 'field', fieldId: NEW_FIELD },
     width: 160,
-    filterable: true,
     appStyle: 'subtitle',
   });
+  snapshot.list.filters.push({ kind: 'field', fieldId: NEW_FIELD });
   snapshot.list.defaultSort = {
     ref: { kind: 'field', fieldId: NEW_FIELD },
     order: 'desc',

@@ -70,6 +70,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10038",
       "startedAt": "2026-12-17 08:35:00",
       "status": {
@@ -95,6 +96,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10032",
       "startedAt": "2026-12-16 14:05:00",
       "status": {
@@ -123,6 +125,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "progress",
         "delete",
       ],
+      "pendingOperationKey": null,
       "recordId": "10037",
       "startedAt": "2026-12-16 14:05:00",
       "status": {
@@ -151,6 +154,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "progress",
         "delete",
       ],
+      "pendingOperationKey": null,
       "recordId": "10036",
       "startedAt": "2026-12-15 13:05:00",
       "status": {
@@ -176,6 +180,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10030",
       "startedAt": "2026-12-15 11:00:00",
       "status": {
@@ -203,6 +208,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "progress",
         "withdraw",
       ],
+      "pendingOperationKey": null,
       "recordId": "10029",
       "startedAt": "2026-12-15 10:05:00",
       "status": {
@@ -229,6 +235,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "progress",
         "withdraw",
       ],
+      "pendingOperationKey": null,
       "recordId": "10028",
       "startedAt": "2026-12-15 09:25:00",
       "status": {
@@ -254,6 +261,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10027",
       "startedAt": null,
       "status": {
@@ -282,6 +290,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "progress",
         "delete",
       ],
+      "pendingOperationKey": null,
       "recordId": "10026",
       "startedAt": null,
       "status": {
@@ -307,6 +316,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10033",
       "startedAt": "2026-12-14 08:35:00",
       "status": {
@@ -332,6 +342,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10034",
       "startedAt": "2026-12-13 09:05:00",
       "status": {
@@ -357,6 +368,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10035",
       "startedAt": "2026-12-11 08:35:00",
       "status": {
@@ -382,6 +394,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
         "view",
         "progress",
       ],
+      "pendingOperationKey": null,
       "recordId": "10031",
       "startedAt": "2026-12-10 08:35:00",
       "status": {

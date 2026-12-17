@@ -135,7 +135,7 @@ describe('节点操作配置弹窗（契约 v2.3）', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        '配置当前节点可执行的操作按钮：可选择操作类（主要操作/其他操作，一个节点最多两个主要操作，其余折叠到「更多」）',
+        '配置当前节点可执行的操作按钮：可选择操作类（主要操作/其他操作，一个节点最多两个主要操作，其余折叠到「更多」）；排在前面的主要操作显示为主按钮',
       ),
     ).toBeTruthy();
     expect(screen.getByRole('textbox', { name: '审批按钮文案' })).toBeTruthy();

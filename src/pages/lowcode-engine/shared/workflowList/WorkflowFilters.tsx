@@ -23,6 +23,10 @@ export interface WorkflowFiltersProps {
   idPrefix?: string;
   /** center = 关键词、发起人、当前节点、流程状态；ledger = 当前节点、流程状态、发起人 */
   variant?: 'center' | 'ledger';
+  /** 台账筛选项里已有 sys:taskNodeName 时隐藏流程筛选的「当前节点」 */
+  hideNode?: boolean;
+  /** 台账筛选项里已有 sys:status 时隐藏流程筛选的「流程状态」 */
+  hideStatus?: boolean;
 }
 
 function QueryField({
@@ -67,6 +71,8 @@ export default function WorkflowFilters({
   showKeyword = false,
   idPrefix = 'wf-query',
   variant = 'center',
+  hideNode = false,
+  hideStatus = false,
 }: WorkflowFiltersProps) {
   const update = (patch: Partial<WorkflowFlowFilters>) => {
     onChange({ ...value, ...patch });
@@ -141,8 +147,8 @@ export default function WorkflowFilters({
   if (variant === 'ledger') {
     return (
       <>
-        {nodeField}
-        {statusField}
+        {hideNode ? null : nodeField}
+        {hideStatus ? null : statusField}
         {initiatorField}
       </>
     );
@@ -152,8 +158,8 @@ export default function WorkflowFilters({
     <>
       {keywordField}
       {initiatorField}
-      {nodeField}
-      {statusField}
+      {hideNode ? null : nodeField}
+      {hideStatus ? null : statusField}
     </>
   );
 }

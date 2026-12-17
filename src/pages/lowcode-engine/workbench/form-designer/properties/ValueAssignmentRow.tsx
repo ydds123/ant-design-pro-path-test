@@ -328,6 +328,7 @@ export default function ValueAssignmentRow({
         {selectedKind === 'field' ? (
           <Select
             style={{ flex: 1, minWidth: 0 }}
+            popupMatchSelectWidth={false}
             placeholder="请选择来源字段"
             showSearch={{ optionFilterProp: 'label' }}
             options={candidates.fields.map((ref) => ({

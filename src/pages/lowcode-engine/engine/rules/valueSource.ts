@@ -123,6 +123,36 @@ function systemSourceKeys(target: FieldConfig): SystemFieldKey[] {
   return [];
 }
 
+/**
+ * 选择器字段作为来源时的兼容规则（FX12）：
+ * 目标是选择器时，来源可以是同一来源类型的选择器字段。
+ * - 企业员工、企业部门、同一业务来源：sourceType 相同即可；
+ * - 同一字典：sourceType='dict' 且字典 id 相同；
+ * - 自定义选项：要求来源是同一个字段（等于不能跨字段，已在调用前排除目标自身）。
+ * 多选目标可以接受单选来源，单选目标接受多选来源时只取第一个（取值时处理）。
+ */
+function isCompatibleSelectSource(
+  target: SelectField,
+  source: FieldConfig,
+): boolean {
+  if (source.type !== 'select') {
+    return false;
+  }
+  if (target.sourceType === null || source.sourceType === null) {
+    return false;
+  }
+  if (target.sourceType !== source.sourceType) {
+    return false;
+  }
+  if (target.sourceType === 'custom') {
+    return source.id === target.id;
+  }
+  if (target.sourceType === 'dict') {
+    return target.sourceId !== null && source.sourceId === target.sourceId;
+  }
+  return true;
+}
+
 /** 自定义字段是否可作为目标的来源。 */
 function isCompatibleCustomSource(
   target: FieldConfig,
@@ -141,11 +171,7 @@ function isCompatibleCustomSource(
     case 'datetime':
       return source.type === 'datetime';
     case 'select':
-      return (
-        source.type === 'select' &&
-        target.sourceId !== null &&
-        source.sourceId === target.sourceId
-      );
+      return isCompatibleSelectSource(target, source);
     default:
       return false;
   }
@@ -198,8 +224,8 @@ const SYSTEM_FIELD_LABEL_FALLBACK: Record<SystemFieldKey, string> = {
   createTime: '创建时间',
   updateTime: '最近编辑时间',
   businessNo: '业务编号',
-  status: '状态',
-  taskNodeName: '当前任务节点名称',
+  status: '流程状态',
+  taskNodeName: '当前节点',
   taskAssignee: '当前任务节点办理人',
   version: '数据版本',
 };
@@ -514,15 +540,12 @@ function validSelectableItems(
   );
 }
 
-/** 目标为自定义/字典选择器时，把来源选项规范化为合法候选（单选只取第一个）。 */
+/** 目标为选择器时，把来源选项规范化为合法候选（单选只取第一个）。 */
 function canonicalSelectRefs(
   target: SelectField,
   value: FieldValue | undefined,
   ctx: ValueSourceCtx,
 ): OptionRef[] | undefined {
-  if (!isFixedSelect(target)) {
-    return undefined;
-  }
   const sourceKey = selectSourceKey(target);
   if (sourceKey === null) {
     return undefined;
@@ -585,9 +608,6 @@ function resolveFieldCopy(
     case 'datetime':
       return typeof raw === 'string' && raw.trim().length > 0 ? raw : undefined;
     case 'select':
-      if (!isFixedSelect(target)) {
-        return undefined;
-      }
       return canonicalSelectRefs(target, raw, ctx);
     default:
       return undefined;
@@ -697,7 +717,9 @@ function resolveFixed(
       return target.format === 'date' ? value.slice(0, 10) : value;
     }
     case 'select':
-      return canonicalSelectRefs(target, value, ctx);
+      return isFixedSelect(target)
+        ? canonicalSelectRefs(target, value, ctx)
+        : undefined;
     default:
       return undefined;
   }

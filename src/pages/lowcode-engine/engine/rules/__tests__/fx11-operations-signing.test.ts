@@ -95,8 +95,8 @@ describe('FX11 节点操作运行端纯函数', () => {
       operation('back', { category: 'other', label: '退回' }),
     ]);
     expect(layout.primary.map((item) => item.label)).toEqual([
-      '申请终止',
       '审批',
+      '申请终止',
     ]);
     expect(layout.other.map((item) => item.label)).toEqual(['暂存', '退回']);
     const overflow = approvalActionLayout([

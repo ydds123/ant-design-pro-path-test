@@ -40,6 +40,10 @@ export interface AppWorkflowFilterDrawerProps {
   ledgerId?: ID;
   /** 台账内审批列表：同时展示台账筛选项与分类树（复用 AppFilterDrawer 的字段渲染） */
   ledger?: AppWorkflowFilterDrawerLedger;
+  /** 台账筛选项里已有 sys:taskNodeName 时隐藏流程筛选的「当前节点」 */
+  hideNode?: boolean;
+  /** 台账筛选项里已有 sys:status 时隐藏流程筛选的「流程状态」 */
+  hideStatus?: boolean;
 }
 
 /**
@@ -55,6 +59,8 @@ export default function AppWorkflowFilterDrawer({
   onClose,
   ledgerId,
   ledger,
+  hideNode = false,
+  hideStatus = false,
 }: AppWorkflowFilterDrawerProps) {
   const { token } = theme.useToken();
   const filtersReq = useServiceRequest(
@@ -257,64 +263,68 @@ export default function AppWorkflowFilterDrawer({
             onChange={(next) => setInitiatorId(next)}
           />
         </div>
-        <div>
-          <label
-            htmlFor="app-wf-node"
-            style={{
-              display: 'block',
-              marginBottom: 4,
-              fontSize: 13,
-              color: token.colorTextSecondary,
-            }}
-          >
-            当前节点
-          </label>
-          <Select<string>
-            id="app-wf-node"
-            allowClear
-            style={{ width: '100%' }}
-            placeholder={
-              filtersReq.loading ? '正在加载筛选项…' : '请选择当前节点'
-            }
-            loading={filtersReq.loading}
-            options={(filtersReq.data?.nodeNames ?? []).map((name) => ({
-              value: name,
-              label: name,
-            }))}
-            value={nodeName}
-            onChange={(next) => setNodeName(next)}
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="app-wf-status"
-            style={{
-              display: 'block',
-              marginBottom: 4,
-              fontSize: 13,
-              color: token.colorTextSecondary,
-            }}
-          >
-            流程状态
-          </label>
-          <Select<ID[]>
-            id="app-wf-status"
-            mode="multiple"
-            allowClear
-            showSearch={{ optionFilterProp: 'label' }}
-            style={{ width: '100%' }}
-            placeholder={
-              filtersReq.loading ? '正在加载筛选项…' : '请选择流程状态'
-            }
-            loading={filtersReq.loading}
-            options={(filtersReq.data?.statuses ?? []).map((item) => ({
-              value: item.optionId,
-              label: item.label,
-            }))}
-            value={statusOptionIds}
-            onChange={(next) => setStatusOptionIds(next)}
-          />
-        </div>
+        {hideNode ? null : (
+          <div>
+            <label
+              htmlFor="app-wf-node"
+              style={{
+                display: 'block',
+                marginBottom: 4,
+                fontSize: 13,
+                color: token.colorTextSecondary,
+              }}
+            >
+              当前节点
+            </label>
+            <Select<string>
+              id="app-wf-node"
+              allowClear
+              style={{ width: '100%' }}
+              placeholder={
+                filtersReq.loading ? '正在加载筛选项…' : '请选择当前节点'
+              }
+              loading={filtersReq.loading}
+              options={(filtersReq.data?.nodeNames ?? []).map((name) => ({
+                value: name,
+                label: name,
+              }))}
+              value={nodeName}
+              onChange={(next) => setNodeName(next)}
+            />
+          </div>
+        )}
+        {hideStatus ? null : (
+          <div>
+            <label
+              htmlFor="app-wf-status"
+              style={{
+                display: 'block',
+                marginBottom: 4,
+                fontSize: 13,
+                color: token.colorTextSecondary,
+              }}
+            >
+              流程状态
+            </label>
+            <Select<ID[]>
+              id="app-wf-status"
+              mode="multiple"
+              allowClear
+              showSearch={{ optionFilterProp: 'label' }}
+              style={{ width: '100%' }}
+              placeholder={
+                filtersReq.loading ? '正在加载筛选项…' : '请选择流程状态'
+              }
+              loading={filtersReq.loading}
+              options={(filtersReq.data?.statuses ?? []).map((item) => ({
+                value: item.optionId,
+                label: item.label,
+              }))}
+              value={statusOptionIds}
+              onChange={(next) => setStatusOptionIds(next)}
+            />
+          </div>
+        )}
       </div>
     </Drawer>
   );

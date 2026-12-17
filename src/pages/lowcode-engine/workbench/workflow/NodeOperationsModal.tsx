@@ -53,7 +53,7 @@ import { NODE_KIND_LABELS } from './ops';
 
 const LABEL_MAX = 6;
 const DESCRIPTION =
-  '配置当前节点可执行的操作按钮：可选择操作类（主要操作/其他操作，一个节点最多两个主要操作，其余折叠到「更多」）';
+  '配置当前节点可执行的操作按钮：可选择操作类（主要操作/其他操作，一个节点最多两个主要操作，其余折叠到「更多」）；排在前面的主要操作显示为主按钮';
 const EFFECT_TIP = '开启后对应操作后先走审批节点，审批通过操作才生效。';
 const PRIMARY_FULL_TIP = '一个节点最多两个主要操作';
 const EFFECT_UNSUPPORTED_TIP = '该操作不支持审批后生效';

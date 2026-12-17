@@ -456,7 +456,7 @@ function makeAction(
     targetNodeName: string | null;
     ccUserIds?: ID[];
     transferToId?: ID | null;
-    signatures?: Array<{ userId: ID; image: string }>;
+    signatures?: WorkflowAction['signatures'];
     createdAt: string;
   },
 ): WorkflowAction {
@@ -978,6 +978,7 @@ export const workflowService: Pick<
   | 'submitRecord'
   | 'saveTaskDraft'
   | 'approveTask'
+  | 'saveUserSignature'
   | 'backTask'
   | 'terminateTask'
   | 'transferTask'
@@ -1358,6 +1359,7 @@ export const workflowService: Pick<
       }
       const evalRecord: LedgerRecord = { ...record, values: nextValues };
 
+      const signatureLibrary = state.platform.userSignatures ?? {};
       if (node.sign.required) {
         const signers = signerCandidatesOf(
           state,
@@ -1369,13 +1371,30 @@ export const workflowService: Pick<
         const signerIds = new Set(signers.map((item) => item.userId));
         const valid =
           input.signatures.length > 0 &&
-          input.signatures.every((item) => signerIds.has(item.userId));
+          input.signatures.every(
+            (item) =>
+              signerIds.has(item.userId) &&
+              (signatureLibrary[item.userId]?.length ?? 0) > 0,
+          );
         if (!valid) {
           throw new ServiceError('VALIDATION', SIGN_REQUIRED, [
             workflowIssue(node.id, SIGN_REQUIRED),
           ]);
         }
       }
+      const resolvedSignatures: WorkflowAction['signatures'] =
+        input.signatures.map((item) => {
+          const signer = state.platform.users.find(
+            (candidate) => candidate.id === item.userId,
+          );
+          return {
+            userId: item.userId,
+            signerName: signer?.name ?? '现场签字',
+            image: signatureLibrary[item.userId] ?? '',
+            signedAt: now,
+            method: item.method,
+          };
+        });
       ensureAttachmentsAllowed(input.attachments);
 
       const approvedByIds = [...task.approvedByIds, user.id];
@@ -1511,7 +1530,7 @@ export const workflowService: Pick<
             targetNodeId: null,
             targetNodeName: null,
             ccUserIds: input.ccUserIds,
-            signatures: input.signatures,
+            signatures: resolvedSignatures,
             createdAt: now,
           }),
         );
@@ -1684,6 +1703,24 @@ export const workflowService: Pick<
         throw new ServiceError('FAILED', '审批失败，请重试');
       }
       return saved;
+    });
+  },
+
+  saveUserSignature(input) {
+    return run('saveUserSignature', () => {
+      const state = getState();
+      currentUserOf(state);
+      if (!state.platform.users.some((item) => item.id === input.userId)) {
+        throw new ServiceError('NOT_FOUND', '人员不存在');
+      }
+      if (input.image.trim().length === 0) {
+        throw new ServiceError('VALIDATION', SIGN_REQUIRED, [
+          workflowIssue(input.userId, SIGN_REQUIRED),
+        ]);
+      }
+      updateState((draft) => {
+        draft.platform.userSignatures[input.userId] = input.image;
+      });
     });
   },
 
@@ -2481,6 +2518,7 @@ export const workflowService: Pick<
           state.workflowTasks,
         ),
         signers: signerCandidatesOf(state, snapshot, node, record, user),
+        signatureMethod: state.platform.signatureMethod,
         operations: effectiveOperations(node, instance.pendingOperation),
         defaultBackTargetId: pendingOperation
           ? pendingOperation.fromNodeId

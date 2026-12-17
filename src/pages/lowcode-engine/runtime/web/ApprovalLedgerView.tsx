@@ -111,7 +111,6 @@ export default function ApprovalLedgerView({
   const { token } = theme.useToken();
   const snapshot = meta.version.snapshot;
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
-  const workflowInstances = useDemoState((state) => state.workflowInstances);
 
   const fill = useFillHeight<HTMLDivElement>();
   const [tableEl, setTableEl] = useState<HTMLDivElement | null>(null);
@@ -251,11 +250,10 @@ export default function ApprovalLedgerView({
   );
 
   const filterEntries = useMemo(() => {
-    return snapshot.list.columns
-      .filter((column) => column.filterable)
-      .map((column) => ({
-        key: refKey(column.ref),
-        spec: filterSpecOf(column.ref, snapshot.form),
+    return snapshot.list.filters
+      .map((ref) => ({
+        key: refKey(ref),
+        spec: filterSpecOf(ref, snapshot.form),
       }))
       .filter((entry) => entry.spec.kind !== 'none');
   }, [snapshot]);
@@ -263,6 +261,12 @@ export default function ApprovalLedgerView({
   const allowedOpKeys = meta.allowedOps;
   const hasStatusColumn = snapshot.list.columns.some(
     (column) => column.ref.kind === 'system' && column.ref.key === 'status',
+  );
+  const ledgerHasStatusFilter = snapshot.list.filters.some(
+    (ref) => ref.kind === 'system' && ref.key === 'status',
+  );
+  const ledgerHasNodeFilter = snapshot.list.filters.some(
+    (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
   );
 
   const refresh = () => setRefreshTick((value) => value + 1);
@@ -450,6 +454,10 @@ export default function ApprovalLedgerView({
   const columns: TableColumnsType<WorkflowDocRow> = [];
   snapshot.list.columns.forEach((column, index) => {
     const key = refKey(column.ref);
+    // 「当前节点」始终在右侧固定流程列中显示，业务列里同名的系统字段不重复渲染。
+    if (column.ref.kind === 'system' && column.ref.key === 'taskNodeName') {
+      return;
+    }
     let name = '—';
     let isTime = false;
     let render: (row: WorkflowDocRow) => ReactNode;
@@ -559,7 +567,6 @@ export default function ApprovalLedgerView({
   columns.push(
     ...workflowColumns({
       optionSources,
-      workflowInstances,
       variant: 'ledger',
       includeStatus: !hasStatusColumn,
     }),
@@ -833,6 +840,8 @@ export default function ApprovalLedgerView({
                   statusOptions={statusFilterOptions}
                   showKeyword={false}
                   variant="ledger"
+                  hideNode={ledgerHasNodeFilter}
+                  hideStatus={ledgerHasStatusFilter}
                   idPrefix="lc-approval-query"
                 />
                 <div

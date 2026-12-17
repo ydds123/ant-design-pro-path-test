@@ -158,7 +158,7 @@ describe('v5 → v6 迁移（契约 v2.2）', () => {
       throw new Error('v2 夹具迁移失败');
     }
     expect(first.from).toBe(2);
-    expect(first.state.schemaVersion).toBe(7);
+    expect(first.state.schemaVersion).toBe(8);
 
     let sourceCountAfter = 0;
     for (const ledger of first.state.ledgers) {
@@ -202,7 +202,7 @@ describe('v5 → v6 迁移（契约 v2.2）', () => {
     }
     expect(first.from).toBe(5);
     const state = first.state;
-    expect(state.schemaVersion).toBe(7);
+    expect(state.schemaVersion).toBe(8);
 
     // 1. 条件默认 sourceRef → source，内容与数量不变
     expect(conditionalDefaultShape(l5SnapshotOf(state).form)).toEqual(beforeL5);

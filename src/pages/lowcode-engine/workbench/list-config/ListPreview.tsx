@@ -9,7 +9,6 @@ import { Button, Card, Empty, Pagination, Table } from 'antd';
 import { useEffect, useState } from 'react';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
-import type { ListColumn } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
 import InfoTip from '../../shared/InfoTip';
@@ -18,7 +17,6 @@ import { useWorkbench } from '../WorkbenchContext';
 import CategoryPreview from './CategoryPreview';
 
 const EMPTY_TEXT = '当前分类下暂无数据，请调整筛选条件或切换其他分类';
-const NO_COLUMN_FILTER_TEXT = '请先配置列表数据，再设置筛选条件';
 const NO_FILTER_TEXT = '暂无筛选条件';
 const NO_COLUMN_DESC = '请点击右上角【设置】配置列表数据';
 
@@ -55,20 +53,16 @@ export default function ListPreview({
     Record<string, FilterValue | undefined>
   >({});
 
-  const filterableColumns = list.columns.filter(
-    (column) =>
-      column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
+  const filterableRefs = list.filters.filter(
+    (ref) => filterSpecOf(ref, form).kind !== 'none',
   );
 
-  // 列被删除或取消筛选后，丢弃该条件已输入的值，避免重新加回时旧值残留。
+  // 筛选项被删除后，丢弃该条件已输入的值，避免重新加回时旧值残留。
   useEffect(() => {
     const active = new Set(
-      list.columns
-        .filter(
-          (column) =>
-            column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
-        )
-        .map((column) => refKey(column.ref)),
+      list.filters
+        .filter((ref) => filterSpecOf(ref, form).kind !== 'none')
+        .map((ref) => refKey(ref)),
     );
     setFilters((previous) => {
       const keys = Object.keys(previous);
@@ -83,7 +77,7 @@ export default function ListPreview({
       }
       return next;
     });
-  }, [list.columns, form]);
+  }, [list.filters, form]);
 
   const tableColumns: TableColumnsType<PreviewRow> = list.columns.map(
     (column, index) => ({
@@ -122,10 +116,7 @@ export default function ListPreview({
   const enabledToolbarOps = list.toolbarOps.filter((op) => op.enabled);
 
   const renderFilterBody = () => {
-    if (list.columns.length === 0) {
-      return <CenterHint text={NO_COLUMN_FILTER_TEXT} />;
-    }
-    if (filterableColumns.length === 0) {
+    if (filterableRefs.length === 0) {
       return <CenterHint text={NO_FILTER_TEXT} />;
     }
     return (
@@ -137,9 +128,9 @@ export default function ListPreview({
           gap: '12px 16px',
         }}
       >
-        {filterableColumns.map((column: ListColumn) => {
-          const key = refKey(column.ref);
-          const spec = filterSpecOf(column.ref, form);
+        {filterableRefs.map((ref) => {
+          const key = refKey(ref);
+          const spec = filterSpecOf(ref, form);
           const controlId = `lc-preview-filter-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
           const labelId = `${controlId}-label`;
           const composite =

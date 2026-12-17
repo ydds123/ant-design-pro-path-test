@@ -1,15 +1,6 @@
 import { HolderOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
-import {
-  Alert,
-  App,
-  Button,
-  Checkbox,
-  InputNumber,
-  Select,
-  Table,
-  Tooltip,
-} from 'antd';
+import { Alert, App, Button, InputNumber, Select, Table, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import {
   applyColumnSelection,
@@ -20,13 +11,11 @@ import {
 } from '../../engine/rules/listColumns';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type { FormConfig, ListColumn, ListConfig } from '../../engine/types';
-import { filterSpecOf } from '../../shared/filters/filterSpec';
 import AddFieldModal from './AddFieldModal';
 
 const WIDTH_MESSAGE = '请输入 80 至 600 之间的整数列宽';
 const SOURCE_INVALID_MESSAGE = '该字段已不可用，请删除或更换展示列';
 const APP_TITLE_MESSAGE = '请选择一个可展示的字段作为 APP 主标题';
-const FILTER_UNSUPPORTED = '该字段类型不支持筛选';
 const APP_TITLE_OCCUPIED = '已有主标题，请先把原主标题改为副标题或不展示';
 
 interface ColumnRow {
@@ -204,29 +193,6 @@ export default function ColumnsEditor({
               </div>
             ) : null}
           </div>
-        );
-      },
-    },
-    {
-      key: 'filterable',
-      title: '是否筛选',
-      width: 96,
-      render: (_, row) => {
-        const unsupported = filterSpecOf(row.column.ref, form).kind === 'none';
-        const checkbox = (
-          <Checkbox
-            aria-label={`${fieldName(row.column.ref, form)} 是否筛选`}
-            checked={row.column.filterable}
-            disabled={unsupported}
-            onChange={(event) => {
-              updateColumn(row.index, { filterable: event.target.checked });
-            }}
-          />
-        );
-        return (
-          <Tooltip title={unsupported ? FILTER_UNSUPPORTED : undefined}>
-            <span>{checkbox}</span>
-          </Tooltip>
         );
       },
     },

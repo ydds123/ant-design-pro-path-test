@@ -2,7 +2,7 @@ import { message } from 'antd';
 import { useSyncExternalStore } from 'react';
 import { deepClone } from './clone';
 import { STORAGE_KEY } from './constants';
-import { migrateState } from './migrations';
+import { CURRENT_SCHEMA_VERSION, migrateState } from './migrations';
 import { createSeedState } from './seed';
 import {
   createMemoryStorage,
@@ -16,8 +16,8 @@ import type { DemoState } from './types';
  * 只通过 storage.ts 访问存储；页面不得直接使用本模块（外壳除外）。
  */
 
-/** 当前种子数据的结构版本（契约 v2.3 起为 7）；与本地存量不一致时逐级迁移。 */
-const SCHEMA_VERSION = 7;
+/** 当前种子数据的结构版本（与迁移模块一致）；与本地存量不一致时逐级迁移。 */
+const SCHEMA_VERSION = CURRENT_SCHEMA_VERSION;
 
 /** 迁移/重置前把原始字符串备份到的最新一份。 */
 const BACKUP_KEY = `${STORAGE_KEY}:backup`;

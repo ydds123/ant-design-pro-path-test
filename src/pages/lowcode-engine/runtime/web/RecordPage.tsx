@@ -5,10 +5,7 @@ import { useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
-import {
-  pendingOperationOf,
-  pendingOperationTagLabel,
-} from '../../engine/rules/workflowOperations';
+import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import type {
   RuntimeMeta,
@@ -63,14 +60,6 @@ function RecordDetail({
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
-  const pendingOperationKey = useDemoState((state) => {
-    const pending = pendingOperationOf(
-      state.workflowInstances,
-      meta.ledger.id,
-      recordId,
-    );
-    return pending?.key ?? null;
-  });
   const recordReq = useServiceRequest(
     () => ledgerService.getRecord(meta.ledger.id, recordId),
     [meta.ledger.id, recordId, currentUserId, refreshTick],
@@ -186,6 +175,7 @@ function RecordDetail({
     sourcesReq.error || usersReq.error || deptsReq.error,
   );
   const docRow = ledgerDocs.find((row) => row.recordId === recordId);
+  const pendingOperationKey = docRow?.pendingOperationKey ?? null;
   const hasTodo = Boolean(todoItem);
   const isAssignee =
     hasTodo || (record.sys.taskAssignee?.includes(currentUserId) ?? false);

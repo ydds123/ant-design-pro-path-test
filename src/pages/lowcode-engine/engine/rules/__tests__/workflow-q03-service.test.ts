@@ -260,7 +260,7 @@ describe('Q03 验收 2：重大检修签字、附件与抄送', () => {
           { id: 'a-1', fileName: '现场照片.png', ext: 'png', size: 10 },
         ],
         ccUserIds: [],
-        signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+        signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
       }),
     );
     expect(badAttachment).toMatchObject({
@@ -278,7 +278,7 @@ describe('Q03 验收 2：重大检修签字、附件与抄送', () => {
         { id: 'a-2', fileName: '检修方案.docx', ext: 'docx', size: 1024 },
       ],
       ccUserIds: ['u-sunba'],
-      signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+      signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
     });
     expect(approved.sys.status).toBe('oi-wf-approved');
     expect(approved.sys.taskNodeName).toBeNull();
@@ -626,7 +626,7 @@ describe('Q03 验收 5：暂存不校验必填，审批按节点校验必填', (
         comment: '同意',
         attachments: [],
         ccUserIds: [],
-        signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+        signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
       }),
     );
     expect(missing.code).toBe('VALIDATION');

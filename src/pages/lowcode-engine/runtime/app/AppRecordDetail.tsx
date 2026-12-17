@@ -6,10 +6,7 @@ import { recordWorkflowStage } from '../../engine/rules/dataScope';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
-import {
-  pendingOperationOf,
-  pendingOperationTagLabel,
-} from '../../engine/rules/workflowOperations';
+import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import type {
   ServiceError,
@@ -76,23 +73,32 @@ export default function AppRecordDetail() {
         })
       : null,
   );
-  const pendingOperationKey = useDemoState((state) => {
-    if (!meta) {
-      return null;
-    }
-    const pending = pendingOperationOf(
-      state.workflowInstances,
-      meta.ledger.id,
-      recordId,
-    );
-    return pending?.key ?? null;
-  });
   const recordReq = useServiceRequest<LedgerRecord | null>(
     () =>
       meta
         ? ledgerService.getRecord(meta.ledger.id, recordId)
         : Promise.resolve(null),
     [meta?.ledger.id, recordId, currentUserId],
+  );
+  const docReq = useServiceRequest(
+    () =>
+      meta && isApprovalInvolved(meta.version.snapshot)
+        ? ledgerService.listWorkflowDocs({
+            tab: 'all',
+            terminal: 'app',
+            ledgerId: meta.ledger.id,
+            page: 1,
+            pageSize: 1000,
+          })
+        : Promise.resolve(null),
+    [meta?.ledger.id, currentUserId],
+  );
+  const pendingOperationKey = useMemo(
+    () =>
+      (docReq.data?.rows ?? []).find(
+        (row) => row.ledgerId === meta?.ledger.id && row.recordId === recordId,
+      )?.pendingOperationKey ?? null,
+    [docReq.data, meta?.ledger.id, recordId],
   );
   const sourcesReq = useServiceRequest(
     () => ledgerService.listOptionSources(),

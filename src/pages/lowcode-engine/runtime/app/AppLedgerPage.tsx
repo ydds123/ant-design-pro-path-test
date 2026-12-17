@@ -1299,6 +1299,7 @@ function AppApprovalLedgerPage({
           model={model}
           currentNodeName={row.currentNodeName}
           status={row.status}
+          pendingOperationKey={row.pendingOperationKey}
           onOpen={() => openCard(row)}
           ariaVerb="查看"
         />
@@ -1446,6 +1447,12 @@ function AppApprovalLedgerPage({
         }}
         onClose={() => setFilterOpen(false)}
         ledgerId={meta.ledger.id}
+        hideNode={snapshot.list.filters.some(
+          (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
+        )}
+        hideStatus={snapshot.list.filters.some(
+          (ref) => ref.kind === 'system' && ref.key === 'status',
+        )}
         ledger={{
           form: snapshot.form,
           entries: filterEntries,

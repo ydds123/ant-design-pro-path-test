@@ -28,6 +28,7 @@ const MENU: MenuConfig = {
 
 const LIST: ListConfig = {
   columns: [],
+  filters: [],
   pageSize: 10,
   fixFirstColumn: false,
   defaultSort: { ref: { kind: 'system', key: 'createTime' }, order: 'desc' },

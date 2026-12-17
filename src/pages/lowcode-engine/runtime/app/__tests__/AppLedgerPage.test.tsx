@@ -98,6 +98,7 @@ function makeRow(): WorkflowDocRow {
     startedAt: '2026-12-15 09:25:00',
     updatedAt: record.sys.updateTime,
     ops: ['view', 'approve', 'progress'],
+    pendingOperationKey: null,
     record,
   };
 }
@@ -193,10 +194,9 @@ describe('UX2 APP 台账页（涉及审批 / 未涉及审批分流）', () => {
     fireEvent.click(screen.getByRole('button', { name: /筛选/ }));
 
     await waitFor(() => {
-      expect(screen.getByLabelText('当前节点')).toBeTruthy();
-      expect(screen.getByLabelText('流程状态')).toBeTruthy();
       expect(screen.getByLabelText('发起人')).toBeTruthy();
-      expect(screen.getByText('当前任务节点名称')).toBeTruthy();
+      expect(screen.getByText('当前节点')).toBeTruthy();
+      expect(screen.getByText('流程状态')).toBeTruthy();
     });
   });
 

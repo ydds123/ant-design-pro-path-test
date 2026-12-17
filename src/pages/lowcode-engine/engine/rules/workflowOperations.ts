@@ -44,7 +44,12 @@ export function hasNodeOperation(
   return node.operations.some((operation) => operation.key === key);
 }
 
-/** 运行端按钮分组：主要操作最多 2 个，其余（含溢出的主要操作）收进「更多」。 */
+/**
+ * 运行端按钮分组（FX12）：主要操作最多 2 个（按列表顺序取前两个），
+ * 其余（含溢出的主要操作）收进「更多」。
+ * 返回的 primary 是「从左到右的显示顺序」：列表里第一个主要操作显示为最右侧的主按钮，
+ * 第二个主要操作在它左边，「更多」在最左；默认「审批、暂存」→「更多 / 暂存 / 审批」。
+ */
 export function approvalActionLayout(operations: NodeOperation[]): {
   primary: NodeOperation[];
   other: NodeOperation[];
@@ -58,7 +63,7 @@ export function approvalActionLayout(operations: NodeOperation[]): {
       other.push(operation);
     }
   }
-  return { primary, other };
+  return { primary: primary.reverse(), other };
 }
 
 /** 某个操作是否开启了「审批后生效」。 */

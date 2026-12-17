@@ -62,7 +62,7 @@ function downgradeSnapshot(snapshot: ConfigSnapshot | null): void {
 
 function buildV6State(): DemoState {
   const state = deepClone(createSeedState()) as unknown as DemoState;
-  state.schemaVersion = 6 as unknown as 7;
+  state.schemaVersion = 6 as unknown as 8;
   for (const ledger of state.ledgers) {
     downgradeSnapshot(ledger.draft);
     for (const version of ledger.versions) {
@@ -125,7 +125,7 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
       throw new Error('v2 夹具迁移失败');
     }
     expect(first.from).toBe(2);
-    expect(first.state.schemaVersion).toBe(7);
+    expect(first.state.schemaVersion).toBe(8);
     const second = migrateState(deepClone(first.state));
     if (!second) {
       throw new Error('v2 夹具二次迁移失败');
@@ -140,7 +140,7 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
       throw new Error('v6 迁移失败');
     }
     expect(first.from).toBe(6);
-    expect(first.state.schemaVersion).toBe(7);
+    expect(first.state.schemaVersion).toBe(8);
     const l4 = first.state.ledgers.find((ledger) => ledger.id === 'L4');
     const snapshot = l4?.versions[0]?.snapshot;
     if (!snapshot) {
@@ -227,15 +227,15 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
     expect(JSON.stringify(second.state)).toBe(JSON.stringify(first.state));
   });
 
-  it('H3 导出的 hazard-verify.json（v6）迁移成功且幂等', () => {
+  it('H3 导出的 hazard-verify.json（v8）迁移两次结果一致，且含 FX12 更正配置', () => {
     const fixture = readFixture(HAZARD_FIXTURE_PATH);
-    expect(fixture.schemaVersion).toBe(6);
+    expect(fixture.schemaVersion).toBe(8);
     const first = migrateState(deepClone(fixture));
     if (!first) {
       throw new Error('hazard-verify.json 迁移失败');
     }
-    expect(first.from).toBe(6);
-    expect(first.state.schemaVersion).toBe(7);
+    expect(first.from).toBe(8);
+    expect(first.state.schemaVersion).toBe(8);
     const l4 = first.state.ledgers.find((ledger) => ledger.id === 'L4');
     const l4Snapshot = l4?.versions[0]?.snapshot;
     if (!l4Snapshot) {
@@ -281,7 +281,11 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
     const hazardLedger = first.state.ledgers.find(
       (ledger) => ledger.id === 'ledger-1',
     );
-    const hazardSnapshot = hazardLedger?.versions[0]?.snapshot;
+    expect(hazardLedger?.currentVersion).toBe(2);
+    const currentVersion = hazardLedger?.versions.find(
+      (version) => version.version === hazardLedger.currentVersion,
+    );
+    const hazardSnapshot = currentVersion?.snapshot;
     if (!hazardSnapshot) {
       throw new Error('缺少隐患治理（验证）快照');
     }

@@ -133,6 +133,8 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   draftRevRef.current = draftRev;
   const savingRef = useRef(false);
   const saveTokenRef = useRef(0);
+  /** 每次本地编辑递增，用于判断保存返回时是否已有更新的编辑（自动保存竞态修复）。 */
+  const editSeqRef = useRef(0);
 
   const latest = useRef({
     gotoTab: props.gotoTab,
@@ -149,6 +151,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
 
   const updateSnapshot = useCallback(
     (mutator: (draft: ConfigSnapshot) => void) => {
+      editSeqRef.current += 1;
       setSnapshot((previous) => {
         const draft = deepClone(previous);
         mutator(draft);
@@ -159,11 +162,26 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   );
 
   const applySavedResult = useCallback(
-    (result: SaveDraftResult, silent = false): SaveDraftResult => {
+    (
+      result: SaveDraftResult,
+      silent = false,
+      options?: {
+        /** 发起这次保存时的本地编辑序号；与当前不同说明返回早于当前编辑 */
+        editSeqAtRequest?: number;
+        /** 发起保存时提交的快照，服务端未返回草稿时兜底 */
+        target?: ConfigSnapshot;
+      },
+    ): SaveDraftResult => {
       const saved = normalizeSnapshot(
-        result.ledger.draft ? result.ledger.draft : snapshotRef.current,
+        result.ledger.draft ?? options?.target ?? snapshotRef.current,
       );
-      setSnapshot(saved);
+      const stale =
+        options?.editSeqAtRequest !== undefined &&
+        options.editSeqAtRequest !== editSeqRef.current;
+      // 返回早于当前编辑时不回写表单，只更新已保存基线，让 dirty 保持为真并继续自动保存。
+      if (!stale) {
+        setSnapshot(saved);
+      }
       setSavedSnapshot(deepClone(saved));
       setDraftRev(result.ledger.draftRev);
       setIssues([]);
@@ -217,6 +235,8 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     async (
       ledgerId: string,
       baseDraftRev: number,
+      editSeqAtRequest: number,
+      target: ConfigSnapshot,
     ): Promise<SaveDraftResult | null> => {
       try {
         const data = await ledgerService.openWorkbench({
@@ -232,11 +252,15 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
               : data.ledger.tableStatus === 'failed'
                 ? 'failed'
                 : 'none';
-          return applySavedResult({
-            ledger: data.ledger,
-            tableCreated,
-            warnings: [],
-          });
+          return applySavedResult(
+            {
+              ledger: data.ledger,
+              tableCreated,
+              warnings: [],
+            },
+            false,
+            { editSeqAtRequest, target },
+          );
         }
       } catch {
         // 结果仍不明：按下面统一提示重新保存
@@ -252,6 +276,8 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
       error: ServiceError,
       ledgerId: string | null,
       baseDraftRev: number,
+      editSeqAtRequest: number,
+      target: ConfigSnapshot,
       failureMessage?: (reason: string) => string,
     ): Promise<SaveDraftResult | null> => {
       switch (error.code) {
@@ -278,7 +304,12 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         }
         case 'TIMEOUT': {
           if (ledgerId) {
-            return verifyTimeoutSave(ledgerId, baseDraftRev);
+            return verifyTimeoutSave(
+              ledgerId,
+              baseDraftRev,
+              editSeqAtRequest,
+              target,
+            );
           }
           message.warning(
             '保存结果未明，请回到控制台确认是否已生成草稿后再操作',
@@ -309,6 +340,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
       savingRef.current = true;
       const token = ++saveTokenRef.current;
       const startedAt = Date.now();
+      const editSeqAtRequest = editSeqRef.current;
       setSaving(true);
       const ledgerId = ledgerRef.current?.id ?? null;
       const baseDraftRev = draftRevRef.current;
@@ -319,12 +351,21 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
             snapshot: target,
             baseDraftRev,
           });
-          return applySavedResult(result, options?.silent);
+          // 只应用最后一次请求的返回；且返回早于当前编辑时不回写表单。
+          if (token !== saveTokenRef.current) {
+            return null;
+          }
+          return applySavedResult(result, options?.silent, {
+            editSeqAtRequest,
+            target,
+          });
         } catch (error) {
           return await handleSaveError(
             error as ServiceError,
             ledgerId,
             baseDraftRev,
+            editSeqAtRequest,
+            target,
             options?.failureMessage,
           );
         }

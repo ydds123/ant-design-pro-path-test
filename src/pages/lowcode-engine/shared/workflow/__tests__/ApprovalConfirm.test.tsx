@@ -147,6 +147,7 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
     operations: node.operations,
     defaultBackTargetId: 'wf-start',
     pendingOperation: null,
+    signatureMethod: 'face',
   };
 }
 
