@@ -1,4 +1,6 @@
 import {
+  HAZARD_STATUS_DICT_ID,
+  HAZARD_STATUS_OPTION_IDS,
   SEED_POST_IDS,
   WORKFLOW_STATUS_DICT_ID,
   WORKFLOW_STATUS_OPTION_IDS,
@@ -866,6 +868,76 @@ export function createSeedStatusSource(): OptionSource {
   };
 }
 
+/** 隐患状态字典 `os-hazard-status`（契约 v2.2）：不分层级、启用。 */
+export function createSeedHazardStatusSource(): OptionSource {
+  return {
+    id: HAZARD_STATUS_DICT_ID,
+    name: '隐患状态',
+    kind: 'dict',
+    selectMode: 'single',
+    hierarchical: false,
+    enabled: true,
+    items: [
+      {
+        id: HAZARD_STATUS_OPTION_IDS.pending,
+        label: '待确认',
+        parentId: null,
+        order: 10,
+        enabled: true,
+        selectable: true,
+      },
+      {
+        id: HAZARD_STATUS_OPTION_IDS.assign,
+        label: '待分配',
+        parentId: null,
+        order: 20,
+        enabled: true,
+        selectable: true,
+      },
+      {
+        id: HAZARD_STATUS_OPTION_IDS.rectify,
+        label: '整改中',
+        parentId: null,
+        order: 30,
+        enabled: true,
+        selectable: true,
+      },
+      {
+        id: HAZARD_STATUS_OPTION_IDS.accept,
+        label: '待验收',
+        parentId: null,
+        order: 40,
+        enabled: true,
+        selectable: true,
+      },
+      {
+        id: HAZARD_STATUS_OPTION_IDS.done,
+        label: '已验收',
+        parentId: null,
+        order: 50,
+        enabled: true,
+        selectable: true,
+      },
+      {
+        id: HAZARD_STATUS_OPTION_IDS.not,
+        label: '非隐患',
+        parentId: null,
+        order: 60,
+        enabled: true,
+        selectable: true,
+      },
+      {
+        id: HAZARD_STATUS_OPTION_IDS.terminated,
+        label: '已终止',
+        parentId: null,
+        order: 70,
+        enabled: true,
+        selectable: true,
+      },
+    ],
+  };
+}
+
 function optionSources(): OptionSource[] {
   return [
     {
@@ -1170,6 +1242,7 @@ function optionSources(): OptionSource[] {
       ],
     },
     createSeedStatusSource(),
+    createSeedHazardStatusSource(),
   ];
 }
 
@@ -2089,16 +2162,22 @@ function l3Draft(): ConfigSnapshot {
               assignments: [
                 {
                   targetFieldId: L3_FIELD.rectifier,
-                  sourceRef: {
+                  source: {
                     kind: 'field',
-                    fieldId: L3_FIELD.registrar,
+                    ref: {
+                      kind: 'field',
+                      fieldId: L3_FIELD.registrar,
+                    },
                   },
                 },
                 {
                   targetFieldId: L3_FIELD.rectifyDate,
-                  sourceRef: {
+                  source: {
                     kind: 'field',
-                    fieldId: L3_FIELD.registerDate,
+                    ref: {
+                      kind: 'field',
+                      fieldId: L3_FIELD.registerDate,
+                    },
                   },
                 },
               ],
@@ -2288,6 +2367,7 @@ function l4Workflow(): WorkflowConfig {
       position: { x: 0, y: 0 },
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
       fieldPermissions: l4FieldPermissions('start'),
+      fieldDefaults: [],
     },
     {
       id: L4_WORKFLOW_NODE.dept,
@@ -2297,6 +2377,7 @@ function l4Workflow(): WorkflowConfig {
       defaultComment: '同意。',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.pending,
       fieldPermissions: l4FieldPermissions('dept'),
+      fieldDefaults: [],
       operations: { back: true, terminate: true, transfer: true },
       assignee: {
         users: { source: 'none' },
@@ -2326,6 +2407,7 @@ function l4Workflow(): WorkflowConfig {
       defaultComment: '',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
       fieldPermissions: l4FieldPermissions('equip'),
+      fieldDefaults: [],
       operations: { back: true, terminate: true, transfer: false },
       assignee: {
         users: { source: 'none' },
@@ -4191,7 +4273,7 @@ function l4WorkflowActions(): WorkflowAction[] {
 
 export function createSeedState(): DemoState {
   const state: DemoState = {
-    schemaVersion: 5,
+    schemaVersion: 6,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),

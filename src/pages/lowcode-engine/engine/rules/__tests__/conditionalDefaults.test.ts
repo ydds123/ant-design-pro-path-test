@@ -321,8 +321,14 @@ describe('条件默认保存校验（PRD 5.4）', () => {
           id: 'cdr-duplicate',
           triggerOptionId: 'oi-rc-now',
           assignments: [
-            { targetFieldId: targetA.id, sourceRef: fieldRef(targetB.id) },
-            { targetFieldId: targetA.id, sourceRef: fieldRef(targetA.id) },
+            {
+              targetFieldId: targetA.id,
+              source: { kind: 'field', ref: fieldRef(targetB.id) },
+            },
+            {
+              targetFieldId: targetA.id,
+              source: { kind: 'field', ref: fieldRef(targetA.id) },
+            },
           ],
         },
       ],
@@ -344,7 +350,10 @@ describe('条件默认保存校验（PRD 5.4）', () => {
           id: 'cdr-a',
           triggerOptionId: 'oi-rc-now',
           assignments: [
-            { targetFieldId: targetA.id, sourceRef: fieldRef(targetB.id) },
+            {
+              targetFieldId: targetA.id,
+              source: { kind: 'field', ref: fieldRef(targetB.id) },
+            },
           ],
         },
       ],
@@ -355,7 +364,10 @@ describe('条件默认保存校验（PRD 5.4）', () => {
           id: 'cdr-b',
           triggerOptionId: 'oi-rc-now',
           assignments: [
-            { targetFieldId: targetB.id, sourceRef: fieldRef(targetA.id) },
+            {
+              targetFieldId: targetB.id,
+              source: { kind: 'field', ref: fieldRef(targetA.id) },
+            },
           ],
         },
       ],
@@ -379,7 +391,10 @@ describe('条件默认保存校验（PRD 5.4）', () => {
           id: 'cdr-normal',
           triggerOptionId: 'oi-rc-now',
           assignments: [
-            { targetFieldId: targetA.id, sourceRef: fieldRef(targetB.id) },
+            {
+              targetFieldId: targetA.id,
+              source: { kind: 'field', ref: fieldRef(targetB.id) },
+            },
           ],
         },
       ],
@@ -409,7 +424,7 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
           assignments: [
             {
               targetFieldId: target.id,
-              sourceRef: fieldRef(source.id),
+              source: { kind: 'field', ref: fieldRef(source.id) },
             },
           ],
         },
@@ -472,7 +487,7 @@ describe('条件默认发布提醒（PRD 5.4）', () => {
           assignments: [
             {
               targetFieldId: target.id,
-              sourceRef: fieldRef(source.id),
+              source: { kind: 'field', ref: fieldRef(source.id) },
             },
           ],
         },
@@ -507,6 +522,9 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
   const dueOption = [
     { sourceId: 'src-rectify', id: 'oi-rc-due', label: '限期整改' },
   ];
+  const platformCtx = {
+    optionSources: createSeedState().platform.optionSources,
+  };
 
   it('选「即查即改」时空的整改人、整改日期被赋值', () => {
     const values = applyConditionalDefaults(
@@ -519,7 +537,7 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
         [L3.rectifyDate]: null,
       },
       L3.rectifyMode,
-      {},
+      platformCtx,
     );
     expect(values[L3.rectifier]).toBe('张三');
     expect(values[L3.rectifyDate]).toBe('2026-12-10');
@@ -536,7 +554,7 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
         [L3.rectifyDate]: null,
       },
       L3.rectifyMode,
-      {},
+      platformCtx,
     );
     expect(values[L3.rectifier]).toBe('李四');
     expect(values[L3.rectifyDate]).toBe('2026-12-10');
@@ -553,7 +571,7 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
         [L3.rectifyDate]: null,
       },
       L3.rectifyMode,
-      {},
+      platformCtx,
     );
     expect(values[L3.rectifier]).toBe('张三');
     expect(values[L3.rectifyDate]).toBeNull();
@@ -570,7 +588,7 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
         [L3.rectifyDate]: '2026-12-10',
       },
       L3.rectifyMode,
-      {},
+      platformCtx,
     );
     expect(values[L3.rectifier]).toBe('张三');
     expect(values[L3.rectifyDate]).toBe('2026-12-10');
@@ -585,18 +603,19 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
           assignments: [
             {
               targetFieldId: 'fld-target',
-              sourceRef: systemRef('createBy'),
+              source: { kind: 'field', ref: systemRef('createBy') },
             },
           ],
         },
       ],
     });
     const target = textField('fld-target', '整改人');
+    const createBy = systemField('fld-sys-create-by', 'createBy', '创建人');
     const values = applyConditionalDefaults(
-      formOf([owner, target]),
+      formOf([owner, target, createBy]),
       { 'fld-owner': nowOption, 'fld-target': null },
       'fld-owner',
-      { createBy: '张三' },
+      { sysValues: { createBy: '张三' } },
     );
     expect(values['fld-target']).toBe('张三');
   });
@@ -608,7 +627,10 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
           id: 'cdr-first',
           triggerOptionId: 'oi-rc-now',
           assignments: [
-            { targetFieldId: 'fld-second', sourceRef: fieldRef('fld-third') },
+            {
+              targetFieldId: 'fld-second',
+              source: { kind: 'field', ref: fieldRef('fld-third') },
+            },
           ],
         },
       ],
@@ -619,7 +641,10 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
           id: 'cdr-second',
           triggerOptionId: 'oi-rc-now',
           assignments: [
-            { targetFieldId: 'fld-target', sourceRef: fieldRef('fld-source') },
+            {
+              targetFieldId: 'fld-target',
+              source: { kind: 'field', ref: fieldRef('fld-source') },
+            },
           ],
         },
       ],
@@ -637,7 +662,7 @@ describe('applyConditionalDefaults（PRD 5.4）', () => {
         'fld-source': '张三',
       },
       'fld-first',
-      {},
+      platformCtx,
     );
     expect(values['fld-second']).toEqual(nowOption);
     expect(values['fld-target']).toBeNull();

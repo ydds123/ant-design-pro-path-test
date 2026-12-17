@@ -96,6 +96,31 @@ export const WORKFLOW_STATUS_OPTION_IDS = {
   terminated: 'oi-wf-terminated',
 } as const;
 
+/** 隐患治理状态字典 id（契约 v2.2，种子新增）。 */
+export const HAZARD_STATUS_DICT_ID = 'os-hazard-status';
+
+/** 隐患状态字典的选项 id 与顺序：待确认、待分配、整改中、待验收、已验收、非隐患、已终止。 */
+export const HAZARD_STATUS_OPTION_IDS = {
+  pending: 'hs-pending',
+  assign: 'hs-assign',
+  rectify: 'hs-rectify',
+  accept: 'hs-accept',
+  done: 'hs-done',
+  not: 'hs-not',
+  terminated: 'hs-terminated',
+} as const;
+
+/** 隐患状态字典选项 id → 中文标签。 */
+export const HAZARD_STATUS_LABELS: Record<string, string> = {
+  [HAZARD_STATUS_OPTION_IDS.pending]: '待确认',
+  [HAZARD_STATUS_OPTION_IDS.assign]: '待分配',
+  [HAZARD_STATUS_OPTION_IDS.rectify]: '整改中',
+  [HAZARD_STATUS_OPTION_IDS.accept]: '待验收',
+  [HAZARD_STATUS_OPTION_IDS.done]: '已验收',
+  [HAZARD_STATUS_OPTION_IDS.not]: '非隐患',
+  [HAZARD_STATUS_OPTION_IDS.terminated]: '已终止',
+};
+
 /** 默认状态字典选项 id → 中文标签（无字典数据时的兜底显示）。 */
 export const DEFAULT_WORKFLOW_STATUS_LABELS: Record<string, string> = {
   [WORKFLOW_STATUS_OPTION_IDS.draft]: '草稿',

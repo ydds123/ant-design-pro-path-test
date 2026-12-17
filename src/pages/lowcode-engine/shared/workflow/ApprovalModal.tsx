@@ -213,6 +213,8 @@ export default function ApprovalModal({
                 ctx={task.displayCtx}
                 terminal={terminal}
                 readOnlyFieldIds={task.readonlyFieldIds}
+                currentUserId={task.currentUserId}
+                hiddenOptionIds={task.hiddenOptionIds}
               />
             </div>
           </>

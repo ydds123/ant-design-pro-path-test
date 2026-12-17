@@ -33,7 +33,11 @@ import InfoTip from '../../shared/InfoTip';
 import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
-import { createWorkflowIdGen, switchStatusSource } from '../workflow/ops';
+import {
+  createWorkflowIdGen,
+  statusOptionsOf,
+  switchStatusSource,
+} from '../workflow/ops';
 import { INVOLVE_APPROVAL_ANCHOR_ID } from './involveApprovalAnchor';
 
 const ACTION_LABELS: Record<string, string> = {
@@ -265,6 +269,19 @@ export default function MenuConfigTab({
       }
     });
   };
+
+  const statusDictOptions = statusOptionsOf(
+    optionSourcesReq.data ?? [],
+    snapshot.workflow.statusSourceId,
+  );
+  const actionStatusFields: Array<{
+    key: keyof ConfigSnapshot['workflow']['actionStatus'];
+    label: string;
+  }> = [
+    { key: 'back', label: '退回后状态' },
+    { key: 'withdraw', label: '撤回后状态' },
+    { key: 'terminate', label: '终止后状态' },
+  ];
 
   const handleStatusSourceChange = (nextSourceId: ID) => {
     const dict = (optionSourcesReq.data ?? []).find(
@@ -576,6 +593,37 @@ export default function MenuConfigTab({
                     />
                   ) : null}
                 </Field>
+                {actionStatusFields.map((item) => {
+                  const inputId = `menu-action-${item.key}`;
+                  return (
+                    <Field key={item.key} id={inputId} label={item.label}>
+                      <Select
+                        id={inputId}
+                        style={{ width: '100%' }}
+                        allowClear
+                        showSearch={{ optionFilterProp: 'label' }}
+                        aria-label={item.label}
+                        disabled={optionSourcesReq.loading}
+                        loading={optionSourcesReq.loading}
+                        placeholder="请选择状态"
+                        notFoundContent="暂无可选项"
+                        value={
+                          snapshot.workflow.actionStatus[item.key] ?? undefined
+                        }
+                        options={statusDictOptions.map((option) => ({
+                          value: option.id,
+                          label: option.label,
+                        }))}
+                        onChange={(next: ID | undefined) => {
+                          update((draft) => {
+                            draft.workflow.actionStatus[item.key] =
+                              next ?? null;
+                          });
+                        }}
+                      />
+                    </Field>
+                  );
+                })}
               </Col>
             ) : null}
           </Row>

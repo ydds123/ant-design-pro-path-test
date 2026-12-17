@@ -3,6 +3,7 @@ import {
   WORKFLOW_STATUS_DICT_ID,
   WORKFLOW_STATUS_OPTION_IDS,
 } from '../constants';
+import { applyAllConditionalDefaults } from '../rules/conditionalDefaults';
 import {
   allowedOps,
   canEnterLedger,
@@ -52,7 +53,7 @@ import type {
   WorkflowTask,
 } from '../types';
 import { run } from './core';
-import { selectSourceCtxOf } from './runtime';
+import { selectSourceCtxOf, valueSourceCtxOf } from './runtime';
 import {
   getWorkflowRecordViewImpl,
   listAddableWorkflowLedgersImpl,
@@ -933,10 +934,25 @@ export const workflowService: Pick<
         );
       }
       const start = startNodeOf(config);
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        record.values,
+        user,
+        now,
+        record,
+      );
+      const finalValues = applyAllConditionalDefaults(
+        snapshot.form,
+        record.values,
+        defaultsCtx,
+      );
+      const finalRecord: LedgerRecord = { ...record, values: finalValues };
 
       // 按开始节点的表单内容校验必填，问题定位到字段。
       const startForm = effectiveFormFor(snapshot, 'start');
-      const fieldErrors = validateFormValues(startForm.form, record.values, {
+      const fieldErrors = validateFormValues(startForm.form, finalValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
         selectCtx: selectSourceCtxOf(state),
@@ -946,20 +962,19 @@ export const workflowService: Pick<
         throw new ServiceError('VALIDATION', VALIDATION_SUBMIT, issues);
       }
 
-      const advanced = advance(config, start.id, record.values, record);
+      const advanced = advance(config, start.id, finalValues, finalRecord);
       if (!advanced.ok) {
         throw new ServiceError('VALIDATION', advanced.message, [
           workflowIssue(start.id, advanced.message),
         ]);
       }
-      const now = nowStr();
 
       const ccData = advanced.ccNodes
         .filter((node): node is CcNode => node.kind === 'cc')
         .map((ccNode) => ({
           nodeId: ccNode.id,
           nodeName: ccNode.name,
-          ccUserIds: resolveCcRecipients(state, ccNode, snapshot, record),
+          ccUserIds: resolveCcRecipients(state, ccNode, snapshot, finalRecord),
         }));
 
       let firstApproval: {
@@ -973,7 +988,7 @@ export const workflowService: Pick<
           state,
           advanced.target,
           snapshot,
-          record,
+          finalRecord,
         );
         firstApproval = {
           node: advanced.target,
@@ -1094,6 +1109,7 @@ export const workflowService: Pick<
             ),
           );
         }
+        target.values = deepClone(finalValues);
         target.sys.workflowInstanceId = instanceId;
         target.sys.updateBy = user.id;
         target.sys.updateTime = now;
@@ -1137,7 +1153,21 @@ export const workflowService: Pick<
         ...record.values,
         ...normalized,
       };
-      const fieldErrors = validateFormValues(effective.form, nextValues, {
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        nextValues,
+        user,
+        now,
+        record,
+      );
+      const finalValues = applyAllConditionalDefaults(
+        snapshot.form,
+        nextValues,
+        defaultsCtx,
+      );
+      const fieldErrors = validateFormValues(effective.form, finalValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
         selectCtx: selectSourceCtxOf(state),
@@ -1149,7 +1179,6 @@ export const workflowService: Pick<
           formIssues(fieldErrors),
         );
       }
-      const now = nowStr();
 
       let saved: LedgerRecord | null = null;
       updateState((draft) => {
@@ -1168,10 +1197,7 @@ export const workflowService: Pick<
         if (!targetTask || targetTask.status !== 'pending') {
           throw new ServiceError('CONFLICT', CONFLICT_TASK);
         }
-        target.values = {
-          ...target.values,
-          ...deepClone(normalized),
-        };
+        target.values = deepClone(finalValues);
         target.sys.updateBy = user.id;
         target.sys.updateTime = now;
         target.rev += 1;
@@ -1211,10 +1237,24 @@ export const workflowService: Pick<
         editableValues,
         'edit',
       );
-      const nextValues: Record<ID, FieldValue> = {
+      const baseValues: Record<ID, FieldValue> = {
         ...record.values,
         ...normalized,
       };
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        baseValues,
+        user,
+        now,
+        record,
+      );
+      const nextValues = applyAllConditionalDefaults(
+        snapshot.form,
+        baseValues,
+        defaultsCtx,
+      );
       const fieldErrors = validateFormValues(effective.form, nextValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
@@ -1227,9 +1267,16 @@ export const workflowService: Pick<
           formIssues(fieldErrors),
         );
       }
+      const evalRecord: LedgerRecord = { ...record, values: nextValues };
 
       if (node.sign.required) {
-        const signers = signerCandidatesOf(state, snapshot, node, record, user);
+        const signers = signerCandidatesOf(
+          state,
+          snapshot,
+          node,
+          evalRecord,
+          user,
+        );
         const signerIds = new Set(signers.map((item) => item.userId));
         const valid =
           input.signatures.length > 0 &&
@@ -1244,8 +1291,6 @@ export const workflowService: Pick<
 
       const approvedByIds = [...task.approvedByIds, user.id];
       const passed = taskPassed({ ...task, approvedByIds });
-      const now = nowStr();
-      const evalRecord: LedgerRecord = { ...record, values: nextValues };
 
       let nextTask: {
         nodeId: ID;

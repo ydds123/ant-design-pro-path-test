@@ -1,14 +1,8 @@
-import {
-  DeleteOutlined,
-  PlusOutlined,
-  SettingOutlined,
-} from '@ant-design/icons';
-import { Alert, Button, Modal, Select, Tooltip } from 'antd';
+import { PlusOutlined, SettingOutlined } from '@ant-design/icons';
+import { Alert, Button, Modal, Select, theme } from 'antd';
 import { useState } from 'react';
 import {
   type ConditionalDefaultsField,
-  sourceCandidates,
-  sourceRefLabel,
   targetCandidates,
   validateConditionalDefaultsForSave,
 } from '../../../engine/rules/conditionalDefaults';
@@ -16,16 +10,23 @@ import {
   emptySelectSourceCtx,
   selectCandidates,
 } from '../../../engine/rules/selectSource';
+import {
+  draftToValueSource,
+  isValueSourceDraftComplete,
+  type ValueSourceDraft,
+  valueSourceLabel,
+  valueSourceToDraft,
+} from '../../../engine/rules/valueSource';
 import type {
   CategoryNode,
   ConditionalDefaultRule,
-  FieldRef,
   FormConfig,
   ID,
   OptionSource,
 } from '../../../engine/types';
 import InfoTip from '../../../shared/InfoTip';
 import { HINT_STYLE, type UpdateField } from './CommonProps';
+import ValueAssignmentRow from './ValueAssignmentRow';
 
 export interface ConditionalDefaultsEditorProps {
   field: ConditionalDefaultsField;
@@ -43,7 +44,7 @@ interface DraftAssignment {
   /** 仅用于列表渲染的稳定 key */
   key: ID;
   targetFieldId?: ID;
-  sourceRef?: FieldRef;
+  source?: ValueSourceDraft;
 }
 
 interface DraftRule {
@@ -57,10 +58,7 @@ interface DraftRule {
 
 const TRIGGER_COLUMN_WIDTH = 190;
 const ACTION_COLUMN_WIDTH = 40;
-const ASSIGNMENT_REMOVE_WIDTH = 24;
 const COLUMN_GAP = 12;
-const HEADER_ACTION_SPACER =
-  COLUMN_GAP + ASSIGNMENT_REMOVE_WIDTH + ACTION_COLUMN_WIDTH;
 
 let keySeq = 0;
 
@@ -119,17 +117,14 @@ function triggerOptionsOf(
   );
 }
 
-function refValue(ref: FieldRef): string {
-  return ref.kind === 'system' ? `sys:${ref.key}` : `field:${ref.fieldId}`;
-}
-
-/** 选择器、分类树属性面板的「条件默认」区（PRD 5.4，原型 rId216）。 */
+/** 选择器、分类树属性面板的「条件默认」区（PRD 5.4，契约 v2.2）。 */
 export default function ConditionalDefaultsEditor({
   field,
   form,
   optionSources,
   onUpdateField,
 }: ConditionalDefaultsEditorProps) {
+  const { token } = theme.useToken();
   const [draft, setDraft] = useState<DraftRule[] | null>(null);
   const [draftErrors, setDraftErrors] = useState<string[]>([]);
 
@@ -159,7 +154,7 @@ export default function ConditionalDefaultsEditor({
       assignments: rule.assignments.map((assignment) => ({
         key: createDraftKey('cda'),
         targetFieldId: assignment.targetFieldId,
-        sourceRef: assignment.sourceRef,
+        source: valueSourceToDraft(assignment.source),
       })),
     }));
     setDraft(existing.length > 0 ? existing : [emptyRule()]);
@@ -247,23 +242,39 @@ export default function ConditionalDefaultsEditor({
         errors.push(`${label}：请选择触发选项`);
         return;
       }
-      const incomplete = rule.assignments.some(
-        (assignment) =>
-          Boolean(assignment.targetFieldId) !== Boolean(assignment.sourceRef),
-      );
-      const complete = rule.assignments.filter(
-        (
-          assignment,
-        ): assignment is DraftAssignment & {
-          targetFieldId: ID;
-          sourceRef: FieldRef;
-        } => Boolean(assignment.targetFieldId && assignment.sourceRef),
-      );
+      const incomplete = rule.assignments.some((assignment) => {
+        if (!assignment.targetFieldId && !assignment.source) {
+          return false;
+        }
+        if (!assignment.targetFieldId || !assignment.source) {
+          return true;
+        }
+        return !isValueSourceDraftComplete(assignment.source);
+      });
+      const complete = rule.assignments
+        .map((assignment) => {
+          if (!assignment.targetFieldId || !assignment.source) {
+            return null;
+          }
+          const source = draftToValueSource(assignment.source);
+          if (!source) {
+            return null;
+          }
+          return { targetFieldId: assignment.targetFieldId, source };
+        })
+        .filter(
+          (
+            assignment,
+          ): assignment is {
+            targetFieldId: ID;
+            source: NonNullable<ReturnType<typeof draftToValueSource>>;
+          } => assignment !== null,
+        );
       if (incomplete) {
-        errors.push(`${label}：请补全影响字段与默认值`);
+        errors.push(`${label}：请补全目标字段与来源`);
       }
       if (complete.length === 0) {
-        errors.push(`${label}：请至少配置一条影响字段`);
+        errors.push(`${label}：请至少配置一条目标字段`);
       }
       if (incomplete || complete.length === 0) {
         return;
@@ -271,10 +282,7 @@ export default function ConditionalDefaultsEditor({
       nextRules.push({
         id: rule.ruleId ?? createRuleId(),
         triggerOptionId: rule.triggerOptionId,
-        assignments: complete.map((assignment) => ({
-          targetFieldId: assignment.targetFieldId,
-          sourceRef: assignment.sourceRef,
-        })),
+        assignments: complete,
       });
     });
     if (errors.length > 0) {
@@ -310,7 +318,7 @@ export default function ConditionalDefaultsEditor({
   const renderModal = () => (
     <Modal
       open={draft !== null}
-      width={800}
+      width={720}
       title={
         <span style={{ display: 'inline-flex', alignItems: 'center' }}>
           条件默认配置
@@ -326,18 +334,9 @@ export default function ConditionalDefaultsEditor({
       onCancel={closeConfig}
       destroyOnHidden
     >
-      <Button
-        type="primary"
-        icon={<PlusOutlined />}
-        onClick={addRule}
-        style={{ marginBottom: 12 }}
-      >
-        新增规则
-      </Button>
-
       <div
         style={{
-          border: '1px solid #f0f0f0',
+          border: `1px solid ${token.colorBorderSecondary}`,
           borderRadius: 8,
           overflow: 'hidden auto',
           maxHeight: '50vh',
@@ -349,8 +348,8 @@ export default function ConditionalDefaultsEditor({
             alignItems: 'center',
             gap: COLUMN_GAP,
             padding: '8px 12px',
-            background: '#fafafa',
-            color: 'rgba(0,0,0,0.65)',
+            background: token.colorFillAlter,
+            color: token.colorTextSecondary,
             fontSize: 13,
             fontWeight: 500,
             position: 'sticky',
@@ -367,18 +366,17 @@ export default function ConditionalDefaultsEditor({
             当本字段选择
           </span>
           <span style={{ flex: 1, display: 'inline-flex', gap: 4 }}>
-            影响字段
+            目标字段 → 来源
             <InfoTip
-              label="影响字段"
-              title="影响字段为空时，自动填入默认值字段的当前值；已有值保持不变"
+              label="目标字段与来源"
+              title="目标字段为空时才会写入；已有值保持不变。来源按目标字段类型列出兼容的种类。"
               fontSize={12}
             />
           </span>
-          <span style={{ flex: 1 }}>默认值</span>
           <span
             style={{
-              width: HEADER_ACTION_SPACER,
-              flex: `0 0 ${HEADER_ACTION_SPACER}px`,
+              width: ACTION_COLUMN_WIDTH,
+              flex: `0 0 ${ACTION_COLUMN_WIDTH}px`,
             }}
           />
         </div>
@@ -389,7 +387,7 @@ export default function ConditionalDefaultsEditor({
               ...HINT_STYLE,
               padding: '20px 12px',
               textAlign: 'center',
-              borderTop: '1px solid #f0f0f0',
+              borderTop: `1px solid ${token.colorBorderSecondary}`,
             }}
           >
             暂无条件默认，点击「新增规则」添加
@@ -404,7 +402,7 @@ export default function ConditionalDefaultsEditor({
               alignItems: 'flex-start',
               gap: COLUMN_GAP,
               padding: 12,
-              borderTop: '1px solid #f0f0f0',
+              borderTop: `1px solid ${token.colorBorderSecondary}`,
             }}
           >
             <div
@@ -435,99 +433,36 @@ export default function ConditionalDefaultsEditor({
                 gap: 8,
               }}
             >
-              {rule.assignments.map((assignment) => {
-                const target = assignment.targetFieldId
-                  ? form.fields[assignment.targetFieldId]
-                  : undefined;
-                const sourceOptions = target
-                  ? sourceCandidates(form, target)
-                  : [];
-                const canRemove = rule.assignments.length > 1;
-                return (
-                  <div
-                    key={assignment.key}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: COLUMN_GAP,
-                    }}
-                  >
-                    <Select
-                      style={{ flex: 1, minWidth: 0 }}
-                      placeholder="请选择影响字段"
-                      showSearch={{ optionFilterProp: 'label' }}
-                      options={targetOptions.map((item) => ({
-                        label: item.name,
-                        value: item.id,
-                      }))}
-                      value={assignment.targetFieldId}
-                      notFoundContent="暂无可选项"
-                      aria-label="影响字段"
-                      onChange={(value: ID) => {
-                        setAssignment(rule.key, assignment.key, {
-                          targetFieldId: value,
-                          sourceRef: undefined,
-                        });
-                      }}
-                    />
-                    <Select
-                      style={{ flex: 1, minWidth: 0 }}
-                      placeholder="请选择默认值"
-                      showSearch={{ optionFilterProp: 'label' }}
-                      options={sourceOptions.map((ref) => ({
-                        label: sourceRefLabel(ref, form),
-                        value: refValue(ref),
-                      }))}
-                      value={
-                        assignment.sourceRef
-                          ? refValue(assignment.sourceRef)
-                          : undefined
-                      }
-                      notFoundContent="暂无可选项"
-                      aria-label="默认值"
-                      onChange={(value: string) => {
-                        const next = sourceOptions.find(
-                          (ref) => refValue(ref) === value,
-                        );
-                        setAssignment(rule.key, assignment.key, {
-                          sourceRef: next,
-                        });
-                      }}
-                    />
-                    <span
-                      style={{
-                        width: ASSIGNMENT_REMOVE_WIDTH,
-                        flex: `0 0 ${ASSIGNMENT_REMOVE_WIDTH}px`,
-                        display: 'inline-flex',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      {canRemove ? (
-                        <Tooltip title="删除该影响字段">
-                          <Button
-                            type="text"
-                            size="small"
-                            danger
-                            aria-label="删除该影响字段"
-                            icon={<DeleteOutlined />}
-                            style={{ padding: 0 }}
-                            onClick={() =>
-                              removeAssignment(rule.key, assignment.key)
-                            }
-                          />
-                        </Tooltip>
-                      ) : null}
-                    </span>
-                  </div>
-                );
-              })}
+              {rule.assignments.map((assignment) => (
+                <div
+                  key={assignment.key}
+                  style={{ display: 'flex', alignItems: 'flex-start' }}
+                >
+                  <ValueAssignmentRow
+                    targetFieldId={assignment.targetFieldId}
+                    source={assignment.source}
+                    targetOptions={targetOptions}
+                    form={form}
+                    platform={{ optionSources }}
+                    optionSources={optionSources}
+                    targetPlaceholder="请选择目标字段"
+                    targetAriaLabel="目标字段"
+                    sourceAriaLabel="来源种类"
+                    canRemove={rule.assignments.length > 1}
+                    onChange={(next) =>
+                      setAssignment(rule.key, assignment.key, next)
+                    }
+                    onRemove={() => removeAssignment(rule.key, assignment.key)}
+                  />
+                </div>
+              ))}
               <Button
                 type="dashed"
                 block
                 icon={<PlusOutlined />}
                 onClick={() => addAssignment(rule.key)}
               >
-                添加影响字段
+                新增目标字段
               </Button>
             </div>
 
@@ -553,12 +488,18 @@ export default function ConditionalDefaultsEditor({
         ))}
       </div>
 
+      <div style={{ marginTop: 12 }}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={addRule}>
+          新增规则
+        </Button>
+      </div>
+
       {draftErrors.length > 0 ? (
         <Alert
           type="error"
           showIcon
           style={{ marginTop: 12 }}
-          message="请修正以下问题"
+          title="请修正以下问题"
           description={
             <div>
               {draftErrors.map((message) => (
@@ -582,7 +523,7 @@ export default function ConditionalDefaultsEditor({
           <div
             key={rule.id}
             style={{
-              border: '1px solid #f0f0f0',
+              border: `1px solid ${token.colorBorderSecondary}`,
               borderRadius: 6,
               padding: '6px 8px',
             }}
@@ -594,8 +535,8 @@ export default function ConditionalDefaultsEditor({
                   display: 'inline',
                   padding: '1px 6px',
                   borderRadius: 4,
-                  background: '#e6f4ff',
-                  color: '#1677ff',
+                  background: token.colorPrimaryBg,
+                  color: token.colorPrimary,
                   fontWeight: 500,
                   wordBreak: 'break-word',
                 }}
@@ -606,11 +547,11 @@ export default function ConditionalDefaultsEditor({
             </div>
             {rule.assignments.map((assignment) => (
               <div
-                key={`${rule.id}:${assignment.targetFieldId}:${refValue(assignment.sourceRef)}`}
+                key={`${rule.id}:${assignment.targetFieldId}:${valueSourceLabel(assignment.source, form)}`}
                 style={{ ...HINT_STYLE, fontSize: 12 }}
               >
                 {targetName(assignment.targetFieldId)} ←{' '}
-                {sourceRefLabel(assignment.sourceRef, form)}
+                {valueSourceLabel(assignment.source, form)}
               </div>
             ))}
           </div>

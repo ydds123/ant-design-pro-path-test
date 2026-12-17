@@ -208,6 +208,7 @@ export function createDefaultNode(
         position,
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
         fieldPermissions: defaultFieldPermissions(form),
+        fieldDefaults: [],
       };
     case 'approval':
       return {
@@ -226,6 +227,7 @@ export function createDefaultNode(
         mode: 'any',
         ratio: null,
         fieldPermissions: defaultFieldPermissions(form),
+        fieldDefaults: [],
         operations: { back: true, terminate: true, transfer: false },
       };
     case 'condition':
@@ -540,7 +542,15 @@ function sanitizePermission(
     editable = false;
     required = false;
   }
-  return { ref: perm.ref, visible, editable, required };
+  return {
+    ref: perm.ref,
+    visible,
+    editable,
+    required,
+    ...(perm.hiddenOptionIds && perm.hiddenOptionIds.length > 0
+      ? { hiddenOptionIds: perm.hiddenOptionIds }
+      : {}),
+  };
 }
 
 /**
@@ -605,6 +615,7 @@ export interface PermissionRow {
   visible: boolean;
   editable: boolean;
   required: boolean;
+  hiddenOptionIds: ID[];
 }
 
 export interface PermissionRowsResult {
@@ -655,6 +666,7 @@ export function buildPermissionRows(
         visible: perm.visible,
         editable: perm.editable,
         required: perm.required,
+        hiddenOptionIds: [...(initial.hiddenOptionIds ?? [])],
       });
     }
   }
@@ -670,14 +682,33 @@ export function rowsToPermissions(
   extras: NodeFieldPermission[],
 ): NodeFieldPermission[] {
   return [
-    ...rows.map((row) => ({
-      ref: row.ref,
-      visible: row.visible,
-      editable: row.editable,
-      required: row.required,
-    })),
+    ...rows.map(
+      (row): NodeFieldPermission => ({
+        ref: row.ref,
+        visible: row.visible,
+        editable: row.editable,
+        required: row.required,
+        ...(row.hiddenOptionIds.length > 0
+          ? { hiddenOptionIds: row.hiddenOptionIds }
+          : {}),
+      }),
+    ),
     ...extras,
   ];
+}
+
+/** 设置某个字段在节点上的隐藏选项（空数组即清除）。 */
+export function setHiddenOptionIdsForField(
+  form: FormConfig,
+  perms: NodeFieldPermission[],
+  fieldId: ID,
+  hiddenOptionIds: ID[],
+): NodeFieldPermission[] {
+  const { rows, extras } = buildPermissionRows(form, perms);
+  const nextRows = rows.map((row) =>
+    row.field.id === fieldId ? { ...row, hiddenOptionIds } : row,
+  );
+  return rowsToPermissions(nextRows, extras);
 }
 
 /** 「全部显示」：所有字段显示，保留已有编辑/必填设置。 */
@@ -807,6 +838,7 @@ export interface PermissionTreeNode {
   visible: boolean;
   editable: boolean;
   required: boolean;
+  hiddenOptionIds: ID[];
   children?: PermissionTreeNode[];
 }
 
@@ -845,6 +877,7 @@ export function buildPermissionTree(
       visible,
       editable,
       required,
+      hiddenOptionIds: [...(row?.hiddenOptionIds ?? [])],
     };
   };
   const tree: PermissionTreeNode[] = [];
@@ -863,6 +896,7 @@ export function buildPermissionTree(
         visible: children.some((child) => child.visible),
         editable: children.some((child) => child.editable),
         required: children.some((child) => child.required),
+        hiddenOptionIds: [],
         children,
       });
       continue;

@@ -7,6 +7,7 @@
  */
 import { deepClone } from './clone';
 import {
+  HAZARD_STATUS_DICT_ID,
   LEDGER_OP_LABELS,
   SEED_POST_IDS,
   WORKFLOW_STATUS_DICT_ID,
@@ -18,6 +19,7 @@ import { ensureSystemFieldRecords } from './rules/workflowSystemFields';
 import {
   createEmptyWorkflowConfig,
   createSeedDepartments,
+  createSeedHazardStatusSource,
   createSeedPosts,
   createSeedState,
   createSeedStatusSource,
@@ -40,6 +42,8 @@ import type {
   PlatformMenu,
   Role,
   User,
+  ValueAssignment,
+  ValueSource,
   WorkflowAction,
   WorkflowConfig,
   WorkflowEdge,
@@ -48,7 +52,7 @@ import type {
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 6;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
@@ -464,6 +468,7 @@ function convertLegacyNode(
         kind: 'start',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
         fieldPermissions: startPermissionsFromFields(form),
+        fieldDefaults: [],
       };
     case 'approval': {
       const legacyMode = legacy.mode ?? 'any';
@@ -482,6 +487,7 @@ function convertLegacyNode(
         fieldPermissions: Array.isArray(legacy.fieldPermissions)
           ? deepClone(legacy.fieldPermissions)
           : [],
+        fieldDefaults: [],
         operations: {
           back: legacy.allowBack === true,
           terminate: true,
@@ -775,11 +781,95 @@ function normalizeWorkflowV21State(state: DemoState): DemoState {
   return state;
 }
 
+// ============================================================
+// v5 → v6：取值来源、节点默认值、隐藏选项与隐患状态字典
+// ============================================================
+
+interface LegacyAssignment {
+  targetFieldId: ID;
+  sourceRef?: FieldRef;
+  source?: ValueSource;
+}
+
+function migrateConditionalDefaultsV5ToV6(form: FormConfig): void {
+  for (const field of Object.values(form.fields)) {
+    if (field.type !== 'select' && field.type !== 'categoryTree') {
+      continue;
+    }
+    const rules = field.conditionalDefaults ?? [];
+    for (const rule of rules) {
+      const assignments = rule.assignments as unknown as LegacyAssignment[];
+      const next: ValueAssignment[] = [];
+      for (const assignment of assignments) {
+        if (assignment.source) {
+          next.push({
+            targetFieldId: assignment.targetFieldId,
+            source: assignment.source,
+          });
+          continue;
+        }
+        if (assignment.sourceRef) {
+          next.push({
+            targetFieldId: assignment.targetFieldId,
+            source: { kind: 'field', ref: assignment.sourceRef },
+          });
+        }
+      }
+      rule.assignments = next;
+    }
+  }
+}
+
+function migrateNodeDefaultsV5ToV6(workflow: WorkflowConfig): void {
+  for (const node of workflow.nodes) {
+    if (node.kind === 'start' || node.kind === 'approval') {
+      const legacy = node as unknown as { fieldDefaults?: ValueAssignment[] };
+      if (!Array.isArray(legacy.fieldDefaults)) {
+        legacy.fieldDefaults = [];
+      }
+    }
+  }
+}
+
+function migrateSnapshotV5ToV6(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  migrateConditionalDefaultsV5ToV6(snapshot.form);
+  if (snapshot.workflow) {
+    migrateNodeDefaultsV5ToV6(snapshot.workflow);
+  }
+}
+
+/** v5 → v6：条件默认 sourceRef→source；开始/审批节点补 fieldDefaults；补隐患状态字典。 */
+function migrateV5ToV6(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV5ToV6(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV5ToV6(version.snapshot);
+    }
+  }
+  if (!Array.isArray(state.platform.optionSources)) {
+    state.platform.optionSources = [];
+  }
+  if (
+    !state.platform.optionSources.some(
+      (source) => source.id === HAZARD_STATUS_DICT_ID,
+    )
+  ) {
+    state.platform.optionSources.push(createSeedHazardStatusSource());
+  }
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
     3: migrateV3ToV4,
     4: migrateV4ToV5,
+    5: migrateV5ToV6,
   };
 
 // ============================================================

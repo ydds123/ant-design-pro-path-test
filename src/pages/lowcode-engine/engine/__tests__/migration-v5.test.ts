@@ -175,7 +175,7 @@ function migrated(): DemoState {
 describe('v4 → v5 迁移（Q01 验收 1）', () => {
   it('平台补岗位、用户岗位与状态字典', () => {
     const state = migrated();
-    expect(state.schemaVersion).toBe(5);
+    expect(state.schemaVersion).toBe(6);
     expect(state.platform.posts.map((item) => item.name)).toEqual([
       '部门负责人',
       '安全主管',

@@ -47,6 +47,7 @@ export default function ApprovalNodePanel({
   renameNode,
   onOpenPermissions,
   onOpenOperations,
+  onOpenDefaults,
 }: {
   node: ApprovalNode;
   workflow: WorkflowConfig;
@@ -56,6 +57,7 @@ export default function ApprovalNodePanel({
   renameNode: (name: string) => void;
   onOpenPermissions: () => void;
   onOpenOperations: () => void;
+  onOpenDefaults: () => void;
 }) {
   const [estimateLoading, setEstimateLoading] = useState(false);
   // 对应现有系统的 isSign：关闭时复用审批人员（不展示签字人配置项）。
@@ -67,6 +69,7 @@ export default function ApprovalNodePanel({
     workflow.statusSourceId,
   );
   const formConfigured = node.fieldPermissions.some((perm) => perm.visible);
+  const defaultCount = node.fieldDefaults?.length ?? 0;
   const operationsConfigured =
     node.operations.back ||
     node.operations.terminate ||
@@ -147,6 +150,19 @@ export default function ApprovalNodePanel({
         <div className="lc-wf-hint" style={{ marginTop: 8 }}>
           {permissionSummary(node.fieldPermissions)}
         </div>
+      </PanelSection>
+
+      <PanelSection
+        title="默认值"
+        info="办理人打开审批表单时，给本节点可编辑且为空的字段预填值；用户可以修改"
+      >
+        <ConfigRow
+          label="配置"
+          status={defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}
+          icon={<SettingsIcon />}
+          onClick={onOpenDefaults}
+          ariaLabel={`配置默认值：${defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}`}
+        />
       </PanelSection>
 
       <PanelSection

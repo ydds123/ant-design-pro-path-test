@@ -80,6 +80,7 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
+    fieldDefaults: [],
     operations: { back: true, terminate: true, transfer: true },
     assignee: {
       users: { source: 'fixed', ids: ['u-sunqi'] },

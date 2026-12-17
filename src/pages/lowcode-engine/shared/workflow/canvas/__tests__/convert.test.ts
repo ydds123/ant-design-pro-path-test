@@ -30,6 +30,7 @@ function sampleConfig(): WorkflowConfig {
     position: { x: 80, y: 200 },
     statusOptionId: 'oi-wf-draft',
     fieldPermissions: [],
+    fieldDefaults: [],
   };
   const approval: ApprovalNode = {
     id: 'n-approval',
@@ -39,6 +40,7 @@ function sampleConfig(): WorkflowConfig {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
+    fieldDefaults: [],
     operations: { back: true, terminate: true, transfer: false },
     assignee: {
       users: { source: 'fixed', ids: ['u-1'] },

@@ -1,6 +1,6 @@
 import { App } from 'antd';
 import type { RefObject } from 'react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   type FormValues,
@@ -8,12 +8,18 @@ import {
   validateFormValues,
 } from '../../engine/rules/formValues';
 import {
+  applyNodeDefaults,
+  hiddenOptionIdsForNode,
+} from '../../engine/rules/nodeDefaults';
+import {
   emptyBusinessData,
   type SelectSourceCtx,
 } from '../../engine/rules/selectSource';
 import { applyFieldPermissions } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type { ApprovalForm, ServiceError } from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
+import { nowStr } from '../../engine/time';
 import type {
   FieldValue,
   ID,
@@ -63,6 +69,7 @@ export function useApprovalTask({
   onRefresh,
 }: UseApprovalTaskOptions) {
   const { message } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const approvalReq = useServiceRequest<ApprovalForm | null>(
     () =>
       open && taskId
@@ -122,11 +129,13 @@ export function useApprovalTask({
     {},
   );
   const [opDialog, setOpDialog] = useState<ApprovalOpDialog>(null);
+  const defaultsAppliedRef = useRef<ID | null>(null);
 
   useEffect(() => {
     if (!open) {
       setConfirmOpen(false);
       setOpDialog(null);
+      defaultsAppliedRef.current = null;
       return;
     }
     if (!approval) {
@@ -140,6 +149,7 @@ export function useApprovalTask({
     setConfirmOpen(false);
     setApproveValues({});
     setOpDialog(null);
+    defaultsAppliedRef.current = null;
   }, [open, approval]);
 
   const optionSources = sourcesReq.data ?? [];
@@ -183,6 +193,93 @@ export function useApprovalTask({
       businessReq.reload();
     }
   };
+
+  const hiddenOptionIds = useMemo(
+    () =>
+      approval
+        ? hiddenOptionIdsForNode(approval.form, approval.node.fieldPermissions)
+        : {},
+    [approval],
+  );
+
+  // 打开审批表单时按当前节点默认值预填一次；预填后用户可修改，切换选项不再触发。
+  useEffect(() => {
+    if (!open || !approval || !permission) {
+      return;
+    }
+    const taskKey = approval.task.id;
+    if (defaultsAppliedRef.current === taskKey) {
+      return;
+    }
+    if (
+      sourcesReq.loading ||
+      usersReq.loading ||
+      deptsReq.loading ||
+      rolesReq.loading ||
+      businessReq.loading
+    ) {
+      return;
+    }
+    const assignments = approval.node.fieldDefaults ?? [];
+    if (assignments.length === 0) {
+      defaultsAppliedRef.current = taskKey;
+      return;
+    }
+    const now = nowStr();
+    const currentUser = users.find((user) => user.id === currentUserId) ?? null;
+    const currentDept = currentUser
+      ? (depts.find((dept) => dept.id === currentUser.deptId) ?? null)
+      : null;
+    const userName = (id: ID) =>
+      users.find((user) => user.id === id)?.name ?? id;
+    const deptName = (id: ID) =>
+      depts.find((dept) => dept.id === id)?.name ?? id;
+    const record = approval.record;
+    const sysValues = {
+      createBy: userName(record.sys.createBy),
+      updateBy: userName(record.sys.updateBy),
+      createDept: deptName(record.sys.createDeptId),
+      updateDept: deptName(record.sys.updateDeptId),
+      createTime: record.sys.createTime,
+      updateTime: record.sys.updateTime,
+      businessNo: record.sys.businessNo,
+    };
+    defaultsAppliedRef.current = taskKey;
+    setValues((previous) =>
+      applyNodeDefaults({
+        form: approval.form,
+        values: previous,
+        assignments,
+        editableFieldIds: permission.editableFieldIds,
+        ctx: {
+          currentUser,
+          currentDept,
+          now,
+          users,
+          depts,
+          roles,
+          optionSources,
+          businessData: businessReq.data ?? EMPTY_BUSINESS_DATA,
+          sysValues,
+        },
+      }),
+    );
+  }, [
+    open,
+    approval,
+    permission,
+    currentUserId,
+    sourcesReq.loading,
+    usersReq.loading,
+    deptsReq.loading,
+    rolesReq.loading,
+    businessReq.loading,
+    businessReq.data,
+    users,
+    depts,
+    roles,
+    optionSources,
+  ]);
 
   const handleChange = (fieldId: ID, value: FieldValue) => {
     setValues((previous) => ({ ...previous, [fieldId]: value }));
@@ -359,6 +456,8 @@ export function useApprovalTask({
     approval,
     permission,
     readonlyFieldIds,
+    hiddenOptionIds,
+    currentUserId,
     values,
     errors,
     currentRecord,

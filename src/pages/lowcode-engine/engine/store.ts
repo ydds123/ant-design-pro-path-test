@@ -16,8 +16,8 @@ import type { DemoState } from './types';
  * 只通过 storage.ts 访问存储；页面不得直接使用本模块（外壳除外）。
  */
 
-/** 当前种子数据的结构版本（契约 v2.0 起为 5）；与本地存量不一致时逐级迁移。 */
-const SCHEMA_VERSION = 5;
+/** 当前种子数据的结构版本（契约 v2.2 起为 6）；与本地存量不一致时逐级迁移。 */
+const SCHEMA_VERSION = 6;
 
 /** 迁移/重置前把原始字符串备份到的最新一份。 */
 const BACKUP_KEY = `${STORAGE_KEY}:backup`;
