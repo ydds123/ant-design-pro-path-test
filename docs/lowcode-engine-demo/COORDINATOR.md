@@ -172,8 +172,9 @@
 
 | FX-g | lowcode-FX10 → tasks/FX10-节点操作与签字配置.md → reports/FX10.md | FX10 界面验收第 1、2、6 条；导入 `fixtures/hazard-verify.json` 迁移到 v7 后重走 W1 |
 | FX-h | lowcode-FX11 → tasks/FX11-节点操作运行端与审批后生效.md → reports/FX11.md | FX11 界面验收第 2、3 条（Web 一遍、APP 一遍）；L4 正常审批不进入终止审批节点 |
+| UX-b | lowcode-UX2 → tasks/UX2-涉及审批台账的列表页.md → reports/UX2.md | 导入 `fixtures/hazard-verify.json`，Web、APP 隐患台账页默认「我的待办」，5 个页签数量与集中页一致；任一未涉及审批的台账列表不变；集中页不变 |
 
-> 2026-12-17 节点操作需求（`requirements/节点操作配置.md`，用户确认见 `reviews/节点操作配置-差异.md` §4）：**H3 合并后**依次派 FX-g、FX-h，自动推进（FX-g 冒烟通过后直接派 FX-h）。两个任务都要求 worker 先读需求原文。
+> 2026-12-17 节点操作需求（`requirements/节点操作配置.md`，用户确认见 `reviews/节点操作配置-差异.md` §4）：**H3 合并后**依次派 FX-g、FX-h、UX-b，自动推进（前一个冒烟通过后直接派下一个）。UX-b 是用户 12-17 纠正的列表页：涉及审批的台账，自己的列表页换成页签式审批列表。两个任务都要求 worker 先读需求原文。
 
 > 2026-12-17 用户确认（`research/hazard-confirm.md` 第 7 节）后派发 H2、H3。两波**自动推进**：H2 合并、冒烟通过后直接派 H3，不用等 Claude。H3 是界面配置任务，worker 要从头到尾用同一个浏览器配置文件。H3 的报告里「配不出来」一节是这次验证的主要产出：有内容不算失败，照实写。
 
