@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v2.1，由 Claude 维护；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
+ * 低代码引擎 demo · 数据契约（v2.2，由 Claude 维护；v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
  *   v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
  *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
@@ -294,6 +294,11 @@ export interface NodeFieldPermission {
   visible: boolean;
   editable: boolean;
   required: boolean;
+  /**
+   * v2.2：本节点不提供的选项（仅 custom、dict 选择器，且 editable 为真时生效）。
+   * 候选里去掉这些选项；记录里已有的值照常回显。不能把启用的选项全部隐藏。缺省等同空数组。
+   */
+  hiddenOptionIds?: ID[];
 }
 
 /** 连线条件：字段 等于／不等于 值，行间并且（all）或者（any），最多 10 行 */
@@ -321,6 +326,11 @@ export interface StartNode extends WorkflowNodeBase {
   statusOptionId: ID | null;
   /** 新增、编辑、提交时的表单内容 */
   fieldPermissions: NodeFieldPermission[];
+  /**
+   * v2.2 节点默认值：新增记录打开表单时，给本节点可编辑且为空的字段赋值（来源见 ValueSource）；
+   * 用户可以改；暂存、提交时随表单保存。迁移补空数组。
+   */
+  fieldDefaults: ValueAssignment[];
 }
 
 export interface ApprovalNode extends WorkflowNodeBase {
@@ -330,6 +340,11 @@ export interface ApprovalNode extends WorkflowNodeBase {
   /** 到达本节点时写入的状态 */
   statusOptionId: ID | null;
   fieldPermissions: NodeFieldPermission[];
+  /**
+   * v2.2 节点默认值：办理人打开审批表单时，给本节点可编辑且为空的字段赋值；用户可以改；暂存、审批时随表单保存。
+   * 先于条件默认：先填节点默认值，之后用户选选项再触发条件默认。迁移补空数组。
+   */
+  fieldDefaults: ValueAssignment[];
   /** 节点操作配置：审批弹窗「更多」里提供的操作 */
   operations: { back: boolean; terminate: boolean; transfer: boolean };
   assignee: AssigneeSpec;
@@ -371,9 +386,9 @@ export interface WorkflowEdge {
 }
 
 export interface WorkflowConfig {
-  /** 状态字典（optionSource id），默认 `os-wf-status` */
+  /** 状态字典（optionSource id），默认 `os-wf-status`；用户 12-17 起在「菜单配置」选择 */
   statusSourceId: ID;
-  /** 动作写入的状态：退回（到发起人或任一节点）、撤回、终止 */
+  /** 动作写入的状态：退回（到发起人或任一节点）、撤回、终止；v2.2 在「菜单配置」状态字典下方配置 */
   actionStatus: { back: ID | null; withdraw: ID | null; terminate: ID | null };
   /** 流程审批集中页的取值：单据名称、单据编号、所属部门/区域取哪个字段；null 时分别用台账名称、业务编号、发起人部门 */
   document: { titleFieldId: ID | null; codeFieldId: ID | null; deptFieldId: ID | null };
@@ -572,10 +587,36 @@ export interface SerialNoField extends FieldBase {
   ruleSource: 'createTime';
 }
 
+/**
+ * 取值来源（v2.2）：条件默认和节点默认值共用。
+ * - field：拷贝另一个字段或系统字段的值（v2.1 及以前的 sourceRef，规则不变：同类型字段或允许的系统字段）；
+ * - currentUser：当前操作人（新增时是录入人，审批时是办理人）。目标：人员类选择器（employee、mixPerson）写用户 id；文本、多行写姓名；
+ * - currentDept：当前操作人的部门。目标：部门类选择器（dept、deptOrCompany）写部门 id；文本、多行写部门名称；
+ * - now：当前时间。目标：日期字段，format=date 写当天，datetime 写到秒；
+ * - fixed：固定值。目标：文本、多行、数值、日期，以及 custom、dict 选择器（value 为 OptionRef[]，与记录值同构；单选只取第一个）。
+ * 写入前按目标字段的候选范围校验（例如人员选择器的人员范围）；不在范围内的不写，也不报错。
+ */
+export type ValueSource =
+  | { kind: 'field'; ref: FieldRef }
+  | { kind: 'currentUser' }
+  | { kind: 'currentDept' }
+  | { kind: 'now' }
+  | { kind: 'fixed'; value: FieldValue };
+
+export interface ValueAssignment {
+  targetFieldId: ID;
+  source: ValueSource;
+}
+
+/**
+ * 条件默认：选中 triggerOptionId 时，给目标为空的字段赋值；不连锁触发。v2.2：sourceRef 改为 source（迁移 v5→v6 转换）。
+ * v2.2：服务端在新增、编辑、暂存、提交、审批保存时也执行一遍（以本次提交后的值判断触发），目标在当前节点不可见或不可编辑也照写，
+ * 作为系统带入；客户端预填只为让用户当场看到。这样「属地确认选了自行整改 → 整改责任人」这类目标在后续节点的规则才能落库。
+ */
 export interface ConditionalDefaultRule {
   id: ID;
   triggerOptionId: ID;
-  assignments: Array<{ targetFieldId: ID; sourceRef: FieldRef }>;
+  assignments: ValueAssignment[];
 }
 
 export interface SelectField extends FieldBase {
@@ -811,11 +852,11 @@ export interface FaultRule {
 
 export interface DemoState {
   /**
-   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5。
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6。
    * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
    * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
    */
-  schemaVersion: 5;
+  schemaVersion: 6;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];

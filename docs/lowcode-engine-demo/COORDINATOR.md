@@ -167,4 +167,8 @@
 | 波次 | 任务（工作区名 → 规格文件 → 报告文件） | 冒烟 |
 |---|---|---|
 | H1 | lowcode-R5 → tasks/R5-隐患治理现状调研.md → reports/R5.md | 无（只读调研）；合并前检查只改了 research 下的两份文档和报告 |
+| H2 | lowcode-H01 → tasks/H01-取值来源节点默认值与隐藏选项.md → reports/H01.md | H01 界面验收第 2、3、4、6 条；刷新协调者开发服务器上的旧数据，确认迁移到 v6 |
+| H3 | lowcode-H02 → tasks/H02-隐患治理验证配置与走查.md → reports/H02.md | 在协调者开发服务器「导入演示数据」`fixtures/hazard-verify.json`，重走 W1、W5（W5 用 APP）；合并前检查：除 fixtures 和报告外的代码改动都在报告「引擎 bug 及修复」里有对应条目 |
+
+> 2026-12-17 用户确认（`research/hazard-confirm.md` 第 7 节）后派发 H2、H3。两波**自动推进**：H2 合并、冒烟通过后直接派 H3，不用等 Claude。H3 是界面配置任务，worker 要从头到尾用同一个浏览器配置文件。H3 的报告里「配不出来」一节是这次验证的主要产出：有内容不算失败，照实写。
 
