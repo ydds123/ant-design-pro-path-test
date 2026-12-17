@@ -30,7 +30,12 @@ import {
   type NodeFactoryContext,
   nodeKindFromBpmnType,
 } from './convert';
-import { CONDITION_NAME_GAP, conditionLabelLayout } from './edgeLabels';
+import {
+  CONDITION_NAME_GAP,
+  conditionLabelLayout,
+  lookupNodeLabelRect,
+  workflowContentBounds,
+} from './edgeLabels';
 import { getWorkflowCanvasModules } from './modules';
 import type WorkflowEdgeContext from './modules/edgeContext';
 import { defaultNodeName } from './modules/names';
@@ -42,7 +47,11 @@ import type {
   FlowNodeState,
 } from './types';
 import './canvas.css';
-import { type ContentBounds, computeWidthFitViewport } from './viewportFit';
+import {
+  type ContentBounds,
+  computeWidthFitViewport,
+  WIDTH_FIT_PADDING,
+} from './viewportFit';
 
 interface CommandStackService {
   register(
@@ -328,12 +337,21 @@ function fitAndCenter(services: RuntimeServices): void {
   centerContent(services);
 }
 
-/** 按画布宽度适配（缩放最小 0.5），高度超出时从顶部开始、上下滚动查看。 */
-function fitContentWidth(services: RuntimeServices): void {
-  const bounds = contentBoundsOf(services);
-  if (!bounds) {
+/** 按画布宽度适配，高度超出时从顶部开始、上下滚动查看。 */
+function fitContentWidth(
+  services: RuntimeServices,
+  configBounds?: ContentBounds | null,
+): void {
+  const rawBounds = configBounds ?? contentBoundsOf(services);
+  if (!rawBounds) {
     return;
   }
+  const bounds: ContentBounds = {
+    minX: rawBounds.minX - WIDTH_FIT_PADDING,
+    minY: rawBounds.minY - WIDTH_FIT_PADDING,
+    maxX: rawBounds.maxX + WIDTH_FIT_PADDING,
+    maxY: rawBounds.maxY + WIDTH_FIT_PADDING,
+  };
   const currentZoom = services.canvas.zoom();
   const currentBox = services.canvas.viewbox();
   const fit = computeWidthFitViewport(
@@ -369,8 +387,13 @@ function markElementAndLabel(
   }
 }
 
-/** 条件节点名称固定显示在菱形上方，避免 bpmn-js 自适应标签把它移到下方。 */
-function positionConditionLabels(services: RuntimeServices): void {
+/**
+ * 节点外置名称定位：
+ * - 窄屏排版登记了条件 / 开始 / 结束名称位置时，按登记位置摆放；
+ * - 其余情况条件节点名称固定在菱形上方，避免 bpmn-js 自适应标签把它移到下方；
+ * - 编辑器里开始 / 结束节点保持 bpmn-js 默认标签，不改动。
+ */
+function positionNodeLabels(services: RuntimeServices): void {
   const factory = services.graphicsFactory;
   for (const element of services.elementRegistry.getAll()) {
     const target = element.labelTarget as BpmnElementLike | undefined;
@@ -383,37 +406,72 @@ function positionConditionLabels(services: RuntimeServices): void {
       continue;
     }
     const targetType = target.businessObject?.$type ?? target.type;
-    if (targetType !== 'bpmn:ExclusiveGateway') {
-      continue;
-    }
-    const name = target.businessObject?.name ?? target.name ?? '';
-    const layout = conditionLabelLayout(name);
-    const nextX = Math.round(target.x + target.width / 2 - layout.width / 2);
-    const nextY = Math.round(target.y - layout.height - CONDITION_NAME_GAP);
     if (
-      element.x === nextX &&
-      element.y === nextY &&
-      element.width === layout.width &&
-      element.height === layout.height
+      targetType !== 'bpmn:ExclusiveGateway' &&
+      targetType !== 'bpmn:StartEvent' &&
+      targetType !== 'bpmn:EndEvent'
     ) {
       continue;
     }
-    element.x = nextX;
-    element.y = nextY;
-    element.width = layout.width;
-    element.height = layout.height;
-    if (!factory) {
+    const name = target.businessObject?.name ?? target.name ?? '';
+    const registered = lookupNodeLabelRect(target.id, {
+      position: { x: target.x, y: target.y },
+      name,
+    });
+    let rect = registered;
+    if (!rect && targetType === 'bpmn:ExclusiveGateway') {
+      const layout = conditionLabelLayout(name);
+      rect = {
+        x: target.x + target.width / 2 - layout.width / 2,
+        y: target.y - layout.height - CONDITION_NAME_GAP,
+        width: layout.width,
+        height: layout.height,
+      };
+    }
+    if (!rect) {
       continue;
     }
-    const gfx = services.elementRegistry.getGraphics(element.id);
-    if (!gfx) {
+    const nextX = Math.round(rect.x);
+    const nextY = Math.round(rect.y);
+    const nextWidth = Math.round(rect.width);
+    const nextHeight = Math.round(rect.height);
+    const gfx = factory
+      ? services.elementRegistry.getGraphics(element.id)
+      : null;
+    const group = gfx?.parentElement ?? null;
+    const layer = group?.parentElement ?? null;
+    const alreadyOnTop = !layer || layer.lastElementChild === group;
+    if (
+      element.x === nextX &&
+      element.y === nextY &&
+      element.width === nextWidth &&
+      element.height === nextHeight &&
+      alreadyOnTop
+    ) {
       continue;
     }
-    factory.update('shape', element, gfx);
-    const hit = gfx.querySelector('.djs-hit');
-    if (hit) {
-      hit.setAttribute('width', String(layout.width));
-      hit.setAttribute('height', String(layout.height));
+    if (
+      element.x !== nextX ||
+      element.y !== nextY ||
+      element.width !== nextWidth ||
+      element.height !== nextHeight
+    ) {
+      element.x = nextX;
+      element.y = nextY;
+      element.width = nextWidth;
+      element.height = nextHeight;
+      if (factory && gfx) {
+        factory.update('shape', element, gfx);
+        const hit = gfx.querySelector('.djs-hit');
+        if (hit) {
+          hit.setAttribute('width', String(nextWidth));
+          hit.setAttribute('height', String(nextHeight));
+        }
+      }
+    }
+    // 名称标签的 djs-group 移到层末尾，避免连线 / 箭头盖住节点名称文字。
+    if (layer && group) {
+      layer.appendChild(group);
     }
   }
 }
@@ -555,10 +613,16 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           workflowRef.current = targetWorkflow;
           syncedSignatureRef.current = structuralSignature(targetWorkflow);
           selectionRef.current = null;
-          positionConditionLabels(services);
+          positionNodeLabels(services);
           try {
             if (callbacksRef.current.fitWidth) {
-              fitContentWidth(services);
+              fitContentWidth(
+                services,
+                workflowContentBounds(
+                  targetWorkflow,
+                  callbacksRef.current.form ?? null,
+                ),
+              );
             } else {
               fitAndCenter(services);
             }
@@ -763,7 +827,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         syncFromModeler();
         const currentServices = servicesRef.current;
         if (currentServices) {
-          positionConditionLabels(currentServices);
+          positionNodeLabels(currentServices);
         }
       });
 
@@ -1069,7 +1133,13 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           if (!services) {
             return;
           }
-          fitContentWidth(services);
+          fitContentWidth(
+            services,
+            workflowContentBounds(
+              workflowRef.current,
+              callbacksRef.current.form ?? null,
+            ),
+          );
           emitStatus();
         },
         resetView: () => {
@@ -1240,7 +1310,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           }
           const currentServices = servicesRef.current;
           if (currentServices) {
-            positionConditionLabels(currentServices);
+            positionNodeLabels(currentServices);
             try {
               fitAndCenter(currentServices);
             } catch {

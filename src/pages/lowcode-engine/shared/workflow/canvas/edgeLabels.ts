@@ -30,6 +30,7 @@ export const EDGE_LABEL_SLIDE_STEP = 4;
 /** 条件节点名称（显示在菱形上方）的排版参数。 */
 export const CONDITION_NAME_FONT_SIZE = 15;
 export const CONDITION_NAME_MAX_WIDTH = 120;
+export const NODE_NAME_MAX_WIDTH = 140;
 export const CONDITION_NAME_LINE_HEIGHT = 18;
 export const CONDITION_NAME_PADDING_X = 4;
 export const CONDITION_NAME_PADDING_Y = 2;
@@ -47,6 +48,13 @@ export interface LabelRect {
   y: number;
   width: number;
   height: number;
+}
+
+export interface LabelBounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 /** 按 12px 字号估算文字宽度：中文与全角字符 12px，其余 7px。 */
@@ -129,17 +137,13 @@ export interface ConditionLabelLayout {
   height: number;
 }
 
-/** 条件节点名称排版：按 15px 字号折行，最多 120px 宽，画布与避让共用。 */
-export function conditionLabelLayout(name: string): ConditionLabelLayout {
+function wrapNodeName(name: string, maxWidth: number): ConditionLabelLayout {
   const lines: string[] = [];
   let current = '';
   let currentWidth = 0;
   for (const char of Array.from(name)) {
     const charWidth = conditionNameCharWidth(char);
-    if (
-      current.length > 0 &&
-      currentWidth + charWidth > CONDITION_NAME_MAX_WIDTH
-    ) {
+    if (current.length > 0 && currentWidth + charWidth > maxWidth) {
       lines.push(current);
       current = '';
       currentWidth = 0;
@@ -165,6 +169,31 @@ export function conditionLabelLayout(name: string): ConditionLabelLayout {
     height:
       lines.length * CONDITION_NAME_LINE_HEIGHT + CONDITION_NAME_PADDING_Y * 2,
   };
+}
+
+/** 条件节点名称排版：按 15px 字号折行，最多 120px 宽，画布与避让共用。 */
+export function conditionLabelLayout(name: string): ConditionLabelLayout {
+  return wrapNodeName(name, CONDITION_NAME_MAX_WIDTH);
+}
+
+/** 条件 / 开始 / 结束节点的外置名称排版（任务 / 抄送名称在图形内部）。 */
+export function nodeLabelLayoutFor(
+  kind: WorkflowNode['kind'],
+  name: string,
+): ConditionLabelLayout | null {
+  if (kind === 'condition') {
+    return wrapNodeName(name, CONDITION_NAME_MAX_WIDTH);
+  }
+  if (kind === 'start' || kind === 'end') {
+    return wrapNodeName(name, NODE_NAME_MAX_WIDTH);
+  }
+  return null;
+}
+
+export function nodeExternalLabelLayout(
+  node: WorkflowNode,
+): ConditionLabelLayout | null {
+  return nodeLabelLayoutFor(node.kind, node.name);
 }
 
 /** 条件节点名称显示在菱形上方（自绘标签），返回其占位外框。 */
@@ -193,9 +222,63 @@ export function conditionNameRects(workflow: WorkflowConfig): LabelRect[] {
   return result;
 }
 
-/** 连线标签需要避让的外框：所有节点外框 + 条件节点名称外框。 */
+const nodeLabelRects = new Map<string, LabelRect>();
+
+function nodeLabelKey(nodeId: ID, x: number, y: number, name: string): string {
+  return `${nodeId}|${Math.round(x)},${Math.round(y)}|${name}`;
+}
+
+/** 窄屏排版登记的节点外置名称位置（条件 / 开始 / 结束）。 */
+export function registerNodeLabelRect(
+  node: WorkflowNode,
+  rect: LabelRect,
+): void {
+  nodeLabelRects.set(
+    nodeLabelKey(node.id, node.position.x, node.position.y, node.name),
+    { ...rect },
+  );
+}
+
+export function lookupNodeLabelRect(
+  nodeId: ID,
+  node: Pick<WorkflowNode, 'position' | 'name'>,
+): LabelRect | null {
+  const rect = nodeLabelRects.get(
+    nodeLabelKey(nodeId, node.position.x, node.position.y, node.name),
+  );
+  return rect ? { ...rect } : null;
+}
+
+/** 仅测试用：清空内存中的节点名称位置。 */
+export function clearNodeLabelRects(): void {
+  nodeLabelRects.clear();
+}
+
+/**
+ * 节点外置名称外框：优先取窄屏排版登记的位置；否则条件节点沿用“菱形上方”估算，
+ * 开始 / 结束节点没有登记时返回空（编辑器仍使用 bpmn-js 默认标签）。
+ */
+export function nodeExternalLabelRects(workflow: WorkflowConfig): LabelRect[] {
+  const result: LabelRect[] = [];
+  for (const node of workflow.nodes) {
+    const registered = lookupNodeLabelRect(node.id, node);
+    if (registered) {
+      result.push(registered);
+      continue;
+    }
+    if (node.kind === 'condition') {
+      const rect = conditionNameRect(node);
+      if (rect) {
+        result.push(rect);
+      }
+    }
+  }
+  return result;
+}
+
+/** 连线标签需要避让的外框：所有节点外框 + 节点外置名称外框。 */
 export function edgeLabelObstacleRects(workflow: WorkflowConfig): LabelRect[] {
-  return [...nodeRectsOf(workflow), ...conditionNameRects(workflow)];
+  return [...nodeRectsOf(workflow), ...nodeExternalLabelRects(workflow)];
 }
 
 export function rectsIntersect(a: LabelRect, b: LabelRect): boolean {
@@ -320,11 +403,118 @@ export interface PlaceEdgeLabelInput {
   label: string;
   elkRect?: LabelRect | null;
   obstacles?: readonly LabelRect[];
+  /** 窄屏 / 紧凑排版：标签尽量留在给定的整图外框内，并避开已放置标签。 */
+  bounds?: LabelBounds | null;
+  compact?: boolean;
 }
 
 export interface EdgeLabelPlacement {
   rect: LabelRect;
   segmentIndex: number | null;
+}
+
+function rectInsideBounds(rect: LabelRect, bounds: LabelBounds): boolean {
+  return (
+    rect.x >= bounds.minX - EPSILON &&
+    rect.y >= bounds.minY - EPSILON &&
+    rect.x + rect.width <= bounds.maxX + EPSILON &&
+    rect.y + rect.height <= bounds.maxY + EPSILON
+  );
+}
+
+/** 紧凑模式：在线段上从中间向两端按步长找位置，优先整图外框内的位置。 */
+function placeCompactEdgeLabel(
+  points: readonly Point[],
+  size: { width: number; height: number },
+  obstacles: readonly LabelRect[],
+  bounds: LabelBounds | null,
+): LabelRect | null {
+  const segments = segmentsOf(points)
+    .filter((segment) => segment.length > EPSILON)
+    .sort(
+      (left, right) => right.length - left.length || left.index - right.index,
+    );
+  const accepts = (rect: LabelRect): boolean => {
+    if (bounds && !rectInsideBounds(rect, bounds)) {
+      return false;
+    }
+    return !intersectsAny(rect, obstacles);
+  };
+  for (const segment of segments) {
+    const midpoint = segment.length / 2;
+    const distances: number[] = [midpoint];
+    for (
+      let delta = EDGE_LABEL_SLIDE_STEP;
+      delta < segment.length;
+      delta += EDGE_LABEL_SLIDE_STEP
+    ) {
+      if (midpoint + delta <= segment.length) {
+        distances.push(midpoint + delta);
+      }
+      if (midpoint - delta >= 0) {
+        distances.push(midpoint - delta);
+      }
+    }
+    distances.push(segment.length, 0);
+    for (const distance of distances) {
+      const ratio = Math.max(
+        0,
+        Math.min(1, distance / Math.max(segment.length, EPSILON)),
+      );
+      const baseX = segment.start.x + (segment.end.x - segment.start.x) * ratio;
+      const baseY = segment.start.y + (segment.end.y - segment.start.y) * ratio;
+      const candidates: LabelRect[] = [];
+      if (segment.vertical) {
+        candidates.push(
+          {
+            x: baseX - size.width / 2,
+            y: baseY - size.height / 2,
+            ...size,
+          },
+          {
+            x: baseX + EDGE_LABEL_MANUAL_GAP,
+            y: baseY - size.height / 2,
+            ...size,
+          },
+          {
+            x: baseX - EDGE_LABEL_MANUAL_GAP - size.width,
+            y: baseY - size.height / 2,
+            ...size,
+          },
+        );
+      } else if (segment.horizontal) {
+        candidates.push(
+          {
+            x: baseX - size.width / 2,
+            y: segment.start.y - size.height - EDGE_LABEL_MANUAL_GAP,
+            ...size,
+          },
+          {
+            x: baseX - size.width / 2,
+            y: segment.start.y + EDGE_LABEL_MANUAL_GAP,
+            ...size,
+          },
+          {
+            x: baseX - size.width / 2,
+            y: baseY - size.height / 2,
+            ...size,
+          },
+        );
+      } else {
+        candidates.push({
+          x: baseX - size.width / 2,
+          y: baseY - size.height / 2,
+          ...size,
+        });
+      }
+      for (const candidate of candidates) {
+        if (accepts(candidate)) {
+          return candidate;
+        }
+      }
+    }
+  }
+  return null;
 }
 
 export function placeEdgeLabel(input: PlaceEdgeLabelInput): EdgeLabelPlacement {
@@ -364,6 +554,22 @@ export function placeEdgeLabel(input: PlaceEdgeLabelInput): EdgeLabelPlacement {
     };
     if (!intersectsAny(rect, obstacles)) {
       return { rect, segmentIndex: null };
+    }
+  }
+
+  if (input.compact) {
+    const bounded = placeCompactEdgeLabel(
+      points,
+      size,
+      obstacles,
+      input.bounds ?? null,
+    );
+    if (bounded) {
+      return { rect: bounded, segmentIndex: null };
+    }
+    const unbounded = placeCompactEdgeLabel(points, size, obstacles, null);
+    if (unbounded) {
+      return { rect: unbounded, segmentIndex: null };
     }
   }
 
@@ -510,6 +716,61 @@ export function edgeLabelRectsOf(
     });
   }
   return result;
+}
+
+/** 整图节点 + 节点外置名称的外框（不含连线标签）。 */
+export function workflowBaseBounds(
+  workflow: WorkflowConfig,
+): LabelBounds | null {
+  const rects = [...nodeRectsOf(workflow), ...nodeExternalLabelRects(workflow)];
+  if (rects.length === 0) {
+    return null;
+  }
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const rect of rects) {
+    minX = Math.min(minX, rect.x);
+    minY = Math.min(minY, rect.y);
+    maxX = Math.max(maxX, rect.x + rect.width);
+    maxY = Math.max(maxY, rect.y + rect.height);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/**
+ * 整张流程图（节点、条件名称、连线折点与连线标签）的外框。
+ * 用于 APP 完整流程按宽度适配时把标签也完整放进画布。
+ */
+export function workflowContentBounds(
+  workflow: WorkflowConfig,
+  form: FormConfig | null | undefined,
+): LabelBounds | null {
+  const base = workflowBaseBounds(workflow);
+  if (!base) {
+    return null;
+  }
+  let minX = base.minX;
+  let minY = base.minY;
+  let maxX = base.maxX;
+  let maxY = base.maxY;
+  const include = (x: number, y: number): void => {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x);
+    maxY = Math.max(maxY, y);
+  };
+  for (const edge of workflow.edges) {
+    for (const point of edge.waypoints ?? []) {
+      include(point.x, point.y);
+    }
+  }
+  for (const label of edgeLabelRectsOf(workflow, form)) {
+    include(label.rect.x, label.rect.y);
+    include(label.rect.x + label.rect.width, label.rect.y + label.rect.height);
+  }
+  return { minX, minY, maxX, maxY };
 }
 
 export type { EdgeDisplayKind };

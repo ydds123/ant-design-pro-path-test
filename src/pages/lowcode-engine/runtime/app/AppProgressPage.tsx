@@ -26,11 +26,12 @@ import {
   theme,
 } from 'antd';
 import type { ReactNode } from 'react';
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { layoutWorkflowForNarrowView } from '../../engine/rules/workflowLayout';
 import { ledgerService } from '../../engine/service';
 import type { FlowRecordRow, ProgressNode } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
-import type { FormConfig } from '../../engine/types';
+import type { FormConfig, WorkflowConfig } from '../../engine/types';
 import { DASH, fmtDateTimeSec } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { formatBytes } from '../../shared/workflow/approvalAttachmentRules';
@@ -234,6 +235,7 @@ export default function AppProgressPage() {
   const [candidateNode, setCandidateNode] = useState<ProgressNode | null>(null);
   const [zoomImage, setZoomImage] = useState<string | null>(null);
   const [flowOpen, setFlowOpen] = useState(false);
+  const [flowWorkflow, setFlowWorkflow] = useState<WorkflowConfig | null>(null);
   const flowCanvasRef = useRef<FlowCanvasHandle>(null);
 
   const detailReq = useServiceRequest(async () => {
@@ -258,6 +260,31 @@ export default function AppProgressPage() {
   }, [ledgerId, recordId, currentUserId]);
   const detail = detailReq.data?.detail;
   const flowForm = detailReq.data?.form ?? null;
+
+  // 打开完整流程时才计算窄屏排版（只读展示，不改流程定义/契约）。
+  useEffect(() => {
+    if (!flowOpen || !detail) {
+      setFlowWorkflow(null);
+      return;
+    }
+    let cancelled = false;
+    setFlowWorkflow(null);
+    void layoutWorkflowForNarrowView(detail.definition, flowForm)
+      .then((laidOut) => {
+        if (!cancelled) {
+          setFlowWorkflow(laidOut);
+        }
+      })
+      .catch((error) => {
+        console.error('[app-progress] 窄屏排版失败', error);
+        if (!cancelled) {
+          setFlowWorkflow(detail.definition);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [flowOpen, detail, flowForm]);
 
   const steps = useMemo(
     () => (detail ? appProgressSteps(detail) : []),
@@ -463,18 +490,24 @@ export default function AppProgressPage() {
               </div>
             }
           >
-            <FlowCanvas
-              ref={flowCanvasRef}
-              mode="view"
-              fitWidth
-              workflow={detail.definition}
-              form={flowForm}
-              nodeStates={marks?.nodeStates}
-              traversedEdgeIds={marks?.traversedEdgeIds}
-              dimmedNodeIds={marks?.dimmedNodeIds}
-              dimmedEdgeIds={marks?.dimmedEdgeIds}
-              createNode={dummyCreateNode}
-            />
+            {flowWorkflow ? (
+              <FlowCanvas
+                ref={flowCanvasRef}
+                mode="view"
+                fitWidth
+                workflow={flowWorkflow}
+                form={flowForm}
+                nodeStates={marks?.nodeStates}
+                traversedEdgeIds={marks?.traversedEdgeIds}
+                dimmedNodeIds={marks?.dimmedNodeIds}
+                dimmedEdgeIds={marks?.dimmedEdgeIds}
+                createNode={dummyCreateNode}
+              />
+            ) : (
+              <div style={{ padding: 32, textAlign: 'center' }}>
+                <Spin />
+              </div>
+            )}
           </Suspense>
         </div>
       </div>

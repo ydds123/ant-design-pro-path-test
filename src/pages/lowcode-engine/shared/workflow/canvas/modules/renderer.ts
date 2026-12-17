@@ -20,10 +20,13 @@ import {
   CONDITION_NAME_FONT_SIZE,
   CONDITION_NAME_LINE_HEIGHT,
   CONDITION_NAME_PADDING_Y,
+  type ConditionLabelLayout,
   conditionLabelLayout,
   edgeLabelObstacleRects,
   type LabelRect,
   lookupElkEdgeLabelRect,
+  lookupNodeLabelRect,
+  nodeLabelLayoutFor,
   placeEdgeLabel,
 } from '../edgeLabels';
 import { edgeDisplayOf } from '../edgeSemantics';
@@ -198,15 +201,16 @@ function recolorMarkers(
 }
 
 /**
- * 条件节点名称：画在菱形上方（白底避免被出线穿过），文字居中、最多两行。
- * 位置由 FlowCanvas 的 positionConditionLabels 同步到 label 元素的 x/y/width/height。
+ * 节点外置名称（条件 / 窄屏排版下的开始与结束）：白底、文字居中、最多两行。
+ * 位置由 FlowCanvas 的 positionNodeLabels 同步到 label 元素的 x/y/width/height。
+ * 外层包一层 <g>，避免节点状态样式把白底矩形染成状态色/描边。
  */
-function drawConditionLabel(
+function drawExternalNodeLabel(
   document: Document,
   visuals: SVGElement,
-  label: string,
+  layout: ConditionLabelLayout,
 ): SVGElement {
-  const layout = conditionLabelLayout(label);
+  const wrapper = svgCreate(document, 'g', {});
   const background = svgCreate(document, 'rect', {
     x: 0,
     y: 0,
@@ -215,7 +219,8 @@ function drawConditionLabel(
     rx: 4,
   });
   background.style.fill = 'var(--lc-wf-color-bg-container)';
-  visuals.appendChild(background);
+  background.style.stroke = 'none';
+  wrapper.appendChild(background);
   const text = svgCreate(document, 'text', {
     x: Number((layout.width / 2).toFixed(2)),
     y: Number(
@@ -242,8 +247,10 @@ function drawConditionLabel(
   text.style.fontSize = `${CONDITION_NAME_FONT_SIZE}px`;
   text.style.fontWeight = '500';
   text.style.fill = 'var(--lc-wf-canvas-text)';
-  visuals.appendChild(text);
-  return background;
+  text.style.stroke = 'none';
+  wrapper.appendChild(text);
+  visuals.appendChild(wrapper);
+  return wrapper;
 }
 
 function styleTexts(visuals: SVGElement): void {
@@ -345,9 +352,34 @@ export default class CustomRenderer extends BaseRenderer {
       .labelTarget;
     if (type === 'label' && labelTarget) {
       const targetType = labelTarget.businessObject?.$type ?? labelTarget.type;
+      const name = labelTarget.businessObject?.name ?? labelTarget.name ?? '';
       if (targetType === 'bpmn:ExclusiveGateway') {
-        const name = labelTarget.businessObject?.name ?? labelTarget.name ?? '';
-        return drawConditionLabel(visuals.ownerDocument, visuals, name);
+        return drawExternalNodeLabel(
+          visuals.ownerDocument,
+          visuals,
+          conditionLabelLayout(name),
+        );
+      }
+      if (
+        (targetType === 'bpmn:StartEvent' || targetType === 'bpmn:EndEvent') &&
+        typeof labelTarget.x === 'number' &&
+        typeof labelTarget.y === 'number'
+      ) {
+        const registered = lookupNodeLabelRect(labelTarget.id, {
+          position: { x: labelTarget.x, y: labelTarget.y },
+          name,
+        });
+        if (registered) {
+          const kind = targetType === 'bpmn:StartEvent' ? 'start' : 'end';
+          const layout = nodeLabelLayoutFor(kind, name);
+          if (layout) {
+            return drawExternalNodeLabel(
+              visuals.ownerDocument,
+              visuals,
+              layout,
+            );
+          }
+        }
       }
     }
     const shape = this.bpmnRenderer.drawShape(visuals, bpmnElement);

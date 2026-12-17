@@ -7,9 +7,16 @@ import {
 import {
   conditionNameRect,
   edgeLabelRectsOf,
+  lookupNodeLabelRect,
+  nodeExternalLabelRects,
   nodeRectsOf,
   rectsIntersect,
+  workflowContentBounds,
 } from '../../../shared/workflow/canvas/edgeLabels';
+import {
+  computeWidthFitViewport,
+  WIDTH_FIT_PADDING,
+} from '../../../shared/workflow/canvas/viewportFit';
 import { deepClone } from '../../clone';
 import { migrateState } from '../../migrations';
 import { createSeedState } from '../../seed';
@@ -24,6 +31,7 @@ import {
   allNodesUnpositioned,
   autoLayoutWorkflow,
   EFFECT_TARGET_GAP,
+  layoutWorkflowForNarrowView,
 } from '../workflowLayout';
 import { lintWorkflowLayout } from '../workflowLayoutLint';
 
@@ -281,6 +289,99 @@ describe('autoLayoutWorkflow（一键整理，elkjs 分层布局）', () => {
     const hazardSecond = await autoLayoutWorkflow(hazardFirst, hazard.form);
     expect(hazardSecond).toEqual(hazardFirst);
     expect(JSON.stringify(hazard.workflow)).toBe(hazardOriginal);
+  });
+});
+
+describe('layoutWorkflowForNarrowView（APP 完整流程窄屏排版）', () => {
+  it('隐患治理窄屏排版按 374px 画布宽度完整放下整图，节点与条件名称清晰可读', async () => {
+    const { workflow, form } = hazardSnapshot();
+    const narrow = await layoutWorkflowForNarrowView(workflow, form);
+    expect(narrow.nodes).toHaveLength(workflow.nodes.length);
+    expect(narrow.edges).toHaveLength(workflow.edges.length);
+
+    const bounds = workflowContentBounds(narrow, form);
+    expect(bounds).not.toBeNull();
+    if (!bounds) {
+      return;
+    }
+    const viewport = { width: 374, height: 753 };
+    const paddedBounds = {
+      minX: bounds.minX - WIDTH_FIT_PADDING,
+      minY: bounds.minY - WIDTH_FIT_PADDING,
+      maxX: bounds.maxX + WIDTH_FIT_PADDING,
+      maxY: bounds.maxY + WIDTH_FIT_PADDING,
+    };
+    const fit = computeWidthFitViewport(paddedBounds, viewport);
+    expect(fit).not.toBeNull();
+    if (!fit) {
+      return;
+    }
+    const contentWidth = bounds.maxX - bounds.minX;
+    const contentHeight = bounds.maxY - bounds.minY;
+    // 按宽度适配时整张图宽度完整放进画布，不裁掉右侧。
+    expect(fit.zoom * contentWidth).toBeLessThanOrEqual(viewport.width);
+    expect(fit.zoom * contentWidth).toBeGreaterThan(viewport.width - 20);
+    // 缩放后 15px 的节点/条件名称至少为 12px，清晰可读。
+    expect(fit.zoom * 15).toBeGreaterThanOrEqual(12);
+    // 整图高度也能在手机画布内完整显示（不裁切底部结束节点）。
+    expect(fit.zoom * contentHeight).toBeLessThanOrEqual(viewport.height);
+
+    const lint = lintWorkflowLayout(narrow);
+    expect(lint.overlapCount).toBe(0);
+    expect(lint.throughNodeCount).toBe(0);
+    expect(lint.hasProblem).toBe(false);
+    expectOrthogonalWaypoints(narrow);
+    expectLabelsAvoidNodes(narrow, form);
+
+    const nodeRects = nodeRectsOf(narrow);
+    const nodeLabels = nodeExternalLabelRects(narrow);
+    expect(nodeLabels.length).toBeGreaterThan(0);
+    for (const label of nodeLabels) {
+      for (const nodeRect of nodeRects) {
+        expect(rectsIntersect(label, nodeRect)).toBe(false);
+      }
+    }
+    for (let first = 0; first < nodeLabels.length; first += 1) {
+      for (let second = first + 1; second < nodeLabels.length; second += 1) {
+        expect(rectsIntersect(nodeLabels[first], nodeLabels[second])).toBe(
+          false,
+        );
+      }
+    }
+    for (const node of narrow.nodes) {
+      if (node.kind !== 'condition') {
+        continue;
+      }
+      const registered = lookupNodeLabelRect(node.id, node);
+      expect(registered).not.toBeNull();
+      expect(
+        (registered?.y ?? 0) + (registered?.height ?? 0),
+      ).toBeLessThanOrEqual(node.position.y + 0.001);
+    }
+
+    const labels = edgeLabelRectsOf(narrow, form);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      for (const nodeLabel of nodeLabels) {
+        expect(rectsIntersect(label.rect, nodeLabel)).toBe(false);
+      }
+    }
+    for (let first = 0; first < labels.length; first += 1) {
+      for (let second = first + 1; second < labels.length; second += 1) {
+        expect({
+          first: labels[first].edgeId,
+          second: labels[second].edgeId,
+          overlaps: rectsIntersect(labels[first].rect, labels[second].rect),
+        }).toEqual({
+          first: labels[first].edgeId,
+          second: labels[second].edgeId,
+          overlaps: false,
+        });
+      }
+    }
+
+    const again = await layoutWorkflowForNarrowView(workflow, form);
+    expect(again).toEqual(narrow);
   });
 });
 

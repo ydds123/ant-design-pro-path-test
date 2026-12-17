@@ -15,8 +15,17 @@ import {
   shapeSizeForType,
 } from '../../shared/workflow/canvas/convert';
 import {
+  CONDITION_NAME_GAP,
   edgeLabelSize,
+  type LabelRect,
+  nodeExternalLabelLayout,
+  nodeExternalLabelRects,
+  nodeRectsOf,
+  placeEdgeLabel,
+  rectsIntersect,
   registerElkEdgeLabelRect,
+  registerNodeLabelRect,
+  workflowBaseBounds,
 } from '../../shared/workflow/canvas/edgeLabels';
 import { edgeDisplayOf } from '../../shared/workflow/canvas/edgeSemantics';
 import { deepClone } from '../clone';
@@ -37,6 +46,10 @@ export const LAYOUT_ROW_STEP = 140;
 /** elkjs 分层布局参数（规格 UX4）。 */
 export const ELK_LAYER_GAP = 80;
 export const ELK_NODE_GAP = 48;
+
+/** APP 完整流程窄屏排版：自上而下分层、更紧凑的间距，让整张图宽度能放下。 */
+export const NARROW_LAYOUT_LAYER_GAP = 36;
+export const NARROW_LAYOUT_NODE_GAP = 12;
 
 /** 每个节点相对开始节点的层次（BFS 最短距离）；不可达节点排在最后。 */
 export function layoutLevels(config: WorkflowConfig): Record<ID, number> {
@@ -419,6 +432,197 @@ export async function autoLayoutWorkflow(
         });
       }
     }
+  }
+  return next;
+}
+
+/**
+ * APP「查看完整流程」的窄屏排版（只用于只读展示，不写回流程配置）：
+ * 用 elkjs layered 自上而下分层（宽度更窄），再按紧凑规则摆放名称与标签，
+ * 使手机窄屏在按宽度适配时能完整放下整张图，且节点名称 / 条件名称字号可读。
+ * 纯函数：不修改入参；名称与标签位置登记到内存缓存供画布渲染与内容外框计算使用。
+ */
+export async function layoutWorkflowForNarrowView(
+  config: WorkflowConfig,
+  form?: FormConfig | null,
+): Promise<WorkflowConfig> {
+  const next = deepClone(config);
+  if (next.nodes.length === 0) {
+    return next;
+  }
+  const nodeIds = new Set(next.nodes.map((node) => node.id));
+  const narrowEdges = orderedEdgesForLayout(next).filter(
+    (edge) => nodeIds.has(edge.sourceId) && nodeIds.has(edge.targetId),
+  );
+  const graph: ElkNode = {
+    id: 'lowcode-workflow-narrow-root',
+    layoutOptions: {
+      'elk.algorithm': 'layered',
+      'elk.direction': 'DOWN',
+      'elk.edgeRouting': 'ORTHOGONAL',
+      'elk.layered.crossingMinimization.semiInteractive': 'false',
+      'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+      'elk.layered.spacing.nodeNodeBetweenLayers': String(
+        NARROW_LAYOUT_LAYER_GAP,
+      ),
+      'elk.spacing.nodeNode': String(NARROW_LAYOUT_NODE_GAP),
+    },
+    children: next.nodes.map((node) => {
+      const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
+      return {
+        id: node.id,
+        width: size.width,
+        height: size.height,
+      };
+    }),
+    edges: narrowEdges.map((edge) => ({
+      id: edge.id,
+      sources: [edge.sourceId],
+      targets: [edge.targetId],
+    })),
+  };
+
+  const elk = new ELK();
+  const laidOut = await elk.layout(graph);
+  const outputChildById = new Map<ID, { x?: number; y?: number }>();
+  for (const child of laidOut.children ?? []) {
+    if (child.id) {
+      outputChildById.set(child.id, { x: child.x, y: child.y });
+    }
+  }
+  const outputEdgeById = new Map<ID, ElkExtendedEdge>();
+  for (const edge of laidOut.edges ?? []) {
+    if (edge.id) {
+      outputEdgeById.set(edge.id, edge);
+    }
+  }
+  const nodeById = new Map<ID, WorkflowNode>(
+    next.nodes.map((node) => [node.id, node]),
+  );
+  for (const node of next.nodes) {
+    const child = outputChildById.get(node.id);
+    if (child && Number.isFinite(child.x) && Number.isFinite(child.y)) {
+      node.position = {
+        x: Math.round(child.x as number),
+        y: Math.round(child.y as number),
+      };
+    }
+  }
+  const finalBounds = new Map<ID, NodeBounds>();
+  for (const node of next.nodes) {
+    finalBounds.set(node.id, boundsOf(node));
+  }
+  for (const edge of next.edges) {
+    const sourceBounds = finalBounds.get(edge.sourceId);
+    const targetBounds = finalBounds.get(edge.targetId);
+    if (!sourceBounds || !targetBounds) {
+      continue;
+    }
+    const layoutEdge =
+      nodeIds.has(edge.sourceId) && nodeIds.has(edge.targetId)
+        ? outputEdgeById.get(edge.id)
+        : undefined;
+    const layoutPoints = layoutEdge ? elkEdgePoints(layoutEdge) : [];
+    if (layoutPoints.length >= 2) {
+      edge.waypoints = ensureOrthogonalWaypoints(layoutPoints);
+    } else {
+      edge.waypoints = ensureOrthogonalWaypoints(
+        autoRouteWaypoints(sourceBounds, targetBounds),
+      );
+    }
+  }
+
+  // 先为条件 / 开始 / 结束节点摆放外置名称，再摆放连线标签；
+  // 所有标签都避开节点、节点名称与已经摆好的其它标签。
+  const baseNodeRects = nodeRectsOf(next);
+  const nodeLabelObstacles: LabelRect[] = [...baseNodeRects];
+  const externalNodes = next.nodes.filter(
+    (node) =>
+      node.kind === 'condition' || node.kind === 'start' || node.kind === 'end',
+  );
+  const orderedLabelNodes = [
+    ...externalNodes.filter((node) => node.kind === 'condition'),
+    ...externalNodes.filter((node) => node.kind === 'start'),
+    ...externalNodes.filter((node) => node.kind === 'end'),
+  ];
+  for (const node of orderedLabelNodes) {
+    const layout = nodeExternalLabelLayout(node);
+    if (!layout) {
+      continue;
+    }
+    const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
+    const centerX = node.position.x + size.width / 2;
+    const centerY = node.position.y + size.height / 2;
+    const box = (x: number, y: number): LabelRect => ({
+      x,
+      y,
+      width: layout.width,
+      height: layout.height,
+    });
+    const above = box(
+      centerX - layout.width / 2,
+      node.position.y - layout.height - CONDITION_NAME_GAP,
+    );
+    const below = box(
+      centerX - layout.width / 2,
+      node.position.y + size.height + CONDITION_NAME_GAP,
+    );
+    const right = box(
+      node.position.x + size.width + CONDITION_NAME_GAP,
+      centerY - layout.height / 2,
+    );
+    const left = box(
+      node.position.x - layout.width - CONDITION_NAME_GAP,
+      centerY - layout.height / 2,
+    );
+    const candidates: LabelRect[] = [];
+    if (node.kind === 'condition') {
+      // 条件节点名称必须放在菱形上方；空间不足时微调水平位置。
+      for (const dx of [0, -6, 6, -12, 12, -18, 18, -24, 24]) {
+        candidates.push({ ...above, x: above.x + dx });
+      }
+    } else if (node.kind === 'start') {
+      // 开始节点名称优先放右侧，减少窄屏首行上方的额外占高。
+      candidates.push(right, left, above, below);
+    } else {
+      candidates.push(above, below, right, left);
+    }
+    const chosen =
+      candidates.find(
+        (candidate) =>
+          !nodeLabelObstacles.some((obstacle) =>
+            rectsIntersect(candidate, obstacle),
+          ),
+      ) ?? above;
+    registerNodeLabelRect(node, chosen);
+    nodeLabelObstacles.push(chosen);
+  }
+
+  // 标签按紧凑模式顺序摆放：避开节点、节点名称以及已经摆好的其它连线标签，
+  // 尽量留在节点 + 节点名称的范围内，让整图宽度保持窄屏可容纳。
+  const baseBounds = workflowBaseBounds(next);
+  const obstacles: LabelRect[] = [
+    ...baseNodeRects,
+    ...nodeExternalLabelRects(next),
+  ];
+  for (const edge of next.edges) {
+    const display = edgeDisplayOf(edge, next, form ?? null);
+    if (!display.label || !display.fullLabel) {
+      continue;
+    }
+    const points = edge.waypoints ?? [];
+    if (points.length < 2) {
+      continue;
+    }
+    const placement = placeEdgeLabel({
+      points,
+      label: display.label,
+      obstacles,
+      bounds: baseBounds,
+      compact: true,
+    });
+    registerElkEdgeLabelRect(edge.id, points, placement.rect);
+    obstacles.push(placement.rect);
   }
   return next;
 }

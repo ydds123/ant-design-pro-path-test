@@ -1,4 +1,4 @@
-import { computeWidthFitViewport, WIDTH_FIT_MIN_SCALE } from '../viewportFit';
+import { computeWidthFitViewport } from '../viewportFit';
 
 describe('computeWidthFitViewport（APP 完整流程按宽度适配）', () => {
   it('按画布宽度缩放，宽度刚好放下整张图，高度足够时上下居中', () => {
@@ -17,20 +17,21 @@ describe('computeWidthFitViewport（APP 完整流程按宽度适配）', () => {
     expect(fit.viewbox.y).toBeCloseTo(100 - fit.viewbox.height / 2, 6);
   });
 
-  it('按宽度适配小于 0.5 时取 0.5，宽度超出从最左侧开始，高度超出从顶部开始', () => {
+  it('宽度适配小于 0.5 时仍完整放下整张图宽度，高度超出从顶部开始', () => {
     const fit = computeWidthFitViewport(
-      { minX: 12, minY: 10, maxX: 2012, maxY: 1510 },
+      { minX: 12, minY: 10, maxX: 2012, maxY: 5010 },
       { width: 374, height: 600 },
     );
     expect(fit).not.toBeNull();
     if (!fit) {
       return;
     }
-    expect(fit.zoom).toBe(WIDTH_FIT_MIN_SCALE);
+    // 验收描述“完整放下整张图宽度”优先于原规格“缩放最小 0.5”。
+    expect(fit.zoom).toBeCloseTo(374 / 2000, 6);
+    expect(fit.zoom).toBeLessThan(0.5);
+    expect(fit.viewbox.width).toBeCloseTo(2000, 6);
     expect(fit.viewbox.x).toBe(12);
     expect(fit.viewbox.y).toBe(10);
-    expect(fit.viewbox.width).toBeCloseTo(374 / 0.5, 6);
-    expect(fit.viewbox.height).toBeCloseTo(600 / 0.5, 6);
   });
 
   it('小图放大不超过最大缩放；无效输入返回 null', () => {

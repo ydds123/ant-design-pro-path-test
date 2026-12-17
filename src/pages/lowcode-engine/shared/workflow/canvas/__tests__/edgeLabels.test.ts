@@ -101,6 +101,29 @@ describe('edgeLabels（连线标签尺寸与位置）', () => {
     });
   });
 
+  it('紧凑模式：竖直段把标签居中放在线段上，并留在指定外框内', () => {
+    const bounds = { minX: 0, minY: 0, maxX: 417, maxY: 200 };
+    const placement = placeEdgeLabel({
+      points: [
+        { x: 150, y: 40 },
+        { x: 150, y: 100 },
+      ],
+      label: '属地意见 等于 非隐患',
+      bounds,
+      compact: true,
+    });
+    expect(placement.rect).toEqual({
+      x: 84,
+      y: 61,
+      width: 132,
+      height: 18,
+    });
+    expect(placement.rect.x).toBeGreaterThanOrEqual(bounds.minX);
+    expect(placement.rect.x + placement.rect.width).toBeLessThanOrEqual(
+      bounds.maxX,
+    );
+  });
+
   it('条件节点名称位于菱形上方', () => {
     const condition: WorkflowNode = {
       id: 'cond',
