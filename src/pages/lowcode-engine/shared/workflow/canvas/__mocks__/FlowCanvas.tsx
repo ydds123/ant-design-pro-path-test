@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import type { WorkflowConfig } from '../../../../engine/types';
 import type { FlowCanvasHandle, FlowCanvasProps } from '../FlowCanvas';
 
@@ -14,6 +14,7 @@ const MockFlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
   function MockFlowCanvas(props, ref) {
     const undoStack = useRef<WorkflowConfig[]>([]);
     const redoStack = useRef<WorkflowConfig[]>([]);
+    const [fitWidthCalls, setFitWidthCalls] = useState(0);
     const emitHistory = () => {
       props.onHistoryChange?.({
         canUndo: undoStack.current.length > 0,
@@ -23,6 +24,7 @@ const MockFlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
     };
     useImperativeHandle(ref, () => ({
       fitViewport: () => undefined,
+      fitViewportWidth: () => setFitWidthCalls((count) => count + 1),
       resetView: () => undefined,
       zoomIn: () => undefined,
       zoomOut: () => undefined,
@@ -57,7 +59,11 @@ const MockFlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       toggleLasso: () => undefined,
     }));
     return (
-      <div data-testid="mock-flow-canvas">
+      <div
+        data-testid="mock-flow-canvas"
+        data-fit-width={String(Boolean(props.fitWidth))}
+        data-fit-width-calls={fitWidthCalls}
+      >
         {props.workflow.nodes
           .map((node) => `${node.id}:${node.position.x},${node.position.y}`)
           .join('|')}

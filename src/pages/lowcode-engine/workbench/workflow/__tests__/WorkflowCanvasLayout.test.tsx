@@ -68,10 +68,12 @@ function LayoutHarness() {
           return;
         }
         setLayouting(true);
-        void autoLayoutWorkflow(layoutWorkflow).then((laidOut) => {
-          canvasRef.current?.applyLayout(laidOut);
-          setLayouting(false);
-        });
+        void autoLayoutWorkflow(layoutWorkflow, SEED_SNAPSHOT.form).then(
+          (laidOut) => {
+            canvasRef.current?.applyLayout(laidOut);
+            setLayouting(false);
+          },
+        );
       }}
     />
   );

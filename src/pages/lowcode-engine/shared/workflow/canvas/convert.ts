@@ -507,8 +507,8 @@ export function buildBpmnXml(config: WorkflowConfig): string {
     });
   }
 
-  // 标准 BPMN 的流程节点可带 incoming / outgoing 引用；bpmn-auto-layout 依赖这些引用
-  // 建立有向图（只写 sequenceFlow 的 sourceRef/targetRef 时 moddle 不会回填节点的 outgoing/incoming）。
+  // 标准 BPMN 的流程节点可带 incoming / outgoing 引用，便于 bpmn-js 正确建立有向关系
+  // （只写 sequenceFlow 的 sourceRef/targetRef 时 moddle 不会回填节点的 outgoing/incoming）。
   const incomingById = new Map<ID, string[]>();
   const outgoingById = new Map<ID, string[]>();
   for (const edge of config.edges) {

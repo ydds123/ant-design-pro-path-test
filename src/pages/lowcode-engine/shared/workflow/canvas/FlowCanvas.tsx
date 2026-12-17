@@ -30,6 +30,7 @@ import {
   type NodeFactoryContext,
   nodeKindFromBpmnType,
 } from './convert';
+import { CONDITION_NAME_GAP, conditionLabelLayout } from './edgeLabels';
 import { getWorkflowCanvasModules } from './modules';
 import type WorkflowEdgeContext from './modules/edgeContext';
 import { defaultNodeName } from './modules/names';
@@ -41,6 +42,7 @@ import type {
   FlowNodeState,
 } from './types';
 import './canvas.css';
+import { type ContentBounds, computeWidthFitViewport } from './viewportFit';
 
 interface CommandStackService {
   register(
@@ -183,6 +185,8 @@ export interface FlowCanvasProps {
   dimmedNodeIds?: ReadonlySet<ID>;
   /** 只读模式：未走过的连线（整体淡化） */
   dimmedEdgeIds?: ReadonlySet<ID>;
+  /** 只读模式初始视角按画布宽度适配（APP 查看完整流程），默认整图适应 */
+  fitWidth?: boolean;
   /** 只读模式点击节点 */
   onNodeClick?: (nodeId: ID) => void;
   /** 只读模式节点悬浮 / 离开（离开时为 null，供审批进度显示节点详情） */
@@ -200,6 +204,8 @@ export interface FlowCanvasProps {
 
 export interface FlowCanvasHandle {
   fitViewport(): void;
+  /** 按画布宽度适配（最小 0.5），APP 查看完整流程的「适应」按钮使用 */
+  fitViewportWidth(): void;
   resetView(): void;
   zoomIn(): void;
   zoomOut(): void;
@@ -272,8 +278,7 @@ function nodeKindOfElement(element: BpmnElementLike): CanvasNodeKind | null {
   return nodeKindFromBpmnType(supportedTypeOf(element));
 }
 
-/** 把内容几何中心移到画布中心（现有 fitViewport / 进度图居中的做法）。 */
-function centerContent(services: RuntimeServices): void {
+function contentBoundsOf(services: RuntimeServices): ContentBounds | null {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -295,10 +300,19 @@ function centerContent(services: RuntimeServices): void {
     maxY = Math.max(maxY, element.y + element.height);
   }
   if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return null;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+/** 把内容几何中心移到画布中心（现有 fitViewport / 进度图居中的做法）。 */
+function centerContent(services: RuntimeServices): void {
+  const bounds = contentBoundsOf(services);
+  if (!bounds) {
     return;
   }
-  const midX = (minX + maxX) / 2;
-  const midY = (minY + maxY) / 2;
+  const midX = (bounds.minX + bounds.maxX) / 2;
+  const midY = (bounds.minY + bounds.maxY) / 2;
   const box = services.canvas.viewbox();
   services.canvas.viewbox({
     x: midX - box.width / 2,
@@ -312,6 +326,29 @@ function centerContent(services: RuntimeServices): void {
 function fitAndCenter(services: RuntimeServices): void {
   services.canvas.zoom('fit-viewport');
   centerContent(services);
+}
+
+/** 按画布宽度适配（缩放最小 0.5），高度超出时从顶部开始、上下滚动查看。 */
+function fitContentWidth(services: RuntimeServices): void {
+  const bounds = contentBoundsOf(services);
+  if (!bounds) {
+    return;
+  }
+  const currentZoom = services.canvas.zoom();
+  const currentBox = services.canvas.viewbox();
+  const fit = computeWidthFitViewport(
+    bounds,
+    {
+      width: currentBox.width * currentZoom,
+      height: currentBox.height * currentZoom,
+    },
+    SCALE_MAX,
+  );
+  if (!fit) {
+    return;
+  }
+  services.canvas.zoom(fit.zoom);
+  services.canvas.viewbox(fit.viewbox);
 }
 
 function markElementAndLabel(
@@ -328,6 +365,55 @@ function markElementAndLabel(
     const labelTarget = candidate.labelTarget as { id?: string } | null;
     if (labelTarget && labelTarget.id === id) {
       services.canvas.addMarker(candidate, marker);
+    }
+  }
+}
+
+/** 条件节点名称固定显示在菱形上方，避免 bpmn-js 自适应标签把它移到下方。 */
+function positionConditionLabels(services: RuntimeServices): void {
+  const factory = services.graphicsFactory;
+  for (const element of services.elementRegistry.getAll()) {
+    const target = element.labelTarget as BpmnElementLike | undefined;
+    if (
+      !target ||
+      typeof target.x !== 'number' ||
+      typeof target.y !== 'number' ||
+      typeof target.width !== 'number'
+    ) {
+      continue;
+    }
+    const targetType = target.businessObject?.$type ?? target.type;
+    if (targetType !== 'bpmn:ExclusiveGateway') {
+      continue;
+    }
+    const name = target.businessObject?.name ?? target.name ?? '';
+    const layout = conditionLabelLayout(name);
+    const nextX = Math.round(target.x + target.width / 2 - layout.width / 2);
+    const nextY = Math.round(target.y - layout.height - CONDITION_NAME_GAP);
+    if (
+      element.x === nextX &&
+      element.y === nextY &&
+      element.width === layout.width &&
+      element.height === layout.height
+    ) {
+      continue;
+    }
+    element.x = nextX;
+    element.y = nextY;
+    element.width = layout.width;
+    element.height = layout.height;
+    if (!factory) {
+      continue;
+    }
+    const gfx = services.elementRegistry.getGraphics(element.id);
+    if (!gfx) {
+      continue;
+    }
+    factory.update('shape', element, gfx);
+    const hit = gfx.querySelector('.djs-hit');
+    if (hit) {
+      hit.setAttribute('width', String(layout.width));
+      hit.setAttribute('height', String(layout.height));
     }
   }
 }
@@ -469,8 +555,13 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           workflowRef.current = targetWorkflow;
           syncedSignatureRef.current = structuralSignature(targetWorkflow);
           selectionRef.current = null;
+          positionConditionLabels(services);
           try {
-            fitAndCenter(services);
+            if (callbacksRef.current.fitWidth) {
+              fitContentWidth(services);
+            } else {
+              fitAndCenter(services);
+            }
           } catch {
             // 空画布时 fit-viewport 可能抛错，忽略即可
           }
@@ -670,6 +761,10 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           return;
         }
         syncFromModeler();
+        const currentServices = servicesRef.current;
+        if (currentServices) {
+          positionConditionLabels(currentServices);
+        }
       });
 
       modeler.on(
@@ -969,6 +1064,14 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           fitAndCenter(services);
           emitStatus();
         },
+        fitViewportWidth: () => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          fitContentWidth(services);
+          emitStatus();
+        },
         resetView: () => {
           const services = servicesRef.current;
           if (!services) {
@@ -1137,6 +1240,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           }
           const currentServices = servicesRef.current;
           if (currentServices) {
+            positionConditionLabels(currentServices);
             try {
               fitAndCenter(currentServices);
             } catch {

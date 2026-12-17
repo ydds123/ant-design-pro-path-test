@@ -1,9 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { deepClone } from '../../clone';
+import { migrateState } from '../../migrations';
+import { createSeedState } from '../../seed';
 import type {
   CanvasPosition,
+  DemoState,
   EndNode,
   WorkflowConfig,
   WorkflowEdge,
 } from '../../types';
+import { autoLayoutWorkflow } from '../workflowLayout';
 import { layoutHintMessage, lintWorkflowLayout } from '../workflowLayoutLint';
 
 function node(id: string, x: number, y: number): EndNode {
@@ -142,5 +149,51 @@ describe('lintWorkflowLayout（发布前布局提示）', () => {
     expect(layoutHintMessage(result)).toBe(
       '流程图布局较乱（节点重叠 1 处、连线穿过节点 0 处），建议点「一键整理」',
     );
+  });
+
+  it('整理后的 L4 与隐患治理流程图都没有布局问题', async () => {
+    const seed = createSeedState();
+    const l4Snapshot = seed.ledgers.find((item) => item.id === 'L4')
+      ?.versions[0]?.snapshot;
+    if (!l4Snapshot) {
+      throw new Error('种子缺少 L4');
+    }
+    const l4LaidOut = await autoLayoutWorkflow(
+      l4Snapshot.workflow,
+      l4Snapshot.form,
+    );
+    const l4Lint = lintWorkflowLayout(l4LaidOut);
+    expect(l4Lint.overlapCount).toBe(0);
+    expect(l4Lint.throughNodeCount).toBe(0);
+    expect(l4Lint.hasProblem).toBe(false);
+
+    const hazardFixture = JSON.parse(
+      readFileSync(
+        join(
+          process.cwd(),
+          'docs/lowcode-engine-demo/fixtures/hazard-verify.json',
+        ),
+        'utf-8',
+      ),
+    ) as DemoState;
+    const migrated = migrateState(deepClone(hazardFixture));
+    if (!migrated) {
+      throw new Error('hazard-verify.json 迁移失败');
+    }
+    const hazardSnapshot = migrated.state.ledgers.find(
+      (ledger) => ledger.id === 'ledger-1',
+    )?.versions[0]?.snapshot;
+    if (!hazardSnapshot) {
+      throw new Error('hazard-verify.json 缺少隐患治理流程');
+    }
+    const hazardLaidOut = await autoLayoutWorkflow(
+      hazardSnapshot.workflow,
+      hazardSnapshot.form,
+    );
+    const hazardLint = lintWorkflowLayout(hazardLaidOut);
+    expect(hazardLint.overlapCount).toBe(0);
+    expect(hazardLint.throughNodeCount).toBe(0);
+    expect(hazardLint.crossingCount).toBeLessThan(2);
+    expect(hazardLint.hasProblem).toBe(false);
   });
 });

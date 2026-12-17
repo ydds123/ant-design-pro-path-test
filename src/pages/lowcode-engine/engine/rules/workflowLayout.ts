@@ -1,21 +1,31 @@
 /**
  * 流程画布自动布局（契约 v2.0）：
- * 按从开始节点出发的层次排布：x = 80 + 层次 × 220，
- * 同一层次的节点 y 依次加 140，起点 y = 200。
- * 迁移与「整理布局」按钮共用；纯函数，返回新的流程配置。
+ * - autoLayout：按从开始节点出发的层次排布（种子数据与迁移使用的同步旧算法）；
+ * - autoLayoutWorkflow：「一键整理」使用 elkjs layered 分层布局（异步，从左到右、正交走线）。
+ * 纯函数，返回新的流程配置。
  */
-import { layoutProcess } from 'bpmn-auto-layout';
+import ELK, {
+  type ElkExtendedEdge,
+  type ElkNode,
+  type LayoutOptions,
+} from 'elkjs/lib/elk.bundled.js';
 import {
   autoRouteWaypoints,
   BPMN_TYPE_BY_KIND,
-  buildBpmnXml,
   shapeSizeForType,
 } from '../../shared/workflow/canvas/convert';
+import {
+  edgeLabelSize,
+  registerElkEdgeLabelRect,
+} from '../../shared/workflow/canvas/edgeLabels';
+import { edgeDisplayOf } from '../../shared/workflow/canvas/edgeSemantics';
 import { deepClone } from '../clone';
 import type {
   CanvasPosition,
+  FormConfig,
   ID,
   WorkflowConfig,
+  WorkflowEdge,
   WorkflowNode,
 } from '../types';
 
@@ -23,6 +33,10 @@ export const LAYOUT_START_X = 80;
 export const LAYOUT_START_Y = 200;
 export const LAYOUT_LEVEL_STEP = 220;
 export const LAYOUT_ROW_STEP = 140;
+
+/** elkjs 分层布局参数（规格 UX4）。 */
+export const ELK_LAYER_GAP = 80;
+export const ELK_NODE_GAP = 48;
 
 /** 每个节点相对开始节点的层次（BFS 最短距离）；不可达节点排在最后。 */
 export function layoutLevels(config: WorkflowConfig): Record<ID, number> {
@@ -160,94 +174,84 @@ export function ensureOrthogonalWaypoints(
   return result;
 }
 
-interface ParsedLayout {
-  shapes: Map<ID, CanvasPosition>;
-  edges: Map<ID, CanvasPosition[]>;
-}
-
-function childElements(element: Element): Element[] {
-  const result: Element[] = [];
-  for (let index = 0; index < element.childNodes.length; index += 1) {
-    const child = element.childNodes[index];
-    if (child.nodeType === 1) {
-      result.push(child as Element);
+/**
+ * 条件节点的出线按出线顺序排（配置 edges 中的顺序），默认出线放到最后；
+ * 其他节点的出线保持原顺序，用于 elkjs 的模型顺序（从上到下）。
+ */
+function orderedEdgesForLayout(config: WorkflowConfig): WorkflowEdge[] {
+  const conditionIds = new Set(
+    config.nodes
+      .filter((node) => node.kind === 'condition')
+      .map((node) => node.id),
+  );
+  const groups = new Map<ID, WorkflowEdge[]>();
+  for (const edge of config.edges) {
+    const list = groups.get(edge.sourceId) ?? [];
+    list.push(edge);
+    groups.set(edge.sourceId, list);
+  }
+  const queues = new Map<ID, { items: WorkflowEdge[]; next: number }>();
+  for (const [sourceId, list] of groups) {
+    const items = list.map((edge, index) => ({ edge, index }));
+    if (conditionIds.has(sourceId)) {
+      items.sort((left, right) => {
+        const leftDefault = left.edge.isDefault ? 1 : 0;
+        const rightDefault = right.edge.isDefault ? 1 : 0;
+        if (leftDefault !== rightDefault) {
+          return leftDefault - rightDefault;
+        }
+        return left.index - right.index;
+      });
     }
+    queues.set(sourceId, {
+      items: items.map((item) => item.edge),
+      next: 0,
+    });
+  }
+  const result: WorkflowEdge[] = [];
+  for (const edge of config.edges) {
+    const queue = queues.get(edge.sourceId);
+    if (!queue || queue.next >= queue.items.length) {
+      continue;
+    }
+    result.push(queue.items[queue.next]);
+    queue.next += 1;
   }
   return result;
 }
 
-function localNameOf(element: Element): string {
-  if (element.localName) {
-    return element.localName;
-  }
-  const name = element.nodeName;
-  const colon = name.indexOf(':');
-  return colon >= 0 ? name.slice(colon + 1) : name;
-}
-
-function parseLayoutXml(xml: string): ParsedLayout {
-  const parser = new DOMParser();
-  const document = parser.parseFromString(xml, 'application/xml');
-  if (document.getElementsByTagName('parsererror').length > 0) {
-    throw new Error('自动整理解析排版结果失败');
-  }
-  const shapes = new Map<ID, CanvasPosition>();
-  const edges = new Map<ID, CanvasPosition[]>();
-  const all = Array.from(document.getElementsByTagName('*'));
-  for (const element of all) {
-    const name = localNameOf(element);
-    if (name === 'BPMNShape') {
-      const id = element.getAttribute('bpmnElement');
-      if (!id) {
-        continue;
-      }
-      const bounds = childElements(element).find(
-        (child) => localNameOf(child) === 'Bounds',
-      );
-      if (!bounds) {
-        continue;
-      }
-      const x = Number(bounds.getAttribute('x'));
-      const y = Number(bounds.getAttribute('y'));
-      if (Number.isFinite(x) && Number.isFinite(y)) {
-        shapes.set(id, { x: Math.round(x), y: Math.round(y) });
-      }
-      continue;
+function elkEdgePoints(edge: ElkExtendedEdge): CanvasPosition[] {
+  const points: CanvasPosition[] = [];
+  for (const section of edge.sections ?? []) {
+    if (points.length === 0) {
+      points.push({
+        x: section.startPoint.x,
+        y: section.startPoint.y,
+      });
     }
-    if (name === 'BPMNEdge') {
-      const id = element.getAttribute('bpmnElement');
-      if (!id) {
-        continue;
-      }
-      const waypoints: CanvasPosition[] = [];
-      for (const child of childElements(element)) {
-        if (localNameOf(child) !== 'waypoint') {
-          continue;
-        }
-        const x = Number(child.getAttribute('x'));
-        const y = Number(child.getAttribute('y'));
-        if (Number.isFinite(x) && Number.isFinite(y)) {
-          waypoints.push({ x: Math.round(x), y: Math.round(y) });
-        }
-      }
-      if (waypoints.length >= 2) {
-        edges.set(id, waypoints);
-      }
+    for (const bend of section.bendPoints ?? []) {
+      points.push({ x: bend.x, y: bend.y });
     }
+    points.push({
+      x: section.endPoint.x,
+      y: section.endPoint.y,
+    });
   }
-  return { shapes, edges };
+  return points;
 }
 
 /**
  * 一键整理（配置端流程设计器）：
- * 1. 用 buildBpmnXml 生成 XML（审批后生效目标节点不参与主线排版）；
- * 2. 交给 bpmn-auto-layout 的 layoutProcess 排版（主线从左到右、分支上下展开）；
- * 3. 读回每个节点位置与每条连线拐点，写回 position / waypoints；
+ * 1. 审批后生效目标节点不参与主线排版；
+ * 2. 用 elkjs 的 layered 算法排版（从左到右、正交走线、层间距 80、节点间距 48、
+ *    标签放连线中间并参与排版；条件节点出线按出线顺序、默认出线在最下面）；
+ * 3. 读回每个节点位置与每条连线拐点，写回 position / waypoints，并登记 elk 标签位置；
  * 4. 审批后生效目标放在发起节点正下方（间距 120px），连线从发起节点底部垂直向下。
  * 纯函数：不修改入参，不依赖 React / store；结果确定可复现。
  */
 export async function autoLayoutWorkflow(
   config: WorkflowConfig,
+  form?: FormConfig | null,
 ): Promise<WorkflowConfig> {
   const next = deepClone(config);
   if (next.nodes.length === 0) {
@@ -259,24 +263,93 @@ export async function autoLayoutWorkflow(
     return next;
   }
   const mainIds = new Set(mainNodes.map((node) => node.id));
+  const mainEdges = next.edges.filter(
+    (edge) => mainIds.has(edge.sourceId) && mainIds.has(edge.targetId),
+  );
   const mainConfig: WorkflowConfig = {
     ...next,
     nodes: mainNodes,
-    edges: next.edges.filter(
-      (edge) => mainIds.has(edge.sourceId) && mainIds.has(edge.targetId),
-    ),
+    edges: mainEdges,
   };
-  const xml = buildBpmnXml(mainConfig);
-  const laidOutXml = await layoutProcess(xml);
-  const parsed = parseLayoutXml(laidOutXml);
+
+  const layoutOptions: LayoutOptions = {
+    'elk.algorithm': 'layered',
+    'elk.direction': 'RIGHT',
+    'elk.edgeRouting': 'ORTHOGONAL',
+    'elk.layered.crossingMinimization.semiInteractive': 'false',
+    'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+    'elk.layered.spacing.nodeNodeBetweenLayers': String(ELK_LAYER_GAP),
+    'elk.spacing.nodeNode': String(ELK_NODE_GAP),
+    'elk.edgeLabels.placement': 'CENTER',
+  };
+
+  const labelTextByEdgeId = new Map<ID, string>();
+  const elkEdges: ElkExtendedEdge[] = orderedEdgesForLayout(mainConfig).map(
+    (edge) => {
+      const display = edgeDisplayOf(edge, next, form ?? null);
+      const labels =
+        display.label && display.fullLabel
+          ? (() => {
+              labelTextByEdgeId.set(edge.id, display.label);
+              const size = edgeLabelSize(display.label);
+              return [
+                {
+                  id: `${edge.id}_label`,
+                  text: display.label,
+                  width: size.width,
+                  height: size.height,
+                },
+              ];
+            })()
+          : undefined;
+      return {
+        id: edge.id,
+        sources: [edge.sourceId],
+        targets: [edge.targetId],
+        ...(labels ? { labels } : {}),
+      };
+    },
+  );
+
+  const graph: ElkNode = {
+    id: 'lowcode-workflow-root',
+    layoutOptions,
+    children: mainNodes.map((node) => {
+      const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
+      return {
+        id: node.id,
+        width: size.width,
+        height: size.height,
+      };
+    }),
+    edges: elkEdges,
+  };
+
+  const elk = new ELK();
+  const laidOut = await elk.layout(graph);
+  const outputEdgeById = new Map<ID, ElkExtendedEdge>();
+  for (const edge of laidOut.edges ?? []) {
+    if (edge.id) {
+      outputEdgeById.set(edge.id, edge);
+    }
+  }
+  const outputChildById = new Map<ID, { x?: number; y?: number }>();
+  for (const child of laidOut.children ?? []) {
+    if (child.id) {
+      outputChildById.set(child.id, { x: child.x, y: child.y });
+    }
+  }
 
   const nodeById = new Map<ID, WorkflowNode>(
     next.nodes.map((node) => [node.id, node]),
   );
   for (const node of mainNodes) {
-    const position = parsed.shapes.get(node.id);
-    if (position) {
-      node.position = position;
+    const child = outputChildById.get(node.id);
+    if (child && Number.isFinite(child.x) && Number.isFinite(child.y)) {
+      node.position = {
+        x: Math.round(child.x as number),
+        y: Math.round(child.y as number),
+      };
     }
   }
 
@@ -308,12 +381,11 @@ export async function autoLayoutWorkflow(
       continue;
     }
     const bothMain = mainIds.has(edge.sourceId) && mainIds.has(edge.targetId);
-    const layoutWaypoints = bothMain ? parsed.edges.get(edge.id) : undefined;
-    if (layoutWaypoints && layoutWaypoints.length >= 2) {
-      edge.waypoints = ensureOrthogonalWaypoints(layoutWaypoints);
-      continue;
-    }
-    if (
+    const layoutEdge = bothMain ? outputEdgeById.get(edge.id) : undefined;
+    const layoutPoints = layoutEdge ? elkEdgePoints(layoutEdge) : [];
+    if (layoutPoints.length >= 2) {
+      edge.waypoints = ensureOrthogonalWaypoints(layoutPoints);
+    } else if (
       effectSources.get(edge.targetId) === edge.sourceId &&
       effectSources.has(edge.targetId)
     ) {
@@ -322,11 +394,31 @@ export async function autoLayoutWorkflow(
         { x: centerX, y: Math.round(sourceBounds.y + sourceBounds.height) },
         { x: centerX, y: Math.round(targetBounds.y) },
       ];
-      continue;
+    } else {
+      edge.waypoints = ensureOrthogonalWaypoints(
+        autoRouteWaypoints(sourceBounds, targetBounds),
+      );
     }
-    edge.waypoints = ensureOrthogonalWaypoints(
-      autoRouteWaypoints(sourceBounds, targetBounds),
-    );
+
+    // 登记 elkjs 算出的标签位置（只对主图连线；写回最终折点后登记，
+    // 画布导入后的连接折点与这里一致，可命中缓存）。
+    if (layoutEdge && labelTextByEdgeId.has(edge.id)) {
+      const label = layoutEdge.labels?.[0];
+      if (
+        label &&
+        Number.isFinite(label.x) &&
+        Number.isFinite(label.y) &&
+        Number.isFinite(label.width) &&
+        Number.isFinite(label.height)
+      ) {
+        registerElkEdgeLabelRect(edge.id, edge.waypoints ?? [], {
+          x: label.x as number,
+          y: label.y as number,
+          width: label.width as number,
+          height: label.height as number,
+        });
+      }
+    }
   }
   return next;
 }

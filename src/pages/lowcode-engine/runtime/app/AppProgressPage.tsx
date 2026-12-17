@@ -441,7 +441,7 @@ export default function AppProgressPage() {
                 ...ICON_BUTTON_STYLE,
                 color: token.colorTextSecondary,
               }}
-              onClick={() => flowCanvasRef.current?.fitViewport()}
+              onClick={() => flowCanvasRef.current?.fitViewportWidth()}
             />
           </Tooltip>
         </div>
@@ -466,6 +466,7 @@ export default function AppProgressPage() {
             <FlowCanvas
               ref={flowCanvasRef}
               mode="view"
+              fitWidth
               workflow={detail.definition}
               form={flowForm}
               nodeStates={marks?.nodeStates}
