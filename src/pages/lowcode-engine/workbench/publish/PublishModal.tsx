@@ -13,6 +13,10 @@ import { currentSnapshotOf } from '../../engine/rules/publishPreview';
 import { issueLabel } from '../../engine/rules/publishValidation';
 import { countChars, normalizeMultiLine } from '../../engine/rules/valueRules';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
+import {
+  layoutHintMessage,
+  lintWorkflowLayout,
+} from '../../engine/rules/workflowLayoutLint';
 import { ledgerService } from '../../engine/service';
 import type {
   PublishPreview,
@@ -22,6 +26,7 @@ import type {
 import type { ID } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
+import { WORKFLOW_LAYOUT_EVENT } from '../workflow/ops';
 
 const NOTE_MAX = 200;
 
@@ -33,8 +38,14 @@ export interface PublishModalProps {
 /** 发布确认框（PRD 3.5，原型 rId156）。 */
 export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
   const { message } = App.useApp();
-  const { snapshot, ledger, reportIssues, reloadLatest, reportConflict } =
-    useWorkbench();
+  const {
+    snapshot,
+    ledger,
+    reportIssues,
+    reloadLatest,
+    reportConflict,
+    gotoTab,
+  } = useWorkbench();
   const request = useServiceRequest(
     () => ledgerService.preparePublish(ledgerId),
     [ledgerId],
@@ -44,6 +55,17 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
   const [submitting, setSubmitting] = useState(false);
 
   const preview: PublishPreview | undefined = request.data;
+  const layoutLint = lintWorkflowLayout(snapshot.workflow);
+  const layoutHint = layoutLint.hasProblem
+    ? layoutHintMessage(layoutLint)
+    : null;
+  const handleLayoutHint = () => {
+    onClose();
+    gotoTab('workflow');
+    window.setTimeout(() => {
+      window.dispatchEvent(new CustomEvent<string>(WORKFLOW_LAYOUT_EVENT));
+    }, 50);
+  };
   const noteLength = countChars(normalizeMultiLine(note));
   const noteTooLong = noteLength > NOTE_MAX;
   const published = ledger ? currentSnapshotOf(ledger) : null;
@@ -162,6 +184,19 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
     }
     return (
       <>
+        {layoutHint ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            title={layoutHint}
+            action={
+              <Button size="small" onClick={handleLayoutHint}>
+                一键整理
+              </Button>
+            }
+          />
+        ) : null}
         <Descriptions
           column={1}
           size="small"

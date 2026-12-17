@@ -796,7 +796,14 @@ function buildWorkflowDetail(
   const actions = state.workflowActions.filter((action) =>
     instanceIds.has(action.instanceId),
   );
-  const progress = progressStates(definition, instance, actions, tasks);
+  const progress = progressStates(
+    definition,
+    instance,
+    actions,
+    tasks,
+    record.values,
+    record,
+  );
   const displaySnapshot = snapshotOfInstance(ledger, instance);
   const now = nowStr();
 

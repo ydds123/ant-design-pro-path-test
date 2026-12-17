@@ -5,6 +5,8 @@
  * - 追加节点同样走 elementFactory + autoPlace / create.start。
  */
 
+import alignIcons from 'bpmn-js/lib/features/align-elements/AlignElementsIcons';
+import distributeIcons from 'bpmn-js/lib/features/distribute-elements/DistributeElementsIcons';
 import { canCreateNode, canDeleteNode } from '../connectionRules';
 import { nodeKindFromBpmnType } from '../convert';
 import type { CanvasNodeKind } from '../types';
@@ -17,6 +19,10 @@ export interface ContextPadElement {
   businessObject?: {
     name?: string;
   } | null;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
 }
 
 interface ContextPadEntryAction {
@@ -27,6 +33,7 @@ interface ContextPadEntryAction {
 export interface ContextPadEntry {
   group?: string;
   className?: string;
+  html?: string;
   title?: string;
   separator?: boolean;
   action?: ContextPadEntryAction;
@@ -34,6 +41,7 @@ export interface ContextPadEntry {
 
 interface ContextPadLike {
   registerProvider(provider: ContextPadProviderShape): void;
+  registerProvider(priority: number, provider: ContextPadProviderShape): void;
 }
 
 interface ContextPadProviderShape {
@@ -43,6 +51,20 @@ interface ContextPadProviderShape {
   getMultiElementContextPadEntries?(
     elements: ContextPadElement[],
   ): Record<string, ContextPadEntry>;
+}
+
+interface AlignElementsLike {
+  trigger(
+    elements: ContextPadElement[],
+    alignment: 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom',
+  ): void;
+}
+
+interface DistributeElementsLike {
+  trigger(
+    elements: ContextPadElement[],
+    orientation: 'horizontal' | 'vertical',
+  ): void;
 }
 
 interface ElementFactoryLike {
@@ -165,6 +187,8 @@ export default class WorkflowContextPadProvider
   private readonly create: CreateLike;
   private readonly elementRegistry: ElementRegistryLike;
   private readonly autoPlace: AutoPlaceLike | null;
+  private readonly alignElements: AlignElementsLike | null;
+  private readonly distributeElements: DistributeElementsLike | null;
 
   constructor(
     contextPad: ContextPadLike,
@@ -182,7 +206,16 @@ export default class WorkflowContextPadProvider
     this.elementRegistry = elementRegistry;
     const autoPlace = injector.get<AutoPlaceLike | false>('autoPlace', false);
     this.autoPlace = autoPlace || null;
-    contextPad.registerProvider(this);
+    this.alignElements =
+      injector.get<AlignElementsLike | false>('alignElements', false) || null;
+    this.distributeElements =
+      injector.get<DistributeElementsLike | false>(
+        'distributeElements',
+        false,
+      ) || null;
+    // 较低优先级覆盖 bpmn-js 内置对齐入口（内置入口是英文 PopupMenu），
+    // 使用中文「对齐 / 等距」两个按钮；单元素上下文菜单不受影响。
+    contextPad.registerProvider(800, this);
   }
 
   private createNamedShape(
@@ -289,26 +322,80 @@ export default class WorkflowContextPadProvider
     return actions;
   }
 
+  private alignSelected(elements: ContextPadElement[]): void {
+    if (!this.alignElements || elements.length < 2) {
+      return;
+    }
+    const xs = elements.map((element) => element.x ?? 0);
+    const ys = elements.map((element) => element.y ?? 0);
+    const xSpread = Math.max(...xs) - Math.min(...xs);
+    const ySpread = Math.max(...ys) - Math.min(...ys);
+    // 横向排布的主线节点统一垂直居中；纵向排布的节点统一水平居中。
+    this.alignElements.trigger(
+      elements,
+      xSpread >= ySpread ? 'middle' : 'center',
+    );
+  }
+
+  private distributeSelected(elements: ContextPadElement[]): void {
+    if (!this.distributeElements || elements.length < 3) {
+      return;
+    }
+    const xs = elements.map((element) => element.x ?? 0);
+    const ys = elements.map((element) => element.y ?? 0);
+    const xSpread = Math.max(...xs) - Math.min(...xs);
+    const ySpread = Math.max(...ys) - Math.min(...ys);
+    this.distributeElements.trigger(
+      elements,
+      xSpread >= ySpread ? 'horizontal' : 'vertical',
+    );
+  }
+
   getMultiElementContextPadEntries(
     elements: ContextPadElement[],
   ): Record<string, ContextPadEntry> {
     const kinds = elements
       .map((element) => nodeKindFromBpmnType(element.type))
       .filter((kind): kind is CanvasNodeKind => kind !== null);
-    if (kinds.length === 0 || kinds.some((kind) => !canDeleteNode(kind))) {
+    if (kinds.length === 0) {
       return {};
     }
-    return {
-      delete: {
-        group: 'edit',
-        className: 'bpmn-icon-trash',
-        title: '删除',
+    const actions: Record<string, ContextPadEntry> = {};
+    if (elements.length >= 2) {
+      actions['align-elements'] = {
+        group: 'arrange',
+        html: `<div class="entry">${alignIcons.middle}</div>`,
+        title: '对齐',
         action: {
           click: () => {
-            this.modeling.removeElements([...elements]);
+            this.alignSelected(elements);
           },
+        },
+      };
+      actions['distribute-elements'] = {
+        group: 'arrange',
+        html: `<div class="entry">${distributeIcons.horizontal}</div>`,
+        title: '等距',
+        action: {
+          click: () => {
+            this.distributeSelected(elements);
+          },
+        },
+      };
+    }
+    if (kinds.some((kind) => !canDeleteNode(kind))) {
+      return actions;
+    }
+    actions.delete = {
+      group: 'edit',
+      className: 'bpmn-icon-trash',
+      title: '删除',
+      action: {
+        click: () => {
+          this.modeling.removeElements([...elements]);
         },
       },
     };
+    return actions;
   }
 }

@@ -19,7 +19,7 @@ import {
   useState,
 } from 'react';
 import { deepClone } from '../../../engine/clone';
-import type { ID, WorkflowConfig } from '../../../engine/types';
+import type { FormConfig, ID, WorkflowConfig } from '../../../engine/types';
 import { workflowCssVars } from '../tokens';
 import {
   BPMN_TYPE_BY_KIND,
@@ -31,6 +31,7 @@ import {
   nodeKindFromBpmnType,
 } from './convert';
 import { getWorkflowCanvasModules } from './modules';
+import type WorkflowEdgeContext from './modules/edgeContext';
 import { defaultNodeName } from './modules/names';
 import type {
   BpmnElementLike,
@@ -45,20 +46,49 @@ interface CommandStackService {
   register(
     command: string,
     handler: {
-      execute: (context: WorkflowPatchContext) => null;
-      revert: (context: WorkflowPatchContext) => null;
+      preExecute?: (context: LayoutCommandContext) => void;
+      execute: (context: WorkflowPatchContext | LayoutCommandContext) => null;
+      revert: (context: WorkflowPatchContext | LayoutCommandContext) => null;
     },
   ): void;
-  execute(command: string, context: WorkflowPatchContext): unknown;
+  execute(
+    command: string,
+    context: WorkflowPatchContext | LayoutCommandContext,
+  ): unknown;
   undo(): void;
   redo(): void;
   canUndo(): boolean;
   canRedo(): boolean;
 }
 
+interface LayoutMove {
+  id: string;
+  x: number;
+  y: number;
+}
+
+interface LayoutEdge {
+  id: string;
+  waypoints: Array<{ x: number; y: number }>;
+}
+
+interface LayoutCommandContext {
+  moves: LayoutMove[];
+  edges: LayoutEdge[];
+}
+
 interface ElementRegistryService {
   getAll(): BpmnElementLike[];
   get(id: string): BpmnElementLike | undefined;
+  getGraphics(id: string): SVGElement | null | undefined;
+}
+
+interface GraphicsFactoryService {
+  update(
+    type: 'connection' | 'shape',
+    element: BpmnElementLike,
+    gfx: SVGElement,
+  ): void;
 }
 
 interface Viewbox {
@@ -69,7 +99,11 @@ interface Viewbox {
 }
 
 interface CanvasService {
-  zoom(scale?: number | 'fit-viewport'): number;
+  zoom(
+    scale?: number | 'fit-viewport',
+    center?: { x: number; y: number },
+  ): number;
+  scroll(delta: { dx?: number; dy?: number }): { x: number; y: number };
   viewbox(box?: Viewbox): Viewbox;
   scrollToElement(element: BpmnElementLike, padding?: number): void;
   addMarker(element: BpmnElementLike | string, marker: string): void;
@@ -85,6 +119,19 @@ interface ModelingService {
   updateProperties(
     element: BpmnElementLike,
     properties: Record<string, unknown>,
+  ): void;
+  moveElements(
+    shapes: BpmnElementLike[],
+    delta: { x: number; y: number },
+    parent?: unknown,
+  ): void;
+  layoutConnection(
+    connection: BpmnElementLike,
+    hints?: { waypoints?: Array<{ x: number; y: number }> },
+  ): void;
+  updateWaypoints(
+    connection: BpmnElementLike,
+    waypoints: Array<{ x: number; y: number }>,
   ): void;
 }
 
@@ -110,6 +157,9 @@ interface RuntimeServices {
   modeling: ModelingService | null;
   elementFactory: ElementFactoryService | null;
   create: CreateService | null;
+  graphicsFactory: GraphicsFactoryService | null;
+  edgeContext: WorkflowEdgeContext | null;
+  lassoTool: { toggle(): void } | null;
 }
 
 interface WorkflowPatchContext {
@@ -120,6 +170,8 @@ interface WorkflowPatchContext {
 export interface FlowCanvasProps {
   mode: 'edit' | 'view';
   workflow: WorkflowConfig;
+  /** 条件摘要等连线标签解析字段名用（只读模式取审批记录版本的表单，取不到时用字段 id） */
+  form?: FormConfig | null;
   selectedTarget?: CanvasSelection | null;
   nodeErrors?: ReadonlySet<ID>;
   edgeErrors?: ReadonlySet<ID>;
@@ -127,6 +179,10 @@ export interface FlowCanvasProps {
   nodeStates?: Record<ID, FlowNodeState>;
   /** 只读模式：本次实例走过的连线（高亮） */
   traversedEdgeIds?: ID[];
+  /** 只读模式：未走到且从当前节点不可达的节点（整体淡化） */
+  dimmedNodeIds?: ReadonlySet<ID>;
+  /** 只读模式：未走过的连线（整体淡化） */
+  dimmedEdgeIds?: ReadonlySet<ID>;
   /** 只读模式点击节点 */
   onNodeClick?: (nodeId: ID) => void;
   /** 只读模式节点悬浮 / 离开（离开时为 null，供审批进度显示节点详情） */
@@ -153,6 +209,10 @@ export interface FlowCanvasHandle {
   locate(target: CanvasSelection): void;
   renameNode(nodeId: ID, name: string): boolean;
   applyPatch(mutate: (draft: WorkflowConfig) => void): void;
+  /** 一键整理：通过 modeling 一次性移动节点并更新连线拐点（可整体撤销/重做）。 */
+  applyLayout(next: WorkflowConfig): void;
+  /** 切换框选（lasso）工具：拖拽空白处框选多个节点。 */
+  toggleLasso(): void;
 }
 
 const SCALE_MIN = 0.2;
@@ -254,16 +314,53 @@ function fitAndCenter(services: RuntimeServices): void {
   centerContent(services);
 }
 
+function markElementAndLabel(
+  services: RuntimeServices,
+  id: ID,
+  marker: string,
+): void {
+  const element = services.elementRegistry.get(id);
+  if (!element) {
+    return;
+  }
+  services.canvas.addMarker(element, marker);
+  for (const candidate of services.elementRegistry.getAll()) {
+    const labelTarget = candidate.labelTarget as { id?: string } | null;
+    if (labelTarget && labelTarget.id === id) {
+      services.canvas.addMarker(candidate, marker);
+    }
+  }
+}
+
+function redrawConnections(services: RuntimeServices): void {
+  const factory = services.graphicsFactory;
+  if (!factory) {
+    return;
+  }
+  for (const element of services.elementRegistry.getAll()) {
+    if (element.type !== 'bpmn:SequenceFlow') {
+      continue;
+    }
+    const gfx = services.elementRegistry.getGraphics(element.id);
+    if (gfx) {
+      factory.update('connection', element, gfx);
+    }
+  }
+}
+
 const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
   function FlowCanvas(props, ref) {
     const {
       mode,
       workflow,
+      form,
       selectedTarget = null,
       nodeErrors,
       edgeErrors,
       nodeStates,
       traversedEdgeIds,
+      dimmedNodeIds,
+      dimmedEdgeIds,
     } = props;
     const containerRef = useRef<HTMLDivElement>(null);
     const modelerRef = useRef<Modeler | NavigatedViewer | null>(null);
@@ -275,6 +372,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
     const selectionRef = useRef<CanvasSelection | null>(null);
     const importingRef = useRef(false);
     const applyingPatchRef = useRef(false);
+    const applyingLayoutRef = useRef(false);
     const [importVersion, setImportVersion] = useState(0);
     const { token } = theme.useToken();
 
@@ -358,6 +456,10 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         }
         importingRef.current = true;
         try {
+          services.edgeContext?.set(
+            targetWorkflow,
+            callbacksRef.current.form ?? null,
+          );
           const xml = buildBpmnXml(targetWorkflow);
           await modeler.importXML(xml);
           if (!mountedRef.current || !servicesRef.current) {
@@ -422,6 +524,15 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           : null;
       const modeling =
         mode === 'edit' ? modeler.get<ModelingService>('modeling') : null;
+      const graphicsFactory =
+        modeler.get<GraphicsFactoryService>('graphicsFactory');
+      const edgeContext = modeler.get<WorkflowEdgeContext>(
+        'workflowEdgeContext',
+      );
+      const lassoTool =
+        mode === 'edit'
+          ? modeler.get<{ toggle(): void } | undefined>('lassoTool')
+          : null;
       const services: RuntimeServices = {
         commandStack,
         elementRegistry,
@@ -430,25 +541,124 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         modeling,
         elementFactory,
         create,
+        graphicsFactory,
+        edgeContext,
+        lassoTool: lassoTool ?? null,
       };
       servicesRef.current = services;
 
       if (commandStack) {
         commandStack.register('workflow.patch', {
-          execute: (context: WorkflowPatchContext) => {
+          execute: (context) => {
+            const patch = context as WorkflowPatchContext;
             applyingPatchRef.current = true;
-            workflowRef.current = context.after;
-            callbacksRef.current.onChange?.(context.after);
+            workflowRef.current = patch.after;
+            callbacksRef.current.onChange?.(patch.after);
             return null;
           },
-          revert: (context: WorkflowPatchContext) => {
+          revert: (context) => {
+            const patch = context as WorkflowPatchContext;
             applyingPatchRef.current = true;
-            workflowRef.current = context.before;
-            callbacksRef.current.onChange?.(context.before);
+            workflowRef.current = patch.before;
+            callbacksRef.current.onChange?.(patch.before);
             return null;
           },
         });
+        // 一键整理：在 preExecute 中批量移动节点并写回连线拐点；
+        // 这些嵌套命令与当前命令同一 id，撤销/重做一次即可整体还原。
+        commandStack.register('workflow.layout', {
+          preExecute: (context) => {
+            const currentModeling = servicesRef.current?.modeling;
+            if (!currentModeling) {
+              return;
+            }
+            const moves = (context as LayoutCommandContext).moves ?? [];
+            for (const move of moves) {
+              const element = elementRegistry.get(move.id);
+              if (
+                !element ||
+                typeof element.x !== 'number' ||
+                typeof element.y !== 'number' ||
+                (move.x - element.x === 0 && move.y - element.y === 0)
+              ) {
+                continue;
+              }
+              const delta = {
+                x: Math.round(move.x - element.x),
+                y: Math.round(move.y - element.y),
+              };
+              if (delta.x === 0 && delta.y === 0) {
+                continue;
+              }
+              // 不传 newParent：避免 bpmn-js 的 DropOnFlowBehavior 在逐节点移动的
+              // 中间态把节点误插入到尚未移动的连线上（会拆线并生成新连线 id）。
+              currentModeling.moveElements([element], delta);
+            }
+            const edges = (context as LayoutCommandContext).edges ?? [];
+            for (const item of edges) {
+              const connection = elementRegistry.get(item.id);
+              if (!connection) {
+                continue;
+              }
+              currentModeling.updateWaypoints(
+                connection,
+                item.waypoints.map((point) => ({
+                  x: Math.round(point.x),
+                  y: Math.round(point.y),
+                })),
+              );
+            }
+          },
+          execute: () => null,
+          revert: () => null,
+        });
       }
+
+      // 拖动 / 对齐 / 等距（底层都是 elements.move）后：连接在被移动节点上的连线
+      // 丢掉旧拐点，按正交方式重新走线（bpmn-js 的 layoutConnection）。
+      modeler.on(
+        'commandStack.elements.move.postExecute',
+        (event: { context?: { shapes?: Array<{ id: string }> } }) => {
+          if (
+            mode !== 'edit' ||
+            applyingLayoutRef.current ||
+            !readyRef.current ||
+            importingRef.current
+          ) {
+            return;
+          }
+          const movedIds = new Set(
+            (event.context?.shapes ?? []).map((shape) => shape.id),
+          );
+          if (movedIds.size === 0) {
+            return;
+          }
+          const currentServices = servicesRef.current;
+          const currentModeling = currentServices?.modeling;
+          if (!currentServices || !currentModeling) {
+            return;
+          }
+          const seen = new Set<string>();
+          for (const element of currentServices.elementRegistry.getAll()) {
+            if (element.type !== 'bpmn:SequenceFlow') {
+              continue;
+            }
+            const sourceId = element.source?.id;
+            const targetId = element.target?.id;
+            if (!sourceId || !targetId) {
+              continue;
+            }
+            if (!movedIds.has(sourceId) && !movedIds.has(targetId)) {
+              continue;
+            }
+            if (seen.has(element.id)) {
+              continue;
+            }
+            seen.add(element.id);
+            currentModeling.layoutConnection(element, { waypoints: [] });
+          }
+        },
+      );
 
       modeler.on('commandStack.changed', () => {
         if (!readyRef.current || importingRef.current) {
@@ -512,12 +722,126 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         observer.observe(container);
       }
 
+      // 只读模式（尤其是 APP 手机外框内）：支持单指拖动与双指捏合缩放。
+      let touchMode: 'none' | 'pan' | 'pinch' = 'none';
+      let panPoint: { x: number; y: number } | null = null;
+      let pinchStartDistance = 1;
+      let pinchStartZoom = 1;
+      let pinchLastMid: { x: number; y: number } | null = null;
+      const handleTouchStart = (event: TouchEvent) => {
+        if (mode !== 'view') {
+          return;
+        }
+        if (event.touches.length === 1) {
+          touchMode = 'pan';
+          const touch = event.touches[0];
+          panPoint = { x: touch.clientX, y: touch.clientY };
+          event.preventDefault();
+        } else if (event.touches.length === 2) {
+          touchMode = 'pinch';
+          const first = event.touches[0];
+          const second = event.touches[1];
+          pinchStartDistance =
+            Math.hypot(
+              first.clientX - second.clientX,
+              first.clientY - second.clientY,
+            ) || 1;
+          pinchStartZoom = canvas.zoom();
+          pinchLastMid = {
+            x: (first.clientX + second.clientX) / 2,
+            y: (first.clientY + second.clientY) / 2,
+          };
+          event.preventDefault();
+        }
+      };
+      const handleTouchMove = (event: TouchEvent) => {
+        if (mode !== 'view') {
+          return;
+        }
+        if (touchMode === 'pan' && event.touches.length === 1 && panPoint) {
+          const touch = event.touches[0];
+          const dx = touch.clientX - panPoint.x;
+          const dy = touch.clientY - panPoint.y;
+          if (dx !== 0 || dy !== 0) {
+            canvas.scroll({ dx, dy });
+          }
+          panPoint = { x: touch.clientX, y: touch.clientY };
+          event.preventDefault();
+          return;
+        }
+        if (touchMode === 'pinch' && event.touches.length === 2) {
+          const first = event.touches[0];
+          const second = event.touches[1];
+          const distance =
+            Math.hypot(
+              first.clientX - second.clientX,
+              first.clientY - second.clientY,
+            ) || 1;
+          const mid = {
+            x: (first.clientX + second.clientX) / 2,
+            y: (first.clientY + second.clientY) / 2,
+          };
+          const rect = container.getBoundingClientRect();
+          const center = { x: mid.x - rect.left, y: mid.y - rect.top };
+          const nextZoom = Math.min(
+            SCALE_MAX,
+            Math.max(
+              SCALE_MIN,
+              Math.round(
+                pinchStartZoom * (distance / pinchStartDistance) * 100,
+              ) / 100,
+            ),
+          );
+          if (Math.abs(nextZoom - canvas.zoom()) > 0.005) {
+            canvas.zoom(nextZoom, center);
+          }
+          if (pinchLastMid) {
+            const dx = mid.x - pinchLastMid.x;
+            const dy = mid.y - pinchLastMid.y;
+            if (dx !== 0 || dy !== 0) {
+              canvas.scroll({ dx, dy });
+            }
+          }
+          pinchLastMid = mid;
+          event.preventDefault();
+        }
+      };
+      const handleTouchEnd = (event: TouchEvent) => {
+        if (mode !== 'view') {
+          return;
+        }
+        if (event.touches.length === 1) {
+          touchMode = 'pan';
+          const touch = event.touches[0];
+          panPoint = { x: touch.clientX, y: touch.clientY };
+          pinchLastMid = null;
+          return;
+        }
+        if (event.touches.length === 0) {
+          touchMode = 'none';
+          panPoint = null;
+          pinchLastMid = null;
+        }
+      };
+      container.addEventListener('touchstart', handleTouchStart, {
+        passive: false,
+      });
+      container.addEventListener('touchmove', handleTouchMove, {
+        passive: false,
+      });
+      container.addEventListener('touchend', handleTouchEnd);
+      container.addEventListener('touchcancel', handleTouchEnd);
+
       void importWorkflow(workflowRef.current);
 
       return () => {
         mountedRef.current = false;
         readyRef.current = false;
         observer?.disconnect();
+        container.removeEventListener('touchstart', handleTouchStart);
+        container.removeEventListener('touchmove', handleTouchMove);
+        container.removeEventListener('touchend', handleTouchEnd);
+        container.removeEventListener('touchcancel', handleTouchEnd);
         servicesRef.current = null;
         modelerRef.current = null;
         try {
@@ -530,18 +854,25 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [mode]);
 
-    // 外部配置结构性变化（重置、整理布局、切换台账）时重新导入画布
+    // 外部配置结构性变化（重置、整理布局、切换台账）时重新导入画布；
+    // 仅连线语义/标签或表单变化时只更新渲染上下文并重绘连线，保留撤销栈。
     useEffect(() => {
-      if (!readyRef.current || !servicesRef.current) {
+      const services = servicesRef.current;
+      if (!services) {
+        return;
+      }
+      services.edgeContext?.set(workflow, form ?? null);
+      if (!readyRef.current) {
         return;
       }
       const signature = structuralSignature(workflow);
       if (signature === syncedSignatureRef.current) {
+        redrawConnections(services);
         return;
       }
       syncedSignatureRef.current = signature;
       void importWorkflow(workflow);
-    }, [workflow, importWorkflow]);
+    }, [workflow, form, importWorkflow]);
 
     // 选中目标与 bpmn-js 选中态同步
     useEffect(() => {
@@ -578,7 +909,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       }
     }, [nodeErrors, edgeErrors, importVersion, mode]);
 
-    // 只读模式：节点状态着色 / 连线高亮
+    // 只读模式：节点状态着色 / 连线高亮 / 未走到内容整体淡化
     useEffect(() => {
       if (mode !== 'view' || !readyRef.current || !servicesRef.current) {
         return;
@@ -590,6 +921,8 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         'lc-state-pending',
         'lc-state-skipped',
         'lc-edge-traversed',
+        'lc-node-dimmed',
+        'lc-edge-dimmed',
       ];
       for (const element of services.elementRegistry.getAll()) {
         for (const marker of stateMarkers) {
@@ -598,10 +931,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       }
       if (nodeStates) {
         for (const [id, state] of Object.entries(nodeStates)) {
-          const element = services.elementRegistry.get(id);
-          if (element) {
-            services.canvas.addMarker(element, `lc-state-${state}`);
-          }
+          markElementAndLabel(services, id, `lc-state-${state}`);
         }
       }
       for (const id of traversedEdgeIds ?? []) {
@@ -610,7 +940,23 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           services.canvas.addMarker(element, 'lc-edge-traversed');
         }
       }
-    }, [mode, nodeStates, traversedEdgeIds, importVersion]);
+      for (const id of dimmedNodeIds ?? []) {
+        markElementAndLabel(services, id, 'lc-node-dimmed');
+      }
+      for (const id of dimmedEdgeIds ?? []) {
+        const element = services.elementRegistry.get(id);
+        if (element) {
+          services.canvas.addMarker(element, 'lc-edge-dimmed');
+        }
+      }
+    }, [
+      mode,
+      nodeStates,
+      traversedEdgeIds,
+      dimmedNodeIds,
+      dimmedEdgeIds,
+      importVersion,
+    ]);
 
     useImperativeHandle(
       ref,
@@ -753,6 +1099,58 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
             return;
           }
           services.commandStack.execute('workflow.patch', { before, after });
+        },
+        applyLayout: (nextWorkflow: WorkflowConfig) => {
+          const services = servicesRef.current;
+          if (!services?.commandStack || !services.modeling) {
+            const next = deepClone(nextWorkflow);
+            workflowRef.current = next;
+            callbacksRef.current.onChange?.(next);
+            return;
+          }
+          const moves: LayoutMove[] = nextWorkflow.nodes
+            .filter((node) => services.elementRegistry.get(node.id))
+            .map((node) => ({
+              id: node.id,
+              x: node.position.x,
+              y: node.position.y,
+            }));
+          const edges: LayoutEdge[] = nextWorkflow.edges
+            .filter(
+              (edge) =>
+                edge.waypoints &&
+                edge.waypoints.length >= 2 &&
+                services.elementRegistry.get(edge.id),
+            )
+            .map((edge) => ({
+              id: edge.id,
+              waypoints: (edge.waypoints ?? []).map((point) => ({
+                x: point.x,
+                y: point.y,
+              })),
+            }));
+          applyingLayoutRef.current = true;
+          try {
+            services.commandStack.execute('workflow.layout', { moves, edges });
+          } finally {
+            applyingLayoutRef.current = false;
+          }
+          const currentServices = servicesRef.current;
+          if (currentServices) {
+            try {
+              fitAndCenter(currentServices);
+            } catch {
+              // 空画布时 fit-viewport 可能抛错，忽略即可
+            }
+          }
+          emitStatus();
+        },
+        toggleLasso: () => {
+          const services = servicesRef.current;
+          if (!services?.lassoTool) {
+            return;
+          }
+          services.lassoTool.toggle();
         },
       }),
       [emitSelection, emitStatus, mode],

@@ -507,6 +507,44 @@ export function buildBpmnXml(config: WorkflowConfig): string {
     });
   }
 
+  // 标准 BPMN 的流程节点可带 incoming / outgoing 引用；bpmn-auto-layout 依赖这些引用
+  // 建立有向图（只写 sequenceFlow 的 sourceRef/targetRef 时 moddle 不会回填节点的 outgoing/incoming）。
+  const incomingById = new Map<ID, string[]>();
+  const outgoingById = new Map<ID, string[]>();
+  for (const edge of config.edges) {
+    if (!nodeById.has(edge.sourceId) || !nodeById.has(edge.targetId)) {
+      continue;
+    }
+    const edgeRef = escapeXml(edge.id);
+    const incoming = incomingById.get(edge.targetId) ?? [];
+    incoming.push(edgeRef);
+    incomingById.set(edge.targetId, incoming);
+    const outgoing = outgoingById.get(edge.sourceId) ?? [];
+    outgoing.push(edgeRef);
+    outgoingById.set(edge.sourceId, outgoing);
+  }
+  const flowRefs = (nodeId: ID): string => {
+    const parts: string[] = [];
+    for (const edgeId of incomingById.get(nodeId) ?? []) {
+      parts.push(`<bpmn:incoming>${edgeId}</bpmn:incoming>`);
+    }
+    for (const edgeId of outgoingById.get(nodeId) ?? []) {
+      parts.push(`<bpmn:outgoing>${edgeId}</bpmn:outgoing>`);
+    }
+    return parts.join('');
+  };
+  const wrapElement = (
+    openTag: string,
+    nodeId: ID,
+    innerContent = '',
+  ): string => {
+    const content = `${flowRefs(nodeId)}${innerContent}`;
+    if (content.length === 0) {
+      return `${openTag} />`;
+    }
+    return `${openTag}>${content}</${openTag.slice(1).split(' ')[0]}>`;
+  };
+
   const flowElements: string[] = [];
   const shapesDi: string[] = [];
   for (const node of nodes) {
@@ -518,28 +556,44 @@ export function buildBpmnXml(config: WorkflowConfig): string {
     }
     switch (node.kind) {
       case 'start':
-        flowElements.push(`<bpmn:startEvent id="${id}" name="${name}" />`);
+        flowElements.push(
+          wrapElement(`<bpmn:startEvent id="${id}" name="${name}"`, node.id),
+        );
         break;
       case 'approval':
-        flowElements.push(`<bpmn:userTask id="${id}" name="${name}" />`);
+        flowElements.push(
+          wrapElement(`<bpmn:userTask id="${id}" name="${name}"`, node.id),
+        );
         break;
       case 'condition':
         flowElements.push(
-          `<bpmn:exclusiveGateway id="${id}" name="${name}" />`,
+          wrapElement(
+            `<bpmn:exclusiveGateway id="${id}" name="${name}"`,
+            node.id,
+          ),
         );
         break;
       case 'cc':
         flowElements.push(
-          `<bpmn:serviceTask id="${id}" name="${name}" implementation="${CC_MARKER}" />`,
+          wrapElement(
+            `<bpmn:serviceTask id="${id}" name="${name}" implementation="${CC_MARKER}"`,
+            node.id,
+          ),
         );
         break;
       case 'end':
         if (node.result === 'terminated') {
           flowElements.push(
-            `<bpmn:endEvent id="${id}" name="${name}"><bpmn:terminateEventDefinition id="${id}_terminateDef" /></bpmn:endEvent>`,
+            wrapElement(
+              `<bpmn:endEvent id="${id}" name="${name}"`,
+              node.id,
+              `<bpmn:terminateEventDefinition id="${id}_terminateDef" />`,
+            ),
           );
         } else {
-          flowElements.push(`<bpmn:endEvent id="${id}" name="${name}" />`);
+          flowElements.push(
+            wrapElement(`<bpmn:endEvent id="${id}" name="${name}"`, node.id),
+          );
         }
         break;
     }

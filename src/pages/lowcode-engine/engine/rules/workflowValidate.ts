@@ -98,6 +98,10 @@ function findCycleNode(config: WorkflowConfig): ID | null {
     adjacency.set(node.id, []);
   }
   for (const edge of config.edges) {
+    if (edge.sourceId === edge.targetId) {
+      // 自环由单独的发布校验文案提示，不再重复报「流程存在循环」。
+      continue;
+    }
     adjacency.get(edge.sourceId)?.push(edge.targetId);
   }
   const state = new Map<ID, number>();
@@ -541,10 +545,23 @@ export function validateWorkflowGraph(
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const nodeIds = new Set(config.nodes.map((node) => node.id));
+  const nodeById = new Map<ID, WorkflowNode>(
+    config.nodes.map((node) => [node.id, node]),
+  );
 
   for (const edge of config.edges) {
     if (!nodeIds.has(edge.sourceId) || !nodeIds.has(edge.targetId)) {
       issues.push(issue(edge.id, '连线指向的节点已不存在'));
+    }
+    if (edge.sourceId === edge.targetId) {
+      const node = nodeById.get(edge.sourceId);
+      const nodeName = node?.name || edge.sourceId;
+      issues.push(
+        issue(
+          edge.sourceId,
+          `节点「${nodeName}」不能连回自己；退回请用节点操作配置里的「退回」`,
+        ),
+      );
     }
     if (
       edge.condition &&
