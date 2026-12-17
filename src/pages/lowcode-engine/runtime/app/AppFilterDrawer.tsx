@@ -1,5 +1,5 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Button, Drawer, Tree, type TreeDataNode } from 'antd';
+import { Button, Drawer, Tree, type TreeDataNode, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import {
   buildCategoryTree,
@@ -45,7 +45,7 @@ function toTreeData(items: CategoryTreeItem[]): TreeDataNode[] {
 }
 
 /** 数值、起止校验（文案同 PRD 4.1「查询与重置」）。 */
-function validateFilters(
+export function validateAppFilters(
   entries: AppFilterEntry[],
   filters: Record<string, FilterValue>,
 ): Record<string, string> {
@@ -83,6 +83,104 @@ function validateFilters(
   return errors;
 }
 
+export interface AppLedgerFilterSectionProps {
+  form: FormConfig;
+  entries: AppFilterEntry[];
+  resolved: ResolvedCategory | null;
+  category: string;
+  filters: Record<string, FilterValue>;
+  errors: Record<string, string>;
+  onCategoryChange(key: string): void;
+  onFilterChange(key: string, value: FilterValue | undefined): void;
+}
+
+/**
+ * 台账筛选项与分类树内容（APP 台账筛选抽屉使用），
+ * 同时供台账内审批列表的合并筛选抽屉（AppWorkflowFilterDrawer）复用。
+ */
+export function AppLedgerFilterSection({
+  form,
+  entries,
+  resolved,
+  category,
+  filters,
+  errors,
+  onCategoryChange,
+  onFilterChange,
+}: AppLedgerFilterSectionProps) {
+  const { token } = theme.useToken();
+  const treeData = useMemo<TreeDataNode[]>(() => {
+    if (!resolved) {
+      return [];
+    }
+    return [
+      { key: 'all', title: '全部' },
+      ...toTreeData(buildCategoryTree(resolved.nodes)),
+      { key: 'uncategorized', title: '未分类' },
+    ];
+  }, [resolved]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {resolved ? (
+        <div>
+          <div
+            style={{
+              marginBottom: 8,
+              fontSize: 13,
+              color: token.colorTextSecondary,
+            }}
+          >
+            分类
+          </div>
+          <Tree
+            selectedKeys={[category]}
+            treeData={treeData}
+            defaultExpandAll
+            onSelect={(keys) => {
+              const key = keys[0];
+              onCategoryChange(typeof key === 'string' ? key : 'all');
+            }}
+          />
+        </div>
+      ) : null}
+      {entries.map((entry) => (
+        <div key={entry.key}>
+          <div
+            style={{
+              marginBottom: 4,
+              fontSize: 13,
+              color: token.colorTextSecondary,
+            }}
+          >
+            {entry.spec.label}
+          </div>
+          <FilterControl
+            spec={entry.spec}
+            value={filters[entry.key]}
+            form={form}
+            onChange={(next) => onFilterChange(entry.key, next)}
+          />
+          {errors[entry.key] ? (
+            <div
+              style={{
+                color: token.colorError,
+                fontSize: 12,
+                marginTop: 4,
+              }}
+            >
+              {errors[entry.key]}
+            </div>
+          ) : null}
+        </div>
+      ))}
+      {entries.length === 0 && !resolved ? (
+        <div style={{ color: token.colorTextTertiary }}>暂无可筛选条件</div>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * APP 筛选抽屉（PRD 4.2「筛选抽屉」）：
  * 从底部弹出，顶部为分类选择（启用分类时），下面按正式列序排列字段条件；
@@ -112,24 +210,13 @@ export default function AppFilterDrawer({
     setErrors({});
   }, [open]);
 
-  const treeData = useMemo<TreeDataNode[]>(() => {
-    if (!resolved) {
-      return [];
-    }
-    return [
-      { key: 'all', title: '全部' },
-      ...toTreeData(buildCategoryTree(resolved.nodes)),
-      { key: 'uncategorized', title: '未分类' },
-    ];
-  }, [resolved]);
-
   const handleReset = () => {
     setDraftFilters({});
     setErrors({});
   };
 
   const handleApply = () => {
-    const nextErrors = validateFilters(entries, draftFilters);
+    const nextErrors = validateAppFilters(entries, draftFilters);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       return;
@@ -182,75 +269,34 @@ export default function AppFilterDrawer({
         </div>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        {resolved ? (
-          <div>
-            <div
-              style={{
-                marginBottom: 8,
-                fontSize: 13,
-                color: 'rgba(0,0,0,0.65)',
-              }}
-            >
-              分类
-            </div>
-            <Tree
-              selectedKeys={[draftCategory]}
-              treeData={treeData}
-              defaultExpandAll
-              onSelect={(keys) => {
-                const key = keys[0];
-                setDraftCategory(typeof key === 'string' ? key : 'all');
-              }}
-            />
-          </div>
-        ) : null}
-        {entries.map((entry) => (
-          <div key={entry.key}>
-            <div
-              style={{
-                marginBottom: 4,
-                fontSize: 13,
-                color: 'rgba(0,0,0,0.65)',
-              }}
-            >
-              {entry.spec.label}
-            </div>
-            <FilterControl
-              spec={entry.spec}
-              value={draftFilters[entry.key]}
-              form={form}
-              onChange={(next) => {
-                setDraftFilters((previous) => {
-                  const copy = { ...previous };
-                  if (next === undefined) {
-                    delete copy[entry.key];
-                  } else {
-                    copy[entry.key] = next;
-                  }
-                  return copy;
-                });
-                setErrors((previous) => {
-                  if (!previous[entry.key]) {
-                    return previous;
-                  }
-                  const copy = { ...previous };
-                  delete copy[entry.key];
-                  return copy;
-                });
-              }}
-            />
-            {errors[entry.key] ? (
-              <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
-                {errors[entry.key]}
-              </div>
-            ) : null}
-          </div>
-        ))}
-        {entries.length === 0 && !resolved ? (
-          <div style={{ color: 'rgba(0,0,0,0.45)' }}>暂无可筛选条件</div>
-        ) : null}
-      </div>
+      <AppLedgerFilterSection
+        form={form}
+        entries={entries}
+        resolved={resolved}
+        category={draftCategory}
+        filters={draftFilters}
+        errors={errors}
+        onCategoryChange={setDraftCategory}
+        onFilterChange={(key, next) => {
+          setDraftFilters((previous) => {
+            const copy = { ...previous };
+            if (next === undefined) {
+              delete copy[key];
+            } else {
+              copy[key] = next;
+            }
+            return copy;
+          });
+          setErrors((previous) => {
+            if (!previous[key]) {
+              return previous;
+            }
+            const copy = { ...previous };
+            delete copy[key];
+            return copy;
+          });
+        }}
+      />
     </Drawer>
   );
 }

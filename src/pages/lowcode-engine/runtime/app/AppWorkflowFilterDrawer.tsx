@@ -1,9 +1,16 @@
 import { CloseOutlined } from '@ant-design/icons';
 import { Alert, Button, Drawer, Input, Select, theme } from 'antd';
 import { useEffect, useState } from 'react';
+import type { ResolvedCategory } from '../../engine/rules/category';
 import { ledgerService } from '../../engine/service';
-import type { ID } from '../../engine/types';
+import type { FilterValue } from '../../engine/serviceContract';
+import type { FormConfig, ID } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import {
+  type AppFilterEntry,
+  AppLedgerFilterSection,
+  validateAppFilters,
+} from './AppFilterDrawer';
 import {
   type AppWorkflowFilters,
   EMPTY_APP_WORKFLOW_FILTERS,
@@ -11,16 +18,34 @@ import {
 import { getPhoneContainer } from './phoneContainer';
 import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 
+export interface AppWorkflowFilterDrawerLedgerValue {
+  category: string;
+  filters: Record<string, FilterValue>;
+}
+
+export interface AppWorkflowFilterDrawerLedger {
+  form: FormConfig;
+  entries: AppFilterEntry[];
+  resolved: ResolvedCategory | null;
+  value: AppWorkflowFilterDrawerLedgerValue;
+  onApply(next: AppWorkflowFilterDrawerLedgerValue): void;
+}
+
 export interface AppWorkflowFilterDrawerProps {
   open: boolean;
   value: AppWorkflowFilters;
   onApply(next: AppWorkflowFilters): void;
   onClose(): void;
+  /** 台账内审批列表：传入后查询候选按该台账过滤 */
+  ledgerId?: ID;
+  /** 台账内审批列表：同时展示台账筛选项与分类树（复用 AppFilterDrawer 的字段渲染） */
+  ledger?: AppWorkflowFilterDrawerLedger;
 }
 
 /**
  * APP 任务列表「筛选」抽屉（Q05 第 1 节）：
  * 筛选项同 Web 流程审批查询区：单据名称/编号、发起人、当前节点、流程状态（多选）；
+ * 台账内审批列表额外在同一抽屉里展示台账筛选项与分类树；
  * 底部「重置 / 取消 / 确定」，只有点「确定」才应用本次选择。
  */
 export default function AppWorkflowFilterDrawer({
@@ -28,14 +53,18 @@ export default function AppWorkflowFilterDrawer({
   value,
   onApply,
   onClose,
+  ledgerId,
+  ledger,
 }: AppWorkflowFilterDrawerProps) {
   const { token } = theme.useToken();
   const filtersReq = useServiceRequest(
     () =>
       open
-        ? ledgerService.listWorkflowDocFilters('app')
+        ? ledgerId
+          ? ledgerService.listWorkflowDocFilters('app', ledgerId)
+          : ledgerService.listWorkflowDocFilters('app')
         : Promise.resolve(null),
-    [open],
+    [open, ledgerId],
   );
   const [keyword, setKeyword] = useState(value.keyword);
   const [initiatorId, setInitiatorId] = useState<ID | undefined>(
@@ -45,6 +74,13 @@ export default function AppWorkflowFilterDrawer({
   const [statusOptionIds, setStatusOptionIds] = useState<ID[]>(
     value.statusOptionIds,
   );
+  const [draftCategory, setDraftCategory] = useState(
+    ledger?.value.category ?? 'all',
+  );
+  const [draftLedgerFilters, setDraftLedgerFilters] = useState<
+    Record<string, FilterValue>
+  >(ledger?.value.filters ?? {});
+  const [ledgerErrors, setLedgerErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (!open) {
@@ -54,6 +90,9 @@ export default function AppWorkflowFilterDrawer({
     setInitiatorId(value.initiatorId);
     setNodeName(value.nodeName);
     setStatusOptionIds([...value.statusOptionIds]);
+    setDraftCategory(ledger?.value.category ?? 'all');
+    setDraftLedgerFilters({ ...(ledger?.value.filters ?? {}) });
+    setLedgerErrors({});
   }, [open]);
 
   const handleReset = () => {
@@ -61,9 +100,22 @@ export default function AppWorkflowFilterDrawer({
     setInitiatorId(undefined);
     setNodeName(undefined);
     setStatusOptionIds([]);
+    setDraftLedgerFilters({});
+    setLedgerErrors({});
   };
 
   const handleApply = () => {
+    if (ledger) {
+      const nextErrors = validateAppFilters(ledger.entries, draftLedgerFilters);
+      setLedgerErrors(nextErrors);
+      if (Object.keys(nextErrors).length > 0) {
+        return;
+      }
+      ledger.onApply({
+        category: draftCategory,
+        filters: { ...draftLedgerFilters },
+      });
+    }
     onApply({
       keyword,
       initiatorId,
@@ -124,26 +176,58 @@ export default function AppWorkflowFilterDrawer({
         />
       ) : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div>
-          <label
-            htmlFor="app-wf-keyword"
-            style={{
-              display: 'block',
-              marginBottom: 4,
-              fontSize: 13,
-              color: token.colorTextSecondary,
+        {ledger ? (
+          <AppLedgerFilterSection
+            form={ledger.form}
+            entries={ledger.entries}
+            resolved={ledger.resolved}
+            category={draftCategory}
+            filters={draftLedgerFilters}
+            errors={ledgerErrors}
+            onCategoryChange={setDraftCategory}
+            onFilterChange={(key, next) => {
+              setDraftLedgerFilters((previous) => {
+                const copy = { ...previous };
+                if (next === undefined) {
+                  delete copy[key];
+                } else {
+                  copy[key] = next;
+                }
+                return copy;
+              });
+              setLedgerErrors((previous) => {
+                if (!previous[key]) {
+                  return previous;
+                }
+                const copy = { ...previous };
+                delete copy[key];
+                return copy;
+              });
             }}
-          >
-            单据名称/编号
-          </label>
-          <Input
-            id="app-wf-keyword"
-            allowClear
-            placeholder="请输入单据名称、编号"
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
           />
-        </div>
+        ) : null}
+        {ledgerId ? null : (
+          <div>
+            <label
+              htmlFor="app-wf-keyword"
+              style={{
+                display: 'block',
+                marginBottom: 4,
+                fontSize: 13,
+                color: token.colorTextSecondary,
+              }}
+            >
+              单据名称/编号
+            </label>
+            <Input
+              id="app-wf-keyword"
+              allowClear
+              placeholder="请输入单据名称、编号"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+          </div>
+        )}
         <div>
           <label
             htmlFor="app-wf-initiator"

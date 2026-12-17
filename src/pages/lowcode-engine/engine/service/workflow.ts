@@ -2358,11 +2358,11 @@ export const workflowService: Pick<
     });
   },
 
-  listWorkflowDocFilters(terminal) {
+  listWorkflowDocFilters(terminal, ledgerId) {
     return run('listWorkflowDocFilters', () => {
       const state = getState();
       const user = currentUserOf(state);
-      return listWorkflowDocFiltersImpl(state, terminal, user);
+      return listWorkflowDocFiltersImpl(state, terminal, user, ledgerId);
     });
   },
 

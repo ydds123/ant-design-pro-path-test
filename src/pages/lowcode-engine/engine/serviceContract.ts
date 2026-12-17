@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v2.1，由 Claude 维护；v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v2.4，由 Claude 维护；v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -224,6 +224,16 @@ export interface WorkflowDocQuery {
   initiatorIds?: ID[];
   nodeNames?: string[];
   statusOptionIds?: ID[];
+  /**
+   * v2.4 台账内审批列表（涉及审批的台账，其列表页换成页签式审批列表）：只看这个台账。
+   * 不传 = 跨台账集中页（行为不变）。
+   */
+  ledgerId?: ID;
+  /** v2.4 仅 ledgerId 有值时生效：台账配置的筛选项与分类树，语义同 RecordQuery.filters / category（category 不传视为 'all'） */
+  filters?: Record<string, FilterValue>;
+  category?: string;
+  /** v2.4 仅 ledgerId 有值时生效：排序同 RecordQuery.sort；不传按 updatedAt 倒序（集中页的默认） */
+  sort?: { refKey: string; order: 'desc' | 'asc' };
   page: number;
   pageSize: number;
 }
@@ -267,6 +277,8 @@ export interface WorkflowDocRow {
   updatedAt: DateTimeStr;
   /** 按实例阶段、当前用户身份和按钮权限算好的可用操作 */
   ops: WorkflowDocOp[];
+  /** v2.4 仅 query.ledgerId 有值时返回：该行的完整记录，用来渲染台账配置的业务列和 APP 卡片字段 */
+  record?: LedgerRecord;
 }
 
 export interface WorkflowDocPage {
@@ -518,7 +530,11 @@ export interface LedgerService {
   }): Promise<LedgerRecord>;
   /** 流程审批集中页 */
   listWorkflowDocs(query: WorkflowDocQuery): Promise<WorkflowDocPage>;
-  listWorkflowDocFilters(terminal: Terminal): Promise<WorkflowDocFilters>;
+  /** v2.4：传 ledgerId 时只返回该台账的发起人、节点名称、状态候选 */
+  listWorkflowDocFilters(
+    terminal: Terminal,
+    ledgerId?: ID,
+  ): Promise<WorkflowDocFilters>;
   /** 审批进度：记录在数据范围内且当前端有「审批记录」权限；或当前用户是流程参与人（v2.1） */
   getWorkflowDetail(
     ledgerId: ID,

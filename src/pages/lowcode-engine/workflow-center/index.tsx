@@ -1,5 +1,4 @@
 import {
-  DeleteOutlined,
   PlusOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -11,24 +10,15 @@ import {
   Button,
   Card,
   Empty,
-  Input,
   Modal,
   Select,
-  Space,
   Spin,
   Table,
   type TableColumnsType,
-  Tabs,
-  Tag,
-  Tooltip,
   theme,
 } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
-import {
-  pendingOperationOf,
-  pendingOperationTagLabel,
-} from '../engine/rules/workflowOperations';
 import { ledgerService } from '../engine/service';
 import type {
   RuntimeMeta,
@@ -42,18 +32,14 @@ import type { ID, LedgerRecord } from '../engine/types';
 import type { RecordFormMode } from '../runtime/web/RecordFormDrawer';
 import RecordFormDrawer from '../runtime/web/RecordFormDrawer';
 import { buildStatusFilterOptions } from '../shared/filters/statusOptions';
-import { DASH, fmtDateTime } from '../shared/format';
 import { useServiceRequest } from '../shared/useServiceRequest';
-import ApprovalModal from '../shared/workflow/ApprovalModal';
-import { WORKFLOW_DOC_OP_LABELS } from '../shared/workflow/docRow';
-import ProgressView from '../shared/workflow/ProgressView';
-import StatusTag from '../shared/workflow/StatusTag';
+import WorkflowFilters from '../shared/workflowList/WorkflowFilters';
+import WorkflowRowActions from '../shared/workflowList/WorkflowRowActions';
+import WorkflowTabs from '../shared/workflowList/WorkflowTabs';
+import { workflowColumns } from '../shared/workflowList/workflowColumns';
 import {
   buildWorkflowDocQuery,
   EMPTY_WORKFLOW_CENTER_FILTERS,
-  formatCount,
-  resolveRowStatus,
-  WORKFLOW_TABS,
   type WorkflowCenterFilters,
 } from './query';
 import RecordViewModal from './RecordViewModal';
@@ -71,51 +57,6 @@ interface DrawerState {
   meta: RuntimeMeta;
   record: LedgerRecord | null;
   errors?: Record<ID, string>;
-}
-
-function QueryField({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) {
-  const { token } = theme.useToken();
-  return (
-    <div style={{ flex: '1 1 220px', minWidth: 180, maxWidth: 340 }}>
-      <label
-        htmlFor={htmlFor}
-        style={{
-          display: 'block',
-          marginBottom: 4,
-          fontSize: 13,
-          fontWeight: 600,
-          color: token.colorText,
-        }}
-      >
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-function EllipsisText({ text }: { text: string }) {
-  return (
-    <span
-      title={text}
-      style={{
-        display: 'block',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {text}
-    </span>
-  );
 }
 
 /**
@@ -142,14 +83,6 @@ export default function WorkflowCenterPage() {
   const [selectedLedgerCode, setSelectedLedgerCode] = useState<string>();
   const [adding, setAdding] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
-  const [approvalTarget, setApprovalTarget] = useState<{
-    taskId: ID;
-    ledgerName: string;
-  } | null>(null);
-  const [progressTarget, setProgressTarget] = useState<{
-    ledgerId: ID;
-    recordId: ID;
-  } | null>(null);
   const [viewTarget, setViewTarget] = useState<{
     ledgerId: ID;
     recordId: ID;
@@ -294,102 +227,6 @@ export default function WorkflowCenterPage() {
     });
   };
 
-  const handleWithdrawRow = (row: WorkflowDocRow) => {
-    const instanceId = row.instanceId;
-    if (!instanceId) {
-      message.error('流程实例不存在');
-      refresh();
-      return;
-    }
-    modal.confirm({
-      title: '撤回流程',
-      content:
-        '撤回后记录状态变为「已撤回」，可修改后重新提交。确定撤回该流程？',
-      okText: '确认撤回',
-      cancelText: '取消',
-      onOk: async () => {
-        try {
-          await ledgerService.withdrawInstance({
-            instanceId,
-            terminal: 'web',
-            comment: '',
-          });
-          message.success('已撤回');
-          refresh();
-        } catch (failure) {
-          const error = failure as ServiceError;
-          message.error(error.message);
-          refresh();
-        }
-      },
-    });
-  };
-
-  const handleDeleteRow = (row: WorkflowDocRow) => {
-    modal.confirm({
-      title: '删除记录',
-      content: '确定删除这条记录？删除后，本记录及其明细将退出业务查询。',
-      okText: '删除',
-      cancelText: '取消',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        try {
-          await ledgerService.deleteRecord(row.ledgerId, row.recordId);
-          message.success('删除成功');
-          if ((rowData?.rows.length ?? 0) === 1 && page > 1) {
-            setPage(page - 1);
-          }
-          refresh();
-        } catch (failure) {
-          const error = failure as ServiceError;
-          message.error(error.message);
-          if (error.code === 'NOT_FOUND' || error.code === 'FORBIDDEN') {
-            refresh();
-          }
-        }
-      },
-    });
-  };
-
-  const handleApproveRow = (row: WorkflowDocRow) => {
-    const taskId = row.taskId;
-    if (!taskId) {
-      message.warning('该记录暂无待办任务');
-      refresh();
-      return;
-    }
-    setApprovalTarget({ taskId, ledgerName: row.ledgerName });
-  };
-
-  const handleOp = (op: WorkflowDocRow['ops'][number], row: WorkflowDocRow) => {
-    switch (op) {
-      case 'view':
-        setViewTarget({ ledgerId: row.ledgerId, recordId: row.recordId });
-        break;
-      case 'edit':
-        void openEdit(row);
-        break;
-      case 'submit':
-        handleSubmitRow(row);
-        break;
-      case 'approve':
-        handleApproveRow(row);
-        break;
-      case 'progress':
-        setProgressTarget({
-          ledgerId: row.ledgerId,
-          recordId: row.recordId,
-        });
-        break;
-      case 'withdraw':
-        handleWithdrawRow(row);
-        break;
-      case 'delete':
-        handleDeleteRow(row);
-        break;
-    }
-  };
-
   const handleSelectLedger = async () => {
     if (!selectedLedgerCode || adding) {
       return;
@@ -437,7 +274,10 @@ export default function WorkflowCenterPage() {
             title={text}
             onClick={(event) => {
               event.preventDefault();
-              handleOp('view', row);
+              setViewTarget({
+                ledgerId: row.ledgerId,
+                recordId: row.recordId,
+              });
             }}
             style={{
               display: 'block',
@@ -453,116 +293,35 @@ export default function WorkflowCenterPage() {
         );
       },
     },
-    {
-      key: 'initiatorName',
-      title: '发起人',
-      width: 120,
-      render: (_value, row) => <EllipsisText text={row.initiatorName} />,
-    },
-    {
-      key: 'deptName',
-      title: '所属部门/区域',
-      width: 160,
-      render: (_value, row) => <EllipsisText text={row.deptName || DASH} />,
-    },
-    {
-      key: 'currentNodeName',
-      title: '当前节点',
-      width: 200,
-      render: (_value, row) => {
-        const pending = pendingOperationOf(
-          workflowInstances,
-          row.ledgerId,
-          row.recordId,
-        );
-        return (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              maxWidth: '100%',
-            }}
-          >
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <EllipsisText text={row.currentNodeName ?? DASH} />
-            </span>
-            {pending ? (
-              <Tag
-                color="processing"
-                style={{ marginInlineEnd: 0, flex: '0 0 auto' }}
-              >
-                {pendingOperationTagLabel(pending.key)}
-              </Tag>
-            ) : null}
-          </span>
-        );
-      },
-    },
-    {
-      key: 'status',
-      title: '流程状态',
-      width: 104,
-      render: (_value, row) => (
-        <StatusTag
-          status={row.status?.optionId}
-          info={resolveRowStatus(row.status, optionSources)}
-        />
-      ),
-    },
-    {
-      key: 'startedAt',
-      title: '发起时间',
-      width: 148,
-      render: (_value, row) => (
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {row.startedAt ? fmtDateTime(row.startedAt) : DASH}
-        </span>
-      ),
-    },
-    {
-      key: 'updatedAt',
-      title: '更新时间',
-      width: 148,
-      render: (_value, row) => (
-        <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {fmtDateTime(row.updatedAt)}
-        </span>
-      ),
-    },
+    ...workflowColumns({
+      optionSources,
+      workflowInstances,
+      variant: 'center',
+    }),
     {
       key: 'ops',
       title: '操作',
       width: 210,
       fixed: 'right',
       render: (_value, row) => (
-        <Space size={0} wrap>
-          {row.ops.map((op) =>
-            op === 'delete' ? (
-              <Tooltip key={op} title="删除">
-                <Button
-                  type="text"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  aria-label="删除"
-                  style={{ paddingInline: 4 }}
-                  onClick={() => handleOp(op, row)}
-                />
-              </Tooltip>
-            ) : (
-              <Button
-                key={op}
-                type="link"
-                size="small"
-                style={{ paddingInline: 4 }}
-                onClick={() => handleOp(op, row)}
-              >
-                {WORKFLOW_DOC_OP_LABELS[op]}
-              </Button>
-            ),
-          )}
-        </Space>
+        <WorkflowRowActions
+          row={row}
+          terminal="web"
+          onView={(target) =>
+            setViewTarget({
+              ledgerId: target.ledgerId,
+              recordId: target.recordId,
+            })
+          }
+          onEdit={(target) => void openEdit(target)}
+          onSubmit={handleSubmitRow}
+          onChanged={refresh}
+          onDeleted={() => {
+            if ((rowData?.rows.length ?? 0) === 1 && page > 1) {
+              setPage(page - 1);
+            }
+          }}
+        />
       ),
     },
   ];
@@ -636,80 +395,23 @@ export default function WorkflowCenterPage() {
               gap: '12px 16px',
             }}
           >
-            <QueryField label="单据名称/编号" htmlFor="wf-query-keyword">
-              <Input
-                id="wf-query-keyword"
-                allowClear
-                placeholder="请输入单据名称、编号"
-                value={formFilters.keyword}
-                onChange={(event) =>
-                  setFormFilters((previous) => ({
-                    ...previous,
-                    keyword: event.target.value,
-                  }))
-                }
-              />
-            </QueryField>
-            <QueryField label="发起人" htmlFor="wf-query-initiator">
-              <Select<ID>
-                id="wf-query-initiator"
-                allowClear
-                showSearch={{ optionFilterProp: 'label' }}
-                style={{ width: '100%' }}
-                placeholder="请选择发起人"
-                loading={filtersReq.loading}
-                options={(filterOptions?.initiators ?? []).map((item) => ({
-                  value: item.id,
-                  label: item.name,
-                }))}
-                value={formFilters.initiatorId}
-                onChange={(value) =>
-                  setFormFilters((previous) => ({
-                    ...previous,
-                    initiatorId: value,
-                  }))
-                }
-              />
-            </QueryField>
-            <QueryField label="当前节点" htmlFor="wf-query-node">
-              <Select<string>
-                id="wf-query-node"
-                allowClear
-                style={{ width: '100%' }}
-                placeholder="请选择当前节点"
-                loading={filtersReq.loading}
-                options={(filterOptions?.nodeNames ?? []).map((name) => ({
-                  value: name,
-                  label: name,
-                }))}
-                value={formFilters.nodeName}
-                onChange={(value) =>
-                  setFormFilters((previous) => ({
-                    ...previous,
-                    nodeName: value,
-                  }))
-                }
-              />
-            </QueryField>
-            <QueryField label="流程状态" htmlFor="wf-query-status">
-              <Select<ID[]>
-                id="wf-query-status"
-                mode="multiple"
-                allowClear
-                showSearch={{ optionFilterProp: 'label' }}
-                style={{ width: '100%' }}
-                placeholder="请选择流程状态"
-                loading={filtersReq.loading}
-                options={statusFilterOptions}
-                value={formFilters.statusOptionIds}
-                onChange={(value) =>
-                  setFormFilters((previous) => ({
-                    ...previous,
-                    statusOptionIds: value,
-                  }))
-                }
-              />
-            </QueryField>
+            <WorkflowFilters
+              value={formFilters}
+              onChange={(next) =>
+                setFormFilters({
+                  keyword: next.keyword ?? '',
+                  initiatorId: next.initiatorId,
+                  nodeName: next.nodeName,
+                  statusOptionIds: next.statusOptionIds,
+                })
+              }
+              filters={filterOptions}
+              loading={filtersReq.loading}
+              statusOptions={statusFilterOptions}
+              showKeyword
+              variant="center"
+              idPrefix="wf-query"
+            />
             <div
               style={{
                 marginInlineStart: 'auto',
@@ -749,23 +451,13 @@ export default function WorkflowCenterPage() {
         >
           列表数据
         </div>
-        <Tabs
+        <WorkflowTabs
           activeKey={activeTab}
+          tabCounts={tabCounts}
           onChange={(key) => {
-            setActiveTab(key as WorkflowDocTab);
+            setActiveTab(key);
             setPage(1);
           }}
-          items={WORKFLOW_TABS.map((tab) => ({
-            key: tab.key,
-            label: (
-              <span>
-                {tab.label}{' '}
-                <span style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  ({formatCount(tabCounts[tab.key] ?? 0)})
-                </span>
-              </span>
-            ),
-          }))}
         />
         <div style={{ marginBottom: 12 }}>
           <Button
@@ -944,30 +636,6 @@ export default function WorkflowCenterPage() {
             )
           }
           onRefresh={refresh}
-        />
-      ) : null}
-
-      <ApprovalModal
-        open={approvalTarget !== null}
-        taskId={approvalTarget?.taskId ?? null}
-        ledgerName={approvalTarget?.ledgerName ?? ''}
-        terminal="web"
-        onCancel={() => setApprovalTarget(null)}
-        onDone={() => {
-          setApprovalTarget(null);
-          refresh();
-        }}
-        onRefresh={refresh}
-      />
-
-      {progressTarget ? (
-        <ProgressView
-          open
-          ledgerId={progressTarget.ledgerId}
-          recordId={progressTarget.recordId}
-          terminal="web"
-          refreshKey={refreshTick}
-          onCancel={() => setProgressTarget(null)}
         />
       ) : null}
 
