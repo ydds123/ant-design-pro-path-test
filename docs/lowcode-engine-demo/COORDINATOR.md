@@ -173,6 +173,7 @@
 | FX-g | lowcode-FX10 → tasks/FX10-节点操作与签字配置.md → reports/FX10.md | FX10 界面验收第 1、2、6 条；导入 `fixtures/hazard-verify.json` 迁移到 v7 后重走 W1 |
 | FX-h | lowcode-FX11 → tasks/FX11-节点操作运行端与审批后生效.md → reports/FX11.md | FX11 界面验收第 2、3 条（Web 一遍、APP 一遍）；L4 正常审批不进入终止审批节点 |
 | UX-b | lowcode-UX2 → tasks/UX2-涉及审批台账的列表页.md → reports/UX2.md | 导入 `fixtures/hazard-verify.json`，Web、APP 隐患台账页默认「我的待办」，5 个页签数量与集中页一致；任一未涉及审批的台账列表不变；集中页不变 |
+| R6 | lowcode-R6 → tasks/R6-签字交互现状调研.md → reports/R6.md | 无（只读调研，可以和其他任务并行）；合并前检查只改了 research/sign-existing.md、research/assets/sign/ 和报告 |
 | UX-c | lowcode-UX3 → tasks/UX3-流程图整理与进度可读性.md → reports/UX3.md | 安装只多了 `bpmn-auto-layout@1.3.0`（核对 package.json diff）；L4 一键整理后可撤销；隐患台账一条已结束记录的 Web 进度图未走路径变淡、APP 步骤条只列走过的节点 |
 
 > 2026-12-17 节点操作需求（`requirements/节点操作配置.md`，用户确认见 `reviews/节点操作配置-差异.md` §4）：**H3 合并后**依次派 FX-g、FX-h、UX-b、UX-c，自动推进（前一个冒烟通过后直接派下一个）。UX-b 是用户 12-17 纠正的列表页：涉及审批的台账，自己的列表页换成页签式审批列表。两个任务都要求 worker 先读需求原文。
