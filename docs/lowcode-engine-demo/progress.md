@@ -474,3 +474,20 @@
 - antd lint：`total 2, deprecated 2`，均为既有文件，FX10 改动/新增文件 0 项；控制台无预期外运行错误
 - 报告「待 Claude 确认」：4 条
 - 清理：lowcode-FX10 工作区已移除，远端分支保留
+
+## FX-h（FX11 节点操作运行端与审批后生效）
+
+- 合并提交：`c31184cc`（随后拉取 Claude 新 docs 提交 `43bf37e7`，最终推送 `8dd3c2d5`）
+- `verify --full`：合并后 134 套件 / 862 用例通过；拉取新 docs 提交后重跑仍为 134 套件 / 862 用例通过；界面约定检查 `raw-color 358，modal-width 8，drawer-web 1` 无新违规
+- 合并前检查：代码改动均在规格可改范围内；报告偏差说明 2 个额外最小适配文件（`AppApprovalPage.tsx`、`RecordPage.tsx`）为运行端接线所需，已在报告「待 Claude 确认」列明
+- 冒烟结果：
+  - Web 申请终止→同意生效：审批弹窗底部按钮「更多 / 申请终止 / 审批」；点申请终止弹「申请终止 · 需审批通过后生效」，原因为空时按钮禁用，填原因并确认后实例进入「终止审批」（`pendingOperation.key=terminate`，`approvalNodeId=n-terminate-approval`）；该节点 Alert 显示「孙七 申请终止，原因：设备报废，申请终止。同意即生效，退回即作废。」，仅「更多（退回）/ 审批」；同意后实例 `terminated`、记录状态 `oi-wf-terminated`，流转动作 request → approve → terminate（terminate comment=审批后生效：…）
+  - Web 退回作废：再发起申请终止后集中页显示「申请终止中」Tag；目标节点退回弹窗目标固定为「部门负责人审批」且不可改、原因为空不能确定；确认后退回原节点、`pendingOperation=null`、实例 running、状态 `oi-wf-pending`，原办理人仍可审批，流转动作 request → back
+  - APP 申请终止→同意生效：APP 底部「更多 / 申请终止 / 审 批」；申请终止弹窗与确认、目标节点 Alert 与 Web 一致；同意后实例 `terminated`、状态 `oi-wf-terminated`，动作 request → approve → terminate
+  - APP 退回作废：「更多」底部动作面板含退回；退回弹窗目标固定为上一节点且原因必填；确认后退回原节点、`pendingOperation=null`、记录未终止，待办回到原办理人（`u-lisi2`），动作 request → back
+  - L4 正常审批不进入终止审批节点：在部门负责人审批节点直接「审批」（签发手写签名）后实例走正常分支结束（`approved`、`oi-wf-approved`），未进入 `n-terminate-approval`，`pendingOperation=null`
+- antd lint：`total 2, deprecated 2`，均为既有文件，FX11 改动/新增文件 0 项；控制台无预期外运行错误
+- 报告「待 Claude 确认」：9 条
+- 清理：lowcode-FX11 工作区已移除，远端分支保留
+
+> FX-g/FX-h 总结：FX10、FX11 已合并推送；验证全绿，FX10 节点操作/签字配置与 v6→v7 迁移、fixture 迁移后 W1 冒烟通过，FX11 Web/APP 申请终止→同意生效、退回作废及 L4 正常审批不进入终止审批节点均通过冒烟。
