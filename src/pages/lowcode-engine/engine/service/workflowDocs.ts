@@ -5,6 +5,11 @@
 import { DASH } from '../../shared/format';
 import { DEFAULT_WORKFLOW_STATUS_LABELS } from '../constants';
 import {
+  effectiveCountScope,
+  matchCategory,
+  resolveCategoryNodes,
+} from '../rules/category';
+import {
   allowedOps,
   canEnterLedger,
   canSeeRecord,
@@ -13,6 +18,7 @@ import {
 } from '../rules/dataScope';
 import { formatFieldValue, formatSystemValue } from '../rules/fieldDisplay';
 import { currentSnapshotOf } from '../rules/publishPreview';
+import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { normalizeSingleLine } from '../rules/valueRules';
 import { resolveAssignees } from '../rules/workflowAssignees';
 import { docOps, isEditableStage } from '../rules/workflowOps';
@@ -61,6 +67,8 @@ const DONE_ACTIONS = new Set<WorkflowAction['action']>([
 interface DocCandidate {
   row: WorkflowDocRow;
   tabs: Record<WorkflowDocTab, boolean>;
+  record: LedgerRecord;
+  snapshot: ConfigSnapshot;
 }
 
 function emptyTabs(): Record<WorkflowDocTab, boolean> {
@@ -147,9 +155,13 @@ function buildCandidates(
   state: DemoState,
   terminal: 'web' | 'app',
   user: User,
+  ledgerId?: ID,
 ): DocCandidate[] {
   const candidates: DocCandidate[] = [];
   for (const ledger of state.ledgers) {
+    if (ledgerId !== undefined && ledger.id !== ledgerId) {
+      continue;
+    }
     const snapshot = currentSnapshotOf(ledger);
     if (!snapshot?.menu.involveApproval) {
       continue;
@@ -262,7 +274,7 @@ function buildCandidates(
       tabs.done = done;
       // 「全部」：原数据范围 + 查看权限，加上我参与的记录（v2.1），按记录去重。
       tabs.all = (inDataScope && ledgerOps.includes('view')) || isParticipant;
-      candidates.push({ row, tabs });
+      candidates.push({ row, tabs, record, snapshot });
     }
   }
   return candidates;
@@ -327,7 +339,51 @@ export function listWorkflowDocsImpl(
   query: WorkflowDocQuery,
   user: User,
 ): WorkflowDocPage {
-  const candidates = buildCandidates(state, query.terminal, user);
+  const ledgerScoped = query.ledgerId !== undefined;
+  const candidates = buildCandidates(
+    state,
+    query.terminal,
+    user,
+    query.ledgerId,
+  );
+  let scoped = candidates;
+  if (ledgerScoped) {
+    // v2.4 台账内审批列表：复用运行端记录查询的筛选、分类与排序纯函数。
+    const ledger = state.ledgers.find((item) => item.id === query.ledgerId);
+    const snapshot = ledger ? currentSnapshotOf(ledger) : null;
+    const filters = query.filters ?? {};
+    const filterEntries = Object.entries(filters);
+    if (filterEntries.length > 0 && snapshot) {
+      const form = snapshot.form;
+      scoped = scoped.filter((candidate) =>
+        filterEntries.every(([refKey, value]) =>
+          matchFilter(candidate.record, refKey, value, form),
+        ),
+      );
+    }
+    const selection = query.category ?? 'all';
+    if (snapshot && snapshot.list.category && selection !== 'all') {
+      const resolved = resolveCategoryNodes(
+        snapshot,
+        state.platform.optionSources,
+      );
+      if (resolved) {
+        const known =
+          selection === 'uncategorized' ||
+          resolved.nodes.some((node) => node.id === selection);
+        // 分类选择失效（节点已不存在）时按「全部」处理，由页面提示。
+        if (known) {
+          const scope = effectiveCountScope(
+            snapshot.list.category,
+            resolved.hierarchical,
+          );
+          scoped = scoped.filter((candidate) =>
+            matchCategory(candidate.record, selection, resolved, scope),
+          );
+        }
+      }
+    }
+  }
   const tabCounts: Record<WorkflowDocTab, number> = {
     draft: 0,
     started: 0,
@@ -335,14 +391,22 @@ export function listWorkflowDocsImpl(
     done: 0,
     all: 0,
   };
-  for (const candidate of candidates) {
+  for (const candidate of scoped) {
     for (const tab of WORKFLOW_DOC_TABS) {
       if (candidate.tabs[tab]) {
         tabCounts[tab] += 1;
       }
     }
   }
-  const sorted = sortCandidates(candidates);
+  const sort = query.sort;
+  const sorted =
+    ledgerScoped && sort
+      ? scoped
+          .slice()
+          .sort((left, right) =>
+            compareRecords(left.record, right.record, sort, left.snapshot.form),
+          )
+      : sortCandidates(scoped);
   const filtered = sorted.filter(
     (candidate) =>
       candidate.tabs[query.tab] && matchesFilters(candidate.row, query),
@@ -352,7 +416,11 @@ export function listWorkflowDocsImpl(
   const pageSize = Math.max(1, query.pageSize);
   const start = (page - 1) * pageSize;
   return {
-    rows: filtered.slice(start, start + pageSize).map((item) => item.row),
+    rows: filtered
+      .slice(start, start + pageSize)
+      .map((item) =>
+        ledgerScoped ? { ...item.row, record: item.record } : item.row,
+      ),
     total,
     tabCounts,
   };
@@ -362,9 +430,10 @@ export function listWorkflowDocFiltersImpl(
   state: DemoState,
   terminal: 'web' | 'app',
   user: User,
+  ledgerId?: ID,
 ): WorkflowDocFilters {
   const candidates = sortCandidates(
-    buildCandidates(state, terminal, user),
+    buildCandidates(state, terminal, user, ledgerId),
   ).filter((candidate) => candidate.tabs.all);
   const initiators: WorkflowDocFilters['initiators'] = [];
   const initiatorSeen = new Set<ID>();
@@ -379,6 +448,25 @@ export function listWorkflowDocFiltersImpl(
       }
     });
   }
+  // v2.4 台账内审批列表：状态候选取本台账菜单配置选的状态字典。
+  if (ledgerId !== undefined) {
+    const ledger = state.ledgers.find((item) => item.id === ledgerId);
+    const snapshot = ledger ? currentSnapshotOf(ledger) : null;
+    const source = snapshot
+      ? state.platform.optionSources.find(
+          (item) => item.id === snapshot.workflow.statusSourceId,
+        )
+      : undefined;
+    if (source) {
+      const items = source.items
+        .filter((item) => item.enabled && item.selectable)
+        .slice()
+        .sort((left, right) => left.order - right.order);
+      for (const item of items) {
+        statuses.push({ optionId: item.id, label: item.label });
+      }
+    }
+  }
   for (const candidate of candidates) {
     const { row } = candidate;
     if (!initiatorSeen.has(row.initiatorId)) {
@@ -391,7 +479,11 @@ export function listWorkflowDocFiltersImpl(
     ) {
       nodeNames.push(row.currentNodeName);
     }
-    if (row.status && !statusSeen.has(row.status.optionId)) {
+    if (
+      ledgerId === undefined &&
+      row.status &&
+      !statusSeen.has(row.status.optionId)
+    ) {
       statusSeen.add(row.status.optionId);
       statuses.push({
         optionId: row.status.optionId,
