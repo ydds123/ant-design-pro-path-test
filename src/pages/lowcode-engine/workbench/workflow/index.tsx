@@ -5,6 +5,10 @@ import {
   defaultWorkflow,
   isApprovalInvolved,
 } from '../../engine/rules/workflow';
+import {
+  allNodesUnpositioned,
+  autoLayoutWorkflow,
+} from '../../engine/rules/workflowLayout';
 import { validateWorkflowGraph } from '../../engine/rules/workflowValidate';
 import { ledgerService } from '../../engine/service';
 import type { ValidationIssue } from '../../engine/serviceContract';
@@ -25,16 +29,17 @@ import NodePropertyPanel from './NodePropertyPanel';
 import {
   createWorkflowIdGen,
   resolveIssueTarget,
+  WORKFLOW_LAYOUT_EVENT,
   WORKFLOW_LOCATE_EVENT,
   workflowIssueLocationLabel,
 } from './ops';
 import type { WorkflowPlatformData } from './platform';
-import WorkflowCanvas from './WorkflowCanvas';
+import WorkflowCanvas, { type CanvasHistoryState } from './WorkflowCanvas';
 import './workflow.css';
 
 export default function WorkflowTab() {
   const { token } = theme.useToken();
-  const { notification } = App.useApp();
+  const { message, notification } = App.useApp();
   const { snapshot, updateSnapshot, issues, gotoTab } = useWorkbench();
   const workflow = snapshot.workflow;
   const form = snapshot.form;
@@ -70,6 +75,13 @@ export default function WorkflowTab() {
   const [operationsNodeId, setOperationsNodeId] = useState<ID | null>(null);
   const [defaultsNodeId, setDefaultsNodeId] = useState<ID | null>(null);
   const [conditionEdgeId, setConditionEdgeId] = useState<ID | null>(null);
+  const [history, setHistory] = useState<CanvasHistoryState>({
+    canUndo: false,
+    canRedo: false,
+    zoom: 1,
+  });
+  const [layouting, setLayouting] = useState(false);
+  const layoutingRef = useRef(false);
 
   const workflowRef = useRef(workflow);
   workflowRef.current = workflow;
@@ -120,6 +132,64 @@ export default function WorkflowTab() {
     },
     [applyWorkflow],
   );
+
+  const runLayout = useCallback(async () => {
+    if (layoutingRef.current) {
+      return;
+    }
+    layoutingRef.current = true;
+    setLayouting(true);
+    try {
+      const laidOut = await autoLayoutWorkflow(workflowRef.current);
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.applyLayout(laidOut);
+      } else {
+        applyWorkflow(laidOut);
+      }
+    } catch (error) {
+      console.error('[workflow-layout] 一键整理失败', error);
+      message.error('一键整理失败，请重试');
+    } finally {
+      layoutingRef.current = false;
+      setLayouting(false);
+    }
+  }, [applyWorkflow, message]);
+
+  // 发布问题清单 / 发布确认框里的「一键整理」：切到流程页签后执行整理。
+  useEffect(() => {
+    const onLayout = () => {
+      void runLayout();
+    };
+    window.addEventListener(WORKFLOW_LAYOUT_EVENT, onLayout);
+    return () => {
+      window.removeEventListener(WORKFLOW_LAYOUT_EVENT, onLayout);
+    };
+  }, [runLayout]);
+
+  // 首次进入流程设计器：种子数据或旧迁移里所有节点都没有位置时自动整理一次。
+  const initialLayoutRef = useRef(false);
+  useEffect(() => {
+    if (
+      initialLayoutRef.current ||
+      !involved ||
+      !platformRequest.data ||
+      workflow.nodes.length === 0
+    ) {
+      return;
+    }
+    initialLayoutRef.current = true;
+    if (!allNodesUnpositioned(workflow)) {
+      return;
+    }
+    void autoLayoutWorkflow(workflowRef.current)
+      .then((laidOut) => {
+        applyWorkflow(laidOut);
+      })
+      .catch((error) => {
+        console.error('[workflow-layout] 首次自动整理失败', error);
+      });
+  }, [involved, platformRequest.data, workflow, applyWorkflow]);
 
   const renameNode = useCallback(
     (nodeId: ID, name: string) => {
@@ -353,9 +423,15 @@ export default function WorkflowTab() {
             selectedTarget={selectedTarget}
             nodeErrors={nodeErrors}
             edgeErrors={edgeErrors}
+            history={history}
+            layouting={layouting}
             canvasRef={canvasRef}
             onChange={applyWorkflow}
             onSelectionChange={setSelectedTarget}
+            onHistoryChange={setHistory}
+            onLayout={() => {
+              void runLayout();
+            }}
           />
           <section aria-label="流程组件库" className="lc-wf-left">
             <NodeLibrary

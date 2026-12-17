@@ -221,6 +221,33 @@
   overflow: hidden;
 }
 
+/* 画布右上角紧凑工具栏：一键整理 / 撤销 / 重做（浮在画布上，不占竖向空间）。 */
+.lc-wf-canvas-toolbar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background: color-mix(
+    in srgb,
+    var(--lc-wf-color-bg-container) 82%,
+    transparent
+  );
+  backdrop-filter: blur(8px);
+  box-shadow: var(--lc-wf-shadow);
+}
+
+.lc-wf-toolbar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--lc-wf-color-border-secondary);
+}
+
 /* ---------------- 右栏：流程节点配置 ---------------- */
 .lc-wf-panel-header {
   padding: 12px 10px 8px;

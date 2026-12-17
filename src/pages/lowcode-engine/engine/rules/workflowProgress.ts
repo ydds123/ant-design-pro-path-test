@@ -5,13 +5,16 @@
  */
 import type {
   DateTimeStr,
+  FieldValue,
   ID,
+  LedgerRecord,
   WorkflowAction,
   WorkflowConfig,
   WorkflowInstance,
   WorkflowNode,
   WorkflowTask,
 } from '../types';
+import { evalCondition } from './workflow';
 import { effectTargets } from './workflowOperations';
 
 export type ProgressNodeKey = 'done' | 'active' | 'pending' | 'skipped';
@@ -93,6 +96,9 @@ export function progressStates(
   instance: WorkflowInstance | null,
   actions: WorkflowAction[],
   tasks: WorkflowTask[],
+  /** 当前记录的表单值：条件分支有多个结束节点时按实际值确定走过的分支 */
+  values?: Record<ID, FieldValue>,
+  record: LedgerRecord | null = null,
 ): ProgressStatesResult {
   if (!instance) {
     return isEmptyResult(definition);
@@ -201,6 +207,17 @@ export function progressStates(
     const chooseEdge = () => {
       if (current.kind === 'condition') {
         const nonDefault = outgoing.filter((edge) => !edge.isDefault);
+        if (values) {
+          for (const edge of nonDefault) {
+            if (
+              edge.condition &&
+              evalCondition(edge.condition, values, record)
+            ) {
+              return edge;
+            }
+          }
+          return outgoing.find((edge) => edge.isDefault) ?? null;
+        }
         for (const edge of nonDefault) {
           const target = nodeById.get(edge.targetId);
           if (!target) {

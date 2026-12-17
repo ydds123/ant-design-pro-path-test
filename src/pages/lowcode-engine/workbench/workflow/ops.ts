@@ -4,10 +4,7 @@
  * 不依赖 React 与 store，所有函数都不修改入参。
  */
 import { deepClone } from '../../engine/clone';
-import {
-  SYSTEM_FIELDS,
-  WORKFLOW_STATUS_OPTION_IDS,
-} from '../../engine/constants';
+import { WORKFLOW_STATUS_OPTION_IDS } from '../../engine/constants';
 import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
 import { visibleFormLayout } from '../../engine/rules/formValues';
 import {
@@ -85,13 +82,19 @@ export const END_RESULT_LABELS: Record<EndResult, string> = {
   terminated: '终止',
 };
 
-export const CONDITION_OP_LABELS: Record<'eq' | 'ne', string> = {
-  eq: '等于',
-  ne: '不等于',
-};
+import { isOptionRefLike } from '../../engine/rules/workflowCondition';
+
+export {
+  CONDITION_OP_LABELS,
+  conditionSummary,
+  fieldNameByRef,
+  isOptionRefLike,
+} from '../../engine/rules/workflowCondition';
 
 /** 问题清单「定位」到流程页签时的浏览器事件名，detail 为 issue.target。 */
 export const WORKFLOW_LOCATE_EVENT = 'lowcode-engine:locate-workflow';
+/** 发布问题清单里的「一键整理」：切到流程页签后触发画布一键整理。 */
+export const WORKFLOW_LAYOUT_EVENT = 'lowcode-engine:layout-workflow';
 
 function emptyAssigneeSpec(): AssigneeSpec {
   return {
@@ -769,52 +772,6 @@ export function permissionSummary(perms: NodeFieldPermission[]): string {
 // 字段名、办理人规则摘要、出线条件摘要
 // ------------------------------------------------------------
 
-export function fieldNameByRef(form: FormConfig, ref: FieldRef): string {
-  if (ref.kind === 'field') {
-    return form.fields[ref.fieldId]?.name ?? '已删除字段';
-  }
-  const systemField = Object.values(form.fields).find(
-    (field) => field.type === 'system' && field.systemKey === ref.key,
-  );
-  if (systemField) {
-    return systemField.name;
-  }
-  return SYSTEM_FIELDS.find((item) => item.key === ref.key)?.label ?? ref.key;
-}
-
-function isOptionRefLike(item: unknown): item is OptionRef {
-  return (
-    typeof item === 'object' && item !== null && 'label' in item && 'id' in item
-  );
-}
-
-function conditionValueLabel(value: FieldValue): string {
-  if (value === null || value === undefined) {
-    return '（空）';
-  }
-  if (typeof value === 'string') {
-    return value.length > 0 ? value : '（空）';
-  }
-  if (typeof value === 'number') {
-    return String(value);
-  }
-  if (Array.isArray(value)) {
-    const labels = value
-      .map((item) => {
-        if (isOptionRefLike(item)) {
-          return item.label;
-        }
-        if (typeof item === 'string') {
-          return item;
-        }
-        return '';
-      })
-      .filter((label) => label.length > 0);
-    return labels.length > 0 ? labels.join('、') : '（空）';
-  }
-  return '（不可比较的值）';
-}
-
 // ------------------------------------------------------------
 // 字段权限树（分组 / 字段两级）与状态字典切换
 // ------------------------------------------------------------
@@ -1111,23 +1068,6 @@ export function assigneeFieldCandidates(
     }
   }
   return result;
-}
-
-export function conditionSummary(edge: WorkflowEdge, form: FormConfig): string {
-  if (edge.isDefault) {
-    return '默认出线';
-  }
-  const condition = edge.condition;
-  if (!condition || condition.rules.length === 0) {
-    return '无条件';
-  }
-  const joiner = condition.match === 'all' ? ' 并且 ' : ' 或者 ';
-  return condition.rules
-    .map(
-      (rule) =>
-        `${fieldNameByRef(form, rule.ref)} ${CONDITION_OP_LABELS[rule.op]} ${conditionValueLabel(rule.value)}`,
-    )
-    .join(joiner);
 }
 
 function dimensionSummary(

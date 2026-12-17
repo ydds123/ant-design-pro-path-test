@@ -1,11 +1,16 @@
-import { App, Button } from 'antd';
+import { ExclamationCircleOutlined } from '@ant-design/icons';
+import { App, Button, theme } from 'antd';
 import { useEffect, useState } from 'react';
 import { issueLabel } from '../../engine/rules/publishValidation';
+import {
+  layoutHintMessage,
+  lintWorkflowLayout,
+} from '../../engine/rules/workflowLayoutLint';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type { ConfigSnapshot } from '../../engine/types';
 import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
-import { WORKFLOW_LOCATE_EVENT } from '../workflow/ops';
+import { WORKFLOW_LAYOUT_EVENT, WORKFLOW_LOCATE_EVENT } from '../workflow/ops';
 
 const NOTIFY_KEY = 'lowcode-publish-issues';
 
@@ -50,7 +55,12 @@ function revealTarget(issue: ValidationIssue, snapshot: ConfigSnapshot): void {
 export default function PublishIssues() {
   const { issues, snapshot, gotoTab, issueSource } = useWorkbench();
   const { notification } = App.useApp();
+  const { token } = theme.useToken();
   const [collapsed, setCollapsed] = useState(false);
+  const layoutLint = lintWorkflowLayout(snapshot.workflow);
+  const layoutHint = layoutLint.hasProblem
+    ? layoutHintMessage(layoutLint)
+    : null;
 
   // 出现新一批问题（保存、发布时重新收集）后重新展开。
   useEffect(() => {
@@ -119,6 +129,44 @@ export default function PublishIssues() {
               </Button>
             </div>
           ))}
+          {layoutHint ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                whiteSpace: 'normal',
+                wordBreak: 'break-word',
+              }}
+            >
+              <ExclamationCircleOutlined
+                style={{
+                  color: token.colorWarning,
+                  marginTop: 4,
+                  flex: 'none',
+                }}
+              />
+              <span style={{ flex: 1, color: token.colorWarningText }}>
+                {layoutHint}
+              </span>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: 'auto', flex: 'none' }}
+                onClick={() => {
+                  gotoTab('workflow');
+                  notification.destroy(NOTIFY_KEY);
+                  window.setTimeout(() => {
+                    window.dispatchEvent(
+                      new CustomEvent<string>(WORKFLOW_LAYOUT_EVENT),
+                    );
+                  }, 50);
+                }}
+              >
+                一键整理
+              </Button>
+            </div>
+          ) : null}
         </div>
       ),
       actions: (

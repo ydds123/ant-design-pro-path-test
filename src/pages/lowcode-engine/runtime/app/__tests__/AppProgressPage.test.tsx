@@ -234,7 +234,7 @@ beforeEach(() => {
 });
 
 describe('APP 审批进度（Q05 验收 5.1.3）', () => {
-  it('时间线渲染已完成/办理中/待办理/未经过四种状态；openToAll 显示所有人可办理', async () => {
+  it('步骤条只列实际走过的节点与当前节点，不列未到达的待办理/未经过节点', async () => {
     jest
       .spyOn(ledgerService, 'getWorkflowDetail')
       .mockResolvedValue(detailFixture());
@@ -243,20 +243,34 @@ describe('APP 审批进度（Q05 验收 5.1.3）', () => {
 
     expect(await screen.findByText('1. 申请阶段')).toBeTruthy();
     expect(screen.getByText('2. 部门负责人审批')).toBeTruthy();
-    expect(screen.getByText('3. 设备部审批')).toBeTruthy();
+    expect(screen.queryByText('3. 设备部审批')).toBeNull();
     // 条件节点不单独成卡
     expect(screen.queryByText(/是否重大检修/)).toBeNull();
-    expect(screen.getByText('已完成')).toBeTruthy();
-    expect(screen.getByText('办理中')).toBeTruthy();
-    expect(screen.getByText('待办理')).toBeTruthy();
-    expect(screen.getByText('所有人可办理')).toBeTruthy();
+    expect(screen.getAllByText('已完成').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('办理中').length).toBeGreaterThan(0);
+    expect(screen.queryByText('待办理')).toBeNull();
+    expect(screen.queryByText('未经过')).toBeNull();
     expect(screen.getByText('任意一人通过')).toBeTruthy();
-    expect(screen.getByText('按比例 60%')).toBeTruthy();
     expect(screen.getByText('节点耗时：0秒')).toBeTruthy();
     expect(screen.getByText('已耗时：1小时41分')).toBeTruthy();
+    expect(screen.getByText('查看完整流程')).toBeTruthy();
   });
 
-  it('审批进度 - 未经过：条件分支没走到的审批节点显示未经过', async () => {
+  it('当前节点四维度未配置（openToAll）时显示所有人可办理', async () => {
+    const detail = detailFixture();
+    detail.nodes = detail.nodes.map((item) =>
+      item.node.id === DEPT_NODE.id
+        ? { ...item, openToAll: true, candidateCount: null }
+        : item,
+    );
+    jest.spyOn(ledgerService, 'getWorkflowDetail').mockResolvedValue(detail);
+
+    renderPage();
+
+    expect(await screen.findByText('所有人可办理')).toBeTruthy();
+  });
+
+  it('未到达与未经过的节点不出现在步骤条中', async () => {
     const detail = detailFixture();
     detail.nodes = detail.nodes.map((item) =>
       item.node.id === EQUIP_NODE.id
@@ -267,7 +281,9 @@ describe('APP 审批进度（Q05 验收 5.1.3）', () => {
 
     renderPage();
 
-    expect(await screen.findByText('未经过')).toBeTruthy();
+    expect(await screen.findByText('2. 部门负责人审批')).toBeTruthy();
+    expect(screen.queryByText(/设备部审批/)).toBeNull();
+    expect(screen.queryByText('未经过')).toBeNull();
   });
 
   it('流转记录页签展示卡片字段，办理中/待办理的时间按规则显示「-」', async () => {

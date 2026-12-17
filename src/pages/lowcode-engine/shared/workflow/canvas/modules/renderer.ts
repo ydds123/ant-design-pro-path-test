@@ -6,9 +6,18 @@
  */
 
 import type BpmnRenderer from 'bpmn-js/lib/draw/BpmnRenderer';
-import type { Shape as BpmnShape } from 'bpmn-js/lib/model/Types';
-import type { ElementLike, ShapeLike } from 'diagram-js/lib/core/Types';
+import type {
+  Connection as BpmnConnection,
+  Shape as BpmnShape,
+} from 'bpmn-js/lib/model/Types';
+import type {
+  ConnectionLike,
+  ElementLike,
+  ShapeLike,
+} from 'diagram-js/lib/core/Types';
 import BaseRenderer from 'diagram-js/lib/draw/BaseRenderer';
+import { edgeDisplayOf } from '../edgeSemantics';
+import type WorkflowEdgeContext from './edgeContext';
 
 const HIGH_PRIORITY = 1500;
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -24,6 +33,11 @@ type ElementWithExtras = {
   } | null;
 };
 
+interface Point {
+  x: number;
+  y: number;
+}
+
 function svgCreate<K extends keyof SVGElementTagNameMap>(
   document: Document,
   tag: K,
@@ -34,6 +48,143 @@ function svgCreate<K extends keyof SVGElementTagNameMap>(
     element.setAttribute(key, String(value));
   }
   return element;
+}
+
+function waypointsOf(connection: ConnectionLike): Point[] {
+  const raw = (connection as { waypoints?: Point[] }).waypoints ?? [];
+  return raw
+    .filter(
+      (point) => typeof point?.x === 'number' && typeof point?.y === 'number',
+    )
+    .map((point) => ({ x: point.x, y: point.y }));
+}
+
+function polylineLength(points: Point[]): number {
+  let total = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    total += Math.hypot(
+      points[index].x - points[index - 1].x,
+      points[index].y - points[index - 1].y,
+    );
+  }
+  return total;
+}
+
+function pointAlong(points: Point[], distance: number): Point {
+  if (points.length === 0) {
+    return { x: 0, y: 0 };
+  }
+  if (points.length === 1) {
+    return points[0];
+  }
+  const total = polylineLength(points);
+  const target = Math.max(0, Math.min(total, distance));
+  let travelled = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1];
+    const end = points[index];
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    if (length === 0) {
+      continue;
+    }
+    if (travelled + length >= target || index === points.length - 1) {
+      const ratio = Math.max(0, Math.min(1, (target - travelled) / length));
+      return {
+        x: start.x + (end.x - start.x) * ratio,
+        y: start.y + (end.y - start.y) * ratio,
+      };
+    }
+    travelled += length;
+  }
+  return points[points.length - 1];
+}
+
+function estimateTextWidth(text: string): number {
+  let width = 0;
+  for (const char of Array.from(text)) {
+    width += /[\u2e80-\u9fff\uff00-\uffef]/u.test(char) ? 12 : 7;
+  }
+  return width;
+}
+
+function drawDefaultSlash(
+  document: Document,
+  visuals: SVGElement,
+  points: Point[],
+  stroke: string,
+): void {
+  if (points.length < 2) {
+    return;
+  }
+  const start = points[0];
+  const next = points[1];
+  const length = Math.hypot(next.x - start.x, next.y - start.y);
+  if (length < 1) {
+    return;
+  }
+  const unitX = (next.x - start.x) / length;
+  const unitY = (next.y - start.y) / length;
+  const offset = Math.min(12, length / 2);
+  const centerX = start.x + unitX * offset;
+  const centerY = start.y + unitY * offset;
+  const cos = Math.cos(-Math.PI / 4);
+  const sin = Math.sin(-Math.PI / 4);
+  const slashX = (unitX * cos - unitY * sin) * 5;
+  const slashY = (unitX * sin + unitY * cos) * 5;
+  const slash = svgCreate(document, 'line', {
+    x1: Number((centerX - slashX).toFixed(2)),
+    y1: Number((centerY - slashY).toFixed(2)),
+    x2: Number((centerX + slashX).toFixed(2)),
+    y2: Number((centerY + slashY).toFixed(2)),
+  });
+  slash.style.stroke = stroke;
+  slash.style.strokeWidth = '1.6px';
+  slash.style.fill = 'none';
+  visuals.appendChild(slash);
+}
+
+function drawEdgeLabel(
+  document: Document,
+  visuals: SVGElement,
+  points: Point[],
+  label: string,
+  fullLabel: string,
+  textColor: string,
+): void {
+  if (points.length < 2) {
+    return;
+  }
+  const middle = pointAlong(points, polylineLength(points) / 2);
+  const width = estimateTextWidth(label) + 10;
+  const height = 18;
+  const group = svgCreate(document, 'g', {
+    'data-edge-label': fullLabel,
+  });
+  const title = document.createElementNS(SVG_NS, 'title');
+  title.textContent = fullLabel;
+  group.appendChild(title);
+  const rect = svgCreate(document, 'rect', {
+    x: Number((middle.x - width / 2).toFixed(2)),
+    y: Number((middle.y - height / 2).toFixed(2)),
+    width: Number(width.toFixed(2)),
+    height,
+    rx: 4,
+  });
+  rect.style.fill = 'var(--lc-wf-color-bg-container)';
+  group.appendChild(rect);
+  const text = svgCreate(document, 'text', {
+    x: Number(middle.x.toFixed(2)),
+    y: Number(middle.y.toFixed(2)),
+    'text-anchor': 'middle',
+    'dominant-baseline': 'central',
+  });
+  text.textContent = label;
+  text.style.fontFamily = 'inherit';
+  text.style.fontSize = '12px';
+  text.style.fontWeight = '400';
+  text.style.fill = textColor;
+  group.appendChild(text);
+  visuals.appendChild(group);
 }
 
 function stylePrimaryShape(
@@ -98,20 +249,79 @@ function styleTexts(visuals: SVGElement): void {
 }
 
 export default class CustomRenderer extends BaseRenderer {
-  static $inject = ['eventBus', 'bpmnRenderer'];
+  static $inject = ['eventBus', 'bpmnRenderer', 'workflowEdgeContext'];
 
   private readonly bpmnRenderer: BpmnRenderer;
+  private readonly edgeContext: WorkflowEdgeContext;
 
   constructor(
     eventBus: ConstructorParameters<typeof BaseRenderer>[0],
     bpmnRenderer: BpmnRenderer,
+    edgeContext: WorkflowEdgeContext,
   ) {
     super(eventBus, HIGH_PRIORITY);
     this.bpmnRenderer = bpmnRenderer;
+    this.edgeContext = edgeContext;
   }
 
   canRender(_element: ElementLike): boolean {
     return true;
+  }
+
+  /** 连线语义：正常/条件/默认/审批后生效的线型、标签与起点斜杠。 */
+  drawConnection(visuals: SVGElement, connection: ConnectionLike): SVGElement {
+    const path = this.bpmnRenderer.drawConnection(
+      visuals,
+      connection as unknown as BpmnConnection,
+    );
+    const workflow = this.edgeContext.workflow;
+    const edge = workflow?.edges.find((item) => item.id === connection.id);
+    const display = edgeDisplayOf(
+      edge ?? {
+        id: connection.id,
+        sourceId: '',
+        targetId: '',
+        condition: null,
+        isDefault: false,
+      },
+      workflow,
+      this.edgeContext.form,
+    );
+    const stroke = display.dashed
+      ? 'var(--lc-wf-color-warning)'
+      : 'var(--lc-wf-color-text-secondary)';
+    for (const item of Array.from(visuals.querySelectorAll('path'))) {
+      item.style.stroke = stroke;
+      item.style.strokeWidth = '1.6px';
+      if (display.dashed) {
+        item.style.strokeDasharray = '6 4';
+      } else {
+        item.style.removeProperty('stroke-dasharray');
+      }
+    }
+    const points = waypointsOf(connection);
+    if (display.slash) {
+      drawDefaultSlash(visuals.ownerDocument, visuals, points, stroke);
+    }
+    if (display.label && display.fullLabel) {
+      drawEdgeLabel(
+        visuals.ownerDocument,
+        visuals,
+        points,
+        display.label,
+        display.fullLabel,
+        display.dashed
+          ? 'var(--lc-wf-color-warning)'
+          : 'var(--lc-wf-color-text-secondary)',
+      );
+    }
+    return path;
+  }
+
+  getConnectionPath(connection: ConnectionLike): string {
+    return this.bpmnRenderer.getConnectionPath(
+      connection as unknown as BpmnConnection,
+    );
   }
 
   drawShape(visuals: SVGElement, element: ShapeLike): SVGElement {

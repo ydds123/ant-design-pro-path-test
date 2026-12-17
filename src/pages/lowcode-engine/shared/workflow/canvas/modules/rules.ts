@@ -1,6 +1,7 @@
 /**
  * 连线规则模块：把 connectionRules.ts 的纯函数接到 bpmn-js Rules 上，
  * 非法连接 / 多余开始节点 / 删除开始节点 / 调整节点尺寸均按 bpmn-js 规则禁止。
+ * 规则优先级高于内置 BpmnRules（否则内置规则会先放行自环等操作）。
  */
 
 import type EventBus from 'diagram-js/lib/core/EventBus';
@@ -111,12 +112,20 @@ export default class WorkflowRulesProvider extends RuleProvider {
   }
 
   init(): void {
-    this.addRule('connection.create', (context: ConnectionCreateContext) =>
-      checkConnection(this.elementRegistry, context.source, context.target),
+    // bpmn-js 内置 BpmnRules 默认优先级 1000，且对 sequenceFlow 允许自环、
+    // 对通用 FlowNode 允许创建；本 demo 的规则必须先于内置规则求值。
+    const CUSTOM_RULE_PRIORITY = 1500;
+
+    this.addRule(
+      'connection.create',
+      CUSTOM_RULE_PRIORITY,
+      (context: ConnectionCreateContext) =>
+        checkConnection(this.elementRegistry, context.source, context.target),
     );
 
     this.addRule(
       'connection.reconnect',
+      CUSTOM_RULE_PRIORITY,
       (context: ConnectionReconnectContext) => {
         const source =
           context.source !== undefined
@@ -135,43 +144,51 @@ export default class WorkflowRulesProvider extends RuleProvider {
       },
     );
 
-    this.addRule('shape.create', (context: ShapeCreateContext) => {
-      const shape = context.shape;
-      if (!shape) {
-        return undefined;
-      }
-      if (!isSupportedBpmnType(shape.type)) {
-        return false;
-      }
-      const kind = kindOf(shape);
-      if (!kind) {
-        return false;
-      }
-      if (kind === 'start') {
-        const existingKinds: CanvasNodeKind[] = [];
-        for (const element of this.elementRegistry.getAll()) {
-          const elementKind = kindOf(element);
-          if (elementKind) {
-            existingKinds.push(elementKind);
-          }
+    this.addRule(
+      'shape.create',
+      CUSTOM_RULE_PRIORITY,
+      (context: ShapeCreateContext) => {
+        const shape = context.shape;
+        if (!shape) {
+          return undefined;
         }
-        return canCreateNode(kind, existingKinds) ? undefined : false;
-      }
-      return undefined;
-    });
-
-    this.addRule('elements.delete', (context: ElementsDeleteContext) => {
-      const elements = context.elements ?? [];
-      for (const element of elements) {
-        const kind = kindOf(element);
-        if (kind && !canDeleteNode(kind)) {
+        if (!isSupportedBpmnType(shape.type)) {
           return false;
         }
-      }
-      return undefined;
-    });
+        const kind = kindOf(shape);
+        if (!kind) {
+          return false;
+        }
+        if (kind === 'start') {
+          const existingKinds: CanvasNodeKind[] = [];
+          for (const element of this.elementRegistry.getAll()) {
+            const elementKind = kindOf(element);
+            if (elementKind) {
+              existingKinds.push(elementKind);
+            }
+          }
+          return canCreateNode(kind, existingKinds) ? undefined : false;
+        }
+        return undefined;
+      },
+    );
+
+    this.addRule(
+      'elements.delete',
+      CUSTOM_RULE_PRIORITY,
+      (context: ElementsDeleteContext) => {
+        const elements = context.elements ?? [];
+        for (const element of elements) {
+          const kind = kindOf(element);
+          if (kind && !canDeleteNode(kind)) {
+            return false;
+          }
+        }
+        return undefined;
+      },
+    );
 
     // 契约只存节点左上角坐标，不存宽高，禁止缩放以免尺寸丢失。
-    this.addRule('shape.resize', () => false);
+    this.addRule('shape.resize', CUSTOM_RULE_PRIORITY, () => false);
   }
 }
