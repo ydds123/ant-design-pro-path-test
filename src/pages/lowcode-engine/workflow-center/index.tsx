@@ -19,11 +19,16 @@ import {
   Table,
   type TableColumnsType,
   Tabs,
+  Tag,
   Tooltip,
   theme,
 } from 'antd';
 import { type ReactNode, useState } from 'react';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
+import {
+  pendingOperationOf,
+  pendingOperationTagLabel,
+} from '../engine/rules/workflowOperations';
 import { ledgerService } from '../engine/service';
 import type {
   RuntimeMeta,
@@ -122,6 +127,7 @@ export default function WorkflowCenterPage() {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const workflowInstances = useDemoState((state) => state.workflowInstances);
   const [activeTab, setActiveTab] = useState<WorkflowDocTab>('todo');
   const [formFilters, setFormFilters] = useState<WorkflowCenterFilters>(
     EMPTY_WORKFLOW_CENTER_FILTERS,
@@ -462,10 +468,36 @@ export default function WorkflowCenterPage() {
     {
       key: 'currentNodeName',
       title: '当前节点',
-      width: 140,
-      render: (_value, row) => (
-        <EllipsisText text={row.currentNodeName ?? DASH} />
-      ),
+      width: 200,
+      render: (_value, row) => {
+        const pending = pendingOperationOf(
+          workflowInstances,
+          row.ledgerId,
+          row.recordId,
+        );
+        return (
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 4,
+              maxWidth: '100%',
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <EllipsisText text={row.currentNodeName ?? DASH} />
+            </span>
+            {pending ? (
+              <Tag
+                color="processing"
+                style={{ marginInlineEnd: 0, flex: '0 0 auto' }}
+              >
+                {pendingOperationTagLabel(pending.key)}
+              </Tag>
+            ) : null}
+          </span>
+        );
+      },
     },
     {
       key: 'status',

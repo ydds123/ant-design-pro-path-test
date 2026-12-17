@@ -1,9 +1,11 @@
 import {
   ApartmentOutlined,
   ArrowRightOutlined,
+  CheckOutlined,
   CloseOutlined,
   EllipsisOutlined,
   RollbackOutlined,
+  SaveOutlined,
   StopOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
@@ -12,9 +14,13 @@ import { useLocation, useNavigate, useParams } from '@umijs/max';
 import { Alert, Button, Drawer, Empty, Result, Spin, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  approvalActionLayout,
+  pendingOperationAlertText,
+} from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import { useDemoState } from '../../engine/store';
-import type { ID } from '../../engine/types';
+import type { ID, NodeOperationKey } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import ApprovalActionDialogs from '../../shared/workflow/ApprovalActionDialogs';
 import { useApprovalTask } from '../../shared/workflow/useApprovalTask';
@@ -30,35 +36,32 @@ import {
 
 const BACK_HINT = '返回任务列表';
 
-type NodeOpKey = 'back' | 'terminate' | 'transfer';
-
-const NODE_OP_ITEMS: Array<{
-  key: NodeOpKey;
-  label: string;
-  description: string;
-  icon: ReactNode;
-  danger?: boolean;
-}> = [
-  {
-    key: 'back',
-    label: '退回',
+const NODE_OP_META: Record<
+  NodeOperationKey,
+  { description: string; icon: ReactNode; danger?: boolean }
+> = {
+  approve: {
+    description: '同意当前审批',
+    icon: <CheckOutlined />,
+  },
+  draft: {
+    description: '暂存当前节点填写的内容',
+    icon: <SaveOutlined />,
+  },
+  back: {
     description: '把当前任务退回给目标节点重新处理',
     icon: <RollbackOutlined />,
   },
-  {
-    key: 'terminate',
-    label: '终止',
+  terminate: {
     description: '终止后流程结束，记录不能再提交',
     icon: <StopOutlined />,
     danger: true,
   },
-  {
-    key: 'transfer',
-    label: '转办',
+  transfer: {
     description: '把本人在当前任务中的办理身份交给其他人',
     icon: <SwapOutlined />,
   },
-];
+};
 
 /**
  * APP 审批页（Q05 第 2 节）：
@@ -143,15 +146,26 @@ export default function AppApprovalPage() {
   const approval = task.approval;
   const permission = task.permission;
   const currentRecord = task.currentRecord;
-  const node = approval?.node;
-  const operationItems = NODE_OP_ITEMS.filter((item) => {
-    if (!node) {
-      return false;
-    }
-    return node.operations.some((operation) => operation.key === item.key);
-  });
-  const hasOperations = operationItems.length > 0;
+  const layout = approvalActionLayout(approval?.operations ?? []);
+  const otherOperations = layout.other;
+  const hasOperations = otherOperations.length > 0;
   const busy = task.busy;
+
+  const handleOperation = (key: NodeOperationKey) => {
+    task.setActionError(undefined);
+    if (key === 'approve') {
+      task.handleApproveClick();
+      return;
+    }
+    if (key === 'draft') {
+      void task.handleDraft();
+      return;
+    }
+    setMoreOpen(false);
+    task.setOpDialog(key);
+  };
+  const userNameOf = (userId: ID) =>
+    task.users.find((user) => user.id === userId)?.name ?? userId;
 
   const openProgress = () => {
     if (!approval) {
@@ -275,35 +289,28 @@ export default function AppApprovalPage() {
             <span style={{ fontSize: 12 }}>更多</span>
           </Button>
         ) : null}
-        <Button
-          loading={task.pendingAction === 'draft'}
-          disabled={busy && task.pendingAction !== 'draft'}
-          onClick={() => void task.handleDraft()}
-          style={{
-            ...BLOCK_BUTTON_STYLE,
-            height: TOUCH_SIZE + 8,
-            flex: 1,
-            background: token.colorPrimaryBg,
-            border: 'none',
-            color: token.colorPrimary,
-            fontWeight: 500,
-          }}
-        >
-          {task.pendingAction === 'draft' ? '保存中…' : '暂存'}
-        </Button>
-        <Button
-          type="primary"
-          disabled={busy}
-          onClick={task.handleApproveClick}
-          style={{
-            ...BLOCK_BUTTON_STYLE,
-            height: TOUCH_SIZE + 8,
-            flex: 1,
-            fontWeight: 500,
-          }}
-        >
-          审批
-        </Button>
+        {layout.primary.map((operation, index) => {
+          const isDraft = operation.key === 'draft';
+          const loading = isDraft && task.pendingAction === 'draft';
+          const isRightmost = index === layout.primary.length - 1;
+          return (
+            <Button
+              key={operation.key}
+              type={isRightmost ? 'primary' : 'default'}
+              loading={loading}
+              disabled={busy && !isDraft}
+              onClick={() => handleOperation(operation.key)}
+              style={{
+                ...BLOCK_BUTTON_STYLE,
+                height: TOUCH_SIZE + 8,
+                flex: 1,
+                fontWeight: 500,
+              }}
+            >
+              {loading ? '保存中…' : operation.label}
+            </Button>
+          );
+        })}
       </div>
     ) : null;
 
@@ -344,6 +351,17 @@ export default function AppApprovalPage() {
           </div>
         ) : (
           <div style={{ padding: 12 }}>
+            {approval.pendingOperation ? (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 10 }}
+                title={pendingOperationAlertText(
+                  approval.pendingOperation,
+                  userNameOf,
+                )}
+              />
+            ) : null}
             {task.platformFailed ? (
               <Alert
                 type="warning"
@@ -405,66 +423,65 @@ export default function AppApprovalPage() {
         rootStyle={{ position: 'absolute', inset: 0 }}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {operationItems.map((item) => (
-            <Button
-              key={item.key}
-              block
-              disabled={busy}
-              onClick={() => {
-                setMoreOpen(false);
-                task.setActionError(undefined);
-                task.setOpDialog(item.key);
-              }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'flex-start',
-                gap: 12,
-                height: 'auto',
-                minHeight: 56,
-                padding: 8,
-                borderColor: token.colorBorderSecondary,
-                borderRadius: 8,
-                background: token.colorBgContainer,
-                textAlign: 'left',
-                color: item.danger ? token.colorError : token.colorText,
-              }}
-            >
-              <span
+          {otherOperations.map((operation) => {
+            const meta = NODE_OP_META[operation.key];
+            return (
+              <Button
+                key={operation.key}
+                block
+                disabled={busy}
+                onClick={() => handleOperation(operation.key)}
                 style={{
-                  display: 'inline-flex',
+                  display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  width: 36,
-                  height: 36,
-                  borderRadius: '50%',
-                  background: item.danger
-                    ? token.colorErrorBg
-                    : token.colorPrimaryBg,
-                  color: item.danger ? token.colorError : token.colorPrimary,
-                  fontSize: 16,
-                  flex: '0 0 auto',
+                  justifyContent: 'flex-start',
+                  gap: 12,
+                  height: 'auto',
+                  minHeight: 56,
+                  padding: 8,
+                  borderColor: token.colorBorderSecondary,
+                  borderRadius: 8,
+                  background: token.colorBgContainer,
+                  textAlign: 'left',
+                  color: meta.danger ? token.colorError : token.colorText,
                 }}
               >
-                {item.icon}
-              </span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ display: 'block', fontSize: 14 }}>
-                  {item.label}
-                </span>
                 <span
                   style={{
-                    display: 'block',
-                    marginTop: 4,
-                    fontSize: 13,
-                    color: token.colorTextTertiary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 36,
+                    height: 36,
+                    borderRadius: '50%',
+                    background: meta.danger
+                      ? token.colorErrorBg
+                      : token.colorPrimaryBg,
+                    color: meta.danger ? token.colorError : token.colorPrimary,
+                    fontSize: 16,
+                    flex: '0 0 auto',
                   }}
                 >
-                  {item.description}
+                  {meta.icon}
                 </span>
-              </span>
-            </Button>
-          ))}
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: 14 }}>
+                    {operation.label}
+                  </span>
+                  <span
+                    style={{
+                      display: 'block',
+                      marginTop: 4,
+                      fontSize: 13,
+                      color: token.colorTextTertiary,
+                    }}
+                  >
+                    {meta.description}
+                  </span>
+                </span>
+              </Button>
+            );
+          })}
         </div>
       </Drawer>
 

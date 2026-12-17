@@ -32,6 +32,17 @@ export interface FlowRecordTableProps {
   rows: FlowRecordRow[];
 }
 
+function signatureRenderKey(signature: {
+  userId: string;
+  image: string;
+}): string {
+  let hash = 0;
+  for (let index = 0; index < signature.image.length; index += 1) {
+    hash = (hash * 31 + signature.image.charCodeAt(index)) | 0;
+  }
+  return `${signature.userId}:${signature.image.length}:${hash}`;
+}
+
 const ACTION_ICON: Record<string, ReactNode> = {
   提交: <SendOutlined />,
   同意: <CheckOutlined />,
@@ -39,6 +50,8 @@ const ACTION_ICON: Record<string, ReactNode> = {
   撤回: <UndoOutlined />,
   终止: <StopOutlined />,
   转办: <SwapOutlined />,
+  申请终止: <StopOutlined />,
+  申请转办: <SwapOutlined />,
   抄送: <MailOutlined />,
   办理中: <ClockCircleOutlined />,
   待办理: <ClockCircleOutlined />,
@@ -57,7 +70,15 @@ function actionColor(label: string, state: FlowRecordRow['state']): string {
   if (label === '退回' || label === '终止') {
     return 'error';
   }
-  if (label === '转办' || label === '抄送' || label === '撤回') {
+  if (label === '申请终止') {
+    return 'warning';
+  }
+  if (
+    label === '转办' ||
+    label === '申请转办' ||
+    label === '抄送' ||
+    label === '撤回'
+  ) {
     return 'processing';
   }
   return 'default';
@@ -255,7 +276,7 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
                       >
                         {row.signatures.map((signature) => (
                           <img
-                            key={signature.userId}
+                            key={signatureRenderKey(signature)}
                             src={signature.image}
                             alt="签字"
                             style={{

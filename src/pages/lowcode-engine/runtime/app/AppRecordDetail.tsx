@@ -1,11 +1,15 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate, useParams } from '@umijs/max';
-import { App, Button, Modal, Result, Space, Tooltip } from 'antd';
+import { App, Button, Modal, Result, Space, Tag, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { recordWorkflowStage } from '../../engine/rules/dataScope';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
+import {
+  pendingOperationOf,
+  pendingOperationTagLabel,
+} from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import type {
   ServiceError,
@@ -72,6 +76,17 @@ export default function AppRecordDetail() {
         })
       : null,
   );
+  const pendingOperationKey = useDemoState((state) => {
+    if (!meta) {
+      return null;
+    }
+    const pending = pendingOperationOf(
+      state.workflowInstances,
+      meta.ledger.id,
+      recordId,
+    );
+    return pending?.key ?? null;
+  });
   const recordReq = useServiceRequest<LedgerRecord | null>(
     () =>
       meta
@@ -529,6 +544,11 @@ export default function AppRecordDetail() {
                   {'当前节点：'}
                   <span style={{ color: 'rgba(0,0,0,0.85)' }}>
                     {record.sys.taskNodeName ? record.sys.taskNodeName : DASH}
+                    {pendingOperationKey ? (
+                      <Tag color="processing" style={{ marginInlineStart: 4 }}>
+                        {pendingOperationTagLabel(pendingOperationKey)}
+                      </Tag>
+                    ) : null}
                   </span>
                 </div>
                 <div

@@ -293,7 +293,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     expect(newTask?.openToAll).toBe(false);
   });
 
-  it('节点关闭退回时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
+  it('节点关闭退回时返回 FORBIDDEN「当前节点未开放该操作」', async () => {
     updateState((draft) => {
       const ledger = draft.ledgers.find((item) => item.id === 'L4');
       const version = ledger?.versions.find(
@@ -319,7 +319,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
       }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: '当前节点不允许该操作',
+      message: '当前节点未开放该操作',
     });
   });
 
@@ -415,7 +415,7 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
       'wf-l4-start',
       'wf-l4-dept',
     ]);
-    expect(form.signers).toEqual([{ userId: 'u-lisi', name: '李四' }]);
+    expect(form.signers).toEqual([]);
     expect(form.operations).toEqual(form.node.operations);
     expect(form.operations.map((operation) => operation.key)).toEqual([
       'approve',

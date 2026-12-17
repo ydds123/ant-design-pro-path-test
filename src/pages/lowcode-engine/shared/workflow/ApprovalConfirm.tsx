@@ -1,12 +1,30 @@
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, Tag, theme } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  App,
+  Button,
+  Input,
+  Modal,
+  Select,
+  Tag,
+  Tooltip,
+  theme,
+} from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  SIGN_OVER_LIMIT_HINT,
+  signedSignerIds,
+  signOverLimit,
+  validateSignatures,
+} from '../../engine/rules/workflowSigning';
 import { ledgerService } from '../../engine/service';
 import type {
   ApprovalForm,
   ServiceError,
   ValidationIssue,
 } from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
 import type {
   AttachmentValue,
   FieldValue,
@@ -36,9 +54,18 @@ export interface ApprovalConfirmProps {
   getContainer?: ModalProps['getContainer'];
 }
 
+interface UnlimitedSignatureBlock {
+  id: string;
+  /** null 表示默认本人姓名；改过的签字人姓名只在弹窗显示，不存储 */
+  name: string | null;
+  image: string | null;
+}
+
 /**
  * 审批确认步骤（点「审批」后弹出）：
  * 审批意见（预填默认意见，必填）+ 附件 + 抄送 + 需要签字时的签字区。
+ * 签字区：不限签字（默认本人姓名可改；多签可「添加签字」追加、可删除）；
+ * 指定签字（从 signers 选择；单签签一人即可；多签范围内都签完，超过 10 人至少一笔）。
  */
 export default function ApprovalConfirm({
   open,
@@ -56,12 +83,16 @@ export default function ApprovalConfirm({
 }: ApprovalConfirmProps) {
   const { message } = App.useApp();
   const { token } = theme.useToken();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const usersReq = useServiceRequest(
     () => (open ? ledgerService.listUsers() : Promise.resolve([])),
     [open],
   );
   const signers = approval.signers;
-  const signRequired = approval.node.sign.required;
+  const signConfig = approval.node.sign;
+  const signRequired = signConfig.required;
+  const unlimited = signConfig.scope === 'any';
+  const nextBlockRef = useRef(2);
 
   const [comment, setComment] = useState(approval.node.defaultComment ?? '');
   const [commentError, setCommentError] = useState<string>();
@@ -69,6 +100,9 @@ export default function ApprovalConfirm({
   const [ccUserIds, setCcUserIds] = useState<ID[]>([]);
   const [signerId, setSignerId] = useState<ID | undefined>(signers[0]?.userId);
   const [signatures, setSignatures] = useState<Record<ID, string>>({});
+  const [blocks, setBlocks] = useState<UnlimitedSignatureBlock[]>([
+    { id: 'sig-1', name: null, image: null },
+  ]);
   const [signError, setSignError] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -81,8 +115,10 @@ export default function ApprovalConfirm({
     setCommentError(undefined);
     setAttachments([]);
     setCcUserIds([]);
-    setSignerId(approval.signers[0]?.userId);
+    setSignerId(signers[0]?.userId);
     setSignatures({});
+    nextBlockRef.current = 2;
+    setBlocks([{ id: 'sig-1', name: null, image: null }]);
     setSignError(undefined);
     setActionError(undefined);
     setSubmitting(false);
@@ -97,11 +133,63 @@ export default function ApprovalConfirm({
         .map((user) => ({ value: user.id, label: user.name })),
     [usersReq.data],
   );
+  const currentUserName =
+    usersReq.data?.find((user) => user.id === currentUserId)?.name ?? '';
 
   const activeSignerId = signerId ?? signers[0]?.userId;
   const currentSignature = activeSignerId
     ? (signatures[activeSignerId] ?? null)
     : null;
+
+  const signatureList = unlimited
+    ? blocks.flatMap((block) =>
+        block.image
+          ? [{ userId: currentUserId ?? '', image: block.image }]
+          : [],
+      )
+    : Object.entries(signatures).flatMap(([userId, image]) =>
+        image ? [{ userId, image }] : [],
+      );
+  const signValidation = validateSignatures({
+    sign: signConfig,
+    signers,
+    signatures: signatureList,
+  });
+  const signReady = !signRequired || signValidation.ok;
+  const overLimit = signOverLimit(signConfig, signers);
+  const signedInRange = signedSignerIds(signers, signatureList);
+  const designatedMultiIncomplete =
+    signRequired &&
+    signConfig.scope === 'designated' &&
+    signConfig.multiple &&
+    !overLimit &&
+    !signReady;
+
+  const updateBlock = (id: string, patch: Partial<UnlimitedSignatureBlock>) => {
+    setBlocks((previous) =>
+      previous.map((block) =>
+        block.id === id ? { ...block, ...patch } : block,
+      ),
+    );
+    if (patch.image) {
+      setSignError(undefined);
+    }
+  };
+  const addBlock = () => {
+    if (!signConfig.multiple) {
+      return;
+    }
+    const id = `sig-${nextBlockRef.current}`;
+    nextBlockRef.current += 1;
+    setBlocks((previous) => [...previous, { id, name: null, image: null }]);
+  };
+  const removeBlock = (id: string) => {
+    setBlocks((previous) =>
+      previous.length <= 1
+        ? previous
+        : previous.filter((block) => block.id !== id),
+    );
+  };
 
   const handleConfirm = async () => {
     if (submitting) {
@@ -115,10 +203,7 @@ export default function ApprovalConfirm({
     } else {
       setCommentError(undefined);
     }
-    const signatureList = Object.entries(signatures)
-      .filter(([, image]) => image.length > 0)
-      .map(([userId, image]) => ({ userId, image }));
-    if (signRequired && signatureList.length === 0) {
+    if (signRequired && !signValidation.ok) {
       setSignError('请完成签字');
       valid = false;
     } else {
@@ -127,6 +212,7 @@ export default function ApprovalConfirm({
     if (!valid) {
       return;
     }
+    const finalSignatures = signatureList;
     setActionError(undefined);
     setSubmitting(true);
     try {
@@ -138,7 +224,7 @@ export default function ApprovalConfirm({
         comment: trimmed,
         attachments,
         ccUserIds,
-        signatures: signatureList,
+        signatures: finalSignatures,
       });
       message.success('审批成功');
       onDone(record);
@@ -190,7 +276,8 @@ export default function ApprovalConfirm({
       getContainer={getContainer}
       styles={{
         body: {
-          maxHeight: '60vh',
+          // APP 审批确认弹窗在手机外框内，留出头部和底部按钮空间，避免确认按钮被裁切
+          maxHeight: terminal === 'app' ? '50vh' : '60vh',
           overflowX: 'hidden',
           overflowY: 'auto',
         },
@@ -211,6 +298,7 @@ export default function ApprovalConfirm({
           <Button
             type="primary"
             loading={submitting}
+            disabled={submitting || (signRequired && !signReady)}
             onClick={() => void handleConfirm()}
           >
             {submitting ? '处理中…' : '确认'}
@@ -343,73 +431,193 @@ export default function ApprovalConfirm({
             </span>
             签字
           </div>
-          <div style={{ marginBottom: 8 }}>
-            {signers.length <= 1 ? (
-              signers[0] ? (
-                <Tag color="blue">{signers[0].name}</Tag>
-              ) : (
-                <span style={{ color: token.colorError, fontSize: 13 }}>
-                  暂无可用签字人
-                </span>
-              )
-            ) : (
-              <div>
-                <label
-                  htmlFor="approval-confirm-signer"
-                  style={{ marginInlineEnd: 8 }}
-                >
-                  签字人
-                </label>
-                <Select<ID>
-                  id="approval-confirm-signer"
-                  style={{ width: 220 }}
-                  value={activeSignerId}
+          {unlimited ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {blocks.map((block) => {
+                const displayName = block.name ?? currentUserName;
+                return (
+                  <div
+                    key={block.id}
+                    style={{
+                      padding: 8,
+                      border: `1px solid ${token.colorBorderSecondary}`,
+                      borderRadius: 8,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-end',
+                        gap: 8,
+                        marginBottom: 8,
+                      }}
+                    >
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <label
+                          htmlFor={`approval-signer-name-${block.id}`}
+                          style={{
+                            display: 'block',
+                            marginBottom: 4,
+                            fontSize: 13,
+                            color: token.colorText,
+                          }}
+                        >
+                          签字人姓名
+                        </label>
+                        <Input
+                          id={`approval-signer-name-${block.id}`}
+                          value={displayName}
+                          maxLength={20}
+                          disabled={submitting}
+                          placeholder="请输入签字人姓名"
+                          onChange={(event) =>
+                            updateBlock(block.id, {
+                              name: event.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      {signConfig.multiple ? (
+                        <Tooltip
+                          title={
+                            blocks.length <= 1 ? '至少保留一块签字' : '删除签字'
+                          }
+                        >
+                          <span>
+                            <Button
+                              danger
+                              type="text"
+                              icon={<DeleteOutlined />}
+                              aria-label="删除签字"
+                              disabled={submitting || blocks.length <= 1}
+                              onClick={() => removeBlock(block.id)}
+                            />
+                          </span>
+                        </Tooltip>
+                      ) : null}
+                    </div>
+                    <SignaturePad
+                      value={block.image}
+                      disabled={submitting}
+                      ariaLabel={`${displayName || '签字'}签字板`}
+                      onChange={(image) => updateBlock(block.id, { image })}
+                    />
+                  </div>
+                );
+              })}
+              {signConfig.multiple ? (
+                <Button
+                  type="dashed"
+                  block
+                  icon={<PlusOutlined />}
                   disabled={submitting}
-                  options={signers.map((item) => ({
-                    value: item.userId,
-                    label: item.name,
-                  }))}
-                  onChange={(next) => {
-                    setSignerId(next);
-                    setSignError(undefined);
+                  onClick={addBlock}
+                >
+                  添加签字
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <div>
+              <div style={{ marginBottom: 8 }}>
+                {signers.length <= 1 ? (
+                  signers[0] ? (
+                    <Tag color="blue">{signers[0].name}</Tag>
+                  ) : (
+                    <span style={{ color: token.colorError, fontSize: 13 }}>
+                      暂无可用签字人
+                    </span>
+                  )
+                ) : (
+                  <div>
+                    <label
+                      htmlFor="approval-confirm-signer"
+                      style={{ marginInlineEnd: 8, fontSize: 13 }}
+                    >
+                      签字人
+                    </label>
+                    <Select<ID>
+                      id="approval-confirm-signer"
+                      style={{ width: 220 }}
+                      showSearch={{ optionFilterProp: 'label' }}
+                      value={activeSignerId}
+                      disabled={submitting}
+                      options={signers.map((item) => ({
+                        value: item.userId,
+                        label: item.name,
+                      }))}
+                      onChange={(next) => {
+                        setSignerId(next);
+                        if (!signConfig.multiple) {
+                          setSignatures({});
+                        }
+                        setSignError(undefined);
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+              {overLimit ? (
+                <div
+                  style={{
+                    marginBottom: 8,
+                    fontSize: 13,
+                    color: token.colorTextSecondary,
+                  }}
+                >
+                  {SIGN_OVER_LIMIT_HINT}
+                </div>
+              ) : null}
+              {activeSignerId ? (
+                <SignaturePad
+                  value={currentSignature}
+                  disabled={submitting}
+                  ariaLabel={`${
+                    signers.find((item) => item.userId === activeSignerId)
+                      ?.name ?? ''
+                  }签字板`}
+                  onChange={(image) => {
+                    if (!activeSignerId) {
+                      return;
+                    }
+                    setSignatures((previous) => {
+                      const next = { ...previous };
+                      if (image) {
+                        next[activeSignerId] = image;
+                      } else {
+                        delete next[activeSignerId];
+                      }
+                      return next;
+                    });
+                    if (image) {
+                      setSignError(undefined);
+                    }
                   }}
                 />
-              </div>
-            )}
-          </div>
-          {activeSignerId ? (
-            <SignaturePad
-              value={currentSignature}
-              disabled={submitting}
-              ariaLabel={`${signers.find((item) => item.userId === activeSignerId)?.name ?? ''}签字板`}
-              onChange={(image) => {
-                setSignatures((previous) => {
-                  const next = { ...previous };
-                  if (image) {
-                    next[activeSignerId] = image;
-                  } else {
-                    delete next[activeSignerId];
-                  }
-                  return next;
-                });
-                if (image) {
-                  setSignError(undefined);
-                }
-              }}
-            />
-          ) : null}
-          {signers.length > 1 ? (
-            <div
-              style={{
-                marginTop: 8,
-                color: token.colorTextTertiary,
-                fontSize: 12,
-              }}
-            >
-              {`已签 ${Object.keys(signatures).length} / ${signers.length} 人，可切换签字人继续签字`}
+              ) : null}
+              {signConfig.multiple ? (
+                <div
+                  style={{
+                    marginTop: 8,
+                    color: token.colorTextTertiary,
+                    fontSize: 12,
+                  }}
+                >
+                  {`已签 ${signedInRange.length} / ${signers.length} 人${
+                    designatedMultiIncomplete ? '，需全部签完才能确定' : ''
+                  }`}
+                </div>
+              ) : null}
             </div>
-          ) : null}
-          {signError ? (
+          )}
+          {signRequired && !signReady ? (
+            <div
+              role="alert"
+              style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
+            >
+              请完成签字
+            </div>
+          ) : signError ? (
             <div
               role="alert"
               style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}

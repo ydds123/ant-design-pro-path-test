@@ -1,13 +1,25 @@
 import {
+  CheckOutlined,
   DownOutlined,
   RollbackOutlined,
+  SaveOutlined,
   StopOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 import type { MenuProps, ModalProps } from 'antd';
 import { Alert, Button, Dropdown, Modal, Spin, theme } from 'antd';
+import type { ReactNode } from 'react';
 import { useRef } from 'react';
-import type { ID, LedgerRecord, Terminal } from '../../engine/types';
+import {
+  approvalActionLayout,
+  pendingOperationAlertText,
+} from '../../engine/rules/workflowOperations';
+import type {
+  ID,
+  LedgerRecord,
+  NodeOperationKey,
+  Terminal,
+} from '../../engine/types';
 import FormRenderer from '../FormRenderer';
 import ApprovalActionDialogs from './ApprovalActionDialogs';
 import { type ApprovalTaskAction, useApprovalTask } from './useApprovalTask';
@@ -27,10 +39,18 @@ export interface ApprovalModalProps {
   getContainer?: ModalProps['getContainer'];
 }
 
+const OPERATION_ICONS: Record<NodeOperationKey, ReactNode> = {
+  approve: <CheckOutlined />,
+  draft: <SaveOutlined />,
+  transfer: <SwapOutlined />,
+  terminate: <StopOutlined />,
+  back: <RollbackOutlined />,
+};
+
 /**
  * 审批弹窗（Web 与 APP 共用）：
  * 标题「{台账名称}审批」，按当前节点表单内容渲染表单；
- * 底部「更多」（本节点开启的退回/终止/转办）、「暂存」、「审批」。
+ * 底部按节点操作配置排按钮：「更多」（其他操作）+ 主要操作（最多 2 个，最右 primary）。
  */
 export default function ApprovalModal({
   open,
@@ -54,36 +74,31 @@ export default function ApprovalModal({
     onRefresh,
   });
 
-  const node = task.approval?.node;
-  const operationKeys = new Set(
-    (node?.operations ?? []).map((operation) => operation.key),
-  );
-  const operationItems: MenuProps['items'] = [];
-  if (operationKeys.has('back')) {
-    operationItems.push({
-      key: 'back',
-      icon: <RollbackOutlined />,
-      label: '退回',
-    });
-  }
-  if (operationKeys.has('terminate')) {
-    operationItems.push({
-      key: 'terminate',
-      icon: <StopOutlined />,
-      label: '终止',
-    });
-  }
-  if (operationKeys.has('transfer')) {
-    operationItems.push({
-      key: 'transfer',
-      icon: <SwapOutlined />,
-      label: '转办',
-    });
-  }
-  const showMore = operationItems.length > 0;
+  const layout = approvalActionLayout(task.approval?.operations ?? []);
+  const showMore = layout.other.length > 0;
+  const operationItems: MenuProps['items'] = layout.other.map((operation) => ({
+    key: operation.key,
+    icon: OPERATION_ICONS[operation.key],
+    label: operation.label,
+  }));
+
+  const handleOperation = (key: NodeOperationKey) => {
+    task.setActionError(undefined);
+    if (key === 'approve') {
+      task.handleApproveClick();
+      return;
+    }
+    if (key === 'draft') {
+      void task.handleDraft();
+      return;
+    }
+    task.setOpDialog(key);
+  };
 
   const busy = task.busy;
   const title = ledgerName.trim().length > 0 ? `${ledgerName}审批` : '审批';
+  const userNameOf = (userId: ID) =>
+    task.users.find((user) => user.id === userId)?.name ?? userId;
 
   return (
     <>
@@ -124,10 +139,7 @@ export default function ApprovalModal({
                   menu={{
                     items: operationItems,
                     onClick: ({ key }) => {
-                      task.setActionError(undefined);
-                      task.setOpDialog(
-                        key as 'back' | 'terminate' | 'transfer',
-                      );
+                      handleOperation(key as NodeOperationKey);
                     },
                   }}
                 >
@@ -136,20 +148,22 @@ export default function ApprovalModal({
                   </Button>
                 </Dropdown>
               ) : null}
-              <Button
-                loading={task.pendingAction === 'draft'}
-                disabled={busy && task.pendingAction !== 'draft'}
-                onClick={() => void task.handleDraft()}
-              >
-                {task.pendingAction === 'draft' ? '保存中…' : '暂存'}
-              </Button>
-              <Button
-                type="primary"
-                disabled={busy}
-                onClick={task.handleApproveClick}
-              >
-                审批
-              </Button>
+              {layout.primary.map((operation, index) => {
+                const isDraft = operation.key === 'draft';
+                const loading = isDraft && task.pendingAction === 'draft';
+                const isRightmost = index === layout.primary.length - 1;
+                return (
+                  <Button
+                    key={operation.key}
+                    type={isRightmost ? 'primary' : 'default'}
+                    loading={loading}
+                    disabled={busy && !isDraft}
+                    onClick={() => handleOperation(operation.key)}
+                  >
+                    {loading ? '保存中…' : operation.label}
+                  </Button>
+                );
+              })}
             </div>
           ) : null
         }
@@ -181,6 +195,17 @@ export default function ApprovalModal({
           </div>
         ) : (
           <>
+            {task.approval.pendingOperation ? (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 12 }}
+                title={pendingOperationAlertText(
+                  task.approval.pendingOperation,
+                  userNameOf,
+                )}
+              />
+            ) : null}
             {task.platformFailed ? (
               <Alert
                 type="warning"

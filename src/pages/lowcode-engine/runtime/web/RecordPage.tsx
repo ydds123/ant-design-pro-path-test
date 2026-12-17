@@ -1,10 +1,14 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { App, Button, Card, Drawer, Modal, Result, Space } from 'antd';
+import { App, Button, Card, Drawer, Modal, Result, Space, Tag } from 'antd';
 import { useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
+import {
+  pendingOperationOf,
+  pendingOperationTagLabel,
+} from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import type {
   RuntimeMeta,
@@ -59,6 +63,14 @@ function RecordDetail({
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const pendingOperationKey = useDemoState((state) => {
+    const pending = pendingOperationOf(
+      state.workflowInstances,
+      meta.ledger.id,
+      recordId,
+    );
+    return pending?.key ?? null;
+  });
   const recordReq = useServiceRequest(
     () => ledgerService.getRecord(meta.ledger.id, recordId),
     [meta.ledger.id, recordId, currentUserId, refreshTick],
@@ -344,6 +356,11 @@ function RecordDetail({
             <span>
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>当前节点：</span>
               {record.sys.taskNodeName ? record.sys.taskNodeName : DASH}
+              {pendingOperationKey ? (
+                <Tag color="processing" style={{ marginInlineStart: 4 }}>
+                  {pendingOperationTagLabel(pendingOperationKey)}
+                </Tag>
+              ) : null}
             </span>
             <span>
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>当前办理人：</span>
