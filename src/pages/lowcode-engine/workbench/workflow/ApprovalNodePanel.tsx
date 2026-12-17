@@ -262,7 +262,7 @@ export default function ApprovalNodePanel({
                 单签/多签
                 <InfoTip
                   label="单签/多签"
-                  title="单签：一笔签名即可；多签：不限签字时可以签多笔，指定签字时范围内的人都要签。"
+                  title="单签：一人签字；多签：同一台设备轮流签，至少 1 人，最多 10 人。"
                   fontSize={12}
                 />
               </span>

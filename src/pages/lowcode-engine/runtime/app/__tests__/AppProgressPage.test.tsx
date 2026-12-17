@@ -374,4 +374,63 @@ describe('APP 审批进度（Q05 验收 5.1.3）', () => {
     expect(screen.getByText('孙八')).toBeTruthy();
     expect(screen.getByText('设备管理部 · 设备主管')).toBeTruthy();
   });
+
+  it('多签节点与流转记录逐人显示姓名、签字时间与签名图，点签名图放大', async () => {
+    const detail = detailFixture();
+    const signatures = [
+      {
+        userId: 'u-sunqi',
+        signerName: '孙七',
+        image: 'data:image/png;base64,QQ',
+        signedAt: '2026-12-17 10:00:00',
+        method: 'face' as const,
+      },
+      {
+        userId: 'u-wangwu',
+        signerName: '王五',
+        image: 'data:image/png;base64,WW',
+        signedAt: '2026-12-17 10:01:00',
+        method: 'nfc' as const,
+      },
+    ];
+    detail.records = detail.records.map((row) =>
+      row.seq === 2
+        ? {
+            ...row,
+            state: 'done' as const,
+            actionLabel: '同意',
+            comment: '同意实施',
+            completedAt: '2026-12-17 10:05:00',
+            signatures,
+          }
+        : row,
+    );
+    jest.spyOn(ledgerService, 'getWorkflowDetail').mockResolvedValue(detail);
+
+    renderPage();
+
+    expect(await screen.findByText('2. 部门负责人审批')).toBeTruthy();
+    expect(screen.getAllByText('孙七').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('王五').length).toBeGreaterThan(0);
+    expect(screen.getByText('2026-12-17 10:00:00')).toBeTruthy();
+    expect(screen.getByText('2026-12-17 10:01:00')).toBeTruthy();
+    expect(
+      screen.getAllByRole('img', { name: '孙七签字' }).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '查看孙七签字' }));
+    expect(
+      await screen.findByRole('dialog', { name: '签字预览' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭签字预览' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: '流转记录' }));
+    expect(await screen.findByText('2. 部门负责人审批')).toBeTruthy();
+    expect(screen.getAllByText('孙七').length).toBeGreaterThan(0);
+    expect(screen.getByText('2026-12-17 10:00:00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '查看王五签字' }));
+    expect(
+      await screen.findByRole('dialog', { name: '签字预览' }),
+    ).toBeTruthy();
+  });
 });

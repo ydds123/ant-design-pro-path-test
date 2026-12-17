@@ -176,8 +176,8 @@ function pushUniqueAttachment(
 }
 
 function pushUniqueSignature(
-  list: Array<{ userId: ID; image: string }>,
-  signature: { userId: ID; image: string },
+  list: WorkflowAction['signatures'],
+  signature: WorkflowAction['signatures'][number],
 ): void {
   if (
     !list.some(
