@@ -414,7 +414,7 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
     expect(detail.records).toEqual([]);
   });
 
-  it('getApprovalForm 返回节点、退回目标与签字候选人', async () => {
+  it('getApprovalForm 返回节点、退回目标与签字范围（不限签字为空）', async () => {
     switchUser('u-lisi');
     const form = await ledgerService.getApprovalForm('wft-l4-04-equip');
     expect(form.node.id).toBe('wf-l4-equip');
@@ -423,7 +423,7 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
       'wf-l4-start',
       'wf-l4-dept',
     ]);
-    expect(form.signers).toEqual([{ userId: 'u-lisi', name: '李四' }]);
+    expect(form.signers).toEqual([]);
     expect(form.operations).toEqual(form.node.operations);
     expect(form.operations.map((operation) => operation.key)).toEqual([
       'approve',

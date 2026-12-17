@@ -10,15 +10,19 @@ import {
   UndoOutlined,
 } from '@ant-design/icons';
 import {
+  Button,
   Empty,
   type GlobalToken,
+  Modal,
   Table,
   type TableColumnsType,
   Tag,
   theme,
 } from 'antd';
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import type { FlowRecordRow } from '../../engine/serviceContract';
+import { fmtDateTimeSec } from '../format';
 import { formatBytes } from './approvalAttachmentRules';
 import {
   flowArrivedAtText,
@@ -122,6 +126,9 @@ function StatusDot({
 /** 流转记录表格：状态圆点、办理动作标签、附件与签字行内展开。 */
 export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
   const { token } = theme.useToken();
+  const [previewSignature, setPreviewSignature] = useState<
+    FlowRecordRow['signatures'][number] | null
+  >(null);
   const columns: TableColumnsType<FlowRecordRow> = [
     {
       key: 'dot',
@@ -204,86 +211,156 @@ export default function FlowRecordTable({ rows }: FlowRecordTableProps) {
   const anyExpandable = rows.some(hasFlowAttachments);
 
   return (
-    <Table<FlowRecordRow>
-      rowKey={(row) => `${row.seq}`}
-      size="middle"
-      columns={columns}
-      dataSource={rows}
-      pagination={false}
-      scroll={{ x: 960, y: 360 }}
-      locale={{ emptyText: <Empty description="暂无流转记录" /> }}
-      expandable={
-        anyExpandable
-          ? {
-              rowExpandable: hasFlowAttachments,
-              expandedRowRender: (row) => (
-                <div style={{ padding: '4px 8px' }}>
-                  {row.attachments.length > 0 ? (
-                    <div
-                      style={{
-                        marginBottom: row.signatures.length > 0 ? 12 : 0,
-                      }}
-                    >
-                      <div style={{ fontWeight: 500, marginBottom: 4 }}>
-                        附件
-                      </div>
-                      {row.attachments.map((item) => (
-                        <div
-                          key={item.id}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            padding: '2px 0',
-                          }}
-                        >
-                          <span
-                            style={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                          >
-                            {item.fileName}
-                          </span>
-                          <span
-                            style={{
-                              color: token.colorTextTertiary,
-                              fontSize: 12,
-                              fontVariantNumeric: 'tabular-nums',
-                            }}
-                          >
-                            {formatBytes(item.size)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                  {row.signatures.length > 0 ? (
-                    <div>
-                      <div style={{ fontWeight: 500, marginBottom: 4 }}>
-                        签字
-                      </div>
+    <>
+      <Table<FlowRecordRow>
+        rowKey={(row) => `${row.seq}`}
+        size="middle"
+        columns={columns}
+        dataSource={rows}
+        pagination={false}
+        scroll={{ x: 960, y: 360 }}
+        locale={{ emptyText: <Empty description="暂无流转记录" /> }}
+        expandable={
+          anyExpandable
+            ? {
+                rowExpandable: hasFlowAttachments,
+                expandedRowRender: (row) => (
+                  <div style={{ padding: '4px 8px' }}>
+                    {row.attachments.length > 0 ? (
                       <div
-                        style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}
+                        style={{
+                          marginBottom: row.signatures.length > 0 ? 12 : 0,
+                        }}
                       >
-                        {row.signatures.map((signature) => (
-                          <img
-                            key={signature.userId}
-                            src={signature.image}
-                            alt="签字"
+                        <div style={{ fontWeight: 500, marginBottom: 4 }}>
+                          附件
+                        </div>
+                        {row.attachments.map((item) => (
+                          <div
+                            key={item.id}
                             style={{
-                              height: 52,
-                              border: `1px solid ${token.colorBorderSecondary}`,
-                              borderRadius: 4,
-                              background: token.colorBgContainer,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: '2px 0',
                             }}
-                          />
+                          >
+                            <span
+                              style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                            >
+                              {item.fileName}
+                            </span>
+                            <span
+                              style={{
+                                color: token.colorTextTertiary,
+                                fontSize: 12,
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              {formatBytes(item.size)}
+                            </span>
+                          </div>
                         ))}
                       </div>
-                    </div>
-                  ) : null}
-                </div>
-              ),
-            }
-          : undefined
-      }
-    />
+                    ) : null}
+                    {row.signatures.length > 0 ? (
+                      <div>
+                        <div style={{ fontWeight: 500, marginBottom: 4 }}>
+                          签字
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 8,
+                          }}
+                        >
+                          {row.signatures.map((signature) => (
+                            <div
+                              key={`${signature.userId}-${signature.signedAt}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 12,
+                              }}
+                            >
+                              <div style={{ minWidth: 0 }}>
+                                <div
+                                  style={{
+                                    fontSize: 13,
+                                    color: token.colorText,
+                                    overflowWrap: 'anywhere',
+                                  }}
+                                >
+                                  {signature.signerName}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: 12,
+                                    color: token.colorTextTertiary,
+                                    fontVariantNumeric: 'tabular-nums',
+                                  }}
+                                >
+                                  {fmtDateTimeSec(signature.signedAt)}
+                                </div>
+                              </div>
+                              <Button
+                                type="text"
+                                aria-label={`查看${signature.signerName}签字`}
+                                onClick={() => setPreviewSignature(signature)}
+                                style={{
+                                  padding: 0,
+                                  height: 'auto',
+                                  lineHeight: 0,
+                                  border: `1px solid ${token.colorBorderSecondary}`,
+                                  borderRadius: 4,
+                                  background: token.colorBgContainer,
+                                  overflow: 'hidden',
+                                }}
+                              >
+                                <img
+                                  src={signature.image}
+                                  alt={`${signature.signerName}签字`}
+                                  style={{
+                                    display: 'block',
+                                    height: 52,
+                                    maxWidth: 160,
+                                    objectFit: 'contain',
+                                  }}
+                                />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ),
+              }
+            : undefined
+        }
+      />
+      <Modal
+        open={previewSignature !== null}
+        title={previewSignature ? `${previewSignature.signerName}签字` : '签字'}
+        width={560}
+        footer={null}
+        destroyOnHidden
+        onCancel={() => setPreviewSignature(null)}
+      >
+        {previewSignature ? (
+          <img
+            src={previewSignature.image}
+            alt={`${previewSignature.signerName}签字`}
+            style={{
+              display: 'block',
+              width: '100%',
+              maxHeight: '60vh',
+              objectFit: 'contain',
+            }}
+          />
+        ) : null}
+      </Modal>
+    </>
   );
 }

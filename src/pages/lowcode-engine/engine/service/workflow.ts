@@ -28,6 +28,10 @@ import {
 } from '../rules/workflowOperations';
 import { workflowParticipants } from '../rules/workflowParticipants';
 import { progressStates } from '../rules/workflowProgress';
+import {
+  resolveApprovalSignatures,
+  validateApprovalSignatures,
+} from '../rules/workflowSign';
 import { nextStatus } from '../rules/workflowStatus';
 import {
   type FlowRecordRow,
@@ -255,16 +259,19 @@ function resolveCcRecipients(
     : resolved.userIds;
 }
 
-/** 签字人候选：一致时只有本人；否则按签字人配置解析（去重）。 */
+/**
+ * 签字人候选（契约 v2.5：照现有 targetSigners）：不限签字时为空数组（识别到任何人都可以签）；
+ * 指定签字时为按签字人配置解析出的范围内人员（去重）。
+ */
 function signerCandidatesOf(
   state: DemoState,
   snapshot: ConfigSnapshot,
   node: ApprovalNode,
   record: LedgerRecord,
-  user: User,
+  _user: User,
 ): Array<{ userId: ID; name: string }> {
   if (node.sign.scope === 'any') {
-    return [{ userId: user.id, name: user.name }];
+    return [];
   }
   const resolved = resolveAssignees(
     node.sign.signers,
@@ -1360,6 +1367,7 @@ export const workflowService: Pick<
       const evalRecord: LedgerRecord = { ...record, values: nextValues };
 
       const signatureLibrary = state.platform.userSignatures ?? {};
+      let resolvedSignatures: WorkflowAction['signatures'] = [];
       if (node.sign.required) {
         const signers = signerCandidatesOf(
           state,
@@ -1368,33 +1376,25 @@ export const workflowService: Pick<
           evalRecord,
           user,
         );
-        const signerIds = new Set(signers.map((item) => item.userId));
-        const valid =
-          input.signatures.length > 0 &&
-          input.signatures.every(
-            (item) =>
-              signerIds.has(item.userId) &&
-              (signatureLibrary[item.userId]?.length ?? 0) > 0,
-          );
-        if (!valid) {
+        const invalid = validateApprovalSignatures({
+          multiple: node.sign.multiple,
+          scope: node.sign.scope,
+          signers,
+          userSignatures: signatureLibrary,
+          signatures: input.signatures,
+        });
+        if (invalid) {
           throw new ServiceError('VALIDATION', SIGN_REQUIRED, [
             workflowIssue(node.id, SIGN_REQUIRED),
           ]);
         }
-      }
-      const resolvedSignatures: WorkflowAction['signatures'] =
-        input.signatures.map((item) => {
-          const signer = state.platform.users.find(
-            (candidate) => candidate.id === item.userId,
-          );
-          return {
-            userId: item.userId,
-            signerName: signer?.name ?? '现场签字',
-            image: signatureLibrary[item.userId] ?? '',
-            signedAt: now,
-            method: item.method,
-          };
+        resolvedSignatures = resolveApprovalSignatures({
+          signatures: input.signatures,
+          users: state.platform.users,
+          userSignatures: signatureLibrary,
+          signedAt: now,
         });
+      }
       ensureAttachmentsAllowed(input.attachments);
 
       const approvedByIds = [...task.approvedByIds, user.id];

@@ -21,11 +21,13 @@ import {
 } from 'antd';
 import { type ChangeEvent, useRef, useState } from 'react';
 import { SERVICE_OPS } from '../engine/constants';
+import { SIGN_METHOD_OPTIONS } from '../engine/rules/workflowSign';
 import { ledgerService } from '../engine/service';
 import {
   exportStateText,
   importStateText,
   readBackupText,
+  updateState,
   useDemoState,
 } from '../engine/store';
 import { nowStr } from '../engine/time';
@@ -85,6 +87,12 @@ export default function DemoPanel() {
   const ledgers = useDemoState((state) => state.ledgers);
   const faults = useDemoState((state) => state.demo.faults);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const signatureMethod = useDemoState(
+    (state) => state.platform.signatureMethod,
+  );
+  const userSignatures = useDemoState(
+    (state) => state.platform.userSignatures ?? {},
+  );
 
   const userOptions = users.map((user) => {
     const dept = depts.find((item) => item.id === user.deptId);
@@ -166,6 +174,24 @@ export default function DemoPanel() {
     } catch (failure) {
       message.error((failure as Error).message);
     }
+  };
+
+  const changeSignatureMethod = (
+    value: 'face' | 'nfc' | 'password' | 'mixed',
+  ) => {
+    updateState((draft) => {
+      draft.platform.signatureMethod = value;
+    });
+    const label =
+      SIGN_METHOD_OPTIONS.find((item) => item.value === value)?.label ?? value;
+    message.success(`签字识别方式已切换为「${label}」`);
+  };
+
+  const clearUserSignatures = () => {
+    updateState((draft) => {
+      draft.platform.userSignatures = {};
+    });
+    message.success('已清空电子签名');
   };
 
   const confirmReset = () => {
@@ -331,6 +357,29 @@ export default function DemoPanel() {
         >
           打开 APP 模拟器
         </Button>
+        <Divider />
+
+        <Typography.Title level={5}>签字演示</Typography.Title>
+        <Form layout="vertical" component={false}>
+          <Form.Item label="签字识别方式" htmlFor="demo-signature-method">
+            <Select
+              id="demo-signature-method"
+              style={{ width: '100%' }}
+              value={signatureMethod}
+              options={SIGN_METHOD_OPTIONS}
+              onChange={changeSignatureMethod}
+            />
+          </Form.Item>
+        </Form>
+        <Button block onClick={clearUserSignatures}>
+          清空电子签名
+        </Button>
+        <Typography.Text
+          type="secondary"
+          style={{ display: 'block', marginTop: 8, fontSize: 12 }}
+        >
+          {`当前电子签名库：${Object.keys(userSignatures).length} 人`}
+        </Typography.Text>
         <Divider />
 
         <Typography.Title level={5}>失败注入</Typography.Title>

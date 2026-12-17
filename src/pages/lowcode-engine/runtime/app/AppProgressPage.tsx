@@ -276,6 +276,72 @@ export default function AppProgressPage() {
     }
   };
 
+  const renderSignatureRows = (
+    signatures: FlowRecordRow['signatures'],
+    showTime: boolean,
+  ) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {signatures.map((signature) => (
+        <div
+          key={`${signatureKeyOf(signature.userId, signature.image)}-${signature.signedAt}`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 13,
+                color: token.colorText,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {signature.signerName}
+            </div>
+            {showTime ? (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: token.colorTextTertiary,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {fmtDateTimeSec(signature.signedAt)}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            aria-label={`查看${signature.signerName}签字`}
+            onClick={() => setZoomImage(signature.image)}
+            style={{
+              padding: 0,
+              border: `1px solid ${token.colorBorderSecondary}`,
+              borderRadius: 4,
+              background: token.colorBgContainer,
+              cursor: 'pointer',
+              lineHeight: 0,
+              flex: '0 0 auto',
+            }}
+          >
+            <img
+              src={signature.image}
+              alt={`${signature.signerName}签字`}
+              style={{
+                display: 'block',
+                height: 40,
+                maxWidth: 120,
+                objectFit: 'contain',
+              }}
+            />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+
   const signatureOverlay = zoomImage ? (
     <div
       role="dialog"
@@ -740,47 +806,24 @@ export default function AppProgressPage() {
               {step.signatures.length > 0 ? (
                 <div
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
                     marginTop: 8,
                     paddingTop: 8,
                     borderTop: `1px dashed ${token.colorSplit}`,
                   }}
                 >
-                  <span
-                    style={{ fontSize: 12, color: token.colorTextTertiary }}
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: token.colorTextTertiary,
+                      marginBottom: 4,
+                    }}
                   >
                     签字
-                  </span>
-                  {step.signatures.map((signature) => (
-                    <button
-                      key={signatureKeyOf(signature.userId, signature.image)}
-                      type="button"
-                      aria-label="查看签字"
-                      onClick={() => setZoomImage(signature.image)}
-                      style={{
-                        padding: 0,
-                        border: `1px solid ${token.colorBorderSecondary}`,
-                        borderRadius: 4,
-                        background: token.colorBgContainer,
-                        cursor: 'pointer',
-                        lineHeight: 0,
-                      }}
-                    >
-                      <img
-                        src={signature.image}
-                        alt="签字缩略图"
-                        style={{
-                          display: 'block',
-                          height: 40,
-                          maxWidth: 120,
-                          objectFit: 'contain',
-                        }}
-                      />
-                    </button>
-                  ))}
+                  </div>
+                  {renderSignatureRows(
+                    step.signatures,
+                    step.signatures.length > 1,
+                  )}
                 </div>
               ) : null}
             </Card>
@@ -937,45 +980,21 @@ export default function AppProgressPage() {
           {row.signatures.length > 0 ? (
             <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                flexWrap: 'wrap',
                 marginTop: 8,
                 paddingTop: 8,
                 borderTop: `1px dashed ${token.colorSplit}`,
               }}
             >
-              <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: token.colorTextTertiary,
+                  marginBottom: 4,
+                }}
+              >
                 签字
-              </span>
-              {row.signatures.map((signature) => (
-                <button
-                  key={signatureKeyOf(signature.userId, signature.image)}
-                  type="button"
-                  aria-label="查看签字"
-                  onClick={() => setZoomImage(signature.image)}
-                  style={{
-                    padding: 0,
-                    border: `1px solid ${token.colorBorderSecondary}`,
-                    borderRadius: 4,
-                    background: token.colorBgContainer,
-                    cursor: 'pointer',
-                    lineHeight: 0,
-                  }}
-                >
-                  <img
-                    src={signature.image}
-                    alt="签字缩略图"
-                    style={{
-                      display: 'block',
-                      height: 40,
-                      maxWidth: 120,
-                      objectFit: 'contain',
-                    }}
-                  />
-                </button>
-              ))}
+              </div>
+              {renderSignatureRows(row.signatures, true)}
             </div>
           ) : null}
         </Card>

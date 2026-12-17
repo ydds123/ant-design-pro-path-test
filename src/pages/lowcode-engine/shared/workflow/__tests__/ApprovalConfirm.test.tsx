@@ -154,6 +154,8 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.spyOn(ledgerService, 'listUsers').mockResolvedValue([]);
+  jest.spyOn(ledgerService, 'listDepts').mockResolvedValue([]);
+  jest.spyOn(ledgerService, 'listPosts').mockResolvedValue([]);
 });
 
 describe('审批确认弹窗（Q04 验收 6.1.3）', () => {
@@ -191,7 +193,7 @@ describe('审批确认弹窗（Q04 验收 6.1.3）', () => {
     expect(approveSpy).not.toHaveBeenCalled();
   });
 
-  it('节点需要签字但未签时不能确认，也不调用审批接口', async () => {
+  it('节点需要签字时点击确认先进入签字步骤，未签不调用审批接口', async () => {
     const approveSpy = jest
       .spyOn(ledgerService, 'approveTask')
       .mockResolvedValue(RECORD);
@@ -209,10 +211,12 @@ describe('审批确认弹窗（Q04 验收 6.1.3）', () => {
       </App>,
     );
 
-    expect(screen.getByText('孙七')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: buttonName('确认') }));
 
-    expect(await screen.findByText('请完成签字')).toBeTruthy();
+    expect(await screen.findByText('请将人像对准取景框')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: buttonName('拍照') }),
+    ).toBeTruthy();
     await waitFor(() => {
       expect(approveSpy).not.toHaveBeenCalled();
     });

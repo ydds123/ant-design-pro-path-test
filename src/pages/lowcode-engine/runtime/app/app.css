@@ -332,3 +332,33 @@
 .lc-app-candidate-list::-webkit-scrollbar {
   display: none;
 }
+
+/* FX13：签字步骤在 APP 手机框内全屏显示（审批确认弹窗切换出来的一步）。 */
+#lowcode-app-phone-screen .lc-sign-step-wrap {
+  align-items: stretch !important;
+}
+
+#lowcode-app-phone-screen .lc-sign-step-wrap .ant-modal {
+  top: 0 !important;
+  bottom: 0 !important;
+  height: 100%;
+  max-height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#lowcode-app-phone-screen .lc-sign-step-wrap .ant-modal-container,
+#lowcode-app-phone-screen .lc-sign-step-wrap .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 100%;
+  border-radius: 0;
+}
+
+#lowcode-app-phone-screen .lc-sign-step-wrap .ant-modal-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none !important;
+  overflow-y: auto;
+}
