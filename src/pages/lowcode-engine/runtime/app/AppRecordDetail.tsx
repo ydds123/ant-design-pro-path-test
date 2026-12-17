@@ -2,6 +2,7 @@ import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate, useParams } from '@umijs/max';
 import { App, Button, Modal, Result, Space, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { recordWorkflowStage } from '../../engine/rules/dataScope';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
@@ -63,6 +64,14 @@ export default function AppRecordDetail() {
     [code, currentUserId],
   );
   const meta = metaReq.data;
+  const workflowStage = useDemoState((state) =>
+    meta
+      ? recordWorkflowStage(state, {
+          id: recordId,
+          ledgerId: meta.ledger.id,
+        })
+      : null,
+  );
   const recordReq = useServiceRequest<LedgerRecord | null>(
     () =>
       meta
@@ -262,11 +271,11 @@ export default function AppRecordDetail() {
     (item) => item.recordId === record.id && item.ledgerId === meta.ledger.id,
   );
   const canEdit =
-    meta.allowedOps.includes('edit') && !isEditBlockedStatus(record.sys.status);
+    meta.allowedOps.includes('edit') && !isEditBlockedStatus(workflowStage);
   const detailOps: AppDetailOpKey[] = approvalInvolved
     ? appDetailOps({
         involveApproval: approvalInvolved,
-        status: record.sys.status,
+        status: workflowStage,
         allowedOps: meta.allowedOps,
         isInitiator: record.sys.createBy === currentUserId,
         hasTodo: Boolean(todoItem),

@@ -137,24 +137,60 @@ describe('流程状态对编辑/提交/批量的限制（P-通用说明决定 4�
     expect(isSubmittableStatus('draft')).toBe(true);
     expect(isSubmittableStatus('back')).toBe(true);
     expect(isSubmittableStatus('cancel')).toBe(true);
+    expect(isSubmittableStatus('withdrawn')).toBe(true);
     expect(isSubmittableStatus('waiting')).toBe(false);
+    expect(isSubmittableStatus('running')).toBe(false);
     expect(isSubmittableStatus('finish')).toBe(false);
+    expect(isSubmittableStatus('approved')).toBe(false);
     expect(isSubmittableStatus('termination')).toBe(false);
+    expect(isSubmittableStatus('terminated')).toBe(false);
   });
 
   it('审批中/已通过/已终止禁止编辑、删除与批量勾选，并给出原因', () => {
     expect(isEditBlockedStatus('waiting')).toBe(true);
+    expect(isEditBlockedStatus('pending')).toBe(true);
+    expect(isEditBlockedStatus('processing')).toBe(true);
+    expect(isEditBlockedStatus('running')).toBe(true);
     expect(isEditBlockedStatus('finish')).toBe(true);
+    expect(isEditBlockedStatus('approved')).toBe(true);
     expect(isEditBlockedStatus('termination')).toBe(true);
+    expect(isEditBlockedStatus('terminated')).toBe(true);
     expect(isEditBlockedStatus(null)).toBe(false);
     expect(isEditBlockedStatus('draft')).toBe(false);
     expect(isEditBlockedStatus('back')).toBe(false);
     expect(isEditBlockedStatus('cancel')).toBe(false);
+    expect(isEditBlockedStatus('withdrawn')).toBe(false);
 
     expect(batchSelectBlockReason('waiting')).toBe('记录正在审批中，请先撤回');
+    expect(batchSelectBlockReason('running')).toBe('记录正在审批中，请先撤回');
     expect(batchSelectBlockReason('finish')).toBe('记录已办结，不能修改');
+    expect(batchSelectBlockReason('approved')).toBe('记录已办结，不能修改');
     expect(batchSelectBlockReason('termination')).toBe('记录已办结，不能修改');
+    expect(batchSelectBlockReason('terminated')).toBe('记录已办结，不能修改');
     expect(batchSelectBlockReason('draft')).toBeNull();
+    expect(batchSelectBlockReason('withdrawn')).toBeNull();
     expect(batchSelectBlockReason(null)).toBeNull();
+  });
+
+  it('内部流程阶段 running/approved/terminated 同样按只读/审批规则展示', () => {
+    expect(
+      visibleRecordOps({
+        involveApproval: true,
+        status: 'running',
+        allowedOps: ALL_OPS,
+        isInitiator: true,
+      }),
+    ).toEqual(['view', 'approvalRecord', 'withdraw']);
+    for (const status of ['approved', 'terminated'] as const) {
+      expect(
+        visibleRecordOps({
+          involveApproval: true,
+          status,
+          allowedOps: ALL_OPS,
+          isInitiator: true,
+          hasTodo: true,
+        }),
+      ).toEqual(['view', 'approvalRecord']);
+    }
   });
 });
