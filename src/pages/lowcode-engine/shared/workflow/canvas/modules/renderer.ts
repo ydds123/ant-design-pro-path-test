@@ -16,6 +16,19 @@ import type {
   ShapeLike,
 } from 'diagram-js/lib/core/Types';
 import BaseRenderer from 'diagram-js/lib/draw/BaseRenderer';
+import {
+  CONDITION_NAME_FONT_SIZE,
+  CONDITION_NAME_LINE_HEIGHT,
+  CONDITION_NAME_PADDING_Y,
+  type ConditionLabelLayout,
+  conditionLabelLayout,
+  edgeLabelObstacleRects,
+  type LabelRect,
+  lookupElkEdgeLabelRect,
+  lookupNodeLabelRect,
+  nodeLabelLayoutFor,
+  placeEdgeLabel,
+} from '../edgeLabels';
 import { edgeDisplayOf } from '../edgeSemantics';
 import type WorkflowEdgeContext from './edgeContext';
 
@@ -59,54 +72,6 @@ function waypointsOf(connection: ConnectionLike): Point[] {
     .map((point) => ({ x: point.x, y: point.y }));
 }
 
-function polylineLength(points: Point[]): number {
-  let total = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    total += Math.hypot(
-      points[index].x - points[index - 1].x,
-      points[index].y - points[index - 1].y,
-    );
-  }
-  return total;
-}
-
-function pointAlong(points: Point[], distance: number): Point {
-  if (points.length === 0) {
-    return { x: 0, y: 0 };
-  }
-  if (points.length === 1) {
-    return points[0];
-  }
-  const total = polylineLength(points);
-  const target = Math.max(0, Math.min(total, distance));
-  let travelled = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    const start = points[index - 1];
-    const end = points[index];
-    const length = Math.hypot(end.x - start.x, end.y - start.y);
-    if (length === 0) {
-      continue;
-    }
-    if (travelled + length >= target || index === points.length - 1) {
-      const ratio = Math.max(0, Math.min(1, (target - travelled) / length));
-      return {
-        x: start.x + (end.x - start.x) * ratio,
-        y: start.y + (end.y - start.y) * ratio,
-      };
-    }
-    travelled += length;
-  }
-  return points[points.length - 1];
-}
-
-function estimateTextWidth(text: string): number {
-  let width = 0;
-  for (const char of Array.from(text)) {
-    width += /[\u2e80-\u9fff\uff00-\uffef]/u.test(char) ? 12 : 7;
-  }
-  return width;
-}
-
 function drawDefaultSlash(
   document: Document,
   visuals: SVGElement,
@@ -146,17 +111,13 @@ function drawDefaultSlash(
 function drawEdgeLabel(
   document: Document,
   visuals: SVGElement,
-  points: Point[],
+  box: LabelRect,
   label: string,
   fullLabel: string,
   textColor: string,
 ): void {
-  if (points.length < 2) {
-    return;
-  }
-  const middle = pointAlong(points, polylineLength(points) / 2);
-  const width = estimateTextWidth(label) + 10;
-  const height = 18;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
   const group = svgCreate(document, 'g', {
     'data-edge-label': fullLabel,
   });
@@ -164,17 +125,17 @@ function drawEdgeLabel(
   title.textContent = fullLabel;
   group.appendChild(title);
   const rect = svgCreate(document, 'rect', {
-    x: Number((middle.x - width / 2).toFixed(2)),
-    y: Number((middle.y - height / 2).toFixed(2)),
-    width: Number(width.toFixed(2)),
-    height,
+    x: Number(box.x.toFixed(2)),
+    y: Number(box.y.toFixed(2)),
+    width: Number(box.width.toFixed(2)),
+    height: Number(box.height.toFixed(2)),
     rx: 4,
   });
   rect.style.fill = 'var(--lc-wf-color-bg-container)';
   group.appendChild(rect);
   const text = svgCreate(document, 'text', {
-    x: Number(middle.x.toFixed(2)),
-    y: Number(middle.y.toFixed(2)),
+    x: Number(centerX.toFixed(2)),
+    y: Number(centerY.toFixed(2)),
     'text-anchor': 'middle',
     'dominant-baseline': 'central',
   });
@@ -237,6 +198,59 @@ function recolorMarkers(
       }
     }
   }
+}
+
+/**
+ * 节点外置名称（条件 / 窄屏排版下的开始与结束）：白底、文字居中、最多两行。
+ * 位置由 FlowCanvas 的 positionNodeLabels 同步到 label 元素的 x/y/width/height。
+ * 外层包一层 <g>，避免节点状态样式把白底矩形染成状态色/描边。
+ */
+function drawExternalNodeLabel(
+  document: Document,
+  visuals: SVGElement,
+  layout: ConditionLabelLayout,
+): SVGElement {
+  const wrapper = svgCreate(document, 'g', {});
+  const background = svgCreate(document, 'rect', {
+    x: 0,
+    y: 0,
+    width: Number(layout.width.toFixed(2)),
+    height: Number(layout.height.toFixed(2)),
+    rx: 4,
+  });
+  background.style.fill = 'var(--lc-wf-color-bg-container)';
+  background.style.stroke = 'none';
+  wrapper.appendChild(background);
+  const text = svgCreate(document, 'text', {
+    x: Number((layout.width / 2).toFixed(2)),
+    y: Number(
+      (CONDITION_NAME_PADDING_Y + CONDITION_NAME_LINE_HEIGHT / 2).toFixed(2),
+    ),
+    'text-anchor': 'middle',
+    'dominant-baseline': 'central',
+  });
+  layout.lines.forEach((line, index) => {
+    const tspan = svgCreate(document, 'tspan', {
+      x: Number((layout.width / 2).toFixed(2)),
+      y: Number(
+        (
+          CONDITION_NAME_PADDING_Y +
+          CONDITION_NAME_LINE_HEIGHT / 2 +
+          index * CONDITION_NAME_LINE_HEIGHT
+        ).toFixed(2),
+      ),
+    });
+    tspan.textContent = line;
+    text.appendChild(tspan);
+  });
+  text.style.fontFamily = 'inherit';
+  text.style.fontSize = `${CONDITION_NAME_FONT_SIZE}px`;
+  text.style.fontWeight = '500';
+  text.style.fill = 'var(--lc-wf-canvas-text)';
+  text.style.stroke = 'none';
+  wrapper.appendChild(text);
+  visuals.appendChild(wrapper);
+  return wrapper;
 }
 
 function styleTexts(visuals: SVGElement): void {
@@ -304,10 +318,17 @@ export default class CustomRenderer extends BaseRenderer {
       drawDefaultSlash(visuals.ownerDocument, visuals, points, stroke);
     }
     if (display.label && display.fullLabel) {
+      const obstacles = workflow ? edgeLabelObstacleRects(workflow) : [];
+      const placement = placeEdgeLabel({
+        points,
+        label: display.label,
+        elkRect: lookupElkEdgeLabelRect(connection.id, points),
+        obstacles,
+      });
       drawEdgeLabel(
         visuals.ownerDocument,
         visuals,
-        points,
+        placement.rect,
         display.label,
         display.fullLabel,
         display.dashed
@@ -326,9 +347,43 @@ export default class CustomRenderer extends BaseRenderer {
 
   drawShape(visuals: SVGElement, element: ShapeLike): SVGElement {
     const bpmnElement = element as BpmnShape;
+    const type: string = element.type;
+    const labelTarget = (element as ShapeLike & { labelTarget?: BpmnShape })
+      .labelTarget;
+    if (type === 'label' && labelTarget) {
+      const targetType = labelTarget.businessObject?.$type ?? labelTarget.type;
+      const name = labelTarget.businessObject?.name ?? labelTarget.name ?? '';
+      if (targetType === 'bpmn:ExclusiveGateway') {
+        return drawExternalNodeLabel(
+          visuals.ownerDocument,
+          visuals,
+          conditionLabelLayout(name),
+        );
+      }
+      if (
+        (targetType === 'bpmn:StartEvent' || targetType === 'bpmn:EndEvent') &&
+        typeof labelTarget.x === 'number' &&
+        typeof labelTarget.y === 'number'
+      ) {
+        const registered = lookupNodeLabelRect(labelTarget.id, {
+          position: { x: labelTarget.x, y: labelTarget.y },
+          name,
+        });
+        if (registered) {
+          const kind = targetType === 'bpmn:StartEvent' ? 'start' : 'end';
+          const layout = nodeLabelLayoutFor(kind, name);
+          if (layout) {
+            return drawExternalNodeLabel(
+              visuals.ownerDocument,
+              visuals,
+              layout,
+            );
+          }
+        }
+      }
+    }
     const shape = this.bpmnRenderer.drawShape(visuals, bpmnElement);
     styleTexts(visuals);
-    const type: string = element.type;
     const businessObject: ElementWithExtras['businessObject'] =
       element.businessObject;
     const width = bpmnElement.width;

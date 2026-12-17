@@ -140,7 +140,10 @@ export default function WorkflowTab() {
     layoutingRef.current = true;
     setLayouting(true);
     try {
-      const laidOut = await autoLayoutWorkflow(workflowRef.current);
+      const laidOut = await autoLayoutWorkflow(
+        workflowRef.current,
+        formRef.current,
+      );
       const canvas = canvasRef.current;
       if (canvas) {
         canvas.applyLayout(laidOut);
@@ -182,7 +185,7 @@ export default function WorkflowTab() {
     if (!allNodesUnpositioned(workflow)) {
       return;
     }
-    void autoLayoutWorkflow(workflowRef.current)
+    void autoLayoutWorkflow(workflowRef.current, formRef.current)
       .then((laidOut) => {
         applyWorkflow(laidOut);
       })

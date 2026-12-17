@@ -4,12 +4,26 @@ import {
   BPMN_TYPE_BY_KIND,
   shapeSizeForType,
 } from '../../../shared/workflow/canvas/convert';
+import {
+  conditionNameRect,
+  edgeLabelRectsOf,
+  lookupNodeLabelRect,
+  nodeExternalLabelRects,
+  nodeRectsOf,
+  rectsIntersect,
+  workflowContentBounds,
+} from '../../../shared/workflow/canvas/edgeLabels';
+import {
+  computeWidthFitViewport,
+  WIDTH_FIT_PADDING,
+} from '../../../shared/workflow/canvas/viewportFit';
 import { deepClone } from '../../clone';
 import { migrateState } from '../../migrations';
 import { createSeedState } from '../../seed';
 import type {
   ApprovalNode,
   DemoState,
+  FormConfig,
   WorkflowConfig,
   WorkflowNode,
 } from '../../types';
@@ -17,25 +31,38 @@ import {
   allNodesUnpositioned,
   autoLayoutWorkflow,
   EFFECT_TARGET_GAP,
+  layoutWorkflowForNarrowView,
 } from '../workflowLayout';
+import { lintWorkflowLayout } from '../workflowLayoutLint';
 
 const HAZARD_FIXTURE_PATH = join(
   process.cwd(),
   'docs/lowcode-engine-demo/fixtures/hazard-verify.json',
 );
 
-function l4Workflow(): WorkflowConfig {
+/** UX3（bpmn-auto-layout）在隐患治理 fixture 上的交叉数（见 reports/UX3.md）。 */
+const UX3_HAZARD_CROSSINGS = 2;
+
+function l4Snapshot(): { workflow: WorkflowConfig; form: FormConfig } {
   const seed = createSeedState();
   const snapshot = seed.ledgers.find((item) => item.id === 'L4')?.versions[0]
     ?.snapshot;
   if (!snapshot) {
     throw new Error('种子缺少 L4');
   }
-  return snapshot.workflow;
+  return { workflow: snapshot.workflow, form: snapshot.form };
 }
 
-function l4WithEffectTarget(): WorkflowConfig {
-  const workflow = deepClone(l4Workflow());
+function l4Workflow(): WorkflowConfig {
+  return l4Snapshot().workflow;
+}
+
+function l4WithEffectTarget(): {
+  workflow: WorkflowConfig;
+  form: FormConfig;
+} {
+  const { workflow: sourceWorkflow, form } = l4Snapshot();
+  const workflow = deepClone(sourceWorkflow);
   const source = workflow.nodes.find(
     (node): node is ApprovalNode =>
       node.id === 'wf-l4-dept' && node.kind === 'approval',
@@ -67,10 +94,10 @@ function l4WithEffectTarget(): WorkflowConfig {
     condition: null,
     isDefault: false,
   });
-  return workflow;
+  return { workflow, form };
 }
 
-function hazardWorkflow(): WorkflowConfig {
+function hazardSnapshot(): { workflow: WorkflowConfig; form: FormConfig } {
   const fixture = JSON.parse(
     readFileSync(HAZARD_FIXTURE_PATH, 'utf-8'),
   ) as DemoState;
@@ -84,42 +111,11 @@ function hazardWorkflow(): WorkflowConfig {
   if (!snapshot) {
     throw new Error('hazard-verify.json 缺少隐患治理流程');
   }
-  return snapshot.workflow;
+  return { workflow: snapshot.workflow, form: snapshot.form };
 }
 
-interface Rect {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-function nodeRect(node: WorkflowNode): Rect {
-  const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
-  return {
-    x: node.position.x,
-    y: node.position.y,
-    width: size.width,
-    height: size.height,
-  };
-}
-
-function overlapCount(config: WorkflowConfig): number {
-  let count = 0;
-  for (let first = 0; first < config.nodes.length; first += 1) {
-    for (let second = first + 1; second < config.nodes.length; second += 1) {
-      const a = nodeRect(config.nodes[first]);
-      const b = nodeRect(config.nodes[second]);
-      const left = Math.max(a.x, b.x);
-      const right = Math.min(a.x + a.width, b.x + b.width);
-      const top = Math.max(a.y, b.y);
-      const bottom = Math.min(a.y + a.height, b.y + b.height);
-      if (right - left > 0 && bottom - top > 0) {
-        count += 1;
-      }
-    }
-  }
-  return count;
+function hazardWorkflow(): WorkflowConfig {
+  return hazardSnapshot().workflow;
 }
 
 function expectOrthogonalWaypoints(config: WorkflowConfig): void {
@@ -134,27 +130,118 @@ function expectOrthogonalWaypoints(config: WorkflowConfig): void {
   }
 }
 
-describe('autoLayoutWorkflow（一键整理）', () => {
-  it('L4 流程整理后没有节点重叠，拐点都是正交的', async () => {
-    const config = l4WithEffectTarget();
-    const result = await autoLayoutWorkflow(config);
-    expect(result.nodes).toHaveLength(config.nodes.length);
-    expect(result.edges).toHaveLength(config.edges.length);
-    expect(overlapCount(result)).toBe(0);
+function nodeCenterY(node: WorkflowNode): number {
+  const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
+  return node.position.y + size.height / 2;
+}
+
+function expectConditionEdgeOrder(
+  original: WorkflowConfig,
+  laidOut: WorkflowConfig,
+): void {
+  const conditionNodes = laidOut.nodes.filter(
+    (node) => node.kind === 'condition',
+  );
+  expect(conditionNodes.length).toBeGreaterThan(0);
+  for (const conditionNode of conditionNodes) {
+    const sourceEdges = original.edges.filter(
+      (edge) => edge.sourceId === conditionNode.id,
+    );
+    const expectedOrder = [
+      ...sourceEdges.filter((edge) => !edge.isDefault),
+      ...sourceEdges.filter((edge) => edge.isDefault),
+    ];
+    const ordered = expectedOrder
+      .map((expected) => laidOut.edges.find((edge) => edge.id === expected.id))
+      .filter((edge): edge is NonNullable<typeof edge> => Boolean(edge));
+    const ys = ordered.map((edge) => {
+      const target = laidOut.nodes.find((node) => node.id === edge.targetId);
+      if (!target) {
+        throw new Error(`缺少连线目标 ${edge.targetId}`);
+      }
+      return nodeCenterY(target);
+    });
+    for (let index = 1; index < ys.length; index += 1) {
+      expect(ys[index]).toBeGreaterThanOrEqual(ys[index - 1]);
+    }
+  }
+}
+
+function expectLabelsAvoidNodes(
+  workflow: WorkflowConfig,
+  form: FormConfig,
+): void {
+  const labels = edgeLabelRectsOf(workflow, form);
+  expect(labels.length).toBeGreaterThan(0);
+  const nodeRects = nodeRectsOf(workflow);
+  for (const label of labels) {
+    for (const nodeRect of nodeRects) {
+      expect({
+        edgeId: label.edgeId,
+        intersects: rectsIntersect(label.rect, nodeRect),
+      }).toEqual({ edgeId: label.edgeId, intersects: false });
+    }
+  }
+  for (const node of workflow.nodes) {
+    if (node.kind !== 'condition') {
+      continue;
+    }
+    const nameRect = conditionNameRect(node);
+    if (!nameRect) {
+      continue;
+    }
+    // 条件节点名称在菱形上方。
+    expect(nameRect.y + nameRect.height).toBeLessThanOrEqual(
+      node.position.y + 0.001,
+    );
+    for (const label of labels) {
+      expect({
+        edgeId: label.edgeId,
+        overlapsConditionName: rectsIntersect(label.rect, nameRect),
+      }).toEqual({ edgeId: label.edgeId, overlapsConditionName: false });
+    }
+  }
+}
+
+describe('autoLayoutWorkflow（一键整理，elkjs 分层布局）', () => {
+  it('L4 流程整理后没有节点重叠、没有穿线，拐点都是正交的，标签框不压节点', async () => {
+    const { workflow, form } = l4WithEffectTarget();
+    const result = await autoLayoutWorkflow(workflow, form);
+    expect(result.nodes).toHaveLength(workflow.nodes.length);
+    expect(result.edges).toHaveLength(workflow.edges.length);
+    const lint = lintWorkflowLayout(result);
+    expect(lint.overlapCount).toBe(0);
+    expect(lint.throughNodeCount).toBe(0);
+    expect(lint.crossingCount).toBe(0);
+    expect(lint.hasProblem).toBe(false);
     expectOrthogonalWaypoints(result);
+    expectLabelsAvoidNodes(result, form);
+    expectConditionEdgeOrder(workflow, result);
   });
 
-  it('隐患治理（hazard-verify.json）整理后没有节点重叠，拐点都是正交的', async () => {
-    const config = hazardWorkflow();
-    const result = await autoLayoutWorkflow(config);
-    expect(result.nodes).toHaveLength(config.nodes.length);
-    expect(result.edges).toHaveLength(config.edges.length);
-    expect(overlapCount(result)).toBe(0);
+  it('隐患治理（hazard-verify.json）整理后没有节点重叠与穿线，交叉数比 UX3 少，标签不压节点', async () => {
+    const { workflow, form } = hazardSnapshot();
+    const result = await autoLayoutWorkflow(workflow, form);
+    expect(result.nodes).toHaveLength(workflow.nodes.length);
+    expect(result.edges).toHaveLength(workflow.edges.length);
+    const lint = lintWorkflowLayout(result);
+    expect(lint.overlapCount).toBe(0);
+    expect(lint.throughNodeCount).toBe(0);
+    expect(lint.crossingCount).toBeLessThan(UX3_HAZARD_CROSSINGS);
+    expect(lint.hasProblem).toBe(false);
     expectOrthogonalWaypoints(result);
+    expectLabelsAvoidNodes(result, form);
+    expectConditionEdgeOrder(workflow, result);
+  });
+
+  it('手动布局（整理前）的连线标签也避开节点与条件节点名称', () => {
+    const { workflow, form } = hazardSnapshot();
+    expectLabelsAvoidNodes(workflow, form);
   });
 
   it('审批后生效目标放在发起节点正下方 120px，连线从发起节点底部垂直向下', async () => {
-    const result = await autoLayoutWorkflow(l4WithEffectTarget());
+    const { workflow, form } = l4WithEffectTarget();
+    const result = await autoLayoutWorkflow(workflow, form);
     const source = result.nodes.find((node) => node.id === 'wf-l4-dept');
     const target = result.nodes.find(
       (node) => node.id === 'wf-l4-terminate-approval',
@@ -187,14 +274,114 @@ describe('autoLayoutWorkflow（一键整理）', () => {
   });
 
   it('整理两次，结果相同（且不修改入参）', async () => {
-    const config = l4WithEffectTarget();
-    const original = JSON.stringify(config);
-    const first = await autoLayoutWorkflow(config);
-    const second = await autoLayoutWorkflow(first);
-    const baseline = await autoLayoutWorkflow(config);
+    const { workflow, form } = l4WithEffectTarget();
+    const original = JSON.stringify(workflow);
+    const first = await autoLayoutWorkflow(workflow, form);
+    const second = await autoLayoutWorkflow(first, form);
+    const baseline = await autoLayoutWorkflow(workflow, form);
     expect(second).toEqual(first);
     expect(first).toEqual(baseline);
-    expect(JSON.stringify(config)).toBe(original);
+    expect(JSON.stringify(workflow)).toBe(original);
+
+    const hazard = hazardSnapshot();
+    const hazardOriginal = JSON.stringify(hazard.workflow);
+    const hazardFirst = await autoLayoutWorkflow(hazard.workflow, hazard.form);
+    const hazardSecond = await autoLayoutWorkflow(hazardFirst, hazard.form);
+    expect(hazardSecond).toEqual(hazardFirst);
+    expect(JSON.stringify(hazard.workflow)).toBe(hazardOriginal);
+  });
+});
+
+describe('layoutWorkflowForNarrowView（APP 完整流程窄屏排版）', () => {
+  it('隐患治理窄屏排版按 374px 画布宽度完整放下整图，节点与条件名称清晰可读', async () => {
+    const { workflow, form } = hazardSnapshot();
+    const narrow = await layoutWorkflowForNarrowView(workflow, form);
+    expect(narrow.nodes).toHaveLength(workflow.nodes.length);
+    expect(narrow.edges).toHaveLength(workflow.edges.length);
+
+    const bounds = workflowContentBounds(narrow, form);
+    expect(bounds).not.toBeNull();
+    if (!bounds) {
+      return;
+    }
+    const viewport = { width: 374, height: 753 };
+    const paddedBounds = {
+      minX: bounds.minX - WIDTH_FIT_PADDING,
+      minY: bounds.minY - WIDTH_FIT_PADDING,
+      maxX: bounds.maxX + WIDTH_FIT_PADDING,
+      maxY: bounds.maxY + WIDTH_FIT_PADDING,
+    };
+    const fit = computeWidthFitViewport(paddedBounds, viewport);
+    expect(fit).not.toBeNull();
+    if (!fit) {
+      return;
+    }
+    const contentWidth = bounds.maxX - bounds.minX;
+    const contentHeight = bounds.maxY - bounds.minY;
+    // 按宽度适配时整张图宽度完整放进画布，不裁掉右侧。
+    expect(fit.zoom * contentWidth).toBeLessThanOrEqual(viewport.width);
+    expect(fit.zoom * contentWidth).toBeGreaterThan(viewport.width - 20);
+    // 缩放后 15px 的节点/条件名称至少为 12px，清晰可读。
+    expect(fit.zoom * 15).toBeGreaterThanOrEqual(12);
+    // 整图高度也能在手机画布内完整显示（不裁切底部结束节点）。
+    expect(fit.zoom * contentHeight).toBeLessThanOrEqual(viewport.height);
+
+    const lint = lintWorkflowLayout(narrow);
+    expect(lint.overlapCount).toBe(0);
+    expect(lint.throughNodeCount).toBe(0);
+    expect(lint.hasProblem).toBe(false);
+    expectOrthogonalWaypoints(narrow);
+    expectLabelsAvoidNodes(narrow, form);
+
+    const nodeRects = nodeRectsOf(narrow);
+    const nodeLabels = nodeExternalLabelRects(narrow);
+    expect(nodeLabels.length).toBeGreaterThan(0);
+    for (const label of nodeLabels) {
+      for (const nodeRect of nodeRects) {
+        expect(rectsIntersect(label, nodeRect)).toBe(false);
+      }
+    }
+    for (let first = 0; first < nodeLabels.length; first += 1) {
+      for (let second = first + 1; second < nodeLabels.length; second += 1) {
+        expect(rectsIntersect(nodeLabels[first], nodeLabels[second])).toBe(
+          false,
+        );
+      }
+    }
+    for (const node of narrow.nodes) {
+      if (node.kind !== 'condition') {
+        continue;
+      }
+      const registered = lookupNodeLabelRect(node.id, node);
+      expect(registered).not.toBeNull();
+      expect(
+        (registered?.y ?? 0) + (registered?.height ?? 0),
+      ).toBeLessThanOrEqual(node.position.y + 0.001);
+    }
+
+    const labels = edgeLabelRectsOf(narrow, form);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      for (const nodeLabel of nodeLabels) {
+        expect(rectsIntersect(label.rect, nodeLabel)).toBe(false);
+      }
+    }
+    for (let first = 0; first < labels.length; first += 1) {
+      for (let second = first + 1; second < labels.length; second += 1) {
+        expect({
+          first: labels[first].edgeId,
+          second: labels[second].edgeId,
+          overlaps: rectsIntersect(labels[first].rect, labels[second].rect),
+        }).toEqual({
+          first: labels[first].edgeId,
+          second: labels[second].edgeId,
+          overlaps: false,
+        });
+      }
+    }
+
+    const again = await layoutWorkflowForNarrowView(workflow, form);
+    expect(again).toEqual(narrow);
   });
 });
 
