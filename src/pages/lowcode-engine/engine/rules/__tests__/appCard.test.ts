@@ -126,6 +126,20 @@ describe('APP 卡片主副标题（PRD 4.2、3.4）', () => {
     ]);
   });
 
+  it('版本列即使被标为主标题也不会作为卡片主标题', () => {
+    const list = l1List();
+    list.columns = list.columns.map((column) => ({
+      ...column,
+      appStyle:
+        column.ref.kind === 'system' && column.ref.key === 'version'
+          ? 'title'
+          : 'hidden',
+    }));
+    const { title, subtitles } = appCardColumns(list, l1Form());
+    expect(title).toBeNull();
+    expect(subtitles).toEqual([]);
+  });
+
   it('appStyle=hidden 的列不出现在副标题里', () => {
     const { subtitles } = appCardColumns(l1List(), l1Form());
     const keys = subtitles.map((column) =>

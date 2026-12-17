@@ -1,8 +1,23 @@
-import { effectiveBatchFields, isEmptyBatchValue } from '../rules/batch';
-import { allowedOps, canSeeRecord } from '../rules/dataScope';
+import {
+  effectiveBatchFields,
+  isEmptyBatchValue,
+  validateBatchValues,
+} from '../rules/batch';
+import {
+  allowedOps,
+  canSeeRecord,
+  recordStageBlockMessage,
+  recordWorkflowBlockMessage,
+} from '../rules/dataScope';
 import { checkDateCompare } from '../rules/dateCompare';
-import { type FormValues, normalizeFormValues } from '../rules/formValues';
+import {
+  type FormValues,
+  normalizeFormValues,
+  validateFormValues,
+} from '../rules/formValues';
 import { currentSnapshotOf } from '../rules/publishPreview';
+import { effectiveFormFor } from '../rules/recordSave/permissions';
+import { isApprovalInvolved } from '../rules/workflow';
 import {
   type BatchResultItem,
   type LedgerService,
@@ -12,6 +27,7 @@ import { getState, updateState } from '../store';
 import { nowStr } from '../time';
 import type { ID } from '../types';
 import { run } from './core';
+import { selectSourceCtxOf } from './runtime';
 
 const NOT_FOUND_LEDGER = '台账不存在或尚未发布';
 const NO_CHANGES = '没有可提交的修改';
@@ -52,14 +68,31 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
       const ops = allowedOps(state, ledger, input.terminal);
       const permitted =
         Boolean(user) && ops.includes('batchEdit') && ops.includes('edit');
+      const approvalInvolved = isApprovalInvolved(snapshot);
+      // 涉及审批时，批量修改按开始节点的表单内容：可编辑字段与必填校验。
+      const startForm = approvalInvolved
+        ? effectiveFormFor(snapshot, 'start')
+        : null;
+      const startEditable = startForm
+        ? new Set(startForm.editableFieldIds)
+        : null;
       const effectiveIds = new Set(
-        effectiveBatchFields(snapshot.form, snapshot.list, input.terminal).map(
-          (field) => field.id,
-        ),
+        effectiveBatchFields(snapshot.form, snapshot.list, input.terminal)
+          .map((field) => field.id)
+          .filter((fieldId) => !startEditable || startEditable.has(fieldId)),
       );
       const fieldsAvailable = submittedIds.every((fieldId) =>
         effectiveIds.has(fieldId),
       );
+      // 批量值按 17 种来源的真实候选校验（FX3 第 1 节）：来源键与候选项都必须有效。
+      const valueError = Object.values(
+        validateBatchValues(
+          snapshot.form,
+          values,
+          state.platform.optionSources,
+          selectSourceCtxOf(state),
+        ),
+      )[0];
       const now = nowStr();
 
       const results: BatchResultItem[] = [];
@@ -79,6 +112,25 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
           });
           continue;
         }
+        const blockMessage = approvalInvolved
+          ? recordStageBlockMessage(state, record)
+          : recordWorkflowBlockMessage(record.sys.status);
+        if (blockMessage) {
+          results.push({
+            targetId: recordId,
+            ok: false,
+            message: blockMessage,
+          });
+          continue;
+        }
+        if (approvalInvolved && (!user || record.sys.createBy !== user.id)) {
+          results.push({
+            targetId: recordId,
+            ok: false,
+            message: PERMISSION_MESSAGE,
+          });
+          continue;
+        }
         if (!fieldsAvailable) {
           results.push({
             targetId: recordId,
@@ -87,7 +139,31 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
           });
           continue;
         }
+        if (valueError) {
+          results.push({
+            targetId: recordId,
+            ok: false,
+            message: valueError,
+          });
+          continue;
+        }
         const merged = { ...record.values, ...values };
+        if (startForm) {
+          const formErrors = validateFormValues(startForm.form, merged, {
+            mode: 'edit',
+            optionSources: state.platform.optionSources,
+            selectCtx: selectSourceCtxOf(state),
+          });
+          const firstFormError = Object.values(formErrors)[0];
+          if (firstFormError) {
+            results.push({
+              targetId: recordId,
+              ok: false,
+              message: firstFormError,
+            });
+            continue;
+          }
+        }
         const dateErrors = checkDateCompare(snapshot.form, merged, now);
         const firstError = Object.values(dateErrors)[0];
         if (firstError) {
@@ -98,8 +174,16 @@ export const batchService: Pick<LedgerService, 'batchUpdateRecords'> = {
           });
           continue;
         }
+        const changed = submittedIds.some(
+          (fieldId) =>
+            JSON.stringify(record.values[fieldId]) !==
+            JSON.stringify(values[fieldId]),
+        );
         results.push({ targetId: recordId, ok: true });
-        commits.push(recordId);
+        // 值与现值完全相同不算实际变更：数据版本、最近编辑时间和 rev 保持不变（PRD 2.6）。
+        if (changed) {
+          commits.push(recordId);
+        }
       }
 
       if (commits.length > 0 && user) {

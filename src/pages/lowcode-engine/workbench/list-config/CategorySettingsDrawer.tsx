@@ -1,5 +1,4 @@
-import { QuestionCircleOutlined } from '@ant-design/icons';
-import { Alert, Button, Drawer, Radio, Select, Switch, Tooltip } from 'antd';
+import { Alert, Button, Modal, Radio, Select, Switch } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
@@ -7,9 +6,15 @@ import {
   type CategoryAvailability,
   categoryAvailability,
   effectiveCountScope,
+  normalizeCategoryDepth,
 } from '../../engine/rules/category';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { CategoryConfig, ID } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
 
@@ -18,14 +23,14 @@ const CUSTOM_TOOLTIP = '表单中没有已启用的分类树组件';
 const SELECTOR_TOOLTIP = '表单中没有已启用的单选选择器';
 const NO_SOURCE_TEXT = '请先在表单中添加分类树组件或单选选择器';
 const CUSTOM_LOCK_HINT = '选择本来源后，该组件的「必填」锁定为开启';
-const DEPTH_HINT = '设置分类的最大层级，选择「不限」表示不限制';
+const DEPTH_HINT = '设置分类的最大层级（1–4 层）';
 const FLAT_COUNT_TOOLTIP = '平铺分类只统计对应分类数据';
 const HIDE_TREE_HINT = '关闭分类树只隐藏展示，保留来源配置、字段和记录归属';
 const FIELD_REQUIRED_TEXT = '请选择引用字段';
 
 const LABEL_STYLE = { fontSize: 14, fontWeight: 600, marginBottom: 8 };
 const SECTION_STYLE = { marginBottom: 20 };
-const HINT_STYLE = { color: '#8c8c8c', fontSize: 12 };
+const HINT_STYLE = { color: '#595959', fontSize: 12 };
 
 type CategorySource = 'custom' | 'selector';
 
@@ -43,18 +48,17 @@ const DEPTH_OPTIONS: Array<{
   value: CategoryConfig['maxDepth'];
   label: string;
 }> = [
-  { value: 'unlimited', label: '不限' },
+  { value: 1, label: '1 层' },
   { value: 2, label: '2 层' },
   { value: 3, label: '3 层' },
   { value: 4, label: '4 层' },
-  { value: 5, label: '5 层' },
 ];
 
 const DEFAULT_CATEGORY: CategoryConfig = {
   source: 'custom',
   fieldId: null,
   structure: 'tree',
-  maxDepth: 'unlimited',
+  maxDepth: 4,
   duplicateRule: 'forbidSameLevel',
   countScope: 'selfAndChildren',
   showTree: true,
@@ -93,21 +97,18 @@ function SourceCard({
       }}
     >
       <Radio checked={selected} disabled={disabled} onChange={() => onSelect()}>
-        {title}
+        <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+          {title}
+          <InfoTip
+            label={title}
+            title={disabled ? `${description}；${tooltip}` : description}
+            fontSize={12}
+          />
+        </span>
       </Radio>
-      <div style={{ ...HINT_STYLE, marginTop: 4, paddingLeft: 24 }}>
-        {description}
-      </div>
     </div>
   );
-  if (!disabled) {
-    return card;
-  }
-  return (
-    <Tooltip title={tooltip}>
-      <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>{card}</div>
-    </Tooltip>
-  );
+  return <div style={{ flex: 1, minWidth: 0, display: 'flex' }}>{card}</div>;
 }
 
 function RadioOption({
@@ -125,22 +126,25 @@ function RadioOption({
 }) {
   const radio = (
     <Radio value={value} disabled={disabled}>
-      <span style={{ fontSize: 14 }}>{title}</span>
-      <div style={{ ...HINT_STYLE, marginTop: 2 }}>{description}</div>
+      <span
+        style={{
+          fontSize: 14,
+          display: 'inline-flex',
+          alignItems: 'center',
+        }}
+      >
+        {title}
+        <InfoTip
+          label={title}
+          title={
+            disabled && tooltip ? `${description}；${tooltip}` : description
+          }
+          fontSize={12}
+        />
+      </span>
     </Radio>
   );
-  if (!disabled || !tooltip) {
-    return <div style={{ marginBottom: 12 }}>{radio}</div>;
-  }
-  return (
-    <div style={{ marginBottom: 12 }}>
-      <Tooltip title={tooltip}>
-        <span style={{ display: 'inline-block', cursor: 'not-allowed' }}>
-          {radio}
-        </span>
-      </Tooltip>
-    </div>
-  );
+  return <div style={{ marginBottom: 12 }}>{radio}</div>;
 }
 
 interface CategorySettingsDrawerProps {
@@ -158,6 +162,54 @@ export default function CategorySettingsDrawer({
     () => ledgerService.listOptionSources(),
     [],
   );
+  const businessRequest = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const usersRequest = useServiceRequest(() => ledgerService.listUsers(), []);
+  const deptsRequest = useServiceRequest(() => ledgerService.listDepts(), []);
+  const rolesRequest = useServiceRequest(() => ledgerService.listRoles(), []);
+  const loading =
+    request.loading ||
+    businessRequest.loading ||
+    usersRequest.loading ||
+    deptsRequest.loading ||
+    rolesRequest.loading;
+  const error =
+    request.error ??
+    businessRequest.error ??
+    usersRequest.error ??
+    deptsRequest.error ??
+    rolesRequest.error;
+  const selectCtx: SelectSourceCtx = useMemo(
+    () => ({
+      optionSources: request.data ?? [],
+      businessData: businessRequest.data ?? emptyBusinessData(),
+      users: usersRequest.data ?? [],
+      depts: deptsRequest.data ?? [],
+      roles: rolesRequest.data ?? [],
+    }),
+    [
+      request.data,
+      businessRequest.data,
+      usersRequest.data,
+      deptsRequest.data,
+      rolesRequest.data,
+    ],
+  );
+  const reloadAll = useCallback(() => {
+    request.reload();
+    businessRequest.reload();
+    usersRequest.reload();
+    deptsRequest.reload();
+    rolesRequest.reload();
+  }, [
+    request.reload,
+    businessRequest.reload,
+    usersRequest.reload,
+    deptsRequest.reload,
+    rolesRequest.reload,
+  ]);
   const [local, setLocal] = useState<CategoryDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -166,8 +218,8 @@ export default function CategorySettingsDrawer({
   const savedSelectorRef = useRef<ID | null>(null);
 
   const availability: CategoryAvailability = useMemo(
-    () => categoryAvailability(snapshot.form, request.data ?? []),
-    [snapshot.form, request.data],
+    () => categoryAvailability(snapshot.form, selectCtx),
+    [snapshot.form, selectCtx],
   );
 
   useEffect(() => {
@@ -181,10 +233,14 @@ export default function CategorySettingsDrawer({
       return;
     }
     request.reload();
+    businessRequest.reload();
+    usersRequest.reload();
+    deptsRequest.reload();
+    rolesRequest.reload();
   }, [open]);
 
   useEffect(() => {
-    if (!open || initRef.current || request.loading || request.error) {
+    if (!open || initRef.current || loading || error) {
       return;
     }
     initRef.current = true;
@@ -221,17 +277,11 @@ export default function CategorySettingsDrawer({
       ...deepClone(base),
       source,
       fieldId,
+      maxDepth: normalizeCategoryDepth(base.maxDepth),
       countScope: effectiveCountScope(base, hierarchical),
     });
     customInitRef.current = current?.source === 'custom';
-  }, [
-    open,
-    request.loading,
-    request.error,
-    request.data,
-    availability,
-    snapshot,
-  ]);
+  }, [open, loading, error, request.data, availability, snapshot]);
 
   const handleCancel = useCallback(() => {
     setLocal(null);
@@ -259,7 +309,7 @@ export default function CategorySettingsDrawer({
           source: 'custom',
           fieldId: availability.customFieldId,
           structure: 'tree',
-          maxDepth: 'unlimited',
+          maxDepth: 4,
           duplicateRule: 'forbidSameLevel',
           countScope: 'selfAndChildren',
         };
@@ -331,8 +381,8 @@ export default function CategorySettingsDrawer({
     !!local &&
     local.source !== null &&
     !saving &&
-    !request.loading &&
-    !request.error &&
+    !loading &&
+    !error &&
     (availability.customFieldId !== null ||
       availability.selectorCandidates.length > 0);
 
@@ -349,7 +399,7 @@ export default function CategorySettingsDrawer({
       source: local.source,
       fieldId: local.fieldId,
       structure: local.structure,
-      maxDepth: local.maxDepth,
+      maxDepth: normalizeCategoryDepth(local.maxDepth),
       duplicateRule: local.duplicateRule,
       countScope: hierarchyScope(local, hierarchical),
       showTree: local.showTree,
@@ -376,17 +426,17 @@ export default function CategorySettingsDrawer({
       : undefined;
 
   const renderBody = () => {
-    if (request.loading) {
+    if (loading) {
       return <div style={HINT_STYLE}>正在加载…</div>;
     }
-    if (request.error) {
+    if (error) {
       return (
         <Alert
           type="error"
           showIcon
           title={LOAD_FAILED}
           action={
-            <Button size="small" onClick={request.reload}>
+            <Button size="small" onClick={reloadAll}>
               重新加载
             </Button>
           }
@@ -426,11 +476,15 @@ export default function CategorySettingsDrawer({
 
           {local.source === 'custom' ? (
             <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 14 }}>
+              <div
+                style={{ fontSize: 14, display: 'flex', alignItems: 'center' }}
+              >
                 关联组件：{customFieldName ?? '—'}
-              </div>
-              <div style={{ ...HINT_STYLE, marginTop: 4 }}>
-                {CUSTOM_LOCK_HINT}
+                <InfoTip
+                  label="关联组件"
+                  title={CUSTOM_LOCK_HINT}
+                  fontSize={12}
+                />
               </div>
             </div>
           ) : null}
@@ -442,6 +496,7 @@ export default function CategorySettingsDrawer({
                 引用字段
               </div>
               <Select<ID, SelectorOption>
+                aria-label="引用字段"
                 style={{ width: '100%' }}
                 value={local.fieldId ?? undefined}
                 placeholder="请选择引用字段"
@@ -461,7 +516,7 @@ export default function CategorySettingsDrawer({
                     }}
                   >
                     <span>{option.data.label}</span>
-                    <span style={{ color: '#8c8c8c' }}>
+                    <span style={{ color: '#595959' }}>
                       {option.data.hierarchical ? '分级' : '平铺'}
                     </span>
                   </div>
@@ -474,7 +529,7 @@ export default function CategorySettingsDrawer({
                 onChange={(value) => handleChangeField(value)}
               />
               {fieldError ? (
-                <div style={{ color: '#ff4d4f', fontSize: 12 }}>
+                <div style={{ color: '#cf1322', fontSize: 12 }}>
                   {fieldError}
                 </div>
               ) : null}
@@ -494,11 +549,22 @@ export default function CategorySettingsDrawer({
                   marginBottom: 12,
                 }}
               >
-                <span>是否层级分类</span>
-                <Tooltip title="关闭为平铺分类，只有一层">
-                  <QuestionCircleOutlined style={{ color: '#8c8c8c' }} />
-                </Tooltip>
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  是否层级分类
+                  <InfoTip
+                    label="是否层级分类"
+                    title="关闭为平铺分类，只有一层"
+                    fontSize={12}
+                  />
+                </span>
                 <Switch
+                  aria-label="是否层级分类"
                   checked={local.structure === 'tree'}
                   onChange={(checked) => {
                     patch({
@@ -516,14 +582,27 @@ export default function CategorySettingsDrawer({
                     gap: 8,
                   }}
                 >
-                  <span style={{ whiteSpace: 'nowrap' }}>层级深度</span>
+                  <span
+                    style={{
+                      whiteSpace: 'nowrap',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                    }}
+                  >
+                    层级深度
+                    <InfoTip
+                      label="层级深度"
+                      title={DEPTH_HINT}
+                      fontSize={12}
+                    />
+                  </span>
                   <Select<CategoryConfig['maxDepth']>
+                    aria-label="层级深度"
                     style={{ width: 120 }}
                     value={local.maxDepth}
                     options={DEPTH_OPTIONS}
                     onChange={(value) => patch({ maxDepth: value })}
                   />
-                  <span style={HINT_STYLE}>{DEPTH_HINT}</span>
                 </div>
               ) : null}
             </div>
@@ -590,8 +669,16 @@ export default function CategorySettingsDrawer({
               marginBottom: 12,
             }}
           >
-            <span>显示分类树</span>
+            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+              显示分类树
+              <InfoTip
+                label="显示分类树"
+                title={HIDE_TREE_HINT}
+                fontSize={12}
+              />
+            </span>
             <Switch
+              aria-label="显示分类树"
               checked={local.showTree}
               onChange={(checked) => patch({ showTree: checked })}
             />
@@ -606,23 +693,25 @@ export default function CategorySettingsDrawer({
           >
             <span>显示统计</span>
             <Switch
+              aria-label="显示统计"
               checked={local.showCount}
               onChange={(checked) => patch({ showCount: checked })}
             />
           </div>
-          <div style={HINT_STYLE}>{HIDE_TREE_HINT}</div>
         </div>
       </div>
     );
   };
 
   return (
-    <Drawer
+    <Modal
       open={open}
-      size={560}
-      title="分类树配置"
+      width={560}
+      centered
       destroyOnHidden
-      onClose={() => {
+      title="分类树配置"
+      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingTop: 8 } }}
+      onCancel={() => {
         if (!saving) {
           handleCancel();
         }
@@ -646,7 +735,7 @@ export default function CategorySettingsDrawer({
       }
     >
       {renderBody()}
-    </Drawer>
+    </Modal>
   );
 }
 

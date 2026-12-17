@@ -1,25 +1,30 @@
-import { Alert, TreeSelect } from 'antd';
+import { Alert, App, Button, Modal, Radio, Tag, TreeSelect } from 'antd';
+import { type ReactNode, useState } from 'react';
+import { deepClone } from '../../../engine/clone';
 import {
   categoryConstraintsFor,
   findDepthConflicts,
   findDuplicateConflicts,
 } from '../../../engine/rules/categoryNodes';
-import { ledgerService } from '../../../engine/service';
 import type {
   CategoryNode,
   CategoryTreeField,
   ConfigSnapshot,
+  FormConfig,
   ID,
 } from '../../../engine/types';
-import { useServiceRequest } from '../../../shared/useServiceRequest';
+import InfoTip from '../../../shared/InfoTip';
 import CategoryNodesEditor from './CategoryNodesEditor';
-import { PropItem, type UpdateField } from './CommonProps';
-import ConditionalDefaultsEditor from './ConditionalDefaultsEditor';
+import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
+import LogicRulesModal from './LogicRulesModal';
 
 export interface CategoryTreePropsProps {
   field: CategoryTreeField;
+  form: FormConfig;
   snapshot: ConfigSnapshot;
   onUpdateField: UpdateField;
+  /** 高级属性内的二级分组「条件默认」，紧随默认选项之后。 */
+  conditionalSlot?: ReactNode;
 }
 
 interface TreeNode {
@@ -74,14 +79,17 @@ function ConflictAlert({
 /** 分类树组件的高级属性：自建分类节点、默认选项与存量冲突提醒（PRD 3.3、5.5）。 */
 export default function CategoryTreeProps({
   field,
+  form,
   snapshot,
   onUpdateField,
+  conditionalSlot,
 }: CategoryTreePropsProps) {
-  const request = useServiceRequest(
-    () => ledgerService.listOptionSources(),
-    [],
-  );
-  const optionSources = request.data ?? [];
+  const { modal } = App.useApp();
+  const [logicOpen, setLogicOpen] = useState(false);
+  const [nodesOpen, setNodesOpen] = useState(false);
+  const [draftNodes, setDraftNodes] = useState<CategoryNode[]>([]);
+  const logicRules = field.logicRules ?? [];
+  const logicEnabled = logicRules.length > 0;
   const constraints = categoryConstraintsFor(snapshot, field.id);
   const depthConflicts = findDepthConflicts(field.nodes, constraints);
   const duplicateConflicts = findDuplicateConflicts(field.nodes);
@@ -96,8 +104,52 @@ export default function CategoryTreeProps({
         target.defaultOptionIds = target.defaultOptionIds.filter(
           (optionId) => !removedIds.includes(optionId),
         );
+        target.logicRules = (target.logicRules ?? [])
+          .map((rule) => ({
+            ...rule,
+            triggerOptionIds: rule.triggerOptionIds.filter(
+              (optionId) => !removedIds.includes(optionId),
+            ),
+          }))
+          .filter((rule) => rule.triggerOptionIds.length > 0);
       }
     });
+  };
+
+  const handleLogicToggle = (next: boolean) => {
+    if (next) {
+      setLogicOpen(true);
+      return;
+    }
+    if (logicRules.length === 0) {
+      return;
+    }
+    modal.confirm({
+      title: '关闭逻辑表单',
+      content: '关闭后将清空逻辑表单规则，是否继续？',
+      okText: '关闭',
+      cancelText: '取消',
+      onOk: () =>
+        onUpdateField(field.id, (target) => {
+          if (target.type === 'categoryTree') {
+            target.logicRules = [];
+          }
+        }),
+    });
+  };
+
+  const openNodes = () => {
+    setDraftNodes(deepClone(field.nodes));
+    setNodesOpen(true);
+  };
+
+  const saveNodes = () => {
+    const before = new Set(field.nodes.map((node) => node.id));
+    const removedIds = [...before].filter(
+      (id) => !draftNodes.some((node) => node.id === id),
+    );
+    handleNodesChange(draftNodes, removedIds);
+    setNodesOpen(false);
   };
 
   return (
@@ -111,12 +163,15 @@ export default function CategoryTreeProps({
         items={duplicateConflicts}
       />
 
-      <PropItem label="分类选项">
-        <CategoryNodesEditor
-          nodes={field.nodes}
-          constraints={constraints}
-          onChange={handleNodesChange}
-        />
+      <PropItem label="选项来源" hint="选项由配置人员维护">
+        <span>自定义新增</span>
+      </PropItem>
+
+      <PropItem label="可选范围" required>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Button onClick={openNodes}>配置分类选项</Button>
+          <span style={HINT_STYLE}>共 {field.nodes.length} 个节点</span>
+        </div>
       </PropItem>
 
       <PropItem label="默认选项">
@@ -144,12 +199,82 @@ export default function CategoryTreeProps({
         />
       </PropItem>
 
-      <ConditionalDefaultsEditor
+      {conditionalSlot}
+
+      <PropItem label="选择方式" hint="分类树固定单选">
+        <Radio.Group value="single">
+          <Radio value="single">单选</Radio>
+          <Radio value="multiple" disabled style={{ marginInlineStart: 8 }}>
+            多选
+          </Radio>
+        </Radio.Group>
+      </PropItem>
+
+      <PropItem label="是否逻辑表单" required>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Radio.Group
+            value={logicEnabled ? 'yes' : 'no'}
+            onChange={(event) =>
+              handleLogicToggle(event.target.value === 'yes')
+            }
+          >
+            <Radio value="no">否</Radio>
+            <Radio value="yes">是</Radio>
+          </Radio.Group>
+          <Button
+            size="small"
+            disabled={!logicEnabled}
+            onClick={() => setLogicOpen(true)}
+          >
+            配置
+          </Button>
+          {logicEnabled ? (
+            <Tag color="cyan">{logicRules.length} 条规则</Tag>
+          ) : null}
+        </div>
+      </PropItem>
+
+      <LogicRulesModal
+        open={logicOpen}
         field={field}
-        form={snapshot.form}
-        optionSources={optionSources}
-        onUpdateField={onUpdateField}
+        form={form}
+        onCancel={() => setLogicOpen(false)}
+        onSave={(rules) => {
+          setLogicOpen(false);
+          onUpdateField(field.id, (target) => {
+            if (target.type === 'categoryTree') {
+              target.logicRules = rules;
+            }
+          });
+        }}
       />
+
+      <Modal
+        open={nodesOpen}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+            配置分类选项
+            <InfoTip
+              label="配置分类选项"
+              title="分类树固定单选；节点用于业务端选择和列表分类，层级深度受分类结构限制。层级通过「降级 / 升级」调整；删除父级会同时删除其下级。"
+            />
+          </span>
+        }
+        width={640}
+        okText="确定"
+        cancelText="取消"
+        onCancel={() => setNodesOpen(false)}
+        onOk={saveNodes}
+        destroyOnHidden
+      >
+        <div style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+          <CategoryNodesEditor
+            nodes={draftNodes}
+            constraints={constraints}
+            onChange={(nodes) => setDraftNodes(nodes)}
+          />
+        </div>
+      </Modal>
     </>
   );
 }

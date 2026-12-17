@@ -151,12 +151,12 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
       '修改部门',
       '修改人',
       '创建时间',
-      '最近更新时间',
+      '最近编辑时间',
       '业务编号',
       '状态',
       '当前任务节点名称',
       '当前任务节点办理人',
-      '版本',
+      '数据版本',
     ]);
     expect(system.every((candidate) => candidate.state === 'available')).toBe(
       true,
@@ -358,5 +358,47 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
         (ref) => ref.kind === 'field' && ref.fieldId === 'f-extra-date',
       ),
     ).toBe(false);
+  });
+
+  it('5b. sortCandidates 已加入列表的表单日期字段按画布顺序排列，与列表列序无关', () => {
+    const snapshot = l1Snapshot();
+    const form = snapshot.form;
+    const dateField = (id: string, name: string) => ({
+      ...baseField({ id, name }),
+      type: 'datetime' as const,
+      format: 'datetime' as const,
+      logic: 'normal' as const,
+      refFieldId: null,
+      defaultValue: null,
+    });
+    form.fields['f-early'] = dateField('f-early', '更早日期');
+    form.fields['f-late'] = dateField('f-late', '更晚日期');
+    const group = form.canvas[0];
+    if (group.kind !== 'group') {
+      throw new Error('种子表单的第一个画布节点应为分组');
+    }
+    const startIndex = group.fieldIds.indexOf(L1_START);
+    group.fieldIds.splice(startIndex, 0, 'f-early');
+    group.fieldIds.splice(startIndex + 2, 0, 'f-late');
+
+    // 列表列顺序故意与画布顺序相反。
+    const listedDate = (fieldId: string) => ({
+      ref: { kind: 'field' as const, fieldId },
+      width: 160,
+      filterable: false,
+      appStyle: 'hidden' as const,
+    });
+    snapshot.list.columns = [
+      ...snapshot.list.columns,
+      listedDate('f-late'),
+      listedDate('f-early'),
+    ];
+
+    const candidates = sortCandidates(snapshot.list, form);
+    expect(candidates.slice(2)).toEqual([
+      { kind: 'field', fieldId: 'f-early' },
+      { kind: 'field', fieldId: L1_START },
+      { kind: 'field', fieldId: 'f-late' },
+    ]);
   });
 });

@@ -13,6 +13,7 @@ const L3 = {
   desc: 'fld-l3-desc',
   registrar: 'fld-l3-registrar',
   registerDate: 'fld-l3-register-date',
+  level: 'fld-l3-hazard-level',
   rectifyMode: 'fld-l3-rectify-mode',
   rectifyDate: 'fld-l3-rectify-date',
 } as const;
@@ -126,6 +127,13 @@ describe('saveRecord 集成：日期比较（PRD 5.4）', () => {
           [L3.desc]: '罐区围堰破损',
           [L3.registrar]: '张三',
           [L3.registerDate]: '2026-12-10',
+          [L3.level]: [
+            {
+              sourceId: 'custom:fld-l3-hazard-level',
+              id: 'co-l3-general',
+              label: '一般隐患',
+            },
+          ],
           [L3.rectifyMode]: [
             { sourceId: 'src-rectify', id: 'oi-rc-due', label: '限期整改' },
           ],
@@ -150,6 +158,13 @@ describe('saveRecord 集成：日期比较（PRD 5.4）', () => {
         [L3.desc]: '罐区围堰破损',
         [L3.registrar]: '张三',
         [L3.registerDate]: '2026-12-10',
+        [L3.level]: [
+          {
+            sourceId: 'custom:fld-l3-hazard-level',
+            id: 'co-l3-general',
+            label: '一般隐患',
+          },
+        ],
         [L3.rectifyMode]: [
           { sourceId: 'src-rectify', id: 'oi-rc-due', label: '限期整改' },
         ],

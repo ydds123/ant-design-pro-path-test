@@ -18,6 +18,9 @@ export default function DateTimeField({
   onChange,
   error,
   disabled,
+  controlId,
+  describedBy,
+  invalid,
 }: FieldEditProps) {
   if (field.type !== 'datetime') {
     return null;
@@ -25,6 +28,10 @@ export default function DateTimeField({
   const withTime = field.format === 'datetime';
   return (
     <DatePicker
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      aria-required={field.required || undefined}
       style={{ width: '100%' }}
       value={toDayjs(value)}
       format={withTime ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD'}

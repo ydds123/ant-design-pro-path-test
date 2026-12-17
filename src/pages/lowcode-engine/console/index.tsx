@@ -8,8 +8,8 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, type ProColumns } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
-import { App, Button, Card, Result, Space, Tag } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { App, Button, Card, Empty, Result, Space, Tag } from 'antd';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CommonTable } from '@/components';
 import type { ConsolePerms } from '../engine/rules/consoleTree';
 import { hasActiveQuery, mergeConsolePerms } from '../engine/rules/consoleTree';
@@ -52,10 +52,7 @@ export default function ConsolePage() {
   );
 
   return (
-    <PageContainer
-      title="台账配置引擎"
-      subTitle="统一管理菜单树、功能类型、版本与发布状态"
-    >
+    <PageContainer title="台账配置引擎">
       {userRequest.loading ? (
         <Card>
           <div style={{ padding: 48, textAlign: 'center' }}>正在加载菜单…</div>
@@ -100,6 +97,9 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     ledgerId: string;
     menuName: string;
   } | null>(null);
+  // 打开版本说明的「版本说明」按钮：按行 key 记录，关闭弹窗后把焦点还回去。
+  const notesOpenerKeyRef = useRef<string>('');
+  const notesButtonRefs = useRef(new Map<string, HTMLElement>());
 
   const tree = useServiceRequest(
     () => ledgerService.listConsoleTree(submitted),
@@ -121,18 +121,10 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   const queryActive = hasActiveQuery(submitted);
 
   useEffect(() => {
-    if (!tree.data) {
-      return;
+    if (tree.data) {
+      setExpandedKeys(collectExpandKeys(tree.data));
     }
-    const hasChildren = (row: ConsoleRow) =>
-      Boolean(row.children && row.children.length > 0);
-    setExpandedKeys(
-      hasActiveQuery(submitted)
-        ? collectExpandKeys(tree.data)
-        : // 首次加载与「重置」后默认展开全部一级节点（有下级的根节点）。
-          tree.data.filter(hasChildren).map((row) => row.key),
-    );
-  }, [tree.data, submitted]);
+  }, [tree.data]);
 
   const handleFailure = (failure: unknown) => {
     if (failure instanceof ServiceError) {
@@ -168,6 +160,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
           `/lowcode-engine/workbench?mode=edit&ledgerId=${row.ledgerId ?? ''}`,
         );
       } else if (row.ledgerId) {
+        notesOpenerKeyRef.current = row.key;
         setNotesTarget({ ledgerId: row.ledgerId, menuName: row.name });
       }
     } catch (failure) {
@@ -202,29 +195,48 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     setSubmitted({});
   };
 
+  const closeNotes = () => {
+    setNotesTarget(null);
+  };
+
+  // 版本说明弹窗关闭后把焦点还给触发它的「版本说明」按钮（键盘用户不丢位置）。
+  useEffect(() => {
+    if (notesTarget !== null || !notesOpenerKeyRef.current) {
+      return;
+    }
+    notesButtonRefs.current.get(notesOpenerKeyRef.current)?.focus();
+  }, [notesTarget]);
+
   const columns: ProColumns<ConsoleRow>[] = [
     {
       title: '菜单名称',
       dataIndex: 'name',
-      width: 260,
+      width: 216,
       render: (_, row) => {
         const iconKey = row.menuId ? iconByMenuId.get(row.menuId) : undefined;
         return (
-          <span>
-            {iconKey ? (
-              <span style={{ marginInlineEnd: 6 }}>
-                <MenuIcon iconKey={iconKey} />
-              </span>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {iconKey ? <MenuIcon iconKey={iconKey} /> : null}
+            <span>{row.name}</span>
+            {row.isDraftOnly || row.hasUnpublishedDraft ? (
+              <Tag color="orange" style={{ marginInlineStart: 0 }}>
+                草稿
+              </Tag>
             ) : null}
-            {row.name}
           </span>
         );
       },
     },
     {
-      title: '功能类型',
+      title: '涉及范围',
       dataIndex: 'editable',
-      width: 120,
+      width: 110,
       render: (_, row) => {
         if (row.editable === null) {
           return null;
@@ -246,11 +258,35 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
         if (!row.terminalsLabel) {
           return null;
         }
+        const hasApp = row.terminalsLabel === 'Web＋APP';
         return (
-          <Space size={4}>
-            <DesktopOutlined />
-            {row.terminalsLabel === 'Web＋APP' ? <MobileOutlined /> : null}
-            <span>{row.terminalsLabel}</span>
+          <Space size={8}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                <DesktopOutlined />
+              </span>
+              <span>Web</span>
+            </span>
+            {hasApp ? (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+                  <MobileOutlined />
+                </span>
+                <span>APP</span>
+              </span>
+            ) : null}
           </Space>
         );
       },
@@ -258,17 +294,17 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '当前正式版本',
       dataIndex: 'currentVersionLabel',
-      width: 120,
+      width: 96,
     },
     {
       title: '最近更新时间',
       dataIndex: 'updatedAtLabel',
-      width: 170,
+      width: 144,
     },
     {
       title: '操作',
       key: 'ops',
-      width: 200,
+      width: 148,
       render: (_, row) => {
         if (row.ops.length === 0) {
           return null;
@@ -283,6 +319,17 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
                 style={{ padding: 0, height: 'auto' }}
                 disabled={Boolean(pending)}
                 loading={pending === `${row.key}:${op}`}
+                ref={
+                  op === 'versionNotes'
+                    ? (node) => {
+                        if (node) {
+                          notesButtonRefs.current.set(row.key, node);
+                        } else {
+                          notesButtonRefs.current.delete(row.key);
+                        }
+                      }
+                    : undefined
+                }
                 onClick={() => handleRowOp(row, op)}
               >
                 {OP_LABELS[op]}
@@ -295,69 +342,90 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   ];
 
   const emptyText =
-    tree.loading && !tree.data
-      ? '正在加载菜单…'
-      : queryActive
-        ? '没有匹配的菜单，请调整条件或重置'
-        : '当前暂无菜单数据';
+    tree.loading && !tree.data ? (
+      '正在加载菜单…'
+    ) : queryActive ? (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="没有匹配的菜单，请调整条件或重置"
+      >
+        <Button onClick={reset}>重置筛选</Button>
+      </Empty>
+    ) : (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description="当前暂无菜单数据"
+      />
+    );
 
   return (
-    <Card styles={{ body: { padding: 16 } }}>
-      <ConsoleQueryBar
-        values={formValues}
-        onChange={setFormValues}
-        onSearch={search}
-        onReset={reset}
-      />
-      {perms.create ? (
-        <div style={{ marginBottom: 8 }}>
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            disabled={Boolean(pending)}
-            loading={pending === 'toolbar:create'}
-            onClick={handleToolbarCreate}
-          >
-            新增
-          </Button>
-        </div>
-      ) : null}
-      {tree.error ? (
-        <div style={{ padding: '48px 0', textAlign: 'center' }}>
-          <Result
-            status="error"
-            title="菜单加载失败"
-            extra={
-              <Button icon={<ReloadOutlined />} onClick={tree.reload}>
-                重新加载菜单
-              </Button>
-            }
-          />
-        </div>
-      ) : (
-        <CommonTable<ConsoleRow>
-          rowKey="key"
-          search={false}
-          options={false}
-          pagination={false}
-          dataSource={tree.data ?? []}
-          loading={tree.loading}
-          expandable={{
-            expandedRowKeys: expandedKeys,
-            onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
-          }}
-          scroll={{ x: 1010, y: 'calc(100vh - 430px)' }}
-          locale={{ emptyText }}
-          columns={columns}
+    <>
+      <Card
+        size="small"
+        styles={{ body: { padding: 16 } }}
+        style={{ marginBottom: 16 }}
+      >
+        <ConsoleQueryBar
+          values={formValues}
+          onChange={setFormValues}
+          onSearch={search}
+          onReset={reset}
         />
-      )}
+      </Card>
+      <Card styles={{ body: { padding: 16 } }}>
+        {perms.create ? (
+          <div style={{ marginBottom: 8 }}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              disabled={Boolean(pending)}
+              loading={pending === 'toolbar:create'}
+              onClick={handleToolbarCreate}
+            >
+              新增
+            </Button>
+          </div>
+        ) : null}
+        {tree.error ? (
+          <div style={{ padding: '48px 0', textAlign: 'center' }}>
+            <Result
+              status="error"
+              title="菜单加载失败"
+              subTitle={tree.error.message}
+              extra={
+                <Button icon={<ReloadOutlined />} onClick={tree.reload}>
+                  重新加载菜单
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <CommonTable<ConsoleRow>
+            className="lc-console-table"
+            rowKey="key"
+            search={false}
+            options={false}
+            pagination={false}
+            dataSource={tree.data ?? []}
+            loading={tree.loading}
+            expandable={{
+              expandedRowKeys: expandedKeys,
+              onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
+              indentSize: 20,
+            }}
+            scroll={{ x: 860, y: 'calc(100vh - 365px)' }}
+            locale={{ emptyText }}
+            columns={columns}
+          />
+        )}
+      </Card>
       {notesTarget ? (
         <VersionNotesModal
           ledgerId={notesTarget.ledgerId}
           menuName={notesTarget.menuName}
-          onClose={() => setNotesTarget(null)}
+          onClose={closeNotes}
         />
       ) : null}
-    </Card>
+    </>
   );
 }

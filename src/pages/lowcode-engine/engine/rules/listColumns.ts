@@ -188,9 +188,22 @@ export function isColumnSourceValid(ref: FieldRef, form: FormConfig): boolean {
   );
 }
 
+/** 画布上字段的出现顺序（分组内按分组顺序，独立字段按画布位置）。 */
+function orderedCanvasFieldIds(form: FormConfig): ID[] {
+  const ids: ID[] = [];
+  for (const node of form.canvas) {
+    if (node.kind === 'group') {
+      ids.push(...node.fieldIds);
+    } else {
+      ids.push(node.fieldId);
+    }
+  }
+  return ids;
+}
+
 /**
  * 默认排序字段的候选（PRD 3.4「分页与排序」）：
- * 先「最近更新时间」「创建时间」，再按列表列序列出已加入列表的表单日期时间字段。
+ * 先「最近更新时间」「创建时间」，再按草稿画布顺序列出已加入列表的表单日期时间字段。
  */
 export function sortCandidates(list: ListConfig, form: FormConfig): FieldRef[] {
   const candidates: FieldRef[] = [
@@ -198,20 +211,22 @@ export function sortCandidates(list: ListConfig, form: FormConfig): FieldRef[] {
     { kind: 'system', key: 'createTime' },
   ];
   const seen = new Set(candidates.map((ref) => refKey(ref)));
-  for (const column of list.columns) {
-    const { ref } = column;
-    if (ref.kind !== 'field') {
+  const listed = new Set(
+    list.columns
+      .filter((column) => column.ref.kind === 'field')
+      .map((column) => (column.ref.kind === 'field' ? column.ref.fieldId : '')),
+  );
+  for (const fieldId of orderedCanvasFieldIds(form)) {
+    if (!listed.has(fieldId)) {
       continue;
     }
-    const key = refKey(ref);
-    if (seen.has(key)) {
-      continue;
-    }
-    const field = form.fields[ref.fieldId];
+    const field = form.fields[fieldId];
     if (!field || field.type !== 'datetime') {
       continue;
     }
-    if (!isColumnSourceValid(ref, form)) {
+    const ref: FieldRef = { kind: 'field', fieldId };
+    const key = refKey(ref);
+    if (seen.has(key) || !isColumnSourceValid(ref, form)) {
       continue;
     }
     seen.add(key);

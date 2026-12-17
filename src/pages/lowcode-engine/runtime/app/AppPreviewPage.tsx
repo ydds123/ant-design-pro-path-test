@@ -1,6 +1,7 @@
+import { InfoCircleOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { Alert, App, Button, Empty } from 'antd';
+import { Alert, App, Button, Empty, Popconfirm } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
@@ -11,12 +12,17 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from '../../engine/rules/formValues';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import { useDemoState } from '../../engine/store';
-import type { ID } from '../../engine/types';
+import type { ID, Role } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import PhoneFrame from './PhoneFrame';
+import { BLOCK_BUTTON_STYLE } from './touchTargets';
 
 const PREVIEW_HINT = '预览模式 · 不保存数据';
 const LOAD_FAIL_TEXT = '加载失败，请重新加载';
@@ -89,9 +95,26 @@ export default function AppPreviewPage() {
   );
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
+  // 业务数据与角色：分析对象等来源的默认值与候选项都要（FX3 第 1 节）。
+  const businessReq = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const rolesReq = useServiceRequest<Role[]>(
+    () => ledgerService.listRoles(),
+    [],
+  );
 
   const snapshot = dataReq.data?.snapshot;
   const sources = sourcesReq.data;
+
+  const selectCtx: SelectSourceCtx = {
+    optionSources: sources ?? [],
+    businessData: businessReq.data ?? emptyBusinessData(),
+    users: usersReq.data ?? [],
+    depts: deptsReq.data ?? [],
+    roles: rolesReq.data ?? [],
+  };
 
   const [values, setValues] = useState<FormValues | null>(null);
   const [errors, setErrors] = useState<Record<ID, string>>({});
@@ -100,8 +123,10 @@ export default function AppPreviewPage() {
     if (!snapshot || !sources) {
       return;
     }
-    setValues(readPreview(ledgerId) ?? initialValues(snapshot.form, sources));
-  }, [snapshot, sources, ledgerId]);
+    setValues(
+      readPreview(ledgerId) ?? initialValues(snapshot.form, sources, selectCtx),
+    );
+  }, [snapshot, sources, ledgerId, businessReq.data, rolesReq.data]);
 
   useEffect(() => {
     if (!values) {
@@ -123,9 +148,16 @@ export default function AppPreviewPage() {
     dataReq.loading ||
     sourcesReq.loading ||
     usersReq.loading ||
-    deptsReq.loading;
+    deptsReq.loading ||
+    businessReq.loading ||
+    rolesReq.loading;
   const failed = Boolean(
-    dataReq.error || sourcesReq.error || usersReq.error || deptsReq.error,
+    dataReq.error ||
+      sourcesReq.error ||
+      usersReq.error ||
+      deptsReq.error ||
+      businessReq.error ||
+      rolesReq.error,
   );
 
   const reloadAll = () => {
@@ -133,6 +165,8 @@ export default function AppPreviewPage() {
     sourcesReq.reload();
     usersReq.reload();
     deptsReq.reload();
+    businessReq.reload();
+    rolesReq.reload();
   };
 
   const handleReset = () => {
@@ -140,7 +174,7 @@ export default function AppPreviewPage() {
       return;
     }
     clearPreview(ledgerId);
-    setValues(initialValues(snapshot.form, sources));
+    setValues(initialValues(snapshot.form, sources, selectCtx));
     setErrors({});
   };
 
@@ -152,6 +186,7 @@ export default function AppPreviewPage() {
     const nextErrors = validateFormValues(snapshot.form, normalized, {
       mode: 'create',
       optionSources: sources ?? [],
+      selectCtx,
     });
     setValues(normalized);
     setErrors(nextErrors);
@@ -176,25 +211,35 @@ export default function AppPreviewPage() {
         onBack={() => navigate('/lowcode-engine/app')}
         footer={
           <div
+            className="lc-app-screen"
             style={{
               display: 'flex',
               gap: 8,
-              padding: 12,
+              padding: '8px 12px',
               background: '#fff',
-              borderTop: '1px solid #f0f0f0',
+              borderTop: '1px solid rgba(0,0,0,0.08)',
             }}
           >
-            <Button
-              block
-              disabled={loading || failed || !snapshot}
-              onClick={handleReset}
+            <Popconfirm
+              title="重置试填内容？"
+              description="将清空本次试填，恢复为表单默认值。"
+              okText="重置"
+              cancelText="取消"
+              onConfirm={handleReset}
             >
-              重置
-            </Button>
+              <Button
+                block
+                disabled={loading || failed || !snapshot}
+                style={BLOCK_BUTTON_STYLE}
+              >
+                重置
+              </Button>
+            </Popconfirm>
             <Button
               block
               type="primary"
               disabled={loading || failed || empty || !snapshot}
+              style={BLOCK_BUTTON_STYLE}
               onClick={handleSubmit}
             >
               模拟提交
@@ -202,13 +247,35 @@ export default function AppPreviewPage() {
           </div>
         }
       >
-        <div style={{ padding: 12 }}>
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: 12 }}
-            title={PREVIEW_HINT}
-          />
+        <div style={{ padding: 8 }}>
+          {/* A-09：预览身份常驻在视口顶部，滚到表单中段也不会丢失 */}
+          <div
+            style={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 2,
+              margin: '-8px -8px 8px',
+              padding: '8px 8px 0',
+              background: '#f6f8fa',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '8px 10px',
+                borderRadius: 6,
+                background: '#eef0ff',
+                color: '#4c5efd',
+                fontSize: 12,
+                lineHeight: '18px',
+              }}
+            >
+              <InfoCircleOutlined />
+              <span>{PREVIEW_HINT}</span>
+            </div>
+          </div>
           {loading ? (
             <div
               style={{
@@ -249,6 +316,7 @@ export default function AppPreviewPage() {
                 errors={errors}
                 record={null}
                 optionSources={sources}
+                selectCtx={selectCtx}
                 ctx={displayCtx}
                 layout="app"
                 terminal="app"

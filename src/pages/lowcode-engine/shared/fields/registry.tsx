@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import type { FormMode } from '../../engine/rules/formValues';
+import type { SelectSourceCtx } from '../../engine/rules/selectSource';
 import type {
   FieldConfig,
   FieldType,
@@ -28,6 +29,8 @@ export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
   onChange(value: FieldValue): void;
   error?: string;
   optionSources: OptionSource[];
+  /** 选择器候选上下文（v1.2）：自定义选项、字典、人员、部门与 13 种业务来源。 */
+  selectCtx?: SelectSourceCtx;
   disabled?: boolean;
   /**
    * 当前表单模式与记录上下文：单据编号、系统字段的回显需要
@@ -38,6 +41,12 @@ export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
   ctx?: DisplayCtx;
   /** 运行端（T18）：app 时附件强制拍照只允许现场拍照。 */
   terminal?: Terminal;
+  /** 表单渲染器传入的控件 id，供 label 的 htmlFor 关联（R2-C）。 */
+  controlId?: string;
+  /** 错误说明元素的 id，用于 aria-describedby（R2-C）。 */
+  describedBy?: string;
+  /** 校验失败，控件上标 aria-invalid（R2-C）。 */
+  invalid?: boolean;
 }
 
 export interface FieldViewProps<F extends FieldConfig = FieldConfig> {

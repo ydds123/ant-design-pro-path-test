@@ -65,4 +65,5 @@ export default {
   'menu.safety-measure': 'اقدامات ایمنی',
   'menu.data-report-record': 'سوابق گزارش داده',
   'menu.jsa-sign': 'امضای موردی JSA',
+  'menu.lowcode-workflow': 'تأیید گردش کار',
 };

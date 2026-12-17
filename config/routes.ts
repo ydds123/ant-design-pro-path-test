@@ -121,6 +121,12 @@ export default [
   },
   // ==================== 111迭代 · 低代码引擎 ====================
   {
+    path: '/lowcode-engine/workflow',
+    name: 'lowcode-workflow',
+    icon: 'audit',
+    component: './lowcode-engine/shell/WorkflowPageWrapper',
+  },
+  {
     path: '/lowcode-engine',
     name: 'lowcode-engine',
     icon: 'setting',
@@ -159,6 +165,21 @@ export default [
       {
         path: '/lowcode-engine/app',
         component: './lowcode-engine/runtime/app/AppHome',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/workflow/todo',
+        component: './lowcode-engine/runtime/app/AppTodoPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/workflow/approval/:code/:recordId',
+        component: './lowcode-engine/runtime/app/AppApprovalPage',
+        hideInMenu: true,
+      },
+      {
+        path: '/lowcode-engine/app/workflow/progress/:ledgerId/:recordId',
+        component: './lowcode-engine/runtime/app/AppProgressPage',
         hideInMenu: true,
       },
       {

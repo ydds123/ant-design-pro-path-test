@@ -1,7 +1,7 @@
-import { RightOutlined } from '@ant-design/icons';
+import { BellOutlined, RightOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
-import { Alert, Button, Spin } from 'antd';
+import { Alert, Button, Empty, Spin, Tooltip } from 'antd';
 import { useMemo } from 'react';
 import { appHomeGroups } from '../../engine/rules/appCard';
 import { ledgerService } from '../../engine/service';
@@ -27,6 +27,19 @@ export default function AppHome() {
     () => ledgerService.listMenus('app'),
     [currentUserId],
   );
+  // Q05：首页待办入口显示 tabCounts.todo，点击进入任务列表「我的待办」。
+  const todoReq = useServiceRequest(
+    () =>
+      ledgerService
+        .listWorkflowDocs({
+          tab: 'todo',
+          terminal: 'app',
+          page: 1,
+          pageSize: 1,
+        })
+        .then((page) => page.tabCounts.todo),
+    [currentUserId],
+  );
 
   const loading = visibleReq.loading || menusReq.loading;
   const error = visibleReq.error ?? menusReq.error;
@@ -44,7 +57,98 @@ export default function AppHome() {
   };
 
   const body = (
-    <div style={{ padding: 12 }}>
+    <div style={{ padding: 8 }}>
+      <div style={{ marginBottom: 12 }}>
+        <button
+          type="button"
+          onClick={() => navigate('/lowcode-engine/app/workflow/todo?tab=todo')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            width: '100%',
+            minHeight: 56,
+            padding: '10px 12px',
+            border: 'none',
+            borderRadius: 6,
+            background: '#fff',
+            font: 'inherit',
+            textAlign: 'left',
+            cursor: 'pointer',
+            color: '#000',
+          }}
+        >
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 36,
+              height: 36,
+              borderRadius: 6,
+              background: '#eef0ff',
+              color: '#4c5efd',
+              fontSize: 18,
+            }}
+          >
+            <BellOutlined />
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontSize: 14 }}>我的待办</span>
+            <span
+              style={{
+                display: 'block',
+                marginTop: 2,
+                fontSize: 12,
+                color: 'rgba(0,0,0,0.45)',
+              }}
+            >
+              任务列表
+            </span>
+          </span>
+          {todoReq.loading ? (
+            <Spin size="small" />
+          ) : todoReq.error ? (
+            <span style={{ fontSize: 12, color: '#cf1322' }}>
+              待办数加载失败
+            </span>
+          ) : (
+            <span
+              role="status"
+              aria-label={`待办数 ${todoReq.data ?? 0}`}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minWidth: 22,
+                height: 22,
+                padding: '0 6px',
+                borderRadius: 11,
+                background: (todoReq.data ?? 0) > 0 ? '#ff4d4f' : '#f0f0f0',
+                color: (todoReq.data ?? 0) > 0 ? '#fff' : 'rgba(0,0,0,0.45)',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              {todoReq.data ?? 0}
+            </span>
+          )}
+          <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
+        </button>
+        {todoReq.error ? (
+          <div style={{ marginTop: 4, textAlign: 'right' }}>
+            <Button
+              type="link"
+              size="small"
+              style={{ paddingInline: 4 }}
+              onClick={todoReq.reload}
+            >
+              重新加载待办数
+            </Button>
+          </div>
+        ) : null}
+      </div>
       {loading ? (
         <div style={{ padding: '64px 0', textAlign: 'center' }}>
           <Spin />
@@ -66,79 +170,100 @@ export default function AppHome() {
         />
       ) : null}
       {!loading && !error && groups.length === 0 ? (
-        <div
-          style={{
-            padding: '64px 0',
-            textAlign: 'center',
-            color: 'rgba(0,0,0,0.45)',
-          }}
-        >
-          {EMPTY_TEXT}
-        </div>
+        <Empty
+          description={EMPTY_TEXT}
+          style={{ padding: '40px 0' }}
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+        />
       ) : null}
       {!loading && !error
         ? groups.map((group) => (
-            <div key={group.key ?? 'ungrouped'} style={{ marginBottom: 16 }}>
+            <div key={group.key ?? 'ungrouped'} style={{ marginBottom: 12 }}>
               <div
                 style={{
-                  marginBottom: 8,
-                  color: 'rgba(0,0,0,0.45)',
-                  fontSize: 13,
+                  display: 'flex',
+                  alignItems: 'baseline',
+                  gap: 4,
+                  marginBottom: 6,
+                  paddingInline: 4,
                 }}
               >
-                {group.name}
+                <span
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 500,
+                    color: '#000',
+                  }}
+                >
+                  {group.name}
+                </span>
+                <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.42)' }}>
+                  {`（${group.items.length}）`}
+                </span>
               </div>
-              <div
-                style={{
-                  background: '#fff',
-                  borderRadius: 12,
-                  overflow: 'hidden',
-                }}
-              >
-                {group.items.map(({ menu, code }) => (
-                  <button
-                    key={menu.id}
-                    type="button"
-                    disabled={!code}
-                    onClick={() => {
-                      if (code) {
-                        navigate(`/lowcode-engine/app/ledger/${code}`);
-                      }
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      width: '100%',
-                      padding: '14px 12px',
-                      border: 'none',
-                      borderBottom: '1px solid #f5f5f5',
-                      background: '#fff',
-                      font: 'inherit',
-                      textAlign: 'left',
-                      cursor: code ? 'pointer' : 'not-allowed',
-                      color: code ? undefined : 'rgba(0,0,0,0.35)',
-                    }}
-                  >
-                    <span
+              <div>
+                {group.items.map(({ menu, code }) => {
+                  // A-08：置灰入口说明原因，避免用户点了没反应也不知道为什么。
+                  const entry = (
+                    <button
+                      type="button"
+                      disabled={!code}
+                      onClick={() => {
+                        if (code) {
+                          navigate(`/lowcode-engine/app/ledger/${code}`);
+                        }
+                      }}
                       style={{
-                        display: 'inline-flex',
+                        display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        width: 36,
-                        height: 36,
-                        borderRadius: 10,
-                        background: code ? '#e6f4ff' : '#f5f5f5',
-                        color: code ? '#1677ff' : 'rgba(0,0,0,0.35)',
-                        fontSize: 18,
+                        gap: 12,
+                        width: '100%',
+                        minHeight: 56,
+                        marginBottom: 8,
+                        padding: '10px 12px',
+                        border: 'none',
+                        borderRadius: 6,
+                        background: code ? '#fff' : '#f6f6f6',
+                        font: 'inherit',
+                        textAlign: 'left',
+                        cursor: code ? 'pointer' : 'not-allowed',
+                        color: code ? '#000' : 'rgba(0,0,0,0.35)',
                       }}
                     >
-                      <MenuIcon iconKey={menu.icon} />
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0 }}>{menu.name}</span>
-                    <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
-                  </button>
-                ))}
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: 36,
+                          height: 36,
+                          borderRadius: 6,
+                          background: code ? '#eef0ff' : '#f0f0f0',
+                          color: code ? '#4c5efd' : 'rgba(0,0,0,0.35)',
+                          fontSize: 18,
+                        }}
+                      >
+                        <MenuIcon iconKey={menu.icon} />
+                      </span>
+                      <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>
+                        {menu.name}
+                      </span>
+                      <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
+                    </button>
+                  );
+                  if (code) {
+                    return (
+                      <span key={menu.id} style={{ display: 'block' }}>
+                        {entry}
+                      </span>
+                    );
+                  }
+                  return (
+                    <Tooltip key={menu.id} title="暂无可用的台账页面">
+                      <span style={{ display: 'block' }}>{entry}</span>
+                    </Tooltip>
+                  );
+                })}
               </div>
             </div>
           ))

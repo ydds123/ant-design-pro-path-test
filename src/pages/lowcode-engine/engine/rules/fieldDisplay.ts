@@ -2,14 +2,20 @@
  * 字段值的显示格式化（PRD 2.6、3.3、5.1）：纯函数，T10 列表单元格复用。
  */
 import { DASH, fmtDate, fmtDateTime } from '../../shared/format';
+import {
+  DEFAULT_WORKFLOW_STATUS_LABELS,
+  WORKFLOW_STATUS_DICT_ID,
+} from '../constants';
 import type {
   AttachmentValue,
   Dept,
   FieldConfig,
   FieldValue,
+  ID,
   LedgerRecord,
   MapValue,
   OptionRef,
+  OptionSource,
   SystemFieldKey,
   User,
 } from '../types';
@@ -17,8 +23,12 @@ import type {
 export interface DisplayCtx {
   users: User[];
   depts: Dept[];
-  /** 台账当前正式版本号，用于「版本」字段 */
+  /** 台账当前正式版本号，用于「数据版本」字段 */
   currentVersion: number;
+  /** 平台选项来源；用于按状态字典显示流程状态 */
+  optionSources?: OptionSource[];
+  /** 台账使用的状态字典 id（workflow.statusSourceId） */
+  statusSourceId?: ID;
 }
 
 function isOptionRefArray(value: FieldValue | undefined): value is OptionRef[] {
@@ -140,6 +150,20 @@ function deptName(depts: Dept[], id: string): string {
   return dept ? dept.name : DASH;
 }
 
+/**
+ * 数据版本：记录最后一次保存时对应的配置版本号（V1、V2……），
+ * 并标出相对当前正式配置是「当前」还是「历史」。未写入时显示「—」。
+ */
+export function dataVersionLabel(
+  version: number | null | undefined,
+  currentVersion: number,
+): string {
+  if (version === null || version === undefined || version <= 0) {
+    return DASH;
+  }
+  return `V${version} · ${version === currentVersion ? '当前' : '历史'}`;
+}
+
 /** 系统字段的显示文本；record 为 null（新增表单）时全部返回「—」。 */
 export function formatSystemValue(
   key: SystemFieldKey,
@@ -168,18 +192,42 @@ export function formatSystemValue(
       return record.sys.businessNo && record.sys.businessNo.length > 0
         ? record.sys.businessNo
         : DASH;
-    case 'status':
-    case 'taskNodeName':
-    case 'taskAssignee':
-      // 本期无审批流程，始终显示「—」（PRD 2.6）。
-      return DASH;
-    case 'version':
-      if (record.sys.version === null || record.sys.version === undefined) {
+    case 'status': {
+      if (!record.sys.status) {
         return DASH;
       }
-      return record.sys.version === ctx.currentVersion
-        ? '当前版本'
-        : '历史版本';
+      const source = ctx.optionSources?.find(
+        (item) => item.id === (ctx.statusSourceId ?? WORKFLOW_STATUS_DICT_ID),
+      );
+      const option = source?.items.find(
+        (item) => item.id === record.sys.status,
+      );
+      return (
+        option?.label ??
+        DEFAULT_WORKFLOW_STATUS_LABELS[record.sys.status] ??
+        record.sys.status
+      );
+    }
+    case 'taskNodeName':
+      return record.sys.taskNodeName && record.sys.taskNodeName.length > 0
+        ? record.sys.taskNodeName
+        : DASH;
+    case 'taskAssignee': {
+      const assignees = record.sys.taskAssignee;
+      if (!assignees) {
+        return DASH;
+      }
+      // v2.0：任务 openToAll 时办理人为空数组，界面显示「所有人」。
+      if (assignees.length === 0) {
+        return '所有人';
+      }
+      const names = assignees
+        .map((userId) => userName(ctx.users, userId))
+        .filter((name) => name !== DASH);
+      return names.length > 0 ? names.join('、') : DASH;
+    }
+    case 'version':
+      return dataVersionLabel(record.sys.version, ctx.currentVersion);
     default:
       return DASH;
   }

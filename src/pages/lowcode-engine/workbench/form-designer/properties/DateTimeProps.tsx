@@ -5,8 +5,9 @@ import {
   validateFieldForPublish,
   validateFieldForSave,
 } from '../../../engine/rules/fieldProps';
+import { emptySelectSourceCtx } from '../../../engine/rules/selectSource';
 import type { DateTimeField, FormConfig } from '../../../engine/types';
-import { PropItem, type UpdateField } from './CommonProps';
+import { PropGroup, PropItem, type UpdateField } from './CommonProps';
 
 export interface DateTimePropsProps {
   field: DateTimeField;
@@ -30,7 +31,11 @@ export default function DateTimeProps({
   onUpdateField,
 }: DateTimePropsProps) {
   const messages = validateFieldForSave(field);
-  const publishMessages = validateFieldForPublish(field, form, []);
+  const publishMessages = validateFieldForPublish(
+    field,
+    form,
+    emptySelectSourceCtx(),
+  );
   const update = (mutator: (target: DateTimeField) => void) =>
     onUpdateField(field.id, (target) => {
       if (target.type === 'datetime') {
@@ -46,83 +51,97 @@ export default function DateTimeProps({
 
   return (
     <>
-      <PropItem label="显示格式" required>
-        <Radio.Group
-          value={field.format}
-          options={[
-            { label: '年月日', value: 'date' },
-            { label: '年月日时分', value: 'datetime' },
-          ]}
-          onChange={(event) => {
-            const value = event.target.value as DateTimeField['format'];
-            update((target) => {
-              target.format = value;
-            });
-          }}
-        />
-      </PropItem>
+      <PropGroup title="显示与取值">
+        <PropItem label="显示格式" required>
+          <Radio.Group
+            value={field.format}
+            options={[
+              { label: '年月日', value: 'date' },
+              { label: '年月日时分', value: 'datetime' },
+            ]}
+            onChange={(event) => {
+              const value = event.target.value as DateTimeField['format'];
+              update((target) => {
+                target.format = value;
+              });
+            }}
+          />
+        </PropItem>
 
-      <PropItem label="逻辑取值" required>
-        <Select
-          style={{ width: '100%' }}
-          value={field.logic}
-          options={LOGIC_OPTIONS}
-          onChange={(value: DateTimeField['logic']) => {
-            update((target) => {
-              target.logic = value;
-            });
-          }}
-        />
-      </PropItem>
-
-      {needsRef ? (
-        <PropItem
-          label="参考字段"
-          required
-          warning={publishMessages.refFieldId}
-        >
+        <PropItem label="逻辑取值" required>
           <Select
             style={{ width: '100%' }}
-            placeholder="请选择参考字段"
-            showSearch={{ optionFilterProp: 'label' }}
-            allowClear
-            value={field.refFieldId ?? undefined}
-            options={candidates.map((candidate) => ({
-              label: candidate.name,
-              value: candidate.id,
-            }))}
-            notFoundContent={
-              candidates.length === 0 ? '暂无可选项' : '未找到匹配选项'
-            }
-            onChange={(value: string | undefined) => {
+            value={field.logic}
+            options={LOGIC_OPTIONS}
+            onChange={(value: DateTimeField['logic']) => {
               update((target) => {
-                target.refFieldId = value ?? null;
+                target.logic = value;
               });
             }}
           />
         </PropItem>
-      ) : null}
+
+        {needsRef ? (
+          <div style={{ paddingLeft: 12 }}>
+            <PropItem
+              label="参考字段"
+              required
+              warning={publishMessages.refFieldId}
+            >
+              <Select
+                style={{ width: '100%' }}
+                placeholder="请选择参考字段"
+                showSearch={{ optionFilterProp: 'label' }}
+                allowClear
+                value={field.refFieldId ?? undefined}
+                options={candidates.map((candidate) => ({
+                  label: candidate.name,
+                  value: candidate.id,
+                }))}
+                notFoundContent={
+                  candidates.length === 0 ? '暂无可选项' : '未找到匹配选项'
+                }
+                onChange={(value: string | undefined) => {
+                  update((target) => {
+                    target.refFieldId = value ?? null;
+                  });
+                }}
+              />
+            </PropItem>
+          </div>
+        ) : null}
+      </PropGroup>
 
       {field.logic === 'normal' ? (
-        <PropItem label="默认值" error={messages.defaultValue}>
-          <DatePicker
-            style={{ width: '100%' }}
-            placeholder="请选择默认值"
-            format={
-              field.format === 'datetime' ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD'
+        <PropGroup title="默认值">
+          <PropItem
+            label="默认值"
+            error={messages.defaultValue}
+            hint={
+              field.format === 'datetime'
+                ? '保存为年月日时分秒，显示到分钟'
+                : '保存为年月日时分秒，显示到日'
             }
-            showTime={
-              field.format === 'datetime' ? { format: 'HH:mm' } : undefined
-            }
-            value={defaultValue}
-            onChange={(value) => {
-              const next = value ? value.format(STORAGE_FORMAT) : null;
-              update((target) => {
-                target.defaultValue = next;
-              });
-            }}
-          />
-        </PropItem>
+          >
+            <DatePicker
+              style={{ width: '100%' }}
+              placeholder="请选择默认值"
+              format={
+                field.format === 'datetime' ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD'
+              }
+              showTime={
+                field.format === 'datetime' ? { format: 'HH:mm' } : undefined
+              }
+              value={defaultValue}
+              onChange={(value) => {
+                const next = value ? value.format(STORAGE_FORMAT) : null;
+                update((target) => {
+                  target.defaultValue = next;
+                });
+              }}
+            />
+          </PropItem>
+        </PropGroup>
       ) : null}
     </>
   );

@@ -23,9 +23,7 @@ export interface FilterSpec {
   /** 字段名称 */
   label: string;
   placeholder: string | [string, string];
-  /** options：选择器的来源 id */
-  sourceId?: ID;
-  /** options：分类树字段 id（节点来自字段配置） */
+  /** options：选择器或分类树字段 id（节点由字段配置与来源解析） */
   fieldId?: ID;
 }
 
@@ -108,7 +106,7 @@ export function filterSpecOf(ref: FieldRef, form: FormConfig): FilterSpec {
         kind: 'options',
         label: field.name,
         placeholder: `请选择${field.name}`,
-        sourceId: field.sourceId ?? undefined,
+        fieldId: field.id,
       };
     case 'categoryTree':
       return {

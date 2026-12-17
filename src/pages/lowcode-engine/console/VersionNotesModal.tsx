@@ -1,9 +1,9 @@
 import type { ProColumns } from '@ant-design/pro-components';
-import { Button, Modal, Result } from 'antd';
+import { Alert, Button, Modal, Result } from 'antd';
 import { CommonTable } from '@/components';
 import { ledgerService } from '../engine/service';
 import type { PublishedVersion } from '../engine/types';
-import { DASH, fmtDateTimeSec } from '../shared/format';
+import { DASH, fmtDateTime } from '../shared/format';
 import { useServiceRequest } from '../shared/useServiceRequest';
 
 export interface VersionNotesModalProps {
@@ -48,7 +48,7 @@ export default function VersionNotesModal({
       title: '操作时间',
       dataIndex: 'publishedAt',
       width: 180,
-      render: (_, row) => fmtDateTimeSec(row.publishedAt),
+      render: (_, row) => fmtDateTime(row.publishedAt),
     },
     {
       title: '对应版本',
@@ -83,23 +83,39 @@ export default function VersionNotesModal({
         <Result
           status="error"
           title="版本说明加载失败"
+          subTitle={history.error.message}
           extra={<Button onClick={reload}>重新加载</Button>}
         />
       ) : (
-        <CommonTable<PublishedVersion>
-          rowKey="version"
-          search={false}
-          options={false}
-          pagination={false}
-          tableLayout="fixed"
-          scroll={{ y: 360 }}
-          dataSource={history.data ?? []}
-          loading={history.loading}
-          locale={{
-            emptyText: history.loading ? '正在加载版本说明…' : DASH,
-          }}
-          columns={columns}
-        />
+        <>
+          {users.error ? (
+            <Alert
+              type="warning"
+              showIcon
+              title="操作人姓名加载失败，操作人一列暂显示为「—」"
+              action={
+                <Button size="small" onClick={users.reload}>
+                  重新加载
+                </Button>
+              }
+              style={{ marginBottom: 12 }}
+            />
+          ) : null}
+          <CommonTable<PublishedVersion>
+            rowKey="version"
+            search={false}
+            options={false}
+            pagination={false}
+            tableLayout="fixed"
+            scroll={{ y: 360 }}
+            dataSource={history.data ?? []}
+            loading={history.loading}
+            locale={{
+              emptyText: history.loading ? '正在加载版本说明…' : '暂无版本说明',
+            }}
+            columns={columns}
+          />
+        </>
       )}
     </Modal>
   );

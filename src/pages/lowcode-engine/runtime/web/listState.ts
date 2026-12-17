@@ -10,6 +10,8 @@ export interface RuntimeListState {
   sort: RecordQuery['sort'];
   page: number;
   pageSize: number;
+  /** 「待我审批」筛选开关（P05） */
+  todoOnly: boolean;
 }
 
 const KEY_PREFIX = 'lowcode-runtime:';
@@ -53,6 +55,7 @@ function parseState(raw: string): RuntimeListState | null {
       sort: { refKey: sort.refKey, order: sort.order },
       page,
       pageSize,
+      todoOnly: parsed.todoOnly === true,
     };
   } catch {
     return null;

@@ -8,7 +8,12 @@ import {
 } from 'antd';
 import type { Dayjs } from 'dayjs';
 import dayjs from 'dayjs';
-import type { ReactNode } from 'react';
+import { type ReactNode, useMemo } from 'react';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+  selectCandidates,
+} from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
 import type { FilterValue } from '../../engine/serviceContract';
 import type {
@@ -16,16 +21,31 @@ import type {
   FormConfig,
   ID,
   OptionItem,
+  OptionSource,
+  SelectField,
   User,
 } from '../../engine/types';
 import { useServiceRequest } from '../useServiceRequest';
 import type { FilterSpec } from './filterSpec';
+import { buildStatusFilterOptions } from './statusOptions';
 
 export interface FilterControlProps {
   spec: FilterSpec;
   value?: FilterValue;
   onChange?: (value: FilterValue | undefined) => void;
   form?: FormConfig;
+  /** 控件 id，供查询区 label 的 htmlFor 关联（R2-C）。 */
+  controlId?: string;
+  /** 无法直接给 id 的复合控件用 aria-labelledby 指向查询区 label。 */
+  labelledBy?: string;
+  /** 校验提示元素 id（aria-describedby）。 */
+  describedBy?: string;
+  /** 校验失败时标 aria-invalid。 */
+  invalid?: boolean;
+  /** 流程状态筛选候选：平台全部字典（未传时由控件自行加载） */
+  optionSources?: OptionSource[];
+  /** 台账当前使用的状态字典 id，确保其选项进入候选 */
+  statusSourceId?: ID;
 }
 
 interface TreeOption {
@@ -72,7 +92,7 @@ function emitIds(
 function CandidateError({ reload }: { reload: () => void }): ReactNode {
   return (
     <div style={{ marginTop: 4 }}>
-      <div style={{ color: '#ff4d4f', fontSize: 12 }}>候选加载失败</div>
+      <div style={{ color: '#cf1322', fontSize: 12 }}>候选加载失败</div>
       <Button type="link" size="small" style={{ padding: 0 }} onClick={reload}>
         重新加载
       </Button>
@@ -86,6 +106,9 @@ function TextControl({
   value,
   onChange,
   exact,
+  controlId,
+  describedBy,
+  invalid,
 }: FilterControlProps & { exact: boolean }) {
   const current = exact
     ? value?.kind === 'exact'
@@ -96,6 +119,9 @@ function TextControl({
       : '';
   return (
     <Input
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
       allowClear
       placeholder={placeholderText(spec)}
       value={current}
@@ -124,7 +150,14 @@ function toNumber(value: number | string | null): number | undefined {
 }
 
 /** 数值范围：两个输入框，0 是有效值。 */
-function NumberRangeControl({ spec, value, onChange }: FilterControlProps) {
+function NumberRangeControl({
+  spec,
+  value,
+  onChange,
+  controlId,
+  describedBy,
+  invalid,
+}: FilterControlProps) {
   const range = value?.kind === 'numberRange' ? value : undefined;
   const emit = (min: number | undefined, max: number | undefined) => {
     if (min === undefined && max === undefined) {
@@ -136,6 +169,10 @@ function NumberRangeControl({ spec, value, onChange }: FilterControlProps) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <InputNumber
+        id={controlId}
+        aria-label={`${spec.label}最小值`}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         style={{ flex: 1 }}
         placeholder={placeholderText(spec, 0)}
         value={range?.min}
@@ -143,6 +180,8 @@ function NumberRangeControl({ spec, value, onChange }: FilterControlProps) {
       />
       <span>至</span>
       <InputNumber
+        id={controlId ? `${controlId}-max` : undefined}
+        aria-label={`${spec.label}最大值`}
         style={{ flex: 1 }}
         placeholder={placeholderText(spec, 1)}
         value={range?.max}
@@ -166,63 +205,93 @@ function DateRangeControl({
   value,
   onChange,
   byDate,
+  labelledBy,
+  describedBy,
+  invalid,
 }: FilterControlProps & { byDate: boolean }) {
   const range = value?.kind === 'dateRange' ? value : undefined;
   const start = toDayjs(range?.start);
   const end = toDayjs(range?.end);
   return (
-    <DatePicker.RangePicker
-      style={{ width: '100%' }}
-      placeholder={[placeholderText(spec, 0), placeholderText(spec, 1)]}
-      showTime={byDate ? false : { format: 'HH:mm' }}
-      allowEmpty={[true, true]}
-      value={start || end ? [start, end] : null}
-      onChange={(dates) => {
-        const nextStart = dates?.[0];
-        const nextEnd = dates?.[1];
-        if (!nextStart && !nextEnd) {
-          onChange?.(undefined);
-          return;
-        }
-        onChange?.({
-          kind: 'dateRange',
-          start: nextStart
-            ? byDate
-              ? nextStart.format('YYYY-MM-DD 00:00:00')
-              : nextStart.format('YYYY-MM-DD HH:mm:00')
-            : undefined,
-          end: nextEnd
-            ? byDate
-              ? nextEnd.format('YYYY-MM-DD 23:59:59')
-              : nextEnd.format('YYYY-MM-DD HH:mm:59')
-            : undefined,
-        });
-      }}
-    />
+    <fieldset
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+    >
+      <DatePicker.RangePicker
+        style={{ width: '100%' }}
+        placeholder={[placeholderText(spec, 0), placeholderText(spec, 1)]}
+        showTime={byDate ? false : { format: 'HH:mm' }}
+        allowEmpty={[true, true]}
+        value={start || end ? [start, end] : null}
+        onChange={(dates) => {
+          const nextStart = dates?.[0];
+          const nextEnd = dates?.[1];
+          if (!nextStart && !nextEnd) {
+            onChange?.(undefined);
+            return;
+          }
+          onChange?.({
+            kind: 'dateRange',
+            start: nextStart
+              ? byDate
+                ? nextStart.format('YYYY-MM-DD 00:00:00')
+                : nextStart.format('YYYY-MM-DD HH:mm:00')
+              : undefined,
+            end: nextEnd
+              ? byDate
+                ? nextEnd.format('YYYY-MM-DD 23:59:59')
+                : nextEnd.format('YYYY-MM-DD HH:mm:59')
+              : undefined,
+          });
+        }}
+      />
+    </fieldset>
   );
 }
 
-/** 状态：本期没有枚举值，候选为空。 */
-function EnumControl({ spec, value, onChange }: FilterControlProps) {
+/** 状态：来自全部状态字典的选项，多选；按选项所属字典解析标签（Q06-3）。 */
+function EnumControl({
+  spec,
+  value,
+  onChange,
+  controlId,
+  describedBy,
+  invalid,
+  optionSources,
+  statusSourceId,
+}: FilterControlProps) {
+  const request = useServiceRequest(
+    () =>
+      optionSources
+        ? Promise.resolve(optionSources)
+        : ledgerService.listOptionSources(),
+    [optionSources],
+  );
+  const options = useMemo(
+    () =>
+      buildStatusFilterOptions(
+        optionSources ?? request.data ?? [],
+        statusSourceId,
+      ),
+    [optionSources, request.data, statusSourceId],
+  );
   const ids = value?.kind === 'options' ? value.ids : [];
   return (
     <Select
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
       mode="multiple"
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
       value={ids}
-      options={[]}
+      options={options}
       notFoundContent="暂无可选项"
       onChange={(next: string[]) => emitIds(next, onChange)}
     />
   );
-}
-
-function optionItems(items: OptionItem[]): OptionItem[] {
-  return items
-    .filter((item) => item.enabled)
-    .slice()
-    .sort((left, right) => left.order - right.order);
 }
 
 function buildOptionTree(items: OptionItem[]): TreeOption[] {
@@ -245,50 +314,89 @@ function buildOptionTree(items: OptionItem[]): TreeOption[] {
   return build(null);
 }
 
-/** 选择器来源：有层级用树，无层级用可搜索多选；只列启用项并保留原顺序。 */
-function SourceOptionsControl({ spec, value, onChange }: FilterControlProps) {
-  const request = useServiceRequest(
+/** 选择器来源：按字段的选择方式多选；有层级用树，无层级用可搜索多选。 */
+function SelectOptionsControl({
+  spec,
+  field,
+  value,
+  onChange,
+  controlId,
+  describedBy,
+  invalid,
+}: FilterControlProps & { field: SelectField }) {
+  const sources = useServiceRequest(
     () => ledgerService.listOptionSources(),
     [],
   );
-  const sources = request.data ?? [];
-  const source = sources.find((item) => item.id === spec.sourceId);
-  const enabled = source ? optionItems(source.items) : [];
+  const business = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const users = useServiceRequest(() => ledgerService.listUsers(), []);
+  const depts = useServiceRequest(() => ledgerService.listDepts(), []);
+  const roles = useServiceRequest(() => ledgerService.listRoles(), []);
+  const loading =
+    sources.loading ||
+    business.loading ||
+    users.loading ||
+    depts.loading ||
+    roles.loading;
+  const error =
+    sources.error ??
+    business.error ??
+    users.error ??
+    depts.error ??
+    roles.error;
+  const selectCtx: SelectSourceCtx = {
+    optionSources: sources.data ?? [],
+    businessData: business.data ?? emptyBusinessData(),
+    users: users.data ?? [],
+    depts: depts.data ?? [],
+    roles: roles.data ?? [],
+  };
+  const { items, hierarchical } = selectCandidates(field, selectCtx);
   const ids = value?.kind === 'options' ? value.ids : [];
 
-  if (request.error) {
+  const reload = () => {
+    if (sources.error) {
+      sources.reload();
+    }
+    if (business.error) {
+      business.reload();
+    }
+    if (users.error) {
+      users.reload();
+    }
+    if (depts.error) {
+      depts.reload();
+    }
+    if (roles.error) {
+      roles.reload();
+    }
+  };
+
+  if (error) {
     return (
       <div>
         <Input disabled placeholder={placeholderText(spec)} />
-        <CandidateError reload={request.reload} />
+        <CandidateError reload={reload} />
       </div>
     );
   }
-  if (!source) {
-    return (
-      <Select
-        mode="multiple"
-        style={{ width: '100%' }}
-        placeholder="暂无可选项"
-        value={ids}
-        options={[]}
-        loading={request.loading}
-        notFoundContent="暂无可选项"
-        onChange={(next: string[]) => emitIds(next, onChange)}
-      />
-    );
-  }
-  if (source.hierarchical) {
+  if (hierarchical) {
     return (
       <TreeSelect
+        id={controlId}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         multiple
         treeCheckable
         treeCheckStrictly
         showSearch={{ treeNodeFilterProp: 'title' }}
         treeDefaultExpandAll
         style={{ width: '100%' }}
-        placeholder={request.loading ? '正在加载…' : placeholderText(spec)}
-        treeData={buildOptionTree(enabled)}
+        placeholder={loading ? '正在加载…' : placeholderText(spec)}
+        treeData={buildOptionTree(items)}
         value={ids}
         notFoundContent={NOT_FOUND}
         onChange={(next) => emitIds(toIds(next), onChange)}
@@ -297,13 +405,16 @@ function SourceOptionsControl({ spec, value, onChange }: FilterControlProps) {
   }
   return (
     <Select
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
       mode="multiple"
       showSearch={{ optionFilterProp: 'label' }}
       style={{ width: '100%' }}
       placeholder={placeholderText(spec)}
       value={ids}
-      options={enabled.map((item) => ({ value: item.id, label: item.label }))}
-      loading={request.loading}
+      options={items.map((item) => ({ value: item.id, label: item.label }))}
+      loading={loading}
       notFoundContent={NOT_FOUND}
       onChange={(next: string[]) => emitIds(next, onChange)}
     />
@@ -316,6 +427,9 @@ function CategoryOptionsControl({
   value,
   onChange,
   form,
+  controlId,
+  describedBy,
+  invalid,
 }: FilterControlProps) {
   const ids = value?.kind === 'options' ? value.ids : [];
   const field = spec.fieldId ? form?.fields[spec.fieldId] : undefined;
@@ -333,6 +447,9 @@ function CategoryOptionsControl({
     }));
   return (
     <TreeSelect
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
       multiple
       treeCheckable
       treeCheckStrictly
@@ -371,12 +488,22 @@ function buildDeptTree(depts: Dept[]): TreeOption[] {
   return build(null);
 }
 
-function DeptControl({ spec, value, onChange }: FilterControlProps) {
+function DeptControl({
+  spec,
+  value,
+  onChange,
+  controlId,
+  describedBy,
+  invalid,
+}: FilterControlProps) {
   const request = useServiceRequest(() => ledgerService.listDepts(), []);
   const ids = value?.kind === 'options' ? value.ids : [];
   return (
     <div>
       <TreeSelect
+        id={controlId}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         multiple
         treeCheckable
         treeCheckStrictly
@@ -394,8 +521,8 @@ function DeptControl({ spec, value, onChange }: FilterControlProps) {
   );
 }
 
-/** 人员树：部门节点不可选，人员显示「姓名（部门）」。 */
-function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
+/** 人员树：部门节点不可选，人员显示「姓名（部门）」，每个人员只出现一次。 */
+export function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
   const deptChildren = new Map<string | null, Dept[]>();
   for (const dept of depts) {
     const list = deptChildren.get(dept.parentId) ?? [];
@@ -408,6 +535,7 @@ function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
     list.push(user);
     usersOf.set(user.deptId, list);
   }
+  const deptIds = new Set(depts.map((dept) => dept.id));
   const build = (parentId: string | null): TreeOption[] => {
     const deptNodes = (deptChildren.get(parentId) ?? [])
       .slice()
@@ -417,25 +545,34 @@ function buildUserTree(depts: Dept[], users: User[]): TreeOption[] {
           value: user.id,
           title: `${user.name}（${dept.name}）`,
         }));
+        const children = [...build(dept.id), ...people];
         return {
           value: `dept:${dept.id}`,
           title: dept.name,
           disabled: true,
-          children: [...build(dept.id), ...people],
+          children: children.length > 0 ? children : undefined,
         };
       });
-    const loose = (parentId === null ? [] : (usersOf.get(parentId) ?? [])).map(
-      (user) => ({
-        value: user.id,
-        title: user.name,
-      }),
-    );
+    // 部门树里找不到的孤儿人员放在根级，避免筛选不到。
+    const loose =
+      parentId === null
+        ? users
+            .filter((user) => !deptIds.has(user.deptId))
+            .map((user) => ({ value: user.id, title: user.name }))
+        : [];
     return [...deptNodes, ...loose];
   };
   return build(null);
 }
 
-function UserControl({ spec, value, onChange }: FilterControlProps) {
+function UserControl({
+  spec,
+  value,
+  onChange,
+  controlId,
+  describedBy,
+  invalid,
+}: FilterControlProps) {
   const users = useServiceRequest(() => ledgerService.listUsers(), []);
   const depts = useServiceRequest(() => ledgerService.listDepts(), []);
   const ids = value?.kind === 'options' ? value.ids : [];
@@ -443,6 +580,9 @@ function UserControl({ spec, value, onChange }: FilterControlProps) {
   return (
     <div>
       <TreeSelect
+        id={controlId}
+        aria-describedby={describedBy}
+        aria-invalid={invalid ? true : undefined}
         multiple
         treeCheckable
         treeCheckStrictly
@@ -488,12 +628,18 @@ export function FilterControl(props: FilterControlProps) {
       return <DateRangeControl {...props} byDate={false} />;
     case 'enum':
       return <EnumControl {...props} />;
-    case 'options':
-      return props.spec.fieldId ? (
-        <CategoryOptionsControl {...props} />
-      ) : (
-        <SourceOptionsControl {...props} />
-      );
+    case 'options': {
+      const field = props.spec.fieldId
+        ? props.form?.fields[props.spec.fieldId]
+        : undefined;
+      if (field?.type === 'select') {
+        return <SelectOptionsControl {...props} field={field} />;
+      }
+      if (field?.type === 'categoryTree') {
+        return <CategoryOptionsControl {...props} />;
+      }
+      return null;
+    }
     case 'user':
       return <UserControl {...props} />;
     case 'dept':

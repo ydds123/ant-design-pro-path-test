@@ -1,4 +1,3 @@
-import { LoadingOutlined } from '@ant-design/icons';
 import {
   Alert,
   App,
@@ -10,8 +9,10 @@ import {
   Typography,
 } from 'antd';
 import { useState } from 'react';
+import { currentSnapshotOf } from '../../engine/rules/publishPreview';
 import { issueLabel } from '../../engine/rules/publishValidation';
 import { countChars, normalizeMultiLine } from '../../engine/rules/valueRules';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   PublishPreview,
@@ -31,8 +32,9 @@ export interface PublishModalProps {
 
 /** 发布确认框（PRD 3.5，原型 rId156）。 */
 export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
-  const { message, modal } = App.useApp();
-  const { snapshot, reportIssues, reloadLatest } = useWorkbench();
+  const { message } = App.useApp();
+  const { snapshot, ledger, reportIssues, reloadLatest, reportConflict } =
+    useWorkbench();
   const request = useServiceRequest(
     () => ledgerService.preparePublish(ledgerId),
     [ledgerId],
@@ -44,6 +46,12 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
   const preview: PublishPreview | undefined = request.data;
   const noteLength = countChars(normalizeMultiLine(note));
   const noteTooLong = noteLength > NOTE_MAX;
+  const published = ledger ? currentSnapshotOf(ledger) : null;
+  const closingApproval =
+    preview?.workflowChanged === true &&
+    published !== null &&
+    isApprovalInvolved(published) &&
+    !isApprovalInvolved(snapshot);
 
   const finishPublished = (version: number) => {
     message.success(`已发布 V${version}`);
@@ -90,15 +98,7 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
         return;
       case 'CONFLICT':
         onClose();
-        modal.confirm({
-          title: '草稿已更新',
-          content: error.message,
-          okText: '继续编辑',
-          cancelText: '载入最新草稿',
-          onCancel: () => {
-            void reloadLatest();
-          },
-        });
+        reportConflict(error.message);
         return;
       case 'FORBIDDEN':
         message.error(error.message);
@@ -148,6 +148,9 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
       return (
         <div style={{ textAlign: 'center', padding: '32px 0' }}>
           <Typography.Text type="danger">加载失败，请重新加载</Typography.Text>
+          <div style={{ marginTop: 4, color: '#8c8c8c' }}>
+            {request.error.message}
+          </div>
           <div style={{ marginTop: 12 }}>
             <Button onClick={request.reload}>重新加载</Button>
           </div>
@@ -180,6 +183,7 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
           <div style={{ marginBottom: 4 }}>版本说明</div>
           <Input.TextArea
             rows={4}
+            maxLength={NOTE_MAX}
             value={note}
             placeholder="请输入版本说明，有控制台权限的人员均可查看"
             onChange={(event) => {
@@ -216,6 +220,19 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
           />
         ) : null}
 
+        {preview.workflowChanged ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginTop: 12 }}
+            title={
+              closingApproval
+                ? '本次发布关闭审批，发布后新增的记录无需审批'
+                : '本次流程配置有变更，发布后新提交的记录按新流程审批，审批中的记录仍按原流程完成'
+            }
+          />
+        ) : null}
+
         {preview.pendingDeleteFields.length > 0 ? (
           <Alert
             type="error"
@@ -242,33 +259,21 @@ export default function PublishModal({ ledgerId, onClose }: PublishModalProps) {
       open
       title="发布确认"
       width={560}
+      keyboard={!submitting}
+      mask={{ closable: false }}
       onCancel={() => {
         if (!submitting) {
           onClose();
         }
       }}
-      footer={[
-        <Button
-          key="cancel"
-          disabled={submitting}
-          onClick={() => {
-            onClose();
-          }}
-        >
-          取消
-        </Button>,
-        <Button
-          key="confirm"
-          type="primary"
-          disabled={!preview || noteTooLong || submitting}
-          icon={submitting ? <LoadingOutlined spin /> : undefined}
-          onClick={() => {
-            void handleConfirm();
-          }}
-        >
-          {submitting ? '发布中…' : '确认发布'}
-        </Button>,
-      ]}
+      onOk={() => {
+        void handleConfirm();
+      }}
+      okText={submitting ? '发布中…' : '确认发布'}
+      cancelText="取消"
+      confirmLoading={submitting}
+      okButtonProps={{ disabled: !preview || noteTooLong }}
+      cancelButtonProps={{ disabled: submitting }}
     >
       {renderBody()}
     </Modal>

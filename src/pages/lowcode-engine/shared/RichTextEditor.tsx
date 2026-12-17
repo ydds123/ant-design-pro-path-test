@@ -31,7 +31,7 @@ export interface RichTextEditorProps {
   placeholder?: string;
   /**
    * 允许插入本地图片（PRD 3.3「支持文字和图片」）。
-   * 提示内容不传此属性（T05），行为与图片无关。
+   * 富文本字段值与提示内容都开启插图（R1-A 第 4 条）。
    */
   allowImage?: boolean;
 }
@@ -86,7 +86,7 @@ function fitImages(editor: HTMLDivElement | null): void {
 /**
  * 富文本编辑器（PRD 3.3）：工具栏用 document.execCommand，
  * 下方 contentEditable 区域；粘贴只保留纯文本，输出前做 HTML 清洗。
- * allowImage 为 true 时可插入本地图片（提示内容保持关闭）。
+ * allowImage 为 true 时可插入本地图片（富文本字段与提示内容都开启）。
  */
 export default function RichTextEditor({
   value,

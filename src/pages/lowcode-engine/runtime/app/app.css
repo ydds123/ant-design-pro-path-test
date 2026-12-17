@@ -1,0 +1,334 @@
+/* APP 模拟器：对齐 welleyao-hse-app 安卓原生样式（main_blue #4C5EFD、tit_color #6363E4、page_bkg #F6F8FA）。 */
+
+.lc-app-screen {
+  color: #000;
+  font-size: 14px;
+}
+
+.lc-app-screen .ant-card {
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+  background: #fff;
+}
+
+.lc-app-screen .ant-card-head {
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.lc-app-screen .ant-card-head-title {
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #000;
+}
+
+.lc-app-screen .ant-card-body {
+  padding: 12px 12px 4px;
+}
+
+.lc-app-screen .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.lc-app-screen .ant-input,
+.lc-app-screen .ant-input-affix-wrapper,
+.lc-app-screen .ant-select-selector,
+.lc-app-screen .ant-picker,
+.lc-app-screen .ant-input-number,
+.lc-app-screen textarea.ant-input {
+  background: #f6f6f6 !important;
+  border-color: transparent !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+.lc-app-screen .ant-input-affix-wrapper .ant-input {
+  background: transparent !important;
+}
+
+.lc-app-screen .ant-input::placeholder,
+.lc-app-screen .ant-select-selection-placeholder,
+.lc-app-screen .ant-picker-input > input::placeholder {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.lc-app-screen .ant-input:focus,
+.lc-app-screen .ant-input-affix-wrapper-focused,
+.lc-app-screen .ant-picker-focused,
+.lc-app-screen .ant-select-focused .ant-select-selector {
+  border-color: #4c5efd !important;
+  box-shadow: 0 0 0 2px rgba(76, 94, 253, 0.12) !important;
+}
+
+.lc-app-screen .ant-btn-primary {
+  background: #4c5efd;
+  border-color: #4c5efd;
+  box-shadow: none;
+}
+
+.lc-app-screen .ant-btn-primary:not(:disabled):hover {
+  background: #3f4fe0;
+  border-color: #3f4fe0;
+}
+
+.lc-app-screen .ant-btn-default {
+  background: #f4f4f4;
+  border-color: transparent;
+  color: #7f7f7f;
+  box-shadow: none;
+}
+
+.lc-app-screen .ant-collapse {
+  background: transparent;
+  border: 0;
+}
+
+.lc-app-bar .ant-btn-text {
+  color: #fff;
+}
+
+.lc-app-bar .ant-btn-text:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #fff !important;
+}
+
+/* P06：APP 外框内审批面板的触控尺寸（R2-D A-03：主要按钮 ≥44px）。 */
+.lc-app-approval .ant-btn {
+  min-height: 44px;
+}
+
+/* P06：审批记录在手机外框内完整显示：表格按外框宽度等分列并允许换行，不产生横向滚动。 */
+.lc-app-timeline .ant-table-content {
+  overflow: visible !important;
+}
+
+.lc-app-timeline .ant-table-content > table {
+  width: 100% !important;
+  min-width: 0 !important;
+  table-layout: fixed !important;
+}
+
+.lc-app-timeline .ant-table-content colgroup col {
+  width: auto !important;
+}
+
+.lc-app-timeline .ant-table-thead > tr > th,
+.lc-app-timeline .ant-table-tbody > tr > td {
+  width: auto !important;
+  padding: 4px 2px !important;
+  white-space: normal !important;
+  word-break: break-all;
+  font-size: 11px !important;
+  line-height: 1.3;
+}
+
+/* Q05：APP 外框内的弹窗 / 底部面板。所有浮层都传 getContainer 挂到手机屏幕层，
+   这里把 antd 的 fixed 定位收进外框，并改成底部面板样式、触控目标不小于 44px。 */
+#lowcode-app-phone-screen .ant-modal-root {
+  position: absolute !important;
+  inset: 0 !important;
+  pointer-events: none;
+}
+
+#lowcode-app-phone-screen .ant-modal-root .ant-modal-wrap {
+  pointer-events: auto;
+}
+
+#lowcode-app-phone-screen .ant-drawer {
+  pointer-events: none;
+}
+
+#lowcode-app-phone-screen .ant-drawer .ant-drawer-mask,
+#lowcode-app-phone-screen .ant-drawer .ant-drawer-content-wrapper {
+  pointer-events: auto;
+}
+
+#lowcode-app-phone-screen .ant-modal-mask {
+  position: absolute !important;
+  inset: 0 !important;
+  height: 100% !important;
+}
+
+#lowcode-app-phone-screen .ant-modal-wrap {
+  position: absolute !important;
+  inset: 0 !important;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+#lowcode-app-phone-screen .ant-modal-wrap .ant-modal {
+  top: auto !important;
+  bottom: 0;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding-bottom: 0 !important;
+  max-height: 92%;
+}
+
+#lowcode-app-phone-screen .ant-modal-wrap .ant-modal-content {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  padding: 16px 16px 12px;
+  border-radius: 16px 16px 0 0;
+}
+
+#lowcode-app-phone-screen .ant-modal-wrap .ant-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+#lowcode-app-phone-screen .ant-modal .ant-btn {
+  min-height: 44px;
+}
+
+#lowcode-app-phone-screen .ant-modal .ant-input,
+#lowcode-app-phone-screen .ant-modal textarea.ant-input {
+  min-height: 44px;
+}
+
+#lowcode-app-phone-screen .ant-modal .ant-select-selector {
+  min-height: 44px !important;
+  align-items: center;
+}
+
+/* Q05：审批页表单（分组可折叠，标签左置，附件/字段单列铺满外框）。 */
+.lc-app-approval-form .ant-collapse {
+  background: transparent;
+  border: 0;
+}
+
+.lc-app-approval-form .ant-collapse > .ant-collapse-item {
+  margin-bottom: 8px;
+  overflow: hidden;
+  background: #fff;
+  border: 0;
+  border-radius: 8px;
+}
+
+.lc-app-approval-form .ant-collapse-header {
+  padding: 12px !important;
+  font-size: 15px;
+  font-weight: 600;
+  color: #000;
+  background: #f5f7fa;
+}
+
+.lc-app-approval-form .ant-collapse-content,
+.lc-app-approval-form .ant-collapse-panel {
+  border-top: 0;
+  background: #fff;
+}
+
+.lc-app-approval-form .ant-collapse-content-box,
+.lc-app-approval-form .ant-collapse-body {
+  padding: 10px 12px 4px !important;
+}
+
+.lc-app-approval-form .ant-card {
+  background: transparent;
+  box-shadow: none;
+}
+
+.lc-app-approval-form .ant-collapse-content-box .ant-card,
+.lc-app-approval-form .ant-collapse-body .ant-card {
+  margin-bottom: 0 !important;
+}
+
+.lc-app-approval-form .ant-collapse-content-box .ant-card-head,
+.lc-app-approval-form .ant-collapse-body .ant-card-head {
+  display: none;
+}
+
+.lc-app-approval-form .ant-collapse-content-box .ant-card-body,
+.lc-app-approval-form .ant-collapse-body .ant-card-body {
+  padding: 0 !important;
+}
+
+.lc-app-approval-form .ant-row {
+  margin-inline: 0 !important;
+}
+
+.lc-app-approval-form .ant-col {
+  padding-inline: 0 !important;
+}
+
+.lc-app-approval-form [data-field-id] {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: start;
+  margin-bottom: 12px !important;
+}
+
+.lc-app-approval-form [data-field-id] > :first-child {
+  grid-row: 1;
+  grid-column: 1;
+  margin: 0 !important;
+  font-size: 14px;
+  line-height: 40px;
+  color: rgba(0, 0, 0, 0.65) !important;
+  word-break: break-all;
+}
+
+.lc-app-approval-form [data-field-id] > :nth-child(2) {
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.lc-app-approval-form [data-field-id] > :nth-child(3) {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.lc-app-approval-form [data-field-id] .ant-form-item {
+  margin-bottom: 0;
+}
+
+/* Q05：任务列表卡片与进度时间线的轻量样式。 */
+.lc-app-workflow-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* Q05：APP 页签使用 antd Tabs；去掉溢出占位，五个页签紧凑显示，超出可横向滚动。 */
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs
+  .ant-tabs-nav
+  .ant-tabs-nav-operations {
+  display: none;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-nav .ant-tabs-nav-wrap {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.lc-app-screen
+  .lc-app-workflow-tabs.ant-tabs
+  .ant-tabs-nav
+  .ant-tabs-nav-wrap::-webkit-scrollbar {
+  display: none;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-nav .ant-tabs-nav-list {
+  flex-wrap: nowrap;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-nav .ant-tabs-tab {
+  padding: 8px 0;
+}
+
+.lc-app-screen .lc-app-workflow-tabs.ant-tabs .ant-tabs-content-holder {
+  display: none;
+}
+
+.lc-app-candidate-list::-webkit-scrollbar {
+  display: none;
+}

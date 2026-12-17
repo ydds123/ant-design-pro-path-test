@@ -1,6 +1,8 @@
 import { Outlet, useModel } from '@umijs/max';
-import { useEffect, useRef } from 'react';
+import { Spin } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { useDemoState } from '../engine/store';
+import { autoSyncHazard } from '../shared/autoSyncHazard';
 import DemoPanel from './DemoPanel';
 import { getLedgerMenuSignature } from './layoutMenu';
 
@@ -18,6 +20,23 @@ export default function LowcodeWrapper() {
   const signature = useDemoState(() => getLedgerMenuSignature());
   const { refresh } = useModel('@@initialState');
   const mounted = useRef(false);
+  const [syncing, setSyncing] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    autoSyncHazard()
+      .catch((error) => {
+        console.warn('演示数据自动同步失败', error);
+      })
+      .finally(() => {
+        if (active) {
+          setSyncing(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!mounted.current) {
@@ -26,6 +45,21 @@ export default function LowcodeWrapper() {
     }
     refresh();
   }, [signature, refresh]);
+
+  if (syncing) {
+    return (
+      <div
+        style={{
+          minHeight: '60vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Spin tip="正在同步演示数据…" />
+      </div>
+    );
+  }
 
   return (
     <>

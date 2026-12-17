@@ -65,9 +65,15 @@ describe('5. formatFieldValue', () => {
       ...BASE,
       id: 'fld-status',
       type: 'select',
+      sourceType: 'dict',
       sourceId: 'src-equip-status',
+      customOptions: [],
+      personRange: null,
+      deptRange: null,
+      selectMode: 'single',
       defaultOptionIds: [],
       conditionalDefaults: [],
+      logicRules: [],
     };
     const value = [
       { sourceId: 'src-equip-status', id: 'oi-es-normal', label: '正常' },
@@ -178,7 +184,7 @@ describe('6. formatSystemValue', () => {
     __resetStoreForTest();
   });
 
-  it('版本按当前正式版本显示当前/历史，创建人显示姓名', () => {
+  it('数据版本显示 V号与当前/历史，未写入显示 —；创建人显示姓名', () => {
     const state = getState();
     const v1 = state.records.find(
       (record) => record.ledgerId === 'L1' && record.sys.version === 1,
@@ -189,8 +195,8 @@ describe('6. formatSystemValue', () => {
     if (!v1 || !v2) {
       throw new Error('seed 缺少 L1 的 V1/V2 记录');
     }
-    expect(formatSystemValue('version', v1, ctx(2))).toBe('历史版本');
-    expect(formatSystemValue('version', v2, ctx(2))).toBe('当前版本');
+    expect(formatSystemValue('version', v1, ctx(2))).toBe('V1 · 历史');
+    expect(formatSystemValue('version', v2, ctx(2))).toBe('V2 · 当前');
     expect(formatSystemValue('createBy', v1, ctx(2))).toBe('李四');
     expect(formatSystemValue('createDept', v1, ctx(2))).toBe('设备部');
   });

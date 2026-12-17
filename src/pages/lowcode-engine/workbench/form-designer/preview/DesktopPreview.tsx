@@ -9,8 +9,12 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from '../../../engine/rules/formValues';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../../engine/rules/selectSource';
 import { ledgerService } from '../../../engine/service';
-import type { ID } from '../../../engine/types';
+import type { ID, Role } from '../../../engine/types';
 import FormRenderer from '../../../shared/FormRenderer';
 import { useServiceRequest } from '../../../shared/useServiceRequest';
 import { useWorkbench } from '../../WorkbenchContext';
@@ -35,13 +39,38 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
   );
   const usersRequest = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsRequest = useServiceRequest(() => ledgerService.listDepts(), []);
+  // 业务数据与角色：分析对象等来源的默认值与候选项都要（FX3 第 1 节）。
+  const businessRequest = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const rolesRequest = useServiceRequest<Role[]>(
+    () => ledgerService.listRoles(),
+    [],
+  );
 
   const sources = sourcesRequest.data;
   const loading =
-    sourcesRequest.loading || usersRequest.loading || deptsRequest.loading;
+    sourcesRequest.loading ||
+    usersRequest.loading ||
+    deptsRequest.loading ||
+    businessRequest.loading ||
+    rolesRequest.loading;
   const failed = Boolean(
-    sourcesRequest.error || usersRequest.error || deptsRequest.error,
+    sourcesRequest.error ||
+      usersRequest.error ||
+      deptsRequest.error ||
+      businessRequest.error ||
+      rolesRequest.error,
   );
+
+  const selectCtx: SelectSourceCtx = {
+    optionSources: sources ?? [],
+    businessData: businessRequest.data ?? emptyBusinessData(),
+    users: usersRequest.data ?? [],
+    depts: deptsRequest.data ?? [],
+    roles: rolesRequest.data ?? [],
+  };
 
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<ID, string>>({});
@@ -50,9 +79,9 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
     if (!sources) {
       return;
     }
-    setValues(initialValues(form, sources));
+    setValues(initialValues(form, sources, selectCtx));
     setErrors({});
-  }, [form, sources]);
+  }, [form, sources, businessRequest.data, rolesRequest.data]);
 
   const ctx: DisplayCtx = {
     users: usersRequest.data ?? [],
@@ -65,10 +94,12 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
     sourcesRequest.reload();
     usersRequest.reload();
     deptsRequest.reload();
+    businessRequest.reload();
+    rolesRequest.reload();
   };
 
   const handleReset = () => {
-    setValues(initialValues(form, sources ?? []));
+    setValues(initialValues(form, sources ?? [], selectCtx));
     setErrors({});
   };
 
@@ -77,6 +108,7 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
     const nextErrors = validateFormValues(form, normalized, {
       mode: 'create',
       optionSources: sources ?? [],
+      selectCtx,
     });
     setValues(normalized);
     setErrors(nextErrors);
@@ -93,29 +125,40 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
   return (
     <Modal
       open
-      width={1000}
+      width="min(1000px, 92vw)"
       title={`桌面预览 · ${menuName}`}
       onCancel={onClose}
-      footer={[
-        <Button
-          key="reset"
-          disabled={loading || failed || empty}
-          onClick={handleReset}
+      footer={
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
         >
-          重置
-        </Button>,
-        <Button
-          key="submit"
-          type="primary"
-          disabled={loading || failed || empty}
-          onClick={handleSubmit}
-        >
-          模拟提交
-        </Button>,
-        <Button key="close" onClick={onClose}>
-          关闭
-        </Button>,
-      ]}
+          <Button key="close" onClick={onClose}>
+            关闭
+          </Button>
+          <span style={{ display: 'inline-flex', gap: 8 }}>
+            <Button
+              key="reset"
+              disabled={loading || failed || empty}
+              onClick={handleReset}
+            >
+              重置
+            </Button>
+            <Button
+              key="submit"
+              type="primary"
+              disabled={loading || failed || empty}
+              onClick={handleSubmit}
+            >
+              模拟提交
+            </Button>
+          </span>
+        </div>
+      }
     >
       <Alert
         type="info"
@@ -161,6 +204,7 @@ export default function DesktopPreview({ onClose }: DesktopPreviewProps) {
               errors={errors}
               record={null}
               optionSources={sources ?? []}
+              selectCtx={selectCtx}
               ctx={ctx}
             />
           )

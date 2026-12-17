@@ -7,15 +7,16 @@ describe('侧栏可见菜单', () => {
     __resetStoreForTest();
   });
 
-  it('张三：含巡检点台账，不含停用目录、按钮和无可见菜单的目录', () => {
+  it('张三：含巡检点台账与设备检修申请，不含停用目录与按钮', () => {
     const menus = pickVisibleMenus(getState(), 'web');
     const names = menus.map((menu) => menu.name);
 
     expect(names).toContain('巡检点台账');
+    expect(names).toContain('设备检修申请');
+    expect(names).toContain('设备完整性');
+    expect(names).toContain('设备管理');
     expect(names).not.toContain('报警管理');
     expect(names).not.toContain('报警记录');
-    expect(names).not.toContain('设备完整性');
-    expect(names).not.toContain('设备管理');
     expect(menus.every((menu) => menu.kind !== 'button')).toBe(true);
   });
 
@@ -28,6 +29,7 @@ describe('侧栏可见菜单', () => {
       '巡检点台账',
       '隐患排查治理',
       '隐患排查计划',
+      '隐患治理',
     ]);
   });
 });

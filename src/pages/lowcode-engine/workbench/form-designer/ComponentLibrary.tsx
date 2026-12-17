@@ -13,11 +13,12 @@ import {
   TableOutlined,
 } from '@ant-design/icons';
 import { useDraggable } from '@dnd-kit/core';
-import { Card, Input, Tag, Tooltip } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { Card, Tag, Tooltip } from 'antd';
+import type { ReactNode } from 'react';
 import { SYSTEM_FIELDS } from '../../engine/constants';
 import { canvasFieldIds } from '../../engine/rules/canvasOps';
 import type { FieldType, FormConfig, SystemFieldKey } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 
 export type LibraryFieldType = Exclude<FieldType, 'system'>;
 
@@ -33,6 +34,34 @@ export interface LibraryDragData {
   item: LibraryDragItem;
 }
 
+/** 组件库条目在拖拽浮层 / 读屏播报里的名称。 */
+export function libraryItemLabel(item: LibraryDragItem): string {
+  if (item.itemType === 'group') {
+    return '模块分组';
+  }
+  if (item.itemType === 'system') {
+    return (
+      SYSTEM_FIELDS.find((meta) => meta.key === item.systemKey)?.label ??
+      '系统默认字段'
+    );
+  }
+  return FIELD_LABELS[item.fieldType ?? 'text'] ?? '字段';
+}
+
+const FIELD_LABELS: Record<LibraryFieldType, string> = {
+  text: '单行文本',
+  textarea: '多行文本',
+  number: '数值录入',
+  datetime: '日期时间',
+  serialNo: '单据编号',
+  select: '选择器',
+  categoryTree: '分类树',
+  attachment: '附件上传',
+  richText: '富文本',
+  customTable: '自定义表格',
+  map: '地图标点',
+};
+
 interface LibraryItemDef {
   key: string;
   label: string;
@@ -41,6 +70,8 @@ interface LibraryItemDef {
   disabled?: boolean;
   tooltip?: string;
   added?: boolean;
+  /** 当前画布中该组件的使用次数 */
+  count?: number;
 }
 
 const SECTION_TITLE_STYLE = {
@@ -63,7 +94,7 @@ const BAR_STYLE = {
 
 const GRID_STYLE = {
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
+  gridTemplateColumns: '1fr',
   gap: 8,
 };
 
@@ -76,7 +107,13 @@ function SectionTitle({ children }: { children: ReactNode }) {
   );
 }
 
-function LibraryCard({ item }: { item: LibraryItemDef }) {
+function LibraryCard({
+  item,
+  onActivate,
+}: {
+  item: LibraryItemDef;
+  onActivate: () => void;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `library:${item.key}`,
     data: { source: 'library', item: item.drag } satisfies LibraryDragData,
@@ -84,14 +121,21 @@ function LibraryCard({ item }: { item: LibraryItemDef }) {
   });
 
   const card = (
-    <div
+    <button
+      type="button"
       ref={setNodeRef}
       {...attributes}
       {...listeners}
+      tabIndex={item.disabled ? -1 : 0}
+      aria-disabled={item.disabled ? true : undefined}
+      aria-label={item.disabled ? `${item.label}（不可添加）` : item.label}
+      className="lc-focusable"
       style={{
         display: 'flex',
         alignItems: 'center',
         gap: 8,
+        width: '100%',
+        textAlign: 'left',
         padding: '8px 10px',
         border: '1px solid #f0f0f0',
         borderRadius: 6,
@@ -101,6 +145,21 @@ function LibraryCard({ item }: { item: LibraryItemDef }) {
         opacity: isDragging ? 0.4 : 1,
         minWidth: 0,
         touchAction: 'none',
+      }}
+      onClick={() => {
+        if (!item.disabled) {
+          onActivate();
+        }
+      }}
+      onKeyDown={(event) => {
+        // 覆盖 dnd-kit 的键盘拖拽：组件库卡片用 Enter / Space 直接添加（R2-A 重点第 2 条）。
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!item.disabled) {
+            onActivate();
+          }
+        }
       }}
     >
       {item.icon ? (
@@ -125,6 +184,26 @@ function LibraryCard({ item }: { item: LibraryItemDef }) {
       >
         {item.label}
       </span>
+      {item.count ? (
+        <span
+          title={`画布中已使用 ${item.count} 个`}
+          style={{
+            marginInlineStart: 'auto',
+            minWidth: 20,
+            height: 18,
+            padding: '0 6px',
+            borderRadius: 9,
+            background: '#f0f0f0',
+            color: 'rgba(0,0,0,0.65)',
+            fontSize: 11,
+            lineHeight: '18px',
+            textAlign: 'center',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          {item.count}
+        </span>
+      ) : null}
       {item.added ? (
         <Tag
           style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}
@@ -133,7 +212,7 @@ function LibraryCard({ item }: { item: LibraryItemDef }) {
           已添加
         </Tag>
       ) : null}
-    </div>
+    </button>
   );
 
   return item.disabled && item.tooltip ? (
@@ -144,8 +223,13 @@ function LibraryCard({ item }: { item: LibraryItemDef }) {
 }
 
 /** 左栏组件库：布局 / 字段 / 组件 / 系统默认字段（PRD 3.3）。 */
-export default function ComponentLibrary({ form }: { form: FormConfig }) {
-  const [keyword, setKeyword] = useState('');
+export default function ComponentLibrary({
+  form,
+  onAdd,
+}: {
+  form: FormConfig;
+  onAdd: (item: LibraryDragItem) => void;
+}) {
   const onCanvas = new Set(canvasFieldIds(form));
   const fields = Object.values(form.fields);
 
@@ -153,13 +237,24 @@ export default function ComponentLibrary({ form }: { form: FormConfig }) {
     (field) => field.type === 'categoryTree' && !field.pendingDelete,
   );
   const canvasFields = fields.filter((field) => onCanvas.has(field.id));
+  // 画布实际使用次数：删除/待删除后自动减少，只统计仍在画布上的自定义字段。
+  const typeCounts = new Map<string, number>();
+  for (const field of canvasFields) {
+    if (field.type === 'system' || field.pendingDelete) {
+      continue;
+    }
+    typeCounts.set(field.type, (typeCounts.get(field.type) ?? 0) + 1);
+  }
+  const groupCount = form.canvas.filter((node) => node.kind === 'group').length;
+  // 以画布上实际展示的系统字段判断「已添加」，与被移出的字段区分。
+  const addedSystemKeys = new Set(
+    canvasFields
+      .filter((field) => field.type === 'system' && !field.pendingDelete)
+      .map((field) => (field.type === 'system' ? field.systemKey : undefined)),
+  );
   const hasSerialNo = canvasFields.some(
     (field) => field.type === 'serialNo' && !field.pendingDelete,
   );
-  const hasBusinessNo = canvasFields.some(
-    (field) => field.type === 'system' && field.systemKey === 'businessNo',
-  );
-  const businessNoInUse = hasSerialNo || hasBusinessNo;
 
   const layoutItems: LibraryItemDef[] = [
     {
@@ -200,8 +295,8 @@ export default function ComponentLibrary({ form }: { form: FormConfig }) {
       label: '单据编号',
       icon: <BarcodeOutlined />,
       drag: { itemType: 'field', fieldType: 'serialNo' },
-      disabled: businessNoInUse,
-      tooltip: '画布只保留一个业务编号绑定',
+      disabled: hasSerialNo,
+      tooltip: '画布只保留一个单据编号',
     },
     {
       key: 'select',
@@ -246,19 +341,20 @@ export default function ComponentLibrary({ form }: { form: FormConfig }) {
     },
   ];
 
-  const keywordTrimmed = keyword.trim();
   const systemItems: LibraryItemDef[] = SYSTEM_FIELDS.filter(
-    (meta) => !keywordTrimmed || meta.label.includes(keywordTrimmed),
-  ).map((meta) => ({
-    key: `system:${meta.key}`,
-    label: meta.label,
-    drag: { itemType: 'system', systemKey: meta.key },
-    disabled: meta.key === 'businessNo' && hasSerialNo,
-    tooltip: '画布只保留一个业务编号绑定',
-    added: canvasFields.some(
-      (field) => field.type === 'system' && field.systemKey === meta.key,
-    ),
-  }));
+    // 业务编号与单据编号绑定同一系统字段，表单里只保留单据编号入口。
+    (meta) => meta.key !== 'businessNo',
+  ).map((meta) => {
+    const added = addedSystemKeys.has(meta.key);
+    return {
+      key: `system:${meta.key}`,
+      label: meta.label,
+      drag: { itemType: 'system', systemKey: meta.key },
+      disabled: added,
+      tooltip: added ? '该字段已在画布上，无需重复添加' : undefined,
+      added,
+    };
+  });
 
   return (
     <Card
@@ -273,16 +369,27 @@ export default function ComponentLibrary({ form }: { form: FormConfig }) {
       style={{ height: '100%' }}
     >
       <div style={{ padding: '14px 14px 0' }}>
-        <div style={{ fontSize: 15, fontWeight: 600 }}>字段组件库</div>
-        <div style={{ color: 'rgba(0,0,0,0.45)', fontSize: 12, marginTop: 2 }}>
-          拖拽组件到中间画布
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            fontSize: 15,
+            fontWeight: 600,
+          }}
+        >
+          字段组件库
+          <InfoTip label="字段组件库" title="拖拽到画布，或点击卡片添加" />
         </div>
       </div>
       <div style={{ flex: 1, overflow: 'auto', padding: 14 }}>
         <SectionTitle>布局</SectionTitle>
         <div style={GRID_STYLE}>
           {layoutItems.map((item) => (
-            <LibraryCard key={item.key} item={item} />
+            <LibraryCard
+              key={item.key}
+              item={{ ...item, count: groupCount }}
+              onActivate={() => onAdd(item.drag)}
+            />
           ))}
         </div>
 
@@ -290,7 +397,11 @@ export default function ComponentLibrary({ form }: { form: FormConfig }) {
         <SectionTitle>字段</SectionTitle>
         <div style={GRID_STYLE}>
           {fieldItems.map((item) => (
-            <LibraryCard key={item.key} item={item} />
+            <LibraryCard
+              key={item.key}
+              item={{ ...item, count: typeCounts.get(item.key) ?? 0 }}
+              onActivate={() => onAdd(item.drag)}
+            />
           ))}
         </div>
 
@@ -298,36 +409,24 @@ export default function ComponentLibrary({ form }: { form: FormConfig }) {
         <SectionTitle>组件</SectionTitle>
         <div style={GRID_STYLE}>
           {componentItems.map((item) => (
-            <LibraryCard key={item.key} item={item} />
+            <LibraryCard
+              key={item.key}
+              item={{ ...item, count: typeCounts.get(item.key) ?? 0 }}
+              onActivate={() => onAdd(item.drag)}
+            />
           ))}
         </div>
 
         <div style={{ height: 18 }} />
         <SectionTitle>系统默认字段</SectionTitle>
-        <Input
-          allowClear
-          size="small"
-          placeholder="搜索系统字段"
-          value={keyword}
-          onChange={(event) => setKeyword(event.target.value)}
-          style={{ marginBottom: 10 }}
-        />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {systemItems.length === 0 ? (
-            <div
-              style={{
-                color: 'rgba(0,0,0,0.35)',
-                fontSize: 12,
-                padding: '8px 0',
-              }}
-            >
-              没有匹配的系统字段
-            </div>
-          ) : (
-            systemItems.map((item) => (
-              <LibraryCard key={item.key} item={item} />
-            ))
-          )}
+          {systemItems.map((item) => (
+            <LibraryCard
+              key={item.key}
+              item={item}
+              onActivate={() => onAdd(item.drag)}
+            />
+          ))}
         </div>
       </div>
     </Card>

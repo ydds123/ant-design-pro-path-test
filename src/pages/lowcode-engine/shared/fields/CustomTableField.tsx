@@ -94,7 +94,12 @@ function DetailEntry({ field, record, terminal }: DetailEntryProps) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       {count}
-      <Button size="small" onClick={() => setOpen(true)}>
+      <Button
+        size="small"
+        // APP 端触控目标不小于 44 高（R2-D A-03）；Web 端保持 antd 默认外观。
+        style={terminal === 'app' ? { height: 44, minWidth: 44 } : undefined}
+        onClick={() => setOpen(true)}
+      >
         查看明细
       </Button>
       <DetailTableDrawer

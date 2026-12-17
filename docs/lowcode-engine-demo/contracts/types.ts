@@ -1,5 +1,7 @@
 /**
- * 低代码引擎 demo · 数据契约（v1，由 Claude 维护）
+ * 低代码引擎 demo · 数据契约（v2.1，由 Claude 维护；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
+ *   v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
+ *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
  * 规则：
  * 1. 本文件是全部任务共用的唯一类型来源。T01 原样复制到
@@ -61,19 +63,72 @@ export interface IconOption {
   order: number;
 }
 
-/** 数据字典或票据配置选择器（选择器组件的「选项来源」） */
+/**
+ * 数据字典（选择器来源类型为「数据字典」时选用）。
+ * v1.2：选择器的选择方式改为在字段上配置，selectMode、maxCount 不再使用（保留只为兼容旧种子，读取时忽略）；
+ * kind 不再区分，全部视为数据字典。
+ */
 export interface OptionSource {
   id: ID;
   name: string;
+  /** @deprecated v1.2 起全部视为数据字典 */
   kind: 'dict' | 'ticketSelector';
-  /** 来源本身的选择方式，选择器组件沿用 */
+  /** @deprecated v1.2 起选择方式在字段上配置 */
   selectMode: 'single' | 'multiple';
-  /** 多选时的数量上限，undefined 表示不限 */
+  /** @deprecated v1.2 起不设数量上限 */
   maxCount?: number;
-  /** 来源是否有层级 */
+  /** 字典是否有层级 */
   hierarchical: boolean;
   enabled: boolean;
   items: OptionItem[];
+}
+
+/**
+ * 选择器的 17 种选项来源类型（对齐现有平台「票据配置 → 表单设计」的 sys_option_source）。
+ * custom 自定义选项；dict 数据字典；employee 企业员工；dept 企业部门；analysisObject 分析对象；
+ * analysisUnit 分析单元；measure 管控措施；area 区域；workPermit 作业票；contractorPerson 承包商人员；
+ * mixPerson 部门员工或承包商员工；contractorCompany 承包商公司；empCert 内部员工作业证；
+ * contractorCert 承包商员工作业证；mixCert 内部员工作业证或承包商员工作业证；
+ * deptOrCompany 部门或者承包商；mobileCamera 移动式摄像头。
+ */
+export type SelectSourceType =
+  | 'custom'
+  | 'dict'
+  | 'employee'
+  | 'dept'
+  | 'analysisObject'
+  | 'analysisUnit'
+  | 'measure'
+  | 'area'
+  | 'workPermit'
+  | 'contractorPerson'
+  | 'mixPerson'
+  | 'contractorCompany'
+  | 'empCert'
+  | 'contractorCert'
+  | 'mixCert'
+  | 'deptOrCompany'
+  | 'mobileCamera';
+
+/** 除 custom、dict、employee、dept 以外的 13 种：候选取 demo 业务数据（DemoState.platform.businessData） */
+export type BusinessSourceType = Exclude<
+  SelectSourceType,
+  'custom' | 'dict' | 'employee' | 'dept'
+>;
+
+/** 自定义选项：在字段内维护 */
+export interface CustomOption {
+  id: ID;
+  label: string;
+  order: number;
+  enabled: boolean;
+}
+
+/** 逻辑表单规则：值命中 triggerOptionIds 时显示 targetFieldIds（多选须全部选中才算命中；规则之间为「或」） */
+export interface LogicRule {
+  id: ID;
+  triggerOptionIds: ID[];
+  targetFieldIds: ID[];
 }
 
 export interface OptionItem {
@@ -85,12 +140,24 @@ export interface OptionItem {
   enabled: boolean;
   /** false 表示仅用于分组、可展开不可选 */
   selectable: boolean;
+  /** v2.0：状态类字典项的标签颜色（列表圆点与标签）；其他字典不填 */
+  color?: 'default' | 'processing' | 'success' | 'warning' | 'error';
 }
 
 export interface Dept {
   id: ID;
   name: string;
   parentId: ID | null;
+  order: number;
+  enabled: boolean;
+  /** v1.3：部门负责人。v2.0 起流程不再使用（改用岗位「部门负责人」），保留仅作展示 */
+  leaderId: ID | null;
+}
+
+/** v2.0：岗位（模拟平台「岗位管理」） */
+export interface Post {
+  id: ID;
+  name: string;
   order: number;
   enabled: boolean;
 }
@@ -100,10 +167,24 @@ export interface User {
   name: string;
   deptId: ID;
   roleIds: ID[];
+  /** v2.0：所任岗位 */
+  postIds: ID[];
   enabled: boolean;
 }
 
-export type LedgerOpKey = 'add' | 'batchEdit' | 'view' | 'edit' | 'delete';
+/**
+ * 台账操作。v1.3 新增流程三项：submit 提交审批、approve 审批、approvalRecord 审批记录。
+ * 流程三项不在列表「工具栏与操作」里配置：台账启用审批流程并发布时自动注册按钮权限项（permKey 规则同其他操作）。
+ */
+export type LedgerOpKey =
+  | 'add'
+  | 'batchEdit'
+  | 'view'
+  | 'edit'
+  | 'delete'
+  | 'submit'
+  | 'approve'
+  | 'approvalRecord';
 
 export interface Role {
   id: ID;
@@ -153,7 +234,9 @@ export interface LedgerFunction {
   /** 首发后注册的正式菜单 id，改挂上级时沿用 */
   registeredMenuIds: Partial<Record<Terminal, ID>>;
   /** 首发后注册的按钮权限项 permKey，按端、按操作；关闭后重开复用 */
-  registeredButtons: Partial<Record<Terminal, Partial<Record<LedgerOpKey, string>>>>;
+  registeredButtons: Partial<
+    Record<Terminal, Partial<Record<LedgerOpKey, string>>>
+  >;
 }
 
 export interface PublishedVersion {
@@ -170,6 +253,213 @@ export interface ConfigSnapshot {
   menu: MenuConfig;
   form: FormConfig;
   list: ListConfig;
+  /** v1.3：流程与审批，随草稿保存、随版本发布 */
+  workflow: WorkflowConfig;
+}
+
+// ------------------------------------------------------------
+// 流程与审批（v2.0，按用户 2026-12-16 附图重做）
+// ------------------------------------------------------------
+
+/**
+ * 状态：记录的 sys.status 存「状态字典」里的一项（OptionItem.id），界面只显示字典值。
+ * 状态字典是 platform.optionSources 中的数据字典，默认用通用字典 `os-wf-status`
+ * （草稿、待审批、审批中、已通过、已驳回、已撤回、已终止），台账可在流程配置中换用其他字典。
+ * 写入时机：保存未提交 → 开始节点的状态；到达审批节点 → 该节点的状态；到达结束节点 → 结束节点的状态；
+ * 退回、撤回、终止 → WorkflowConfig.actionStatus 中对应的状态。配置为 null 时保持原值。
+ * 权限（能否编辑、删除、撤回、审批）只看实例阶段 WorkflowInstance.status，不看字典值。
+ */
+
+/** 审批人员的一个维度。none 表示不参与交集 */
+export type AssigneeDimension =
+  | { source: 'none' }
+  | { source: 'fixed'; ids: ID[] }
+  /**
+   * 引用表单字段（fieldIds 指向 form.fields 中的字段记录；系统字段「创建人」「创建部门」「最近编辑人」「最近编辑部门」「单据编号」
+   * 的字段记录在每个表单中常驻，不在画布上时 removedFromCanvas 为真）：人员维度引用人员类来源的选择器（企业员工、承包商人员、部门员工或承包商员工），
+   * 部门维度引用部门类来源的选择器（企业部门、部门或者承包商）；岗位、角色维度不支持
+   */
+  | { source: 'formField'; fieldIds: ID[] };
+
+/**
+ * 审批人员：人员、部门（精确匹配，不含下级部门）、岗位、角色四个维度取交集，source 为 none 的维度不参与。
+ * 四个维度都为 none，或交集为空时，任务对所有启用用户开放（WorkflowTask.openToAll）。
+ */
+export interface AssigneeSpec {
+  users: AssigneeDimension;
+  depts: AssigneeDimension;
+  posts: AssigneeDimension;
+  roles: AssigneeDimension;
+}
+
+/**
+ * 节点上的字段权限（「表单内容」）；未列出的字段视为不可见。
+ * 涉及审批时，字段属性里的「必填」不生效：新增、编辑、提交按开始节点的权限，审批按当前审批节点的权限。
+ * 分类来源字段（requiredLockedByCategory）在所有节点强制可见、必填。
+ */
+export interface NodeFieldPermission {
+  ref: FieldRef;
+  visible: boolean;
+  editable: boolean;
+  required: boolean;
+}
+
+/** 连线条件：字段 等于／不等于 值，行间并且（all）或者（any），最多 10 行 */
+export interface WorkflowCondition {
+  match: 'all' | 'any';
+  rules: Array<{ ref: FieldRef; op: 'eq' | 'ne'; value: FieldValue }>;
+}
+
+/** 画布坐标（bpmn-js 图形左上角，单位 px，缩放 100% 时） */
+export interface CanvasPosition {
+  x: number;
+  y: number;
+}
+
+interface WorkflowNodeBase {
+  /** 稳定 id，改名不变 */
+  id: ID;
+  name: string;
+  position: CanvasPosition;
+}
+
+export interface StartNode extends WorkflowNodeBase {
+  kind: 'start';
+  /** 保存未提交时写入的状态 */
+  statusOptionId: ID | null;
+  /** 新增、编辑、提交时的表单内容 */
+  fieldPermissions: NodeFieldPermission[];
+}
+
+export interface ApprovalNode extends WorkflowNodeBase {
+  kind: 'approval';
+  /** 默认审批意见：审批确认时预填 */
+  defaultComment: string;
+  /** 到达本节点时写入的状态 */
+  statusOptionId: ID | null;
+  fieldPermissions: NodeFieldPermission[];
+  /** 节点操作配置：审批弹窗「更多」里提供的操作 */
+  operations: { back: boolean; terminate: boolean; transfer: boolean };
+  assignee: AssigneeSpec;
+  /** 签字人员：required 为真时审批必须签字；sameAsApprover 为真时由办理人本人签，否则按 signers 解析的人签 */
+  sign: { required: boolean; sameAsApprover: boolean; signers: AssigneeSpec };
+  /** 节点转流方式：any 任意一人审批通过；ratio 指定比例人数审批通过 */
+  mode: 'any' | 'ratio';
+  /** mode=ratio 时 1–100，其余为 null；任务 openToAll 时按 any 处理 */
+  ratio: number | null;
+}
+
+/** 条件节点：分支条件写在出线上，按出线顺序取第一条命中的，否则走默认出线 */
+export interface ConditionNode extends WorkflowNodeBase {
+  kind: 'condition';
+}
+
+export interface CcNode extends WorkflowNodeBase {
+  kind: 'cc';
+  recipients: AssigneeSpec;
+}
+
+export interface EndNode extends WorkflowNodeBase {
+  kind: 'end';
+  /** approved 流程结束（通过）；terminated 终止 */
+  result: 'approved' | 'terminated';
+  statusOptionId: ID | null;
+}
+
+export type WorkflowNode =
+  | StartNode
+  | ApprovalNode
+  | ConditionNode
+  | CcNode
+  | EndNode;
+
+export interface WorkflowEdge {
+  id: ID;
+  sourceId: ID;
+  targetId: ID;
+  condition: WorkflowCondition | null;
+  isDefault: boolean;
+  /** 连线折点（来自 bpmn-js 的 waypoints）；为空时按正交路由自动生成 */
+  waypoints?: CanvasPosition[];
+}
+
+export interface WorkflowConfig {
+  /** 状态字典（optionSource id），默认 `os-wf-status` */
+  statusSourceId: ID;
+  /** 动作写入的状态：退回（到发起人或任一节点）、撤回、终止 */
+  actionStatus: { back: ID | null; withdraw: ID | null; terminate: ID | null };
+  /** 流程审批集中页的取值：单据名称、单据编号、所属部门/区域取哪个字段；null 时分别用台账名称、业务编号、发起人部门 */
+  document: {
+    titleFieldId: ID | null;
+    codeFieldId: ID | null;
+    deptFieldId: ID | null;
+  };
+  /** 恰好一个 start；至少一个 end；连线无环；每个节点都能从 start 到达 */
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+}
+
+/** 流程实例：一条记录每提交一次产生一个。status 是内部阶段，只用于权限，不在界面显示 */
+export interface WorkflowInstance {
+  id: ID;
+  ledgerId: ID;
+  recordId: ID;
+  /** 启动时的台账正式版本号；审批过程按该版本的 workflow 与 form 执行 */
+  definitionVersion: number;
+  status: 'running' | 'approved' | 'back' | 'withdrawn' | 'terminated';
+  currentNodeId: ID | null;
+  startedBy: ID;
+  startedAt: DateTimeStr;
+  endedAt: DateTimeStr | null;
+}
+
+export interface WorkflowTask {
+  id: ID;
+  instanceId: ID;
+  nodeId: ID;
+  nodeName: string;
+  status: 'pending' | 'completed' | 'cancelled';
+  /** 解析后的办理人；openToAll 时为空数组 */
+  assigneeIds: ID[];
+  /** 审批人员交集为空（或四维度都未配置）时为真：所有启用用户可见、可办理 */
+  openToAll: boolean;
+  mode: 'any' | 'ratio';
+  ratio: number | null;
+  /** 已同意的人 */
+  approvedByIds: ID[];
+  createdAt: DateTimeStr;
+  completedAt: DateTimeStr | null;
+}
+
+/** 流转记录：一次动作一条 */
+export interface WorkflowAction {
+  id: ID;
+  instanceId: ID;
+  recordId: ID;
+  taskId: ID | null;
+  nodeId: ID;
+  nodeName: string;
+  action:
+    | 'submit'
+    | 'approve'
+    | 'back'
+    | 'withdraw'
+    | 'terminate'
+    | 'transfer'
+    | 'cc';
+  operatorId: ID;
+  comment: string;
+  attachments: AttachmentValue[];
+  /** back 的目标；退回发起人时为 start 节点 */
+  targetNodeId: ID | null;
+  targetNodeName: string | null;
+  /** transfer 的接收人 */
+  transferToId: ID | null;
+  /** cc 的抄送对象（抄送节点或审批时手动抄送） */
+  ccUserIds: ID[];
+  /** 签字：image 为 PNG dataURL */
+  signatures: Array<{ userId: ID; image: string }>;
+  createdAt: DateTimeStr;
 }
 
 export interface MenuConfig {
@@ -182,6 +472,12 @@ export interface MenuConfig {
   appParentId: ID | null;
   webIcon: string | null;
   appIcon: string | null;
+  /**
+   * v1.4：菜单配置基础信息「是否涉及审批」（是／否，默认否）。
+   * 唯一的审批开关：否时运行端无审批（记录 sys.status 为 null），流程页签只显示引导；
+   * 是时发布要通过流程校验并注册提交、审批、审批记录按钮。
+   */
+  involveApproval: boolean;
 }
 
 // ------------------------------------------------------------
@@ -231,7 +527,11 @@ export type FieldBinding =
   /** 系统默认字段：只读绑定原系统字段，不建列 */
   | { kind: 'system'; systemKey: SystemFieldKey }
   /** 自定义字段：按 f_<名称哈希>_<创建时间戳> 建列，建列后列名固定 */
-  | { kind: 'column'; column: string; columnStatus: 'pending' | 'ready' | 'failed' }
+  | {
+      kind: 'column';
+      column: string;
+      columnStatus: 'pending' | 'ready' | 'failed';
+    }
   /** 不落主表列：自定义表格（明细独立存储） */
   | { kind: 'none' };
 
@@ -304,9 +604,24 @@ export interface ConditionalDefaultRule {
 
 export interface SelectField extends FieldBase {
   type: 'select';
+  /** 选项来源类型；新拖入时为 null */
+  sourceType: SelectSourceType | null;
+  /** sourceType='dict' 时为数据字典 id（OptionSource.id），其他类型为 null */
   sourceId: ID | null;
+  /** sourceType='custom' 时的选项；新选「自定义选项」时预置一条「自定义1」 */
+  customOptions: CustomOption[];
+  /** sourceType='employee' 时的人员范围；null 或两个数组都为空表示不限 */
+  personRange: { deptIds: ID[]; roleIds: ID[] } | null;
+  /** sourceType='dept' 时的部门范围；null 或空数组表示不限 */
+  deptRange: { deptIds: ID[] } | null;
+  /** 选择方式在字段上配置；sourceType='area' 时只能 single；不设数量上限 */
+  selectMode: 'single' | 'multiple';
+  /** 仅 custom、dict、analysisObject、analysisUnit、measure 可配 */
   defaultOptionIds: ID[];
+  /** 仅 custom、dict 可配 */
   conditionalDefaults: ConditionalDefaultRule[];
+  /** 逻辑表单，仅 custom、dict 可配 */
+  logicRules: LogicRule[];
 }
 
 export interface CategoryNode {
@@ -322,6 +637,8 @@ export interface CategoryTreeField extends FieldBase {
   nodes: CategoryNode[];
   defaultOptionIds: ID[];
   conditionalDefaults: ConditionalDefaultRule[];
+  /** 逻辑表单规则；分类树固定单选，规则触发项为分类节点（R3 起已用，v1.4.1 补入契约文本） */
+  logicRules?: LogicRule[];
   /** 被列表「自定义新增分类」引用时为 true，此时 required 锁定为 true */
   requiredLockedByCategory: boolean;
   /** 锁定前用户自己保存的必填值，解除锁定时恢复 */
@@ -406,7 +723,8 @@ export interface CategoryConfig {
   fieldId: ID | null;
   /** 仅 custom 生效 */
   structure: 'flat' | 'tree';
-  maxDepth: 'unlimited' | 2 | 3 | 4 | 5;
+  /** 1–4 层，必须明确限制（历史值统一收敛为 4 层） */
+  maxDepth: 1 | 2 | 3 | 4;
   duplicateRule: 'forbidSameLevel' | 'allow';
   countScope: 'self' | 'selfAndChildren';
   showTree: boolean;
@@ -430,7 +748,11 @@ export interface ListConfig {
 
 /** 选择类值：保存名称快照，来源停用或切换后仍能回显历史名称（5.8） */
 export interface OptionRef {
-  sourceId: ID; // 选择器来源 id；分类树组件用字段 id
+  /**
+   * 来源键：dict 为字典 id；custom 为 `custom:{fieldId}`；employee、dept 及 13 种业务来源为来源类型本身
+   * （如 'employee'、'area'）；分类树组件为字段 id。
+   */
+  sourceId: ID;
   id: ID;
   label: string;
 }
@@ -471,6 +793,14 @@ export interface LedgerRecord {
     businessNo: string | null;
     /** 保存时生效的正式版本号；null 显示「—」 */
     version: number | null;
+    /** v2.0：流程状态，存状态字典的选项 id；不涉及审批的台账为 null（显示「—」） */
+    status: ID | null;
+    /** v1.3：当前任务节点名称 */
+    taskNodeName: string | null;
+    /** v1.3：当前任务节点办理人（用户 id）；任务 openToAll 时为空数组（显示「所有人」） */
+    taskAssignee: ID[] | null;
+    /** v1.3：最近一次提交的流程实例 */
+    workflowInstanceId: ID | null;
   };
   deleted: boolean;
   /** 乐观锁，每次主记录保存 +1（2.5「记录已更新」） */
@@ -504,19 +834,31 @@ export interface FaultRule {
 }
 
 export interface DemoState {
-  /** 结构版本，结构不兼容时提示重置 */
-  schemaVersion: 1;
+  /**
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5。
+   * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
+   * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
+   */
+  schemaVersion: 5;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
     optionSources: OptionSource[];
+    /** v1.2：13 种业务来源的候选数据（区域为层级数据） */
+    businessData: Record<BusinessSourceType, OptionItem[]>;
     depts: Dept[];
     users: User[];
     roles: Role[];
+    /** v2.0 */
+    posts: Post[];
   };
   ledgers: LedgerFunction[];
   records: LedgerRecord[];
   detailRows: DetailRow[];
+  /** v1.3 流程运行数据 */
+  workflowInstances: WorkflowInstance[];
+  workflowTasks: WorkflowTask[];
+  workflowActions: WorkflowAction[];
   /** 单据编号计数器：key=`${ledgerId}:${fieldId}:${周期片段}` */
   serialCounters: Record<string, number>;
   /** 自增序列：记录 ID、功能编码等 */

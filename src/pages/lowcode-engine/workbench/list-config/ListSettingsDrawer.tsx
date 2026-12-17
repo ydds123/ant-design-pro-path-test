@@ -1,4 +1,4 @@
-import { Alert, App, Button, Drawer, Tabs } from 'antd';
+import { Alert, App, Button, Modal, Tabs } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import { normalizeSort } from '../../engine/rules/listColumns';
@@ -8,7 +8,7 @@ import ColumnsEditor from './ColumnsEditor';
 import PagingSortEditor from './PagingSortEditor';
 import ToolbarOpsEditor from './ToolbarOpsEditor';
 
-const SORT_FALLBACK_TEXT = '默认排序字段已失效，已改为最近更新时间降序';
+const SORT_FALLBACK_TEXT = '默认排序字段已失效，已改为最近编辑时间降序';
 
 interface ListSettingsDrawerProps {
   open: boolean;
@@ -84,11 +84,14 @@ export default function ListSettingsDrawer({
   const listIssues = issues.filter((issue) => issue.tab === 'list');
 
   return (
-    <Drawer
+    <Modal
       open={open}
-      size={760}
+      width={760}
+      centered
+      destroyOnHidden
       title="列表数据配置"
-      onClose={() => {
+      styles={{ body: { maxHeight: '70vh', overflowY: 'auto', paddingTop: 8 } }}
+      onCancel={() => {
         if (!saving) {
           handleCancel();
         }
@@ -160,6 +163,6 @@ export default function ListSettingsDrawer({
           />
         </>
       ) : null}
-    </Drawer>
+    </Modal>
   );
 }

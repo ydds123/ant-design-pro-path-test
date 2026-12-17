@@ -6,6 +6,7 @@ import type {
   LedgerFunction,
   RichTextField,
 } from '../../../engine/types';
+import InfoTip from '../../../shared/InfoTip';
 import { useWorkbench } from '../../WorkbenchContext';
 import { HINT_STYLE } from './CommonProps';
 import DetailHeaderModal from './DetailHeaderModal';
@@ -125,7 +126,13 @@ function CustomTableNote({ field }: { field: CustomTableField }) {
 export default function NoteProps({ field }: NotePropsProps) {
   if (field.type === 'richText') {
     return (
-      <div style={HINT_STYLE}>支持文字和图片。填写说明可写在提示内容中</div>
+      <div style={{ display: 'flex', alignItems: 'center', fontSize: 13 }}>
+        内容说明
+        <InfoTip
+          label="内容说明"
+          title="支持文字和图片。填写说明可写在提示内容中"
+        />
+      </div>
     );
   }
   return <CustomTableNote field={field} />;

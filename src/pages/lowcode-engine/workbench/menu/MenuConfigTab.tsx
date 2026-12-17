@@ -19,6 +19,7 @@ import {
   isMountableParent,
   suggestAppParent,
 } from '../../engine/rules/menuParent';
+import { defaultWorkflow } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   ConfigSnapshot,
@@ -27,9 +28,12 @@ import type {
   PlatformMenu,
   Terminal,
 } from '../../engine/types';
+import InfoTip from '../../shared/InfoTip';
 import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
+import { createWorkflowIdGen } from '../workflow/ops';
+import { INVOLVE_APPROVAL_ANCHOR_ID } from './involveApprovalAnchor';
 
 interface MenuTreeNode {
   value: string;
@@ -54,12 +58,6 @@ const NUMBER_STYLE = {
 const SECTION_STYLE = { display: 'flex', gap: 24, padding: '20px 24px' };
 const SECTION_LEFT_STYLE = { width: '33%', minWidth: 200 };
 const SECTION_TITLE_STYLE = { fontSize: 16, fontWeight: 600 };
-const SECTION_DESC_STYLE = {
-  color: '#8c8c8c',
-  fontSize: 12,
-  marginTop: 4,
-  lineHeight: '20px',
-};
 const HELP_STYLE = { color: '#ff4d4f', fontSize: 12, marginTop: 4 };
 
 /** 把本端全量菜单树转成 TreeSelect 的树，按钮权限项不出现。 */
@@ -117,8 +115,16 @@ function Section({ index, title, description, children }: SectionProps) {
         <Space align="start" size={8}>
           <span style={NUMBER_STYLE}>{index}</span>
           <div>
-            <div style={SECTION_TITLE_STYLE}>{title}</div>
-            <div style={SECTION_DESC_STYLE}>{description}</div>
+            <div
+              style={{
+                ...SECTION_TITLE_STYLE,
+                display: 'inline-flex',
+                alignItems: 'center',
+              }}
+            >
+              {title}
+              <InfoTip label={title} title={description} fontSize={12} />
+            </div>
           </div>
         </Space>
       </div>
@@ -128,23 +134,50 @@ function Section({ index, title, description, children }: SectionProps) {
 }
 
 interface FieldProps {
+  /** 关联控件的 id；给出时使用原生 <label htmlFor> */
+  id?: string;
   label: ReactNode;
   required?: boolean;
   error?: ReactNode;
+  /** 错误文案容器的 id，供 aria-describedby 引用 */
+  errorId?: string;
   children: ReactNode;
 }
 
-function Field({ label, required, error, children }: FieldProps) {
+const FIELD_LABEL_STYLE = {
+  marginBottom: 8,
+  display: 'flex',
+  alignItems: 'center',
+  fontWeight: 'normal' as const,
+  color: 'inherit',
+};
+
+function Field({ id, label, required, error, errorId, children }: FieldProps) {
+  const content = (
+    <>
+      {required ? (
+        <span style={{ color: '#ff4d4f', marginRight: 4 }} aria-hidden="true">
+          *
+        </span>
+      ) : null}
+      <span>{label}</span>
+    </>
+  );
   return (
     <div style={{ marginBottom: 16 }}>
-      <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center' }}>
-        {required ? (
-          <span style={{ color: '#ff4d4f', marginRight: 4 }}>*</span>
-        ) : null}
-        <span>{label}</span>
-      </div>
+      {id ? (
+        <label htmlFor={id} style={FIELD_LABEL_STYLE}>
+          {content}
+        </label>
+      ) : (
+        <div style={FIELD_LABEL_STYLE}>{content}</div>
+      )}
       {children}
-      {error ? <div style={HELP_STYLE}>{error}</div> : null}
+      {error ? (
+        <div id={errorId} style={HELP_STYLE} role="alert">
+          {error}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -160,7 +193,7 @@ export default function MenuConfigTab({
   inlineCreate,
   inlineWebParentId,
 }: MenuConfigTabProps) {
-  const { snapshot, updateSnapshot, issues } = useWorkbench();
+  const { snapshot, updateSnapshot, issues, saveDraft } = useWorkbench();
   const [appParentTouched, setAppParentTouched] = useState(false);
   const webMenus = useServiceRequest(() => ledgerService.listMenus('web'), []);
   const appMenus = useServiceRequest(() => ledgerService.listMenus('app'), []);
@@ -200,6 +233,19 @@ export default function MenuConfigTab({
     }
   };
 
+  const handleInvolveApprovalChange = (value: string) => {
+    const involved = value === 'yes';
+    update((draft) => {
+      draft.menu.involveApproval = involved;
+      if (involved && draft.workflow.nodes.length === 0) {
+        draft.workflow = defaultWorkflow(
+          draft.form,
+          createWorkflowIdGen(draft.workflow),
+        );
+      }
+    });
+  };
+
   const menuLoadError = (reload: () => void): ReactNode => (
     <div>
       菜单加载失败，请重新加载{' '}
@@ -222,20 +268,30 @@ export default function MenuConfigTab({
     const request = terminal === 'web' ? webMenus : appMenus;
     const tree = terminal === 'web' ? webTree : appTree;
     const value = terminal === 'web' ? menu.webParentId : menu.appParentId;
+    const target = terminal === 'web' ? 'webParentId' : 'appParentId';
+    const issue = issueOf(target);
+    const loadError = request.error ? menuLoadError(request.reload) : null;
+    const hasError = Boolean(issue || loadError);
+    const inputId = `menu-${terminal}-parent`;
+    const errorId = `${inputId}-error`;
     return (
       <Field
+        id={inputId}
         label={`${terminal === 'web' ? 'Web' : 'APP'} 上级菜单`}
         required
-        error={
-          issueOf(terminal === 'web' ? 'webParentId' : 'appParentId') ??
-          (request.error ? menuLoadError(request.reload) : null)
-        }
+        errorId={hasError ? errorId : undefined}
+        error={issue ?? loadError}
       >
         <TreeSelect
+          id={inputId}
           style={{ width: '100%' }}
           value={value ?? undefined}
           treeData={tree}
           disabled={request.loading}
+          status={hasError ? 'error' : undefined}
+          aria-required
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
           placeholder={
             request.loading
               ? '正在加载…'
@@ -266,20 +322,30 @@ export default function MenuConfigTab({
   const renderIconSelect = (terminal: Terminal): ReactNode => {
     const request = terminal === 'web' ? webIcons : appIcons;
     const value = terminal === 'web' ? menu.webIcon : menu.appIcon;
+    const target = terminal === 'web' ? 'webIcon' : 'appIcon';
+    const issue = issueOf(target);
+    const loadError = request.error ? iconLoadError(request.reload) : null;
+    const hasError = Boolean(issue || loadError);
+    const inputId = `menu-${terminal}-icon`;
+    const errorId = `${inputId}-error`;
     return (
       <Field
+        id={inputId}
         label={`${terminal === 'web' ? 'Web' : 'APP'} 图标`}
         required
-        error={
-          issueOf(terminal === 'web' ? 'webIcon' : 'appIcon') ??
-          (request.error ? iconLoadError(request.reload) : null)
-        }
+        errorId={hasError ? errorId : undefined}
+        error={issue ?? loadError}
       >
         <Select
+          id={inputId}
           style={{ width: '100%' }}
           value={value ?? undefined}
           options={iconOptions(request.data)}
           disabled={request.loading}
+          status={hasError ? 'error' : undefined}
+          aria-required
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasError ? errorId : undefined}
           placeholder={request.loading ? '正在加载…' : '请选择图标'}
           notFoundContent="暂无可选项"
           onChange={(next: string) => {
@@ -297,139 +363,222 @@ export default function MenuConfigTab({
   };
 
   return (
-    <Card styles={{ body: { padding: 0 } }}>
-      <Section
-        index={1}
-        title="配置方式"
-        description="选择功能配置方式，决定后续的配置内容。"
-      >
-        <Radio checked disabled>
-          独立配置
-        </Radio>
-        <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 4 }}>
-          从零创建功能，需配置菜单及相关信息
-        </div>
-      </Section>
-      <Divider style={{ margin: 0 }} />
-      <Section
-        index={2}
-        title="支持端"
-        description="选择功能在不同终端的使用范围。"
-      >
-        <Row gutter={16}>
-          <Col span={12}>
-            <Checkbox checked disabled>
-              Web（必选）
-            </Checkbox>
-            <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 4 }}>
-              用于PC端的台账管理
-            </div>
-          </Col>
-          <Col span={12}>
-            <Checkbox
-              checked={menu.supportApp}
-              onChange={(event) => toggleSupportApp(event.target.checked)}
-            >
-              APP
-            </Checkbox>
-            <div style={{ color: '#8c8c8c', fontSize: 12, marginTop: 4 }}>
-              用于移动端的台账管理，启用后需配置APP端菜单信息
-            </div>
-          </Col>
-        </Row>
-      </Section>
-      <Divider style={{ margin: 0 }} />
-      <Section
-        index={3}
-        title="基础信息"
-        description="以下信息在所选支持端中通用。"
-      >
-        <Row gutter={16}>
-          <Col span={12}>
-            <Field
-              label="菜单名称"
-              required
-              error={
-                nameIssues.length > 0
-                  ? nameIssues.map((issue) => (
-                      <div key={`${issue.target}-${issue.message}`}>
-                        {issue.message}
-                      </div>
-                    ))
-                  : null
-              }
-            >
-              <Input
-                value={menu.name}
-                placeholder="请输入菜单名称"
-                onChange={(event) => {
-                  update((draft) => {
-                    draft.menu.name = event.target.value;
-                  });
-                }}
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void saveDraft();
+      }}
+    >
+      <Card styles={{ body: { padding: 0 } }}>
+        <Section
+          index={1}
+          title="配置方式"
+          description="选择功能配置方式，决定后续的配置内容。"
+        >
+          <Radio checked disabled>
+            <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+              独立配置
+              <InfoTip
+                label="独立配置"
+                title="从零创建功能，需配置菜单及相关信息"
+                fontSize={12}
               />
-            </Field>
-          </Col>
-          <Col span={12}>
-            <Field label="状态" required>
-              <Radio.Group
-                value={menu.status}
-                onChange={(event) => {
-                  update((draft) => {
-                    draft.menu.status = event.target.value;
-                  });
-                }}
+            </span>
+          </Radio>
+        </Section>
+        <Divider style={{ margin: 0 }} />
+        <Section
+          index={2}
+          title="支持端"
+          description="选择功能在不同终端的使用范围。"
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <Checkbox checked disabled>
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  Web（必选）
+                  <InfoTip
+                    label="Web"
+                    title="用于PC端的台账管理"
+                    fontSize={12}
+                  />
+                </span>
+              </Checkbox>
+            </Col>
+            <Col span={12}>
+              <Checkbox
+                checked={menu.supportApp}
+                onChange={(event) => toggleSupportApp(event.target.checked)}
               >
-                <Radio value="normal">正常</Radio>
-                <Radio value="disabled">停用</Radio>
-              </Radio.Group>
-            </Field>
-          </Col>
-        </Row>
-      </Section>
-      <Divider style={{ margin: 0 }} />
-      <Section
-        index={4}
-        title="菜单配置"
-        description="根据选择的支持端，分别配置各端菜单信息。"
-      >
-        <Row gutter={16}>
-          <Col span={12}>
-            <Card
-              size="small"
-              title={
-                <Space size={6}>
-                  <DesktopOutlined />
-                  Web端菜单配置
-                </Space>
-              }
-            >
-              {renderParentSelect('web')}
-              {renderIconSelect('web')}
-            </Card>
-          </Col>
-          <Col span={12}>
-            <Card
-              size="small"
-              title={
-                <Space size={6}>
-                  <MobileOutlined />
-                  APP端菜单配置
-                </Space>
-              }
-            >
-              {menu.supportApp ? (
-                <>
-                  {renderParentSelect('app')}
-                  {renderIconSelect('app')}
-                </>
-              ) : (
-                <Typography.Text type="secondary">未启用 APP</Typography.Text>
-              )}
-            </Card>
-          </Col>
-        </Row>
-      </Section>
-    </Card>
+                <span style={{ display: 'inline-flex', alignItems: 'center' }}>
+                  APP
+                  <InfoTip
+                    label="APP"
+                    title="用于移动端的台账管理，启用后需配置APP端菜单信息"
+                    fontSize={12}
+                  />
+                </span>
+              </Checkbox>
+            </Col>
+          </Row>
+        </Section>
+        <Divider style={{ margin: 0 }} />
+        <Section
+          index={3}
+          title="基础信息"
+          description="以下信息在所选支持端中通用。"
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <div id={INVOLVE_APPROVAL_ANCHOR_ID}>
+                <Field
+                  label={
+                    <span
+                      style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      是否涉及审批
+                      <InfoTip
+                        label="是否涉及审批"
+                        title="选『是』后在『流程与审批』页签配置流程，发布后新增的记录需要提交审批"
+                        fontSize={12}
+                      />
+                    </span>
+                  }
+                  errorId={
+                    issueOf('involveApproval')
+                      ? 'menu-involve-approval-error'
+                      : undefined
+                  }
+                  error={issueOf('involveApproval')}
+                >
+                  <Radio.Group
+                    aria-label="是否涉及审批"
+                    value={menu.involveApproval ? 'yes' : 'no'}
+                    aria-invalid={issueOf('involveApproval') ? true : undefined}
+                    aria-describedby={
+                      issueOf('involveApproval')
+                        ? 'menu-involve-approval-error'
+                        : undefined
+                    }
+                    onChange={(event) =>
+                      handleInvolveApprovalChange(String(event.target.value))
+                    }
+                  >
+                    <Radio value="yes">是</Radio>
+                    <Radio value="no">否</Radio>
+                  </Radio.Group>
+                </Field>
+              </div>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
+              <Field
+                id="menu-name"
+                label="菜单名称"
+                required
+                errorId={nameIssues.length > 0 ? 'menu-name-error' : undefined}
+                error={
+                  nameIssues.length > 0
+                    ? nameIssues.map((issue) => (
+                        <div key={`${issue.target}-${issue.message}`}>
+                          {issue.message}
+                        </div>
+                      ))
+                    : null
+                }
+              >
+                <Input
+                  id="menu-name"
+                  value={menu.name}
+                  placeholder="请输入菜单名称"
+                  required
+                  status={nameIssues.length > 0 ? 'error' : undefined}
+                  aria-invalid={nameIssues.length > 0 || undefined}
+                  aria-describedby={
+                    nameIssues.length > 0 ? 'menu-name-error' : undefined
+                  }
+                  onPressEnter={(event) => {
+                    event.preventDefault();
+                    void saveDraft();
+                  }}
+                  onChange={(event) => {
+                    update((draft) => {
+                      draft.menu.name = event.target.value;
+                    });
+                  }}
+                />
+              </Field>
+            </Col>
+            <Col span={12}>
+              <Field
+                label="状态"
+                required
+                errorId={issueOf('status') ? 'menu-status-error' : undefined}
+                error={issueOf('status')}
+              >
+                <Radio.Group
+                  aria-label="状态"
+                  aria-required
+                  value={menu.status}
+                  onChange={(event) => {
+                    update((draft) => {
+                      draft.menu.status = event.target.value;
+                    });
+                  }}
+                >
+                  <Radio value="normal">正常</Radio>
+                  <Radio value="disabled">停用</Radio>
+                </Radio.Group>
+              </Field>
+            </Col>
+          </Row>
+        </Section>
+        <Divider style={{ margin: 0 }} />
+        <Section
+          index={4}
+          title="菜单配置"
+          description="根据选择的支持端，分别配置各端菜单信息。"
+        >
+          <Row gutter={16}>
+            <Col span={12}>
+              <Card
+                size="small"
+                title={
+                  <Space size={6}>
+                    <DesktopOutlined />
+                    Web端菜单配置
+                  </Space>
+                }
+              >
+                {renderParentSelect('web')}
+                {renderIconSelect('web')}
+              </Card>
+            </Col>
+            <Col span={12}>
+              <Card
+                size="small"
+                title={
+                  <Space size={6}>
+                    <MobileOutlined />
+                    APP端菜单配置
+                  </Space>
+                }
+              >
+                {menu.supportApp ? (
+                  <>
+                    {renderParentSelect('app')}
+                    {renderIconSelect('app')}
+                  </>
+                ) : (
+                  <Typography.Text type="secondary">未启用 APP</Typography.Text>
+                )}
+              </Card>
+            </Col>
+          </Row>
+        </Section>
+      </Card>
+    </form>
   );
 }

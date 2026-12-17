@@ -1,5 +1,5 @@
 import { Card, Col, Collapse, Row } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 import { applyConditionalDefaults } from '../engine/rules/conditionalDefaults';
 import type { DisplayCtx } from '../engine/rules/fieldDisplay';
 import {
@@ -9,20 +9,48 @@ import {
   type FormValues,
   visibleFormLayout,
 } from '../engine/rules/formValues';
+import {
+  applyLogicVisibility,
+  hiddenByLogic,
+} from '../engine/rules/logicRules';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+  selectSourceNeedsPlatformData,
+} from '../engine/rules/selectSource';
+import { ledgerService } from '../engine/service';
 import type {
   FieldConfig,
+  FieldType,
   FieldValue,
   FormConfig,
   ID,
   LedgerRecord,
   OptionSource,
+  Role,
   SystemFieldKey,
   Terminal,
 } from '../engine/types';
 import { FIELD_REGISTRY } from './fields/registry';
 import TipIcon from './TipIcon';
+import { useServiceRequest } from './useServiceRequest';
 
 type SysValues = Partial<Record<SystemFieldKey, FieldValue>>;
+
+/**
+ * 可以直接挂 htmlFor 的字段类型：它们渲染单个可聚焦原生控件。
+ * 复合控件（附件、富文本、地图、自定义表格）改用 `role=group` + `aria-labelledby` 关联标题。
+ */
+const LABELABLE_TYPES: ReadonlySet<FieldType> = new Set<FieldType>([
+  'text',
+  'textarea',
+  'number',
+  'datetime',
+  'serialNo',
+  'select',
+  'categoryTree',
+  'system',
+]);
 
 export interface FormRendererProps {
   form: FormConfig;
@@ -33,6 +61,8 @@ export interface FormRendererProps {
   /** 新增为 null */
   record: LedgerRecord | null;
   optionSources: OptionSource[];
+  /** 选择器候选上下文；不传时由渲染器按需读取业务数据与角色。 */
+  selectCtx?: SelectSourceCtx;
   ctx: DisplayCtx;
   /** 条件默认的来源系统字段值；不传时按记录（编辑）或空对象（新增）推导。 */
   sysValues?: SysValues;
@@ -40,6 +70,11 @@ export interface FormRendererProps {
   layout?: 'web' | 'app';
   /** 运行端，透传给字段控件（如附件强制拍照）。默认 web。 */
   terminal?: Terminal;
+  /**
+   * 审批模式只读覆盖（P05）：编辑模式下这些字段按只读展示，
+   * 其余字段仍可编辑。用于节点字段权限中「可见但不可编辑」的字段。
+   */
+  readOnlyFieldIds?: ID[];
 }
 
 /** 从记录与显示上下文推导条件默认可用的系统字段值（PRD 5.4）。 */
@@ -73,8 +108,13 @@ interface FieldBlockProps {
   onChange?: (fieldId: ID, value: FieldValue) => void;
   record: LedgerRecord | null;
   optionSources: OptionSource[];
+  selectCtx: SelectSourceCtx;
   ctx: DisplayCtx;
   terminal: Terminal;
+  /** 本渲染实例的 id 前缀：同一页面里详情与抽屉同时存在时避免 id 冲突。 */
+  idPrefix: string;
+  /** 审批模式只读覆盖：即使 mode=edit 也按查看态展示。 */
+  readOnly?: boolean;
 }
 
 function FieldBlock({
@@ -85,21 +125,55 @@ function FieldBlock({
   onChange,
   record,
   optionSources,
+  selectCtx,
   ctx,
   terminal,
+  idPrefix,
+  readOnly = false,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
-  const withStar = mode !== 'view' && field.required;
+  const fieldMode = readOnly && mode !== 'view' ? 'view' : mode;
+  const withStar = fieldMode !== 'view' && field.required;
+  const labelable = fieldMode !== 'view' && LABELABLE_TYPES.has(field.type);
+  // HTML id 不能含空白与引号；useId 已保证实例前缀唯一。
+  const uid = `${idPrefix}-${field.id}`.replace(/[^A-Za-z0-9_-]/g, '-');
+  const labelId = `label-${uid}`;
+  const controlId = `control-${uid}`;
+  const errorId = `error-${uid}`;
+  const labelColor =
+    fieldMode === 'view' ? 'rgba(0,0,0,0.45)' : 'rgba(0,0,0,0.85)';
+  const editProps = {
+    controlId: labelable ? controlId : undefined,
+    describedBy: error ? errorId : undefined,
+    invalid: Boolean(error),
+  };
   return (
-    <div id={`field-${field.id}`} style={{ marginBottom: 16 }}>
+    <div
+      id={`field-${field.id}`}
+      data-field-id={field.id}
+      style={{ marginBottom: 16 }}
+    >
       <div style={{ marginBottom: 4, lineHeight: '22px' }}>
         {withStar ? (
-          <span style={{ color: '#ff4d4f', marginInlineEnd: 4 }}>*</span>
+          <span
+            aria-hidden="true"
+            style={{ color: '#ff4d4f', marginInlineEnd: 4 }}
+          >
+            *
+          </span>
         ) : null}
-        <span style={{ color: 'rgba(0,0,0,0.85)' }}>{field.name}</span>
+        {labelable ? (
+          <label htmlFor={controlId} style={{ color: labelColor }}>
+            {field.name}
+          </label>
+        ) : (
+          <span id={labelId} style={{ color: labelColor }}>
+            {field.name}
+          </span>
+        )}
         <TipIcon html={field.tipHtml} />
       </div>
-      {mode === 'view' ? (
+      {fieldMode === 'view' ? (
         <entry.View
           field={field}
           value={value}
@@ -107,21 +181,47 @@ function FieldBlock({
           ctx={ctx}
           terminal={terminal}
         />
-      ) : (
+      ) : labelable ? (
         <entry.Edit
           field={field}
           value={value}
           onChange={(next) => onChange?.(field.id, next)}
           error={error}
           optionSources={optionSources}
+          selectCtx={selectCtx}
           mode={mode}
           record={record}
           ctx={ctx}
           terminal={terminal}
+          {...editProps}
         />
+      ) : (
+        <fieldset
+          aria-labelledby={labelId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
+          style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
+        >
+          <entry.Edit
+            field={field}
+            value={value}
+            onChange={(next) => onChange?.(field.id, next)}
+            error={error}
+            optionSources={optionSources}
+            selectCtx={selectCtx}
+            mode={mode}
+            record={record}
+            ctx={ctx}
+            terminal={terminal}
+          />
+        </fieldset>
       )}
       {error ? (
-        <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+        <div
+          id={errorId}
+          role="alert"
+          style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}
+        >
           {error}
         </div>
       ) : null}
@@ -144,43 +244,94 @@ export default function FormRenderer({
   errors,
   record,
   optionSources,
+  selectCtx,
   ctx,
   sysValues,
   layout = 'web',
   terminal = 'web',
+  readOnlyFieldIds,
 }: FormRendererProps) {
-  const formLayout = visibleFormLayout(form);
   const appLayout = layout === 'app';
+  const formUid = useId();
+
+  // 没有传入完整上下文时，按需读取业务数据与角色（运行端页面已各自传入）。
+  const needsPlatformData = useMemo(
+    () =>
+      !selectCtx &&
+      Object.values(form.fields).some(
+        (field) =>
+          field.type === 'select' &&
+          selectSourceNeedsPlatformData(field.sourceType),
+      ),
+    [form.fields, selectCtx],
+  );
+  const businessReq = useServiceRequest(
+    () =>
+      needsPlatformData
+        ? ledgerService.listBusinessData()
+        : Promise.resolve(emptyBusinessData()),
+    [needsPlatformData],
+  );
+  const rolesReq = useServiceRequest<Role[]>(
+    () =>
+      needsPlatformData
+        ? ledgerService.listRoles()
+        : Promise.resolve<Role[]>([]),
+    [needsPlatformData],
+  );
+  const resolvedSelectCtx: SelectSourceCtx = selectCtx ?? {
+    optionSources,
+    businessData: businessReq.data ?? emptyBusinessData(),
+    users: ctx.users,
+    depts: ctx.depts,
+    roles: rolesReq.data ?? [],
+  };
+
+  // 被逻辑表单隐藏的字段不渲染（PRD 3.3「不显示、不校验」）。
+  const hidden = hiddenByLogic(form, values);
+  const formLayout: Array<FormLayoutGroup | FormLayoutStandalone> = [];
+  for (const item of visibleFormLayout(form)) {
+    if (item.kind === 'standalone') {
+      if (!hidden.has(item.field.id)) {
+        formLayout.push(item);
+      }
+      continue;
+    }
+    const fields = item.fields.filter((field) => !hidden.has(field.id));
+    if (fields.length > 0) {
+      formLayout.push({ ...item, fields });
+    }
+  }
 
   /**
-   * 选择器/分类树改选后执行条件默认（PRD 5.4）：
-   * 先把本次改选合并进当前值，再计算赋值，对每个被赋值的目标逐个通知父组件。
+   * 选择器/分类树改选后依次执行条件默认（PRD 5.4）与逻辑表单显隐：
+   * 先合并本次改选，再算条件默认，最后按新隐藏的目标清空值并回填默认值。
    */
   const handleFieldChange = (fieldId: ID, value: FieldValue) => {
     if (!onChange) {
       return;
     }
-    onChange(fieldId, value);
-    const field = form.fields[fieldId];
-    if (
-      !field ||
-      (field.type !== 'select' && field.type !== 'categoryTree') ||
-      field.conditionalDefaults.length === 0
-    ) {
-      return;
-    }
     const current = { ...values, [fieldId]: value };
-    const next = applyConditionalDefaults(
+    const field = form.fields[fieldId];
+    const withDefaults =
+      field &&
+      (field.type === 'select' || field.type === 'categoryTree') &&
+      field.conditionalDefaults.length > 0
+        ? applyConditionalDefaults(
+            form,
+            current,
+            fieldId,
+            sysValues ?? recordSysValues(record, ctx),
+          )
+        : current;
+    const next = applyLogicVisibility(
       form,
-      current,
-      fieldId,
-      sysValues ?? recordSysValues(record, ctx),
+      values,
+      withDefaults,
+      resolvedSelectCtx,
     );
     for (const targetId of Object.keys(next)) {
-      if (
-        targetId !== fieldId &&
-        JSON.stringify(next[targetId]) !== JSON.stringify(current[targetId])
-      ) {
+      if (JSON.stringify(next[targetId]) !== JSON.stringify(values[targetId])) {
         onChange(targetId, next[targetId]);
       }
     }
@@ -195,8 +346,11 @@ export default function FormRenderer({
       onChange={handleFieldChange}
       record={record}
       optionSources={optionSources}
+      selectCtx={resolvedSelectCtx}
       ctx={ctx}
       terminal={terminal}
+      idPrefix={formUid}
+      readOnly={readOnlyFieldIds?.includes(field.id) ?? false}
     />
   );
 

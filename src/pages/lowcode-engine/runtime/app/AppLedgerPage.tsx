@@ -1,6 +1,6 @@
 import { FilterOutlined, MoreOutlined, PlusOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
-import { useNavigate, useParams } from '@umijs/max';
+import { useLocation, useNavigate, useParams } from '@umijs/max';
 import {
   App,
   Button,
@@ -12,6 +12,7 @@ import {
   Space,
   Spin,
   Tag,
+  Tooltip,
 } from 'antd';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -25,6 +26,7 @@ import {
   formatSystemValue,
 } from '../../engine/rules/fieldDisplay';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   FilterValue,
@@ -38,13 +40,25 @@ import type {
   ID,
   LedgerRecord,
 } from '../../engine/types';
-import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { DASH } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
+import { batchSelectBlockReason } from '../../shared/workflow/operations';
+import StatusTag from '../../shared/workflow/StatusTag';
 import AppBatchPanel from './AppBatchPanel';
 import AppFilterDrawer, { type AppFilterEntry } from './AppFilterDrawer';
 import AppRecordForm, { type AppRecordFormMode } from './AppRecordForm';
+import {
+  appCardRecordOps,
+  buildAppFilterEntries,
+  isStatusColumnRef,
+} from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
+import { getPhoneContainer } from './phoneContainer';
+import {
+  BLOCK_BUTTON_STYLE,
+  ICON_BUTTON_STYLE,
+  TEXT_BUTTON_STYLE,
+} from './touchTargets';
 
 type SortState = RecordQuery['sort'];
 
@@ -52,6 +66,7 @@ const LOADING_TEXT = '正在加载台账…';
 const FIRST_FAIL_TEXT = '卡片加载失败，请重试';
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
+const EMPTY_TODO = '暂无待我审批的记录';
 const NO_MORE_TEXT = '没有更多了';
 const APPEND_FAIL_TEXT = '加载更多失败，请重试';
 
@@ -81,8 +96,11 @@ function columnText(
 export default function AppLedgerPage() {
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const { message, modal } = App.useApp();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const createFlag = new URLSearchParams(location.search).get('create') === '1';
+  const createHandled = useRef(false);
 
   const metaReq = useServiceRequest(
     () => ledgerService.getRuntimeMeta(code, 'app'),
@@ -98,14 +116,23 @@ export default function AppLedgerPage() {
   const meta = metaReq.data;
   const snapshot = meta?.version.snapshot;
   const optionSources = sourcesReq.data ?? [];
+  const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
 
   const displayCtx: DisplayCtx = useMemo(
     () => ({
       users: usersReq.data ?? [],
       depts: deptsReq.data ?? [],
       currentVersion: meta?.ledger.currentVersion ?? 0,
+      optionSources: sourcesReq.data,
+      statusSourceId: snapshot?.workflow.statusSourceId,
     }),
-    [usersReq.data, deptsReq.data, meta?.ledger.currentVersion],
+    [
+      usersReq.data,
+      deptsReq.data,
+      meta?.ledger.currentVersion,
+      snapshot?.workflow.statusSourceId,
+      sourcesReq.data,
+    ],
   );
 
   const appCard = useMemo(
@@ -116,18 +143,26 @@ export default function AppLedgerPage() {
     [snapshot],
   );
 
-  const filterEntries = useMemo<AppFilterEntry[]>(() => {
-    if (!snapshot) {
-      return [];
-    }
-    return snapshot.list.columns
-      .filter((column) => column.filterable)
-      .map((column) => ({
-        key: refKey(column.ref),
-        spec: filterSpecOf(column.ref, snapshot.form),
-      }))
-      .filter((entry) => entry.spec.kind !== 'none');
-  }, [snapshot]);
+  const filterEntries = useMemo<AppFilterEntry[]>(
+    () => (snapshot ? buildAppFilterEntries(snapshot) : []),
+    [snapshot],
+  );
+
+  const configuredRowOps = useMemo(
+    () =>
+      snapshot
+        ? snapshot.list.rowOps
+            .filter(
+              (item) =>
+                item.enabled &&
+                (item.key === 'view' ||
+                  item.key === 'edit' ||
+                  item.key === 'delete'),
+            )
+            .map((item) => item.key as 'view' | 'edit' | 'delete')
+        : [],
+    [snapshot],
+  );
 
   const resolved = useMemo(
     () => (snapshot ? resolveCategoryNodes(snapshot, optionSources) : null),
@@ -135,6 +170,7 @@ export default function AppLedgerPage() {
   );
 
   const [category, setCategory] = useState('all');
+  const [todoOnly, setTodoOnly] = useState(false);
   const [appliedFilters, setAppliedFilters] = useState<
     Record<string, FilterValue>
   >({});
@@ -167,8 +203,24 @@ export default function AppLedgerPage() {
     });
   }, [snapshot]);
 
+  // Q05：任务列表右下角「+」选择台账后带 create=1 进入本页，直接打开新增页。
+  useEffect(() => {
+    if (!createFlag || createHandled.current || !meta || !snapshot) {
+      return;
+    }
+    createHandled.current = true;
+    if (!meta.allowedOps.includes('add')) {
+      message.warning('当前用户没有该台账的新增权限');
+      navigate(`/lowcode-engine/app/ledger/${code}`, { replace: true });
+      return;
+    }
+    setFormOverlay({ mode: 'create', record: null });
+    navigate(`/lowcode-engine/app/ledger/${code}`, { replace: true });
+  }, [createFlag, meta, snapshot, code, message, navigate]);
+
   const filtersKey = JSON.stringify(appliedFilters);
   const sortKey = sort ? `${sort.refKey}:${sort.order}` : '';
+  const effectiveTodoOnly = todoOnly && approvalInvolved;
 
   // 首批：条件变化或刷新时清空已加载卡片，重新读取第一页。
   useEffect(() => {
@@ -194,6 +246,7 @@ export default function AppLedgerPage() {
         sort,
         page: 1,
         pageSize: APP_BATCH_SIZE,
+        todoOnly: effectiveTodoOnly || undefined,
       })
       .then(
         (page) => {
@@ -219,6 +272,7 @@ export default function AppLedgerPage() {
     category,
     filtersKey,
     sortKey,
+    effectiveTodoOnly,
     reloadTick,
     currentUserId,
   ]);
@@ -246,6 +300,7 @@ export default function AppLedgerPage() {
         sort,
         page: nextPage,
         pageSize: APP_BATCH_SIZE,
+        todoOnly: effectiveTodoOnly || undefined,
       })
       .then(
         (page) => {
@@ -267,7 +322,16 @@ export default function AppLedgerPage() {
           setAppendLoading(false);
         },
       );
-  }, [snapshot, meta, sort, firstLoading, loadedPage, category, filtersKey]);
+  }, [
+    snapshot,
+    meta,
+    sort,
+    firstLoading,
+    loadedPage,
+    category,
+    filtersKey,
+    effectiveTodoOnly,
+  ]);
 
   const refresh = () => setReloadTick((value) => value + 1);
 
@@ -282,8 +346,6 @@ export default function AppLedgerPage() {
   const allowedOps = meta?.allowedOps ?? [];
   const canAdd = allowedOps.includes('add');
   const canView = allowedOps.includes('view');
-  const canEdit = allowedOps.includes('edit');
-  const canDelete = allowedOps.includes('delete');
   const batchFields = useMemo(
     () =>
       snapshot ? effectiveBatchFields(snapshot.form, snapshot.list, 'app') : [],
@@ -291,6 +353,21 @@ export default function AppLedgerPage() {
   );
   const canBatch = allowedOps.includes('batchEdit') && batchFields.length > 0;
   const showFilter = filterEntries.length > 0 || Boolean(resolved);
+
+  /** A-06：批量结果用与卡片一致的标题回显记录，现场用户才能对回卡片。 */
+  const recordLabels = useMemo<Record<ID, string>>(() => {
+    if (!snapshot) {
+      return {};
+    }
+    const labels: Record<ID, string> = {};
+    for (const record of rows) {
+      const text = appCard.title
+        ? columnText(record, appCard.title.ref, snapshot.form, displayCtx)
+        : record.sys.businessNo;
+      labels[record.id] = text || `记录 ${record.id}`;
+    }
+    return labels;
+  }, [rows, appCard, snapshot, displayCtx]);
 
   const openDetail = (record: LedgerRecord) => {
     navigate(`/lowcode-engine/app/ledger/${code}/record/${record.id}`);
@@ -311,6 +388,7 @@ export default function AppLedgerPage() {
       okText: '删除',
       cancelText: '取消',
       okButtonProps: { danger: true },
+      getContainer: getPhoneContainer,
       onOk: async () => {
         try {
           await ledgerService.deleteRecord(meta?.ledger.id ?? '', record.id);
@@ -354,7 +432,10 @@ export default function AppLedgerPage() {
             status="warning"
             title={metaReq.error.message}
             extra={
-              <Button onClick={() => navigate('/lowcode-engine/app')}>
+              <Button
+                style={TEXT_BUTTON_STYLE}
+                onClick={() => navigate('/lowcode-engine/app')}
+              >
                 返回
               </Button>
             }
@@ -384,9 +465,16 @@ export default function AppLedgerPage() {
   }
 
   const emptyText =
-    category === 'all' && Object.keys(appliedFilters).length === 0
-      ? EMPTY_ALL
-      : EMPTY_FILTERED;
+    effectiveTodoOnly &&
+    category === 'all' &&
+    Object.keys(appliedFilters).length === 0
+      ? EMPTY_TODO
+      : category === 'all' && Object.keys(appliedFilters).length === 0
+        ? EMPTY_ALL
+        : EMPTY_FILTERED;
+  const selectableIds = rows
+    .filter((row) => batchSelectBlockReason(row.sys.status) === null)
+    .map((row) => row.id);
   const batchBar = batchMode ? (
     <div
       style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}
@@ -394,8 +482,8 @@ export default function AppLedgerPage() {
       <span style={{ fontSize: 13 }}>{`已选 ${selectedIds.length} 条`}</span>
       <span style={{ flex: 1 }} />
       <Button
-        size="small"
-        onClick={() => setSelectedIds(rows.map((row) => row.id))}
+        style={TEXT_BUTTON_STYLE}
+        onClick={() => setSelectedIds(selectableIds)}
       >
         全选
       </Button>
@@ -414,7 +502,7 @@ export default function AppLedgerPage() {
       <div style={{ color: '#ff4d4f', marginBottom: 12 }}>
         {FIRST_FAIL_TEXT}
       </div>
-      <Button size="small" onClick={refresh}>
+      <Button style={TEXT_BUTTON_STYLE} onClick={refresh}>
         重试
       </Button>
     </div>
@@ -427,45 +515,86 @@ export default function AppLedgerPage() {
         const titleText = titleColumn
           ? columnText(record, titleColumn.ref, snapshot.form, displayCtx)
           : DASH;
+        const rowOps = appCardRecordOps({
+          involveApproval: approvalInvolved,
+          status: record.sys.status,
+          allowedOps,
+          configuredRowOps,
+        });
+        const batchBlockedReason = batchSelectBlockReason(record.sys.status);
         const menuItems: Array<{
           key: string;
           label: string;
           danger?: boolean;
         }> = [];
-        if (canEdit) {
+        if (rowOps.edit) {
           menuItems.push({ key: 'edit', label: '编辑' });
         }
-        if (canDelete) {
+        if (rowOps.delete) {
           menuItems.push({ key: 'delete', label: '删除', danger: true });
         }
         return (
           <Card
             key={record.id}
             size="small"
-            style={{
-              marginBottom: 8,
-              cursor: canView ? 'pointer' : 'default',
-            }}
+            style={{ marginBottom: 8, position: 'relative' }}
             styles={{ body: { padding: 12 } }}
-            onClick={() => {
-              if (batchMode) {
-                toggleSelected(record.id);
-                return;
-              }
-              if (canView) {
-                openDetail(record);
-              }
-            }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
               {batchMode ? (
-                <Checkbox
-                  checked={selectedIds.includes(record.id)}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={() => toggleSelected(record.id)}
-                />
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    minWidth: 32,
+                    minHeight: 32,
+                  }}
+                  title={batchBlockedReason ?? undefined}
+                >
+                  <Checkbox
+                    checked={selectedIds.includes(record.id)}
+                    disabled={Boolean(batchBlockedReason)}
+                    aria-label={`选择 ${titleText}`}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={() => toggleSelected(record.id)}
+                  />
+                </span>
               ) : null}
-              <div style={{ flex: 1, minWidth: 0 }}>
+              {/* A-04：卡片主体是原生按钮，键盘 Enter / 空格与点击等价 */}
+              <button
+                type="button"
+                tabIndex={canView || batchMode ? 0 : -1}
+                aria-label={
+                  batchMode ? `选择 ${titleText}` : `查看 ${titleText}`
+                }
+                aria-pressed={
+                  batchMode ? selectedIds.includes(record.id) : undefined
+                }
+                onClick={() => {
+                  if (batchMode) {
+                    if (!batchBlockedReason) {
+                      toggleSelected(record.id);
+                    }
+                    return;
+                  }
+                  if (canView) {
+                    openDetail(record);
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  display: 'block',
+                  border: 'none',
+                  background: 'transparent',
+                  padding: 0,
+                  font: 'inherit',
+                  textAlign: 'left',
+                  cursor: canView || batchMode ? 'pointer' : 'default',
+                  paddingRight:
+                    !batchMode && menuItems.length > 0 ? 36 : undefined,
+                }}
+              >
                 <div
                   style={{
                     display: 'flex',
@@ -487,31 +616,6 @@ export default function AppLedgerPage() {
                   >
                     {titleText}
                   </div>
-                  {menuItems.length > 0 ? (
-                    <Dropdown
-                      trigger={['click']}
-                      menu={{
-                        items: menuItems,
-                        onClick: ({ key, domEvent }) => {
-                          domEvent.stopPropagation();
-                          if (key === 'edit') {
-                            setFormOverlay({ mode: 'edit', record });
-                          }
-                          if (key === 'delete') {
-                            handleDelete(record);
-                          }
-                        },
-                      }}
-                    >
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<MoreOutlined />}
-                        aria-label="更多操作"
-                        onClick={(event) => event.stopPropagation()}
-                      />
-                    </Dropdown>
-                  ) : null}
                 </div>
                 {appCard.subtitles.map((column) => {
                   const key = refKey(column.ref);
@@ -519,12 +623,10 @@ export default function AppLedgerPage() {
                   const isVersion =
                     column.ref.kind === 'system' &&
                     column.ref.key === 'version';
-                  const text = columnText(
-                    record,
-                    column.ref,
-                    snapshot.form,
-                    displayCtx,
-                  );
+                  const isStatus = isStatusColumnRef(column.ref);
+                  const text = isStatus
+                    ? ''
+                    : columnText(record, column.ref, snapshot.form, displayCtx);
                   const expandKey = `${record.id}:${key}`;
                   const chars = Array.from(text);
                   const long = chars.length > 20;
@@ -543,8 +645,28 @@ export default function AppLedgerPage() {
                       }}
                     >
                       <span style={{ flex: '0 0 auto' }}>{`${label}：`}</span>
-                      {isVersion ? (
-                        <Tag style={{ marginInlineEnd: 0 }}>{text}</Tag>
+                      {isStatus ? (
+                        <StatusTag
+                          status={record.sys.status}
+                          optionSources={optionSources}
+                          statusSourceId={snapshot.workflow.statusSourceId}
+                        />
+                      ) : isVersion ? (
+                        record.sys.version === null ||
+                        record.sys.version === undefined ? (
+                          <span>{text}</span>
+                        ) : (
+                          <Tag
+                            color={
+                              record.sys.version === displayCtx.currentVersion
+                                ? 'blue'
+                                : undefined
+                            }
+                            style={{ marginInlineEnd: 0 }}
+                          >
+                            {text}
+                          </Tag>
+                        )
                       ) : long && !open ? (
                         <span
                           style={{
@@ -579,20 +701,57 @@ export default function AppLedgerPage() {
                     </div>
                   );
                 })}
-              </div>
+              </button>
             </div>
+            {/* A-05：批量模式下隐藏行操作，只能勾选，避免误编辑／删除 */}
+            {!batchMode && menuItems.length > 0 ? (
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: menuItems,
+                  onClick: ({ key, domEvent }) => {
+                    domEvent.stopPropagation();
+                    if (key === 'edit') {
+                      setFormOverlay({ mode: 'edit', record });
+                    }
+                    if (key === 'delete') {
+                      handleDelete(record);
+                    }
+                  },
+                }}
+              >
+                <Tooltip title="更多操作">
+                  <Button
+                    type="text"
+                    icon={<MoreOutlined />}
+                    aria-label="更多操作"
+                    style={{
+                      position: 'absolute',
+                      top: 4,
+                      right: 4,
+                      ...ICON_BUTTON_STYLE,
+                    }}
+                    onClick={(event) => event.stopPropagation()}
+                  />
+                </Tooltip>
+              </Dropdown>
+            ) : null}
           </Card>
         );
       })}
       {appendError ? (
         <div style={{ textAlign: 'center', padding: '8px 0' }}>
-          <Button type="link" size="small" onClick={loadMore}>
+          <Button type="link" style={TEXT_BUTTON_STYLE} onClick={loadMore}>
             {APPEND_FAIL_TEXT}
           </Button>
         </div>
       ) : hasMore ? (
         <div style={{ textAlign: 'center', padding: '12px 0' }}>
-          <Button size="small" loading={appendLoading} onClick={loadMore}>
+          <Button
+            loading={appendLoading}
+            style={TEXT_BUTTON_STYLE}
+            onClick={loadMore}
+          >
             {appendLoading ? '加载中…' : '加载更多'}
           </Button>
         </div>
@@ -620,17 +779,41 @@ export default function AppLedgerPage() {
         extra={
           batchMode ? null : (
             <Space size={4}>
-              {showFilter ? (
+              {approvalInvolved ? (
                 <Button
                   type="text"
-                  size="small"
-                  icon={<FilterOutlined />}
-                  aria-label="筛选"
-                  onClick={() => setFilterOpen(true)}
-                />
+                  aria-pressed={effectiveTodoOnly}
+                  style={{
+                    ...TEXT_BUTTON_STYLE,
+                    paddingInline: 8,
+                    background: effectiveTodoOnly
+                      ? 'rgba(255,255,255,0.24)'
+                      : undefined,
+                  }}
+                  onClick={() => {
+                    setTodoOnly((value) => !value);
+                    clearSelection();
+                  }}
+                >
+                  待我审批
+                </Button>
+              ) : null}
+              {showFilter ? (
+                <Tooltip title="筛选">
+                  <Button
+                    type="text"
+                    icon={<FilterOutlined />}
+                    aria-label="筛选"
+                    style={ICON_BUTTON_STYLE}
+                    onClick={() => setFilterOpen(true)}
+                  />
+                </Tooltip>
               ) : null}
               {canBatch ? (
-                <Button size="small" onClick={() => setBatchMode(true)}>
+                <Button
+                  style={TEXT_BUTTON_STYLE}
+                  onClick={() => setBatchMode(true)}
+                >
                   批量
                 </Button>
               ) : null}
@@ -648,12 +831,13 @@ export default function AppLedgerPage() {
                 borderTop: '1px solid #f0f0f0',
               }}
             >
-              <Button block onClick={exitBatch}>
+              <Button block style={BLOCK_BUTTON_STYLE} onClick={exitBatch}>
                 取消
               </Button>
               <Button
                 block
                 type="primary"
+                style={BLOCK_BUTTON_STYLE}
                 onClick={() => {
                   if (selectedIds.length === 0) {
                     message.warning('请先选择记录');
@@ -693,6 +877,7 @@ export default function AppLedgerPage() {
               form={snapshot.form}
               list={snapshot.list}
               recordIds={selectedIds}
+              recordLabels={recordLabels}
               optionSources={optionSources}
               ctx={displayCtx}
               onCancel={() => setBatchOpen(false)}
@@ -704,7 +889,13 @@ export default function AppLedgerPage() {
           ) : null
         }
       >
-        <div style={{ padding: 12 }}>
+        <div
+          style={{
+            padding: 12,
+            // A-07：为右下角「+」预留空间，避免压住最后一张卡片或「加载更多」。
+            paddingBottom: canAdd && !batchMode ? 88 : 12,
+          }}
+        >
           {batchBar}
           {listBody}
           {canAdd && !batchMode && !firstLoading && !firstError ? (
@@ -717,15 +908,22 @@ export default function AppLedgerPage() {
                 pointerEvents: 'none',
               }}
             >
-              <Button
-                type="primary"
-                shape="circle"
-                size="large"
-                icon={<PlusOutlined />}
-                aria-label="新增"
-                style={{ pointerEvents: 'auto' }}
-                onClick={() => setFormOverlay({ mode: 'create', record: null })}
-              />
+              <Tooltip title="新增">
+                <Button
+                  type="primary"
+                  shape="circle"
+                  icon={<PlusOutlined />}
+                  aria-label="新增"
+                  style={{
+                    width: 48,
+                    height: 48,
+                    pointerEvents: 'auto',
+                  }}
+                  onClick={() =>
+                    setFormOverlay({ mode: 'create', record: null })
+                  }
+                />
+              </Tooltip>
             </div>
           ) : null}
         </div>

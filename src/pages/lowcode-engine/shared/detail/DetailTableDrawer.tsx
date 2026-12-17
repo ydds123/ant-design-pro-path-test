@@ -54,8 +54,6 @@ export interface DetailTableDrawerProps {
   onSaved?(rows: DetailRow[]): void;
 }
 
-const HINT_COLOR = 'rgba(0,0,0,0.45)';
-
 let tempSequence = 0;
 
 function tempRowId(): string {
@@ -112,6 +110,8 @@ function CellEditor({
         <Input.TextArea
           autoSize={{ minRows: 1, maxRows: 4 }}
           status={hasError ? 'error' : undefined}
+          aria-label={column.name}
+          aria-invalid={hasError ? true : undefined}
           value={typeof value === 'string' ? value : ''}
           placeholder={`请输入${column.name}`}
           onChange={(event) => onChange(event.target.value)}
@@ -122,6 +122,8 @@ function CellEditor({
         <InputNumber
           style={{ width: '100%' }}
           status={hasError ? 'error' : undefined}
+          aria-label={column.name}
+          aria-invalid={hasError ? true : undefined}
           value={typeof value === 'number' ? value : null}
           placeholder={`请输入${column.name}`}
           onChange={(next) => onChange(next ?? null)}
@@ -132,6 +134,8 @@ function CellEditor({
         <DatePicker
           style={{ width: '100%' }}
           status={hasError ? 'error' : undefined}
+          aria-label={column.name}
+          aria-invalid={hasError ? true : undefined}
           value={typeof value === 'string' && value ? dayjs(value) : null}
           placeholder={`请选择${column.name}`}
           onChange={(next) => onChange(next ? next.format('YYYY-MM-DD') : null)}
@@ -145,6 +149,8 @@ function CellEditor({
         <Select
           style={{ width: '100%' }}
           status={hasError ? 'error' : undefined}
+          aria-label={column.name}
+          aria-invalid={hasError ? true : undefined}
           allowClear
           showSearch={{ optionFilterProp: 'label' }}
           placeholder={`请选择${column.name}`}
@@ -171,6 +177,8 @@ function CellEditor({
       return (
         <Input
           status={hasError ? 'error' : undefined}
+          aria-label={column.name}
+          aria-invalid={hasError ? true : undefined}
           value={typeof value === 'string' ? value : ''}
           placeholder={`请输入${column.name}`}
           onChange={(event) => onChange(event.target.value)}
@@ -190,11 +198,29 @@ interface DetailBatchModalProps {
   recordId: ID;
   fieldId: ID;
   columns: DetailColumn[];
+  /** 当前明细行，用于确认框与结果里按行标识对象。 */
+  rows: DetailRow[];
   rowIds: ID[];
   optionSources: OptionSource[];
   terminal: Terminal;
   onCancel(): void;
   onDone(): void;
+}
+
+/** 明细批改的对象标识：第 N 行 + 首列内容（R-21）。 */
+function rowLabel(
+  rowId: ID,
+  rows: DetailRow[],
+  columns: DetailColumn[],
+): string {
+  const index = rows.findIndex((row) => row.id === rowId);
+  if (index < 0) {
+    return rowId.startsWith('tmp-') ? '新行' : `行 ${rowId}`;
+  }
+  const first = columns.find((column) => !column.removed);
+  const cell = first ? rows[index].cells[first.id] : undefined;
+  const text = first ? formatCell(first, cell) : DASH;
+  return text === DASH ? `第 ${index + 1} 行` : `第 ${index + 1} 行（${text}）`;
 }
 
 /** 明细批改（PRD 5.7）：选可批改列 → 填值 → 确认 → 逐行结果与重试。 */
@@ -203,6 +229,7 @@ function DetailBatchModal({
   recordId,
   fieldId,
   columns,
+  rows,
   rowIds,
   optionSources,
   terminal,
@@ -459,6 +486,7 @@ function DetailBatchModal({
                     />
                     {error ? (
                       <div
+                        role="alert"
                         style={{
                           color: '#ff4d4f',
                           fontSize: 12,
@@ -479,7 +507,7 @@ function DetailBatchModal({
       {step === 'confirm' ? (
         <div>
           <div style={{ marginBottom: 12, fontSize: 14 }}>
-            {`将修改 ${rowIds.length} 条记录的以下字段`}
+            {`将修改 ${rowIds.length} 行明细的以下列`}
           </div>
           <ul style={{ margin: 0, paddingInlineStart: 20 }}>
             {batchColumns
@@ -493,6 +521,17 @@ function DetailBatchModal({
                 </li>
               ))}
           </ul>
+          {/* 按行列出所选对象（PRD 5.7、R-21）。 */}
+          <div style={{ marginTop: 16, fontSize: 13 }}>
+            所选行：
+            <ul style={{ margin: '4px 0 0', paddingInlineStart: 20 }}>
+              {rowIds.map((rowId) => (
+                <li key={rowId} style={{ marginBottom: 2 }}>
+                  {rowLabel(rowId, rows, columns)}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       ) : null}
 
@@ -506,7 +545,7 @@ function DetailBatchModal({
               key={item.targetId}
               style={{ color: '#ff4d4f', fontSize: 13, marginBottom: 4 }}
             >
-              {`记录 ID：${item.targetId}：${item.message ?? ''}`}
+              {`${rowLabel(item.targetId, rows, columns)}：${item.message ?? ''}`}
             </div>
           ))}
         </div>
@@ -695,6 +734,10 @@ export default function DetailTableDrawer({
             setRows((previous) =>
               previous.filter((item) => item.id !== row.id),
             );
+            // 删除后同步清理选择集，避免批改已删行（R-24）。
+            setSelectedRowIds((previous) =>
+              previous.filter((rowId) => rowId !== row.id),
+            );
           }}
         >
           <Button type="link" size="small" danger>
@@ -732,6 +775,8 @@ export default function DetailTableDrawer({
           <Space>
             {allowEdit ? (
               <Button
+                // 加载中或失败时表体不可编辑，新增的行看不见或会被覆盖（R-23）。
+                disabled={loading || failed}
                 onClick={() => {
                   setRows((previous) => [
                     ...previous,
@@ -751,7 +796,9 @@ export default function DetailTableDrawer({
               </Button>
             ) : null}
             {hasBatch ? (
-              <Button onClick={openBatchEdit}>批量修改</Button>
+              <Button disabled={loading || failed} onClick={openBatchEdit}>
+                批量修改
+              </Button>
             ) : null}
           </Space>
           <Space>
@@ -816,15 +863,24 @@ export default function DetailTableDrawer({
         )
       ) : null}
       {!loading && !failed && sourcesReq.error ? (
-        <div style={{ color: HINT_COLOR, fontSize: 12, marginTop: 8 }}>
-          选项来源加载失败，选择器候选暂不可用
-        </div>
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginTop: 8 }}
+          title="选项来源加载失败，选择器候选暂不可用"
+          action={
+            <Button size="small" onClick={sourcesReq.reload}>
+              重新加载
+            </Button>
+          }
+        />
       ) : null}
       <DetailBatchModal
         open={batchOpen}
         recordId={recordId}
         fieldId={field.id}
         columns={field.columns}
+        rows={rows}
         rowIds={selectedRowIds}
         optionSources={sourcesReq.data ?? []}
         terminal={terminal}

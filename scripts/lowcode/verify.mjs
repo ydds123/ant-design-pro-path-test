@@ -81,6 +81,18 @@ if (existsSync('src/pages/lowcode-engine')) {
   record('Biome lint', r.code === 0, r.code === 0 ? '' : r.out.slice(-8000));
 }
 
+// 2.5 界面约定检查（DESIGN.md「自动检查」）：三项规则的新违规都计入失败
+if (existsSync('scripts/lowcode/taste-check.mjs')) {
+  const r = exec('node', ['scripts/lowcode/taste-check.mjs']);
+  if (r.code !== 0) {
+    record('界面约定检查（有新违规）', false, r.out);
+  } else {
+    const fresh = /新违规/.test(r.out);
+    console.log(`\n${fresh ? '⚠️' : '✅'} 界面约定检查`);
+    console.log(r.out.trim());
+  }
+}
+
 // 3. Jest：只跑本模块测试；没有测试文件时算失败（每个任务至少要有规则层单元测试）
 {
   const r = exec(npx, ['jest', 'src/pages/lowcode-engine', '--ci', '--silent']);

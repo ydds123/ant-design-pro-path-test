@@ -2,15 +2,20 @@
  * 发布确认框的数据（PRD 3.5）：版本号、分类来源变更、待删除字段及其影响。
  * 纯函数，不依赖 React 与 store。
  */
+import { deepClone } from '../clone';
 import type { PublishPreview } from '../serviceContract';
 import type {
+  AssigneeDimension,
+  AssigneeSpec,
   ConfigSnapshot,
   FieldConfig,
   FormConfig,
   ID,
   LedgerFunction,
   ListColumn,
+  WorkflowConfig,
 } from '../types';
+import { isApprovalInvolved } from './workflow';
 
 /** 当前正式版快照；从未发布或版本缺失时返回 null。 */
 export function currentSnapshotOf(
@@ -67,7 +72,7 @@ function columnOfField(snapshot: ConfigSnapshot, fieldId: ID): ListColumn[] {
   );
 }
 
-/** 该字段是否被条件默认 / 日期比较引用（PRD 3.5「联动」）。 */
+/** 该字段是否被条件默认 / 逻辑表单 / 日期比较引用（PRD 3.5「联动」）。 */
 function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
   for (const field of Object.values(snapshot.form.fields)) {
     if (field.type === 'datetime' && field.refFieldId === fieldId) {
@@ -93,13 +98,85 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
         }
       }
     }
+    // 逻辑表单：源字段被删时规则一并失效，目标字段被删时规则被裁剪。
+    const logicRules = field.logicRules ?? [];
+    if (logicRules.length > 0) {
+      if (field.id === fieldId) {
+        return true;
+      }
+      for (const rule of logicRules) {
+        if (rule.targetFieldIds.includes(fieldId)) {
+          return true;
+        }
+      }
+    }
   }
   return false;
 }
 
+function dimensionUsesField(
+  dimension: AssigneeDimension,
+  fieldId: ID,
+): boolean {
+  return (
+    dimension.source === 'formField' && dimension.fieldIds.includes(fieldId)
+  );
+}
+
+function specUsesField(spec: AssigneeSpec, fieldId: ID): boolean {
+  return (
+    dimensionUsesField(spec.users, fieldId) ||
+    dimensionUsesField(spec.depts, fieldId) ||
+    dimensionUsesField(spec.posts, fieldId) ||
+    dimensionUsesField(spec.roles, fieldId)
+  );
+}
+
+/** 流程配置是否引用该字段：节点字段权限、出线条件、办理人维度、文档字段。 */
+function workflowReferencesField(
+  workflow: WorkflowConfig,
+  fieldId: ID,
+): boolean {
+  if (
+    workflow.document.titleFieldId === fieldId ||
+    workflow.document.codeFieldId === fieldId ||
+    workflow.document.deptFieldId === fieldId
+  ) {
+    return true;
+  }
+  for (const node of workflow.nodes) {
+    if (node.kind === 'approval' || node.kind === 'start') {
+      if (
+        node.fieldPermissions.some(
+          (permission) =>
+            permission.ref.kind === 'field' &&
+            permission.ref.fieldId === fieldId,
+        )
+      ) {
+        return true;
+      }
+      if (
+        node.kind === 'approval' &&
+        (specUsesField(node.assignee, fieldId) ||
+          specUsesField(node.sign.signers, fieldId))
+      ) {
+        return true;
+      }
+    } else if (node.kind === 'cc' && specUsesField(node.recipients, fieldId)) {
+      return true;
+    }
+  }
+  return workflow.edges.some(
+    (edge) =>
+      edge.condition?.rules.some(
+        (rule) => rule.ref.kind === 'field' && rule.ref.fieldId === fieldId,
+      ) ?? false,
+  );
+}
+
 /**
  * 待删除字段会影响到的配置，按 PRD 3.5 的顺序：
- * 表单、列表、筛选、APP 卡片、排序、批量、联动、分类。
+ * 表单、列表、筛选、APP 卡片、排序、批量、联动、分类、流程。
  */
 export function pendingDeleteImpacts(
   snapshot: ConfigSnapshot,
@@ -135,6 +212,9 @@ export function pendingDeleteImpacts(
   if (snapshot.list.category?.fieldId === fieldId) {
     impacts.push('分类');
   }
+  if (workflowReferencesField(snapshot.workflow, fieldId)) {
+    impacts.push('流程');
+  }
   return impacts;
 }
 
@@ -160,6 +240,79 @@ function categorySourceChanged(
   );
 }
 
+function jsonEqual(a: unknown, b: unknown): boolean {
+  if (a === b) {
+    return true;
+  }
+  if (
+    a === null ||
+    b === null ||
+    typeof a !== 'object' ||
+    typeof b !== 'object'
+  ) {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+    return a.every((item, index) => jsonEqual(item, b[index]));
+  }
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) {
+    return false;
+  }
+  return leftKeys.every(
+    (key) => Object.hasOwn(right, key) && jsonEqual(left[key], right[key]),
+  );
+}
+
+/**
+ * 比较流程结构时忽略纯视觉信息：节点坐标（position）与连线折点（waypoints）
+ * 变化不影响审批行为，不算流程变更（Q03 第 4 节）。
+ */
+function comparableWorkflow(workflow: WorkflowConfig): unknown {
+  const copy = deepClone(workflow);
+  for (const node of copy.nodes) {
+    delete (node as { position?: unknown }).position;
+  }
+  for (const edge of copy.edges) {
+    delete (edge as { waypoints?: unknown }).waypoints;
+  }
+  return copy;
+}
+
+/**
+ * 流程变更标记（契约 v1.4、Q03 第 4 节）：
+ * - 首发且涉及审批 → true；
+ * - 是否涉及审批改变（是→否 / 否→是）→ true；
+ * - 前后都涉及审批且流程结构有差异（忽略节点坐标与连线折点）→ true；
+ * - 前后都不涉及审批 → 恒为 false（这时编辑流程不提示）。
+ */
+export function workflowChanged(
+  published: ConfigSnapshot | null,
+  draft: ConfigSnapshot,
+): boolean {
+  const after = isApprovalInvolved(draft);
+  if (!published) {
+    return after;
+  }
+  const before = isApprovalInvolved(published);
+  if (before !== after) {
+    return true;
+  }
+  if (!before) {
+    return false;
+  }
+  return !jsonEqual(
+    comparableWorkflow(published.workflow),
+    comparableWorkflow(draft.workflow),
+  );
+}
+
 /** 组装 PublishPreview；ledger.draft 必须存在。 */
 export function buildPublishPreview(ledger: LedgerFunction): PublishPreview {
   const draft = ledger.draft;
@@ -178,5 +331,6 @@ export function buildPublishPreview(ledger: LedgerFunction): PublishPreview {
       impacts: pendingDeleteImpacts(draft, field.id),
     })),
     draftRev: ledger.draftRev,
+    workflowChanged: workflowChanged(published, draft),
   };
 }

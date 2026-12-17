@@ -4,7 +4,13 @@ import {
   matchCategory,
   resolveCategoryNodes,
 } from '../rules/category';
-import { allowedOps, canEnterLedger, canSeeRecord } from '../rules/dataScope';
+import {
+  allowedOps,
+  canEnterLedger,
+  canSeeRecord,
+  recordHasTodo,
+  recordStageBlockMessage,
+} from '../rules/dataScope';
 import { rowsFromTemplate } from '../rules/detailTable';
 import {
   type FormValues,
@@ -16,12 +22,23 @@ import {
 import { currentSnapshotOf } from '../rules/publishPreview';
 import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { runSaveRules } from '../rules/recordSave';
+import {
+  effectiveFormFor,
+  pickEditableByPermission,
+} from '../rules/recordSave/permissions';
+import type { SelectSourceCtx } from '../rules/selectSource';
+import { normalizeSystemFieldNames } from '../rules/systemFieldNames';
+import { isApprovalInvolved } from '../rules/workflow';
+import { nextStatus } from '../rules/workflowStatus';
 import { type LedgerService, ServiceError } from '../serviceContract';
 import { getState, updateState } from '../store';
 import { nowStr } from '../time';
 import type {
+  ConfigSnapshot,
   CustomTableField,
+  DemoState,
   FieldConfig,
+  FieldValue,
   FormConfig,
   ID,
   LedgerRecord,
@@ -39,12 +56,34 @@ function findLedger(state: ReturnType<typeof getState>, ledgerId: ID) {
   return state.ledgers.find((item) => item.id === ledgerId);
 }
 
+/**
+ * 组装完整的 `SelectSourceCtx`（字典、业务数据、人员、部门、角色）。
+ * 保存记录、批量修改、发布校验都用它，让 17 种选项来源按 `selectCandidates`
+ * 的真实候选判断选项是否有效，而不是只校验来源键（FX3 第 1 节）。
+ */
+export function selectSourceCtxOf(state: DemoState): SelectSourceCtx {
+  return {
+    optionSources: state.platform.optionSources,
+    businessData: state.platform.businessData,
+    users: state.platform.users,
+    depts: state.platform.depts,
+    roles: state.platform.roles,
+  };
+}
+
+/** 正式版快照只读归一：旧系统字段默认名展示为当前命名，不修改存储数据。 */
+function withNormalizedFieldNames(snapshot: ConfigSnapshot): ConfigSnapshot {
+  const form = normalizeSystemFieldNames(snapshot.form);
+  return form === snapshot.form ? snapshot : { ...snapshot, form };
+}
+
 /** 当前正式版快照；台账不存在或未发布时返回 null。 */
 function publishedSnapshot(ledger: ReturnType<typeof findLedger>) {
   if (!ledger) {
     return null;
   }
-  return currentSnapshotOf(ledger);
+  const snapshot = currentSnapshotOf(ledger);
+  return snapshot ? withNormalizedFieldNames(snapshot) : null;
 }
 
 /** 可见、可录入的字段，按画布顺序（与表单校验的范围一致）。 */
@@ -154,9 +193,14 @@ export const runtimeService: Pick<
       if (!version) {
         throw new ServiceError('NOT_FOUND', NOT_FOUND_LEDGER);
       }
+      const normalized = withNormalizedFieldNames(version.snapshot);
+      // 涉及审批时，新增、编辑的字段可见与必填按开始节点的表单内容返回给界面。
+      const snapshot = isApprovalInvolved(normalized)
+        ? { ...normalized, form: effectiveFormFor(normalized, 'start').form }
+        : normalized;
       return {
         ledger,
-        version,
+        version: { ...version, snapshot },
         terminal,
         allowedOps: allowedOps(state, ledger, terminal),
       };
@@ -176,6 +220,10 @@ export const runtimeService: Pick<
       }
 
       let rows = visibleRecords(state, ledger.id);
+      if (query.todoOnly) {
+        const userId = state.demo.currentUserId;
+        rows = rows.filter((record) => recordHasTodo(state, record.id, userId));
+      }
       const category = categoryScope(snapshot);
       if (category && query.category !== 'all') {
         const known =
@@ -323,16 +371,47 @@ export const runtimeService: Pick<
         if (!canSeeRecord(state, existing)) {
           throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
         }
+        const blockMessage = recordStageBlockMessage(state, existing);
+        if (blockMessage) {
+          throw new ServiceError('FORBIDDEN', blockMessage);
+        }
+        if (isApprovalInvolved(snapshot) && existing.sys.createBy !== user.id) {
+          throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
+        }
         if (input.baseRev !== existing.rev) {
           throw new ServiceError('CONFLICT', CONFLICT_RECORD);
         }
       }
 
-      const form = snapshot.form;
-      const normalized = normalizeFormValues(form, input.values, mode);
-      const fieldErrors = validateFormValues(form, normalized, {
+      const approvalInvolved = isApprovalInvolved(snapshot);
+      const effective = approvalInvolved
+        ? effectiveFormFor(snapshot, 'start')
+        : null;
+      const relaxForm = approvalInvolved
+        ? effectiveFormFor(snapshot, 'start', { relaxRequired: true }).form
+        : snapshot.form;
+      const editableIds = new Set(effective?.editableFieldIds ?? []);
+      const form = effective ? effective.form : snapshot.form;
+      let normalized: FormValues;
+      if (approvalInvolved) {
+        const allowedInput: FormValues = {};
+        for (const [fieldId, value] of Object.entries(input.values)) {
+          if (editableIds.has(fieldId)) {
+            allowedInput[fieldId] = value;
+          }
+        }
+        normalized = normalizeFormValues(form, allowedInput, mode);
+      } else {
+        normalized = normalizeFormValues(form, input.values, mode);
+      }
+      const validateValues: FormValues =
+        mode === 'edit' && existing
+          ? { ...existing.values, ...normalized }
+          : normalized;
+      const fieldErrors = validateFormValues(relaxForm, validateValues, {
         mode,
         optionSources: state.platform.optionSources,
+        selectCtx: selectSourceCtxOf(state),
       });
       const now = nowStr();
       const rules = runSaveRules({
@@ -340,7 +419,7 @@ export const runtimeService: Pick<
         ledger,
         form,
         mode,
-        values: normalized,
+        values: approvalInvolved ? validateValues : normalized,
         existing,
         user,
         now,
@@ -363,9 +442,14 @@ export const runtimeService: Pick<
 
       let saved: LedgerRecord | null = null;
       if (mode === 'edit' && existing) {
-        const nextValues = pickEditableValues(form, normalized, {
-          ...existing.values,
-        });
+        const picked = approvalInvolved
+          ? (pickEditableByPermission(normalized, editableIds) as FormValues)
+          : normalized;
+        const nextValues = approvalInvolved
+          ? { ...existing.values, ...picked }
+          : pickEditableValues(form, picked, {
+              ...existing.values,
+            });
         if (sameValues(nextValues, existing.values)) {
           // 主记录没有实际变更：系统字段保持不变（PRD 2.6）。
           return existing;
@@ -380,7 +464,9 @@ export const runtimeService: Pick<
           if (!target) {
             throw new ServiceError('NOT_FOUND', NOT_FOUND_RECORD);
           }
-          target.values = pickEditableValues(form, normalized, target.values);
+          target.values = approvalInvolved
+            ? { ...target.values, ...picked }
+            : pickEditableValues(form, picked, target.values);
           target.sys.updateDeptId = user.deptId;
           target.sys.updateBy = user.id;
           target.sys.updateTime = now;
@@ -406,13 +492,24 @@ export const runtimeService: Pick<
         );
       }
 
+      const initialStatus = approvalInvolved
+        ? (() => {
+            const result = nextStatus(snapshot.workflow, { type: 'saveDraft' });
+            return result.action === 'set' ? result.statusOptionId : null;
+          })()
+        : null;
       updateState((draft) => {
         const id = String(draft.sequences.recordId + 1);
         draft.sequences.recordId += 1;
         const record: LedgerRecord = {
           id,
           ledgerId: input.ledgerId,
-          values: pickEditableValues(form, normalized, {}),
+          values: approvalInvolved
+            ? (pickEditableByPermission(normalized, editableIds) as Record<
+                ID,
+                FieldValue
+              >)
+            : pickEditableValues(form, normalized, {}),
           sys: {
             createDeptId: user.deptId,
             createBy: user.id,
@@ -422,6 +519,10 @@ export const runtimeService: Pick<
             updateTime: now,
             businessNo: rules.sysPatch.businessNo ?? null,
             version: ledger.currentVersion,
+            status: initialStatus,
+            taskNodeName: null,
+            taskAssignee: null,
+            workflowInstanceId: null,
           },
           deleted: false,
           rev: 1,
@@ -469,6 +570,19 @@ export const runtimeService: Pick<
         throw new ServiceError('NOT_FOUND', NOT_FOUND_RECORD);
       }
       if (!canSeeRecord(state, record)) {
+        throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
+      }
+      const blockMessage = recordStageBlockMessage(state, record);
+      if (blockMessage) {
+        throw new ServiceError('FORBIDDEN', blockMessage);
+      }
+      const user = state.platform.users.find(
+        (item) => item.id === state.demo.currentUserId,
+      );
+      if (
+        isApprovalInvolved(snapshot) &&
+        (!user || record.sys.createBy !== user.id)
+      ) {
         throw new ServiceError('FORBIDDEN', FORBIDDEN_WRITE);
       }
       updateState((draft) => {

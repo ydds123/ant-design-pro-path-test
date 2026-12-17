@@ -1,6 +1,6 @@
 import { CameraOutlined, UploadOutlined } from '@ant-design/icons';
 import { Button, Image, Modal, message, Space, Upload } from 'antd';
-import React, { useRef, useState } from 'react';
+import React, { type CSSProperties, useRef, useState } from 'react';
 import { ATTACHMENT_MAX_BYTES } from '../../engine/constants';
 import { isAttachmentArray } from '../../engine/rules/formValues';
 import type {
@@ -149,6 +149,9 @@ export default function AttachmentField({
   const config: AttachmentFieldConfig = field;
   // APP 端开启「强制拍照」：只接受图片并直接调起相机（PRD 4.2「新增」）。
   const forcePhoto = terminal === 'app' && config.forcePhoto;
+  // APP 端触控目标不小于 44×44（R2-D A-03）；Web 端保持 antd 默认外观。
+  const touchStyle: CSSProperties | undefined =
+    terminal === 'app' ? { height: 44, minWidth: 44 } : undefined;
   const accept = forcePhoto
     ? 'image/*'
     : config.accept.map((ext) => `.${ext.toLowerCase()}`).join(',');
@@ -207,6 +210,7 @@ export default function AttachmentField({
         <Button
           icon={forcePhoto ? <CameraOutlined /> : <UploadOutlined />}
           disabled={disabled}
+          style={touchStyle}
         >
           {forcePhoto ? '拍照' : '上传文件'}
         </Button>

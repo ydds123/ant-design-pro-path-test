@@ -9,6 +9,9 @@ export default function TextareaField({
   onChange,
   error,
   disabled,
+  controlId,
+  describedBy,
+  invalid,
 }: FieldEditProps) {
   if (field.type !== 'textarea') {
     return null;
@@ -16,6 +19,10 @@ export default function TextareaField({
   const current = typeof value === 'string' ? value : '';
   return (
     <Input.TextArea
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      aria-required={field.required || undefined}
       autoSize={{ minRows: 3 }}
       placeholder={`请输入${field.name}`}
       value={current}

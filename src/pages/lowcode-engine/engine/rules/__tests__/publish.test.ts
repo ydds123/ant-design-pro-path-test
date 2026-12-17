@@ -191,7 +191,7 @@ async function savedL2WithColumn(): Promise<LedgerFunction> {
 
 function addCategoryTree(
   snapshot: ConfigSnapshot,
-  maxDepth: 'unlimited' | 2,
+  maxDepth: 2 | 4,
   nodes: CategoryNode[],
 ): string {
   const id = 'fld-l1-category-tree';
@@ -272,7 +272,7 @@ describe('发布：确认框数据（PRD 3.5）', () => {
       source: 'selector',
       fieldId: FIELD.note,
       structure: 'flat',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'allow',
       countScope: 'self',
       showTree: true,
@@ -327,6 +327,8 @@ describe('发布：确认框数据（PRD 3.5）', () => {
       order: 'desc',
     };
     snapshot.list.category = null;
+    // 批量白名单里没有该字段，影响清单只应剩「表单」。
+    snapshot.list.batchWhitelist = { web: [], app: [] };
     snapshot.form.fields[FIELD.cycle].pendingDelete = true;
     expect(pendingDeleteImpacts(snapshot, FIELD.cycle)).toEqual(['表单']);
   });
@@ -471,7 +473,7 @@ describe('发布校验（PRD 2.3、3.4、5.1、5.5）', () => {
     );
   });
 
-  it('2. 自定义分类从「不限」收紧为 2 层：报 5.5 文案并带完整路径', () => {
+  it('2. 自定义分类从 4 层收紧为 2 层：报 5.5 文案并带完整路径', () => {
     const nodes: CategoryNode[] = [
       { id: 'cat-a', label: '生产区域', parentId: null, order: 10 },
       { id: 'cat-b', label: 'LNG罐区', parentId: 'cat-a', order: 10 },
@@ -483,7 +485,7 @@ describe('发布校验（PRD 2.3、3.4、5.1、5.5）', () => {
     if (published.list.category) {
       published.list.category = {
         ...published.list.category,
-        maxDepth: 'unlimited',
+        maxDepth: 4,
       };
     }
     const issues = validateForPublish(inputFor(draft, { published }));
@@ -650,7 +652,7 @@ describe('发布写入（PRD 2.3、2.4、3.5、5.1）', () => {
     const appButtons = getState().platform.menus.filter(
       (item) => item.parentId === 'a-inspect-ledger' && item.kind === 'button',
     );
-    expect(appButtons.length).toBe(4);
+    expect(appButtons.length).toBe(5);
     expect(appButtons.every((item) => item.status === 'disabled')).toBe(true);
     expect(getLedger('L1').registeredMenuIds.app).toBe('a-inspect-ledger');
   });
@@ -697,6 +699,87 @@ describe('发布写入（PRD 2.3、2.4、3.5、5.1）', () => {
       expect(record.values).not.toHaveProperty(FIELD.note);
       expect(record.values).not.toHaveProperty(FIELD.start);
     }
+  });
+});
+
+describe('发布校验：逻辑表单目标字段（FX3 第 2 节）', () => {
+  const L3_LEVEL = 'fld-l3-hazard-level';
+  const L3_SUPERVISE = 'fld-l3-supervise-unit';
+
+  beforeEach(() => {
+    __resetStoreForTest();
+  });
+
+  it('目标字段待删除不拦截发布：发布成功后 V 快照里该规则已裁剪', async () => {
+    stageDraft('L3', (snapshot) => {
+      snapshot.form.fields[L3_SUPERVISE].pendingDelete = true;
+    });
+    const published = await ledgerService.publish({
+      ledgerId: 'L3',
+      baseDraftRev: getLedger('L3').draftRev,
+      note: '',
+    });
+
+    expect(published.version).toBe(1);
+    // 待删除字段被永久清除。
+    expect(published.snapshot.form.fields[L3_SUPERVISE]).toBeUndefined();
+    // 逻辑表单规则的目标只剩待删除字段：整条移除。
+    const level = published.snapshot.form.fields[L3_LEVEL];
+    expect(level?.type).toBe('select');
+    if (level?.type === 'select') {
+      expect(level.logicRules).toEqual([]);
+    }
+  });
+
+  it('目标字段停用仍拦截发布', async () => {
+    stageDraft('L3', (snapshot) => {
+      snapshot.form.fields[L3_SUPERVISE].status = 'disabled';
+    });
+    const error = await capture(
+      ledgerService.publish({
+        ledgerId: 'L3',
+        baseDraftRev: getLedger('L3').draftRev,
+        note: '',
+      }),
+    );
+    expect(error.code).toBe('VALIDATION');
+    expect(error.issues).toContainEqual({
+      tab: 'form',
+      target: L3_LEVEL,
+      message: '逻辑表单引用的挂牌督办单位已不可用，请重新选择或取消该规则',
+    });
+  });
+
+  it('目标字段不在画布上仍拦截发布', async () => {
+    stageDraft('L3', (snapshot) => {
+      snapshot.form.canvas = snapshot.form.canvas
+        .map((node) =>
+          node.kind === 'group'
+            ? {
+                ...node,
+                fieldIds: node.fieldIds.filter((id) => id !== L3_SUPERVISE),
+              }
+            : node,
+        )
+        .filter(
+          (node) => node.kind === 'group' || node.fieldId !== L3_SUPERVISE,
+        );
+    });
+    const error = await capture(
+      ledgerService.publish({
+        ledgerId: 'L3',
+        baseDraftRev: getLedger('L3').draftRev,
+        note: '',
+      }),
+    );
+    expect(error.code).toBe('VALIDATION');
+    expect(
+      error.issues.some(
+        (issue) =>
+          issue.target === L3_LEVEL &&
+          issue.message.includes('逻辑表单引用的挂牌督办单位已不可用'),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -792,7 +875,7 @@ describe('发布问题清单的配置项名称（PRD 3.5）', () => {
     expect(label(FIELD.name)).toBe('巡检点名称');
     expect(label(FIELD.group)).toBe('基本信息');
     expect(label(`column:f:${FIELD.name}`)).toBe('列表列 · 巡检点名称');
-    expect(label('column:sys:version')).toBe('列表列 · 版本');
+    expect(label('column:sys:version')).toBe('列表列 · 数据版本');
     expect(label('list.columns')).toBe('列与显示');
     expect(label('list.appTitle')).toBe('APP 列表样式');
     expect(label('list.category')).toBe('分类树');

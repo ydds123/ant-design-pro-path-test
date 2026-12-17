@@ -3,6 +3,8 @@
  * 依次收集保存校验、数据表、字段属性、列表列、APP 主标题、分类的发布问题，
  * 全部收集完再返回，不遇到第一条就停。
  */
+
+import { WORKFLOW_STATUS_OPTION_IDS } from '../constants';
 import type { ValidationIssue } from '../serviceContract';
 import type {
   ConfigSnapshot,
@@ -15,7 +17,9 @@ import type {
   ListColumn,
   OptionSource,
   PlatformMenu,
+  Post,
   SystemFieldKey,
+  WorkflowInstance,
 } from '../types';
 import { categoryTightening, validateCategoryForPublish } from './category';
 import {
@@ -28,9 +32,11 @@ import {
   APP_TITLE_MESSAGE,
   COLUMN_INVALID_MESSAGE,
 } from './draftValidation.list';
+import { validateWorkflowForPublish } from './draftValidation.workflow';
 import { validateFormFieldsForPublish } from './fieldProps';
 import { fieldName, LIST_COLUMN_MAX, refKey } from './listColumns';
 import { validatePublishCompat } from './publishCompat';
+import type { SelectSourceCtx } from './selectSource';
 
 export interface PublishValidationInput {
   ledger: LedgerFunction;
@@ -40,10 +46,19 @@ export interface PublishValidationInput {
   published: ConfigSnapshot | null;
   /** 本台账记录，供改版兼容检查（T10） */
   records?: LedgerRecord[];
+  /** v2.0：流程实例，关闭审批时按内部阶段判断是否有未结束实例；不传时按旧状态值兜底 */
+  instances?: WorkflowInstance[];
   menus: PlatformMenu[];
   ledgers: LedgerFunction[];
   icons: IconOption[];
   optionSources: OptionSource[];
+  /** v2.0：岗位数据，供流程办理人校验；不传时跳过岗位存在性检查 */
+  posts?: Post[];
+  /**
+   * 完整的选择器上下文。缺省时人员/部门/13 种业务来源只做来源级校验；
+   * service 会传入字典、业务数据、人员、部门、角色（FX3 第 1 节）。
+   */
+  selectCtx?: SelectSourceCtx;
 }
 
 /** 数据表未就绪（PRD 2.3）。 */
@@ -59,6 +74,60 @@ export const CATEGORY_DEPTH_CONFLICT_MESSAGE =
   '下列分类超出新深度，请调整节点或撤回深度修改';
 export const CATEGORY_DUPLICATE_CONFLICT_MESSAGE =
   '下列分类在同级重名，请修正重名或撤回规则修改';
+
+const APPROVAL_CLOSURE_MESSAGE = (count: number): string =>
+  `还有 ${count} 条记录在审批中或已退回，请处理完成后再关闭审批`;
+
+/** 正式版涉及审批、草稿改成「否」时，还有未结束实例则拦截发布。 */
+function approvalClosureIssues(
+  input: PublishValidationInput,
+): ValidationIssue[] {
+  if (!input.published?.menu.involveApproval) {
+    return [];
+  }
+  if (input.snapshot.menu.involveApproval) {
+    return [];
+  }
+  const liveRecords = (input.records ?? []).filter(
+    (record) => !record.deleted && record.ledgerId === input.ledger.id,
+  );
+  let count: number;
+  if (input.instances) {
+    // 只看内部阶段：最近一次实例为 running 或 back 视为未结束（Q-通用说明决定 1）。
+    count = liveRecords.filter((record) => {
+      let latest: WorkflowInstance | null = null;
+      for (const instance of input.instances ?? []) {
+        if (
+          instance.ledgerId === input.ledger.id &&
+          instance.recordId === record.id &&
+          (latest === null || instance.startedAt >= latest.startedAt)
+        ) {
+          latest = instance;
+        }
+      }
+      return latest?.status === 'running' || latest?.status === 'back';
+    }).length;
+  } else {
+    count = liveRecords.filter(
+      (record) =>
+        record.sys.status === 'waiting' ||
+        record.sys.status === 'back' ||
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.pending ||
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.processing ||
+        record.sys.status === WORKFLOW_STATUS_OPTION_IDS.rejected,
+    ).length;
+  }
+  if (count === 0) {
+    return [];
+  }
+  return [
+    {
+      tab: 'menu',
+      target: 'involveApproval',
+      message: APPROVAL_CLOSURE_MESSAGE(count),
+    },
+  ];
+}
 
 function isSystemVersion(ref: FieldRef): boolean {
   return ref.kind === 'system' && ref.key === 'version';
@@ -221,7 +290,11 @@ export function validateForPublish(
 
   // 3. 字段属性（含 T05 的发布提醒）。
   issues.push(
-    ...validateFormFieldsForPublish(input.snapshot, input.optionSources),
+    ...validateFormFieldsForPublish(
+      input.snapshot,
+      input.optionSources,
+      input.selectCtx,
+    ),
   );
 
   // 4. 列表列（PRD 3.4、5.1）。
@@ -270,6 +343,20 @@ export function validateForPublish(
     ),
   );
 
+  // 9. 流程与审批（v2.0）：结构、字段引用、字典选项与平台实体存在性。
+  issues.push(
+    ...validateWorkflowForPublish(input.snapshot, {
+      optionSources: input.optionSources,
+      users: input.selectCtx?.users,
+      depts: input.selectCtx?.depts,
+      roles: input.selectCtx?.roles,
+      posts: input.posts,
+    }),
+  );
+
+  // 10. 关闭审批时仍有审批中或已退回的记录（v1.4、FX5）。
+  issues.push(...approvalClosureIssues(input));
+
   return issues;
 }
 
@@ -277,6 +364,7 @@ const TAB_LABEL: Record<NonNullable<ValidationIssue['tab']>, string> = {
   menu: '菜单配置',
   form: '表单与字段配置',
   list: '页面与列表配置',
+  workflow: '流程与审批',
 };
 
 const MENU_TARGETS = new Set([
@@ -285,6 +373,7 @@ const MENU_TARGETS = new Set([
   'name',
   'webIcon',
   'appIcon',
+  'involveApproval',
 ]);
 
 /** 把 `f:<id>` / `sys:<key>` 还原成 FieldRef。 */

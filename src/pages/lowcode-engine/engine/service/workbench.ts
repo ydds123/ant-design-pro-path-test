@@ -1,4 +1,5 @@
 import { deepClone } from '../clone';
+import { normalizeCategoryDepth } from '../rules/category';
 import { provisionColumns } from '../rules/columns';
 import { createEmptySnapshot } from '../rules/draftDefaults';
 import { validateDraftForSave } from '../rules/draftValidation';
@@ -99,6 +100,11 @@ export const workbenchService: Pick<
       const userId = state.demo.currentUserId;
       const snapshot = deepClone(input.snapshot);
       snapshot.menu.name = snapshot.menu.name.trim();
+      if (snapshot.list.category) {
+        snapshot.list.category.maxDepth = normalizeCategoryDepth(
+          snapshot.list.category.maxDepth,
+        );
+      }
 
       const requiredPermission = input.ledgerId === null ? 'create' : 'edit';
       if (!hasConsolePermission(requiredPermission)) {

@@ -29,6 +29,7 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
       appParentId: null,
       webIcon: 'BuildOutlined',
       appIcon: null,
+      involveApproval: false,
     },
     form: {
       canvas: [
@@ -60,6 +61,17 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
       ],
       batchWhitelist: { web: [], app: [] },
       category: null,
+    },
+    workflow: {
+      statusSourceId: 'os-wf-status',
+      actionStatus: {
+        back: 'oi-wf-rejected',
+        withdraw: 'oi-wf-withdrawn',
+        terminate: 'oi-wf-terminated',
+      },
+      document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
+      nodes: [],
+      edges: [],
     },
   };
 }

@@ -5,14 +5,8 @@ import {
   normalizeMultiLine,
   normalizeSingleLine,
 } from '../../../engine/rules/valueRules';
-import type {
-  ID,
-  LedgerFunction,
-  TextareaField,
-  TextField,
-} from '../../../engine/types';
-import { useWorkbench } from '../../WorkbenchContext';
-import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
+import type { TextareaField, TextField } from '../../../engine/types';
+import { PropItem, type UpdateField } from './CommonProps';
 
 export interface TextPropsProps {
   field: TextField | TextareaField;
@@ -21,28 +15,9 @@ export interface TextPropsProps {
 
 const COUNT_STYLE = { color: 'rgba(0,0,0,0.35)', fontSize: 12 };
 
-/** 当前正式版里该字段是否开启了唯一性（草稿刚开启、未发布时为 false）。 */
-function publishedUnique(ledger: LedgerFunction | null, fieldId: ID): boolean {
-  if (!ledger || ledger.currentVersion === 0) {
-    return false;
-  }
-  const version = ledger.versions.find(
-    (item) => item.version === ledger.currentVersion,
-  );
-  const target = version?.snapshot.form.fields[fieldId];
-  return (
-    !!target &&
-    (target.type === 'text' || target.type === 'textarea') &&
-    target.unique
-  );
-}
-
 /** 单行文本 / 多行文本的高级属性（PRD 3.3）。 */
 export default function TextProps({ field, onUpdateField }: TextPropsProps) {
-  const { ledger } = useWorkbench();
   const messages = validateFieldForSave(field);
-  const formalUnique = publishedUnique(ledger, field.id);
-  const showDedupeEntry = field.unique || formalUnique;
   const update = (mutator: (target: TextField | TextareaField) => void) =>
     onUpdateField(field.id, (target) => {
       if (target.type === 'text' || target.type === 'textarea') {
@@ -56,21 +31,6 @@ export default function TextProps({ field, onUpdateField }: TextPropsProps) {
 
   return (
     <>
-      {showDedupeEntry ? (
-        <div style={{ ...HINT_STYLE, marginBottom: 12 }}>
-          {formalUnique && ledger ? (
-            <a
-              href={`/lowcode-engine/dedupe/${ledger.id}/${field.id}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              处理重复数据
-            </a>
-          ) : (
-            '发布后可处理重复数据'
-          )}
-        </div>
-      ) : null}
       <PropItem
         label="字数限制"
         required
@@ -79,7 +39,7 @@ export default function TextProps({ field, onUpdateField }: TextPropsProps) {
       >
         <InputNumber
           precision={0}
-          style={{ width: '100%' }}
+          style={{ width: 140 }}
           value={field.maxLength}
           onChange={(value) => {
             update((target) => {
@@ -93,7 +53,7 @@ export default function TextProps({ field, onUpdateField }: TextPropsProps) {
         {isTextarea ? (
           <>
             <Input.TextArea
-              rows={3}
+              autoSize={{ minRows: 2, maxRows: 4 }}
               value={field.defaultValue}
               placeholder="请输入默认值"
               onChange={(event) => {

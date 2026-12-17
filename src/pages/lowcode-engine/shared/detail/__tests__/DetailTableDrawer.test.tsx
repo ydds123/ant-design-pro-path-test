@@ -1,6 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from 'antd';
 import React from 'react';
+import { ledgerService } from '../../../engine/service';
 import {
   __resetStoreForTest,
   getState,
@@ -145,5 +146,53 @@ describe('DetailTableDrawer 编辑权限（FX2）', () => {
     } finally {
       host.remove();
     }
+  });
+});
+
+describe('明细三态与批改（R2-C R-23、R-24）', () => {
+  afterEach(async () => {
+    await ledgerService.demoSetFaults([]);
+  });
+
+  it('读取失败时「新增行」「批量修改」禁用，「重新加载」可用', async () => {
+    await ledgerService.demoSetFaults([
+      {
+        id: 'fault-detail-read',
+        op: 'listDetailRows',
+        mode: 'fail',
+        message: '模拟明细读取失败',
+        once: false,
+      },
+    ]);
+    renderDrawer({ allowEdit: true });
+    expect(await screen.findByText('明细加载失败，请重新加载')).toBeTruthy();
+    const addButton = screen.getByRole('button', {
+      name: buttonName('新增行'),
+    }) as HTMLButtonElement;
+    expect(addButton.disabled).toBe(true);
+    const batchButton = screen.getByRole('button', {
+      name: buttonName('批量修改'),
+    }) as HTMLButtonElement;
+    expect(batchButton.disabled).toBe(true);
+    const reloadButton = screen.getByRole('button', {
+      name: buttonName('重新加载'),
+    }) as HTMLButtonElement;
+    expect(reloadButton.disabled).toBe(false);
+  });
+
+  it('删除已选明细行后清空选择集，批改提示先选择（R-24）', async () => {
+    renderDrawer({ allowEdit: true });
+    expect(await screen.findByDisplayValue('消防栓')).toBeTruthy();
+    const [rowCheckbox] = screen.getAllByRole('checkbox');
+    fireEvent.click(rowCheckbox);
+    fireEvent.click(screen.getByText('删除'));
+    fireEvent.click(screen.getByRole('button', { name: buttonName('确定') }));
+    await waitFor(() => {
+      expect(screen.queryByDisplayValue('消防栓')).toBeNull();
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: buttonName('批量修改') }),
+    );
+    expect(await screen.findByText('请先选择记录')).toBeTruthy();
   });
 });

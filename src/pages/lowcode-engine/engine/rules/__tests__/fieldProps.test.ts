@@ -22,8 +22,13 @@ import {
   validateFieldForSave,
   validateFormFieldsForPublish,
 } from '../fieldProps';
+import { emptySelectSourceCtx } from '../selectSource';
 
 const NOW = '2026-12-10 10:00:00';
+
+/** 发布提醒只需要自定义选项/数据字典时的选择器上下文。 */
+const ctxOf = (optionSources: OptionSource[] = []) =>
+  emptySelectSourceCtx(optionSources);
 
 const BASE = {
   name: '字段',
@@ -111,9 +116,15 @@ function selectField(overrides: Partial<SelectField>): SelectField {
     ...BASE,
     id: 'fld-select',
     type: 'select',
+    sourceType: 'dict',
     sourceId: null,
+    customOptions: [],
+    personRange: null,
+    deptRange: null,
+    selectMode: 'single',
     defaultOptionIds: [],
     conditionalDefaults: [],
+    logicRules: [],
     ...overrides,
   };
 }
@@ -316,13 +327,15 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
   const form = formWith([]);
 
   it('2. 选择器：未选来源、来源停用、默认选项失效', () => {
-    expect(validateFieldForPublish(selectField({}), form, [])).toEqual({
+    expect(validateFieldForPublish(selectField({}), form, ctxOf())).toEqual({
       sourceId: '请选择选项来源',
     });
     expect(
-      validateFieldForPublish(selectField({ sourceId: 'src-disabled' }), form, [
-        disabledSource(),
-      ]),
+      validateFieldForPublish(
+        selectField({ sourceId: 'src-disabled' }),
+        form,
+        ctxOf([disabledSource()]),
+      ),
     ).toEqual({ sourceId: '选项来源已失效，请重新选择' });
 
     __resetStoreForTest();
@@ -334,7 +347,7 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
           defaultOptionIds: ['oi-es-scrap'],
         }),
         form,
-        sources,
+        ctxOf(sources),
       ),
     ).toEqual({ defaultOptionIds: '默认选项已失效，请重新选择' });
     expect(
@@ -344,14 +357,18 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
           defaultOptionIds: ['oi-es-normal'],
         }),
         form,
-        sources,
+        ctxOf(sources),
       ),
     ).toEqual({});
   });
 
   it('2. 日期：未选参考字段、参考字段被标记删除', () => {
     expect(
-      validateFieldForPublish(datetimeField({ logic: 'before' }), form, []),
+      validateFieldForPublish(
+        datetimeField({ logic: 'before' }),
+        form,
+        ctxOf(),
+      ),
     ).toEqual({ refFieldId: '请选择参考字段' });
 
     const reference = datetimeField({ id: 'fld-ref' });
@@ -361,13 +378,13 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
       refFieldId: 'fld-ref',
     });
     expect(
-      validateFieldForPublish(self, formWith([reference, self]), []),
+      validateFieldForPublish(self, formWith([reference, self]), ctxOf()),
     ).toEqual({});
     expect(
       validateFieldForPublish(
         self,
         formWith([{ ...reference, pendingDelete: true }, self]),
-        [],
+        ctxOf(),
       ),
     ).toEqual({
       refFieldId: '参考日期字段已不可用，请重选参考字段或修改逻辑取值',
@@ -379,10 +396,10 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
       validateFieldForPublish(
         numberField({ allowNegative: false, defaultValue: -5 }),
         form,
-        [],
+        ctxOf(),
       ),
     ).toEqual({ defaultValue: '不允许负数' });
-    expect(validateFieldForPublish(mapField({}), form, [])).toEqual({
+    expect(validateFieldForPublish(mapField({}), form, ctxOf())).toEqual({
       map: '请启用标点或标范围',
     });
   });

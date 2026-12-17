@@ -1,6 +1,8 @@
+import { message } from 'antd';
 import { useSyncExternalStore } from 'react';
 import { deepClone } from './clone';
 import { STORAGE_KEY } from './constants';
+import { migrateState } from './migrations';
 import { createSeedState } from './seed';
 import {
   createMemoryStorage,
@@ -14,24 +16,63 @@ import type { DemoState } from './types';
  * 只通过 storage.ts 访问存储；页面不得直接使用本模块（外壳除外）。
  */
 
+/** 当前种子数据的结构版本（契约 v2.0 起为 5）；与本地存量不一致时逐级迁移。 */
+const SCHEMA_VERSION = 5;
+
+/** 迁移/重置前把原始字符串备份到的最新一份。 */
+const BACKUP_KEY = `${STORAGE_KEY}:backup`;
+
+const UPGRADE_NOTICE = '演示数据已升级到最新结构，原有台账和记录已保留';
+const RESET_NOTICE =
+  '本地演示数据无法升级，已重置为最新种子；原数据已备份，可在演示面板导出';
+const UNRECOGNIZED_FILE = '文件不是可识别的演示数据';
+
 let storage: KeyValueStorage = createStorage();
 let state: DemoState = loadState();
 const listeners = new Set<() => void>();
 
+function notifyLater(text: string): void {
+  setTimeout(() => {
+    message.info(text);
+  }, 0);
+}
+
+/** 备份原始数据（只保留最近一份）；写入失败时忽略。 */
+function writeBackup(raw: string): void {
+  try {
+    storage.setItem(BACKUP_KEY, raw);
+  } catch {
+    // 配额不足或隐私模式下写不了备份，忽略即可
+  }
+}
+
 function loadState(): DemoState {
   const raw = storage.getItem(STORAGE_KEY);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as Partial<DemoState> | null;
-      if (parsed && parsed.schemaVersion === 1) {
-        return parsed as DemoState;
-      }
-    } catch {
-      // 数据库损坏：按首次加载处理
-    }
+  if (!raw) {
+    const seed = createSeedState();
+    storage.setItem(STORAGE_KEY, JSON.stringify(seed));
+    return seed;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = undefined;
+  }
+  const migrated = parsed === undefined ? null : migrateState(parsed);
+  if (migrated && migrated.from === SCHEMA_VERSION) {
+    return migrated.state;
+  }
+  // 版本升级或无法迁移：先备份原始字符串。
+  writeBackup(raw);
+  if (migrated) {
+    storage.setItem(STORAGE_KEY, JSON.stringify(migrated.state));
+    notifyLater(UPGRADE_NOTICE);
+    return migrated.state;
   }
   const seed = createSeedState();
   storage.setItem(STORAGE_KEY, JSON.stringify(seed));
+  notifyLater(RESET_NOTICE);
   return seed;
 }
 
@@ -89,6 +130,37 @@ export function useDemoState<T>(selector: (current: DemoState) => T): T {
     () => selector(state),
     () => selector(state),
   );
+}
+
+/** 导出当前演示数据 JSON（只给 shell 演示面板用）。 */
+export function exportStateText(): string {
+  return JSON.stringify(state, null, 2);
+}
+
+/** 读取最近一份迁移/重置前备份的原始字符串；没有备份时返回 null。 */
+export function readBackupText(): string | null {
+  return storage.getItem(BACKUP_KEY);
+}
+
+/**
+ * 导入演示数据文本：走 migrateState 迁移后替换当前状态并持久化。
+ * 无法识别时抛出「文件不是可识别的演示数据」。
+ */
+export function importStateText(text: string): DemoState {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error(UNRECOGNIZED_FILE);
+  }
+  const migrated = migrateState(parsed);
+  if (!migrated) {
+    throw new Error(UNRECOGNIZED_FILE);
+  }
+  state = migrated.state;
+  storage.setItem(STORAGE_KEY, JSON.stringify(state));
+  notify();
+  return state;
 }
 
 /** 测试用：换一套全新的内存存储并重建 store。 */

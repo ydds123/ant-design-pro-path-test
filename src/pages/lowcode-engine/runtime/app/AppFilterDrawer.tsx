@@ -1,3 +1,4 @@
+import { CloseOutlined } from '@ant-design/icons';
 import { Button, Drawer, Tree, type TreeDataNode } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -9,6 +10,8 @@ import type { FilterValue } from '../../engine/serviceContract';
 import type { FormConfig } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import type { FilterSpec } from '../../shared/filters/filterSpec';
+import { APP_PHONE_SCREEN_ID } from './PhoneFrame';
+import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 
 export interface AppFilterEntry {
   key: string;
@@ -141,12 +144,39 @@ export default function AppFilterDrawer({
       size="75%"
       title="筛选"
       onClose={onClose}
+      // A-03 / R2-D 第 3 条：关闭按钮的可点区域放大到 44×44。
+      // antd v6 的 Drawer 没有关闭按钮的语义样式位，内置 closeIcon 的按钮仍是 24×24，
+      // 因此隐藏内置关闭图标，改在 header 的 extra 里放一个 44×44 的按钮。
+      closable={false}
+      extra={
+        <Button
+          type="text"
+          aria-label="关闭筛选"
+          icon={<CloseOutlined />}
+          style={ICON_BUTTON_STYLE}
+          onClick={onClose}
+        />
+      }
+      // A-02：抽屉挂在手机外框内，宽度随外框而不是整个浏览器窗口。
+      getContainer={() =>
+        document.getElementById(APP_PHONE_SCREEN_ID) ?? document.body
+      }
+      // 挂到外框后改用绝对定位，铺满手机屏幕而不是整个浏览器视口。
+      rootStyle={{ position: 'absolute', inset: 0 }}
       footer={
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Button onClick={handleReset}>重置</Button>
+          <Button style={TEXT_BUTTON_STYLE} onClick={handleReset}>
+            重置
+          </Button>
           <span style={{ flex: 1 }} />
-          <Button onClick={onClose}>取消</Button>
-          <Button type="primary" onClick={handleApply}>
+          <Button style={TEXT_BUTTON_STYLE} onClick={onClose}>
+            取消
+          </Button>
+          <Button
+            type="primary"
+            style={TEXT_BUTTON_STYLE}
+            onClick={handleApply}
+          >
             确定
           </Button>
         </div>

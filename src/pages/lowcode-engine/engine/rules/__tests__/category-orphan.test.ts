@@ -61,7 +61,7 @@ describe('resolveCategoryNodes 自定义来源', () => {
       source: 'custom',
       fieldId: field.id,
       structure: 'tree',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'forbidSameLevel',
       countScope: 'selfAndChildren',
       showTree: true,

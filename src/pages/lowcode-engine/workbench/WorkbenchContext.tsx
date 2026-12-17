@@ -1,5 +1,5 @@
 import { App } from 'antd';
-import {
+import React, {
   createContext,
   type ReactNode,
   useCallback,
@@ -15,10 +15,19 @@ import type {
   ServiceError,
   ValidationIssue,
 } from '../engine/serviceContract';
-import type { ConfigSnapshot, LedgerFunction } from '../engine/types';
+import { nowStr } from '../engine/time';
+import type {
+  ConfigSnapshot,
+  DateTimeStr,
+  LedgerFunction,
+} from '../engine/types';
+import ConflictModal from './ConflictModal';
+import { normalizeSnapshot } from './normalizeSnapshot';
 
 export type WorkbenchMode = 'create' | 'edit';
-export type WorkbenchTab = 'menu' | 'form' | 'list';
+/** 最近一批校验问题的来源：保存草稿还是发布，决定问题清单标题文案。 */
+export type IssueSource = 'draft' | 'publish';
+export type WorkbenchTab = 'menu' | 'form' | 'list' | 'workflow';
 
 export interface WorkbenchContextValue {
   mode: WorkbenchMode;
@@ -32,6 +41,10 @@ export interface WorkbenchContextValue {
   draftRev: number;
   /** snapshot 与 savedSnapshot 的 JSON 序列化不同即为 true */
   dirty: boolean;
+  /** 最近一次成功保存草稿的时间；从未保存过为 null */
+  lastSavedAt: DateTimeStr | null;
+  /** 保存草稿进行中（含自动保存），用于显示加载态 */
+  saving: boolean;
   /** ledger 不为 null 且 tableStatus === 'ready' */
   tableReady: boolean;
   /** 不可变地修改 snapshot：内部深拷贝后交给 mutator，再整体替换 */
@@ -41,7 +54,7 @@ export interface WorkbenchContextValue {
    * 成功返回结果并刷新 ledger / savedSnapshot / draftRev；失败按第 5 节处理并返回 null。
    * 页签内的局部「确定」也调用它（T04、T07 使用）。
    */
-  saveDraft(): Promise<SaveDraftResult | null>;
+  saveDraft(options?: { silent?: boolean }): Promise<SaveDraftResult | null>;
   /**
    * 局部「确定」用：把 mutator 应用到当前草稿的副本上并保存。
    * 成功：snapshot 与 savedSnapshot 都更新为服务端返回的草稿，返回结果。
@@ -54,10 +67,14 @@ export interface WorkbenchContextValue {
   ): Promise<SaveDraftResult | null>;
   /** 最近一次保存校验返回的问题，供各页签在对应字段处标红 */
   issues: ValidationIssue[];
+  /** 最近一批问题是保存草稿还是发布产生的 */
+  issueSource: IssueSource;
   /** 切换到指定页签（校验失败定位时用） */
   gotoTab(tab: WorkbenchTab): void;
   /** 发布校验失败时使用：设置 issues（各页签据此标红），并切到第一条问题所在页签 */
   reportIssues(issues: ValidationIssue[]): void;
+  /** 保存或发布遇到草稿版本冲突：打开自定义冲突确认框 */
+  reportConflict(message: string): void;
   /** 重新载入最新草稿或正式配置（保存冲突的「载入最新草稿」复用同一实现） */
   reloadLatest(): Promise<void>;
 }
@@ -92,15 +109,21 @@ export interface WorkbenchProviderProps {
  * 状态与保存动作都收在这里，切换页签不会丢失输入。
  */
 export function WorkbenchProvider(props: WorkbenchProviderProps) {
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const [snapshot, setSnapshot] = useState<ConfigSnapshot>(() =>
-    deepClone(props.snapshot),
+    normalizeSnapshot(props.snapshot),
   );
   const [savedSnapshot, setSavedSnapshot] = useState<ConfigSnapshot>(() =>
-    deepClone(props.snapshot),
+    normalizeSnapshot(props.snapshot),
   );
   const [draftRev, setDraftRev] = useState(props.draftRev);
   const [issues, setIssues] = useState<ValidationIssue[]>([]);
+  const [issueSource, setIssueSource] = useState<IssueSource>('draft');
+  const [lastSavedAt, setLastSavedAt] = useState<DateTimeStr | null>(
+    props.ledger?.draftSavedAt ?? null,
+  );
+  const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState<{ message: string } | null>(null);
 
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
@@ -109,6 +132,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   const draftRevRef = useRef(draftRev);
   draftRevRef.current = draftRev;
   const savingRef = useRef(false);
+  const saveTokenRef = useRef(0);
 
   const latest = useRef({
     gotoTab: props.gotoTab,
@@ -135,18 +159,21 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   );
 
   const applySavedResult = useCallback(
-    (result: SaveDraftResult): SaveDraftResult => {
-      const saved = result.ledger.draft
-        ? deepClone(result.ledger.draft)
-        : deepClone(snapshotRef.current);
+    (result: SaveDraftResult, silent = false): SaveDraftResult => {
+      const saved = normalizeSnapshot(
+        result.ledger.draft ? result.ledger.draft : snapshotRef.current,
+      );
       setSnapshot(saved);
       setSavedSnapshot(deepClone(saved));
       setDraftRev(result.ledger.draftRev);
       setIssues([]);
-      if (result.tableCreated === 'failed') {
-        message.warning('草稿已保存，台账表创建失败，请重试建表。');
-      } else {
-        message.success('草稿已保存');
+      setLastSavedAt(result.ledger.draftSavedAt ?? nowStr());
+      if (!silent) {
+        if (result.tableCreated === 'failed') {
+          message.warning('草稿已保存，台账表创建失败，请重试建表。');
+        } else {
+          message.success('草稿已保存');
+        }
       }
       const wasCreate = ledgerRef.current === null;
       ledgerRef.current = result.ledger;
@@ -171,13 +198,14 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         mode: 'edit',
         ledgerId: ledger.id,
       });
-      const nextSnapshot = deepClone(data.snapshot);
+      const nextSnapshot = normalizeSnapshot(data.snapshot);
       setSnapshot(nextSnapshot);
       setSavedSnapshot(deepClone(nextSnapshot));
       setDraftRev(data.draftRev);
       setIssues([]);
       if (data.ledger) {
         ledgerRef.current = data.ledger;
+        setLastSavedAt(data.ledger.draftSavedAt ?? null);
         latest.current.onLedgerChange(data.ledger);
       }
     } catch (error) {
@@ -228,6 +256,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     ): Promise<SaveDraftResult | null> => {
       switch (error.code) {
         case 'VALIDATION': {
+          setIssueSource('draft');
           setIssues(error.issues);
           const first = error.issues[0];
           if (first?.tab) {
@@ -236,15 +265,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
           return null;
         }
         case 'CONFLICT': {
-          modal.confirm({
-            title: '草稿已更新',
-            content: error.message,
-            okText: '继续编辑',
-            cancelText: '载入最新草稿',
-            onCancel: () => {
-              void loadLatest();
-            },
-          });
+          setConflict({ message: error.message });
           return null;
         }
         case 'FAILED': {
@@ -270,19 +291,25 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         }
       }
     },
-    [loadLatest, message, modal, verifyTimeoutSave],
+    [message, verifyTimeoutSave],
   );
 
   /** saveDraft 与 saveWith 共用的保存流程：同一套防重复提交与错误处理。 */
   const runSave = useCallback(
     async (
       target: ConfigSnapshot,
-      options?: { failureMessage?: (reason: string) => string },
+      options?: {
+        failureMessage?: (reason: string) => string;
+        silent?: boolean;
+      },
     ): Promise<SaveDraftResult | null> => {
       if (savingRef.current) {
         return null;
       }
       savingRef.current = true;
+      const token = ++saveTokenRef.current;
+      const startedAt = Date.now();
+      setSaving(true);
       const ledgerId = ledgerRef.current?.id ?? null;
       const baseDraftRev = draftRevRef.current;
       try {
@@ -292,7 +319,7 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
             snapshot: target,
             baseDraftRev,
           });
-          return applySavedResult(result);
+          return applySavedResult(result, options?.silent);
         } catch (error) {
           return await handleSaveError(
             error as ServiceError,
@@ -303,12 +330,26 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
         }
       } finally {
         savingRef.current = false;
+        // 保存很快时也让加载态至少显示 600ms，避免闪一下就消失。
+        const remain = Math.max(0, 600 - (Date.now() - startedAt));
+        if (remain > 0) {
+          window.setTimeout(() => {
+            if (saveTokenRef.current === token) {
+              setSaving(false);
+            }
+          }, remain);
+        } else {
+          setSaving(false);
+        }
       }
     },
     [applySavedResult, handleSaveError],
   );
 
-  const saveDraft = useCallback(() => runSave(snapshotRef.current), [runSave]);
+  const saveDraft = useCallback(
+    (options?: { silent?: boolean }) => runSave(snapshotRef.current, options),
+    [runSave],
+  );
 
   const saveWith = useCallback(
     (
@@ -328,11 +369,16 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
   );
 
   const reportIssues = useCallback((next: ValidationIssue[]) => {
+    setIssueSource('publish');
     setIssues(next);
     const first = next.find((issue) => issue.tab);
     if (first?.tab) {
       latest.current.gotoTab(first.tab);
     }
+  }, []);
+
+  const reportConflict = useCallback((message: string) => {
+    setConflict({ message });
   }, []);
 
   const value: WorkbenchContextValue = {
@@ -342,19 +388,32 @@ export function WorkbenchProvider(props: WorkbenchProviderProps) {
     savedSnapshot,
     draftRev,
     dirty,
+    lastSavedAt,
+    saving,
     tableReady: props.ledger !== null && props.ledger.tableStatus === 'ready',
     updateSnapshot,
     saveDraft,
     saveWith,
     issues,
+    issueSource,
     gotoTab: props.gotoTab,
     reportIssues,
+    reportConflict,
     reloadLatest: loadLatest,
   };
 
   return (
     <WorkbenchContext.Provider value={value}>
       {props.children}
+      <ConflictModal
+        open={conflict !== null}
+        message={conflict?.message ?? ''}
+        onContinue={() => setConflict(null)}
+        onLoadLatest={async () => {
+          setConflict(null);
+          await loadLatest();
+        }}
+      />
     </WorkbenchContext.Provider>
   );
 }

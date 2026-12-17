@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Empty, Space } from 'antd';
+import { Alert, Button, Checkbox, Empty, Space, Tooltip } from 'antd';
 import { useMemo, useState } from 'react';
 import {
   effectiveBatchFields,
@@ -22,6 +22,7 @@ import type {
   OptionSource,
 } from '../../engine/types';
 import { FIELD_REGISTRY } from '../../shared/fields/registry';
+import { BLOCK_BUTTON_STYLE, ICON_BUTTON_STYLE } from './touchTargets';
 
 type BatchStep = 'select' | 'confirm' | 'result';
 
@@ -33,6 +34,8 @@ export interface AppBatchPanelProps {
   form: FormConfig;
   list: ListConfig;
   recordIds: ID[];
+  /** A-06：记录 ID → 卡片主标题，结果步用它回显对得回卡片的名称 */
+  recordLabels?: Record<ID, string>;
   optionSources: OptionSource[];
   ctx: DisplayCtx;
   onCancel(): void;
@@ -49,6 +52,7 @@ export default function AppBatchPanel({
   form,
   list,
   recordIds,
+  recordLabels = {},
   optionSources,
   ctx,
   onCancel,
@@ -188,8 +192,14 @@ export default function AppBatchPanel({
     if (step === 'select') {
       return (
         <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-          <Button onClick={onCancel}>取消</Button>
-          <Button type="primary" onClick={handleNext}>
+          <Button style={BLOCK_BUTTON_STYLE} onClick={onCancel}>
+            取消
+          </Button>
+          <Button
+            type="primary"
+            style={BLOCK_BUTTON_STYLE}
+            onClick={handleNext}
+          >
             下一步
           </Button>
         </Space>
@@ -198,12 +208,17 @@ export default function AppBatchPanel({
     if (step === 'confirm') {
       return (
         <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
-          <Button disabled={submitting} onClick={() => setStep('select')}>
+          <Button
+            disabled={submitting}
+            style={BLOCK_BUTTON_STYLE}
+            onClick={() => setStep('select')}
+          >
             返回修改
           </Button>
           <Button
             type="primary"
             loading={submitting}
+            style={BLOCK_BUTTON_STYLE}
             onClick={() => {
               void submit(recordIds);
             }}
@@ -218,6 +233,7 @@ export default function AppBatchPanel({
         {failCount > 0 ? (
           <Button
             loading={submitting}
+            style={BLOCK_BUTTON_STYLE}
             onClick={() => {
               void submit(failedItems.map((item) => item.targetId));
             }}
@@ -225,7 +241,12 @@ export default function AppBatchPanel({
             {submitting ? '处理中…' : '重试失败项'}
           </Button>
         ) : null}
-        <Button type="primary" disabled={submitting} onClick={onDone}>
+        <Button
+          type="primary"
+          disabled={submitting}
+          style={BLOCK_BUTTON_STYLE}
+          onClick={onDone}
+        >
           完成
         </Button>
       </Space>
@@ -255,13 +276,16 @@ export default function AppBatchPanel({
           borderBottom: '1px solid #f0f0f0',
         }}
       >
-        <Button
-          type="text"
-          size="small"
-          icon={<ArrowLeftOutlined />}
-          aria-label="返回"
-          onClick={handleBack}
-        />
+        <Tooltip title="返回">
+          <Button
+            type="text"
+            size="small"
+            icon={<ArrowLeftOutlined />}
+            aria-label="返回"
+            style={ICON_BUTTON_STYLE}
+            onClick={handleBack}
+          />
+        </Tooltip>
         <div
           style={{
             flex: 1,
@@ -370,7 +394,9 @@ export default function AppBatchPanel({
                 key={item.targetId}
                 style={{ color: '#ff4d4f', fontSize: 13, marginBottom: 4 }}
               >
-                {`记录 ID：${item.targetId}：${item.message ?? ''}`}
+                {`${
+                  recordLabels[item.targetId] ?? `记录 ${item.targetId}`
+                }：${item.message ?? ''}`}
               </div>
             ))}
           </div>

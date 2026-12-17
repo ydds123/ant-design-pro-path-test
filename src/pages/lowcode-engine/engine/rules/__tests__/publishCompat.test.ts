@@ -8,7 +8,7 @@ import type {
   LedgerRecord,
   NumberField,
 } from '../../types';
-import { validatePublishCompat } from '../publishCompat';
+import { fieldHasRecordValues, validatePublishCompat } from '../publishCompat';
 
 const NUMBER_ID = 'fld-l1-number';
 
@@ -92,6 +92,34 @@ beforeEach(() => {
   __resetStoreForTest();
   updateState((draft) => {
     draft.demo.currentUserId = 'u-zhangsan';
+  });
+});
+
+describe('fieldHasRecordValues（删除字段前判断是否有值）', () => {
+  it('空串、纯空格、空数组都算没有值', () => {
+    const empty = recordWithValue(null);
+    empty.values['fld-text'] = '   ';
+    empty.values['fld-select'] = [];
+    expect(fieldHasRecordValues(NUMBER_ID, [empty])).toBe(false);
+    expect(fieldHasRecordValues('fld-text', [empty])).toBe(false);
+    expect(fieldHasRecordValues('fld-select', [empty])).toBe(false);
+  });
+
+  it('0、非空字符串、非空数组算有值', () => {
+    expect(fieldHasRecordValues(NUMBER_ID, [recordWithValue(0)])).toBe(true);
+    const filled = recordWithValue(null);
+    filled.values['fld-text'] = '有值';
+    filled.values['fld-select'] = [
+      { sourceId: 'custom:fld-select', id: 'opt-1', label: '选项1' },
+    ];
+    expect(fieldHasRecordValues('fld-text', [filled])).toBe(true);
+    expect(fieldHasRecordValues('fld-select', [filled])).toBe(true);
+  });
+
+  it('已删除记录里的值不算', () => {
+    const deleted = recordWithValue(5);
+    deleted.deleted = true;
+    expect(fieldHasRecordValues(NUMBER_ID, [deleted])).toBe(false);
   });
 });
 

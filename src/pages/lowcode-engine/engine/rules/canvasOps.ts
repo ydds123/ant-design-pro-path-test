@@ -5,6 +5,7 @@ import type {
   FieldConfig,
   FormConfig,
   ID,
+  LedgerFunction,
   SystemFieldKey,
 } from '../types';
 import { createGroupId, createSystemField } from './fieldFactory';
@@ -13,6 +14,18 @@ import { createGroupId, createSystemField } from './fieldFactory';
 export type CanvasTarget =
   | { groupId: ID; index: number }
   | { canvasIndex: number };
+
+/** 插入 / 移动字段的结果：附带「组件被改为独立放置」「自动建组」标记供页面提示。 */
+export interface FieldPlaceResult {
+  form: FormConfig;
+  /**
+   * 目标是分组且字段是自带结构的组件（自定义表格）：不放进分组，
+   * 改放在该分组之后的独立节点（PRD 3.3 第 2 条）。
+   */
+  componentStandalone: boolean;
+  /** 目标位置上方没有分组时自动新建了「基本信息」组（PRD 3.3 第 2 条）。 */
+  createdGroup: boolean;
+}
 
 type GroupNode = Extract<CanvasNode, { kind: 'group' }>;
 type StandaloneNode = Extract<CanvasNode, { kind: 'standalone' }>;
@@ -51,8 +64,11 @@ function insertIntoGroup(
   return true;
 }
 
-/** 分组存在（按名称）时复用，否则在最前面新建「基本信息」（PRD 3.3）。 */
-function ensureBasicGroup(form: FormConfig): GroupNode {
+/**
+ * 分组存在（按名称）时复用，否则按落点新建「基本信息」（PRD 3.3）：
+ * 新建在落点位置，而不是固定插到画布最前面。
+ */
+function ensureBasicGroup(form: FormConfig, at?: number): GroupNode {
   const existing = form.canvas.find(
     (node): node is GroupNode =>
       node.kind === 'group' && node.name === '基本信息',
@@ -66,7 +82,8 @@ function ensureBasicGroup(form: FormConfig): GroupNode {
     name: '基本信息',
     fieldIds: [],
   };
-  form.canvas.unshift(group);
+  const index = clamp(at ?? form.canvas.length, 0, form.canvas.length);
+  form.canvas.splice(index, 0, group);
   return group;
 }
 
@@ -100,43 +117,83 @@ function nearestGroupAbove(
   return undefined;
 }
 
+/** 自带结构、必须独立放置的组件类型（PRD 3.3：自定义表格等）。 */
+function isStandaloneComponent(field: FieldConfig | undefined): boolean {
+  return field?.type === 'customTable';
+}
+
 /**
  * 把字段落到画布位置：
  * - 自定义表格作为独立组件插入；
- * - 普通字段归入最近的上方分组末尾，没有分组时新建「基本信息」再放入。
+ * - 普通字段归入最近的上方分组末尾，没有分组时在落点新建「基本信息」再放入。
+ * 返回是否新建了分组。
  */
 function placeOnCanvas(
   form: FormConfig,
   field: FieldConfig,
   canvasIndex: number,
-): void {
+): boolean {
   const index = clamp(canvasIndex, 0, form.canvas.length);
   if (field.type === 'customTable') {
     const node: StandaloneNode = { kind: 'standalone', fieldId: field.id };
     form.canvas.splice(index, 0, node);
-    return;
+    return false;
   }
   const above = nearestGroupAbove(form, index);
   if (above) {
     above.fieldIds.push(field.id);
-    return;
+    return false;
   }
-  ensureBasicGroup(form).fieldIds.push(field.id);
+  ensureBasicGroup(form, index).fieldIds.push(field.id);
+  return true;
 }
 
-function placeField(form: FormConfig, fieldId: ID, target: CanvasTarget): void {
+/** 把独立组件插到指定分组之后；分组不存在时返回 false。 */
+function insertStandaloneAfterGroup(
+  form: FormConfig,
+  groupId: ID,
+  fieldId: ID,
+): boolean {
+  const at = form.canvas.findIndex(
+    (node) => node.kind === 'group' && node.id === groupId,
+  );
+  if (at < 0) {
+    return false;
+  }
+  form.canvas.splice(at + 1, 0, { kind: 'standalone', fieldId });
+  return true;
+}
+
+/**
+ * 把字段落到画布位置：
+ * - 自定义表格作为独立组件插入；目标是分组时放到该分组之后；
+ * - 普通字段归入最近的上方分组末尾，没有分组时在落点新建「基本信息」再放入。
+ */
+function placeField(
+  form: FormConfig,
+  fieldId: ID,
+  target: CanvasTarget,
+): { componentStandalone: boolean; createdGroup: boolean } {
   const field = form.fields[fieldId];
   if (!field) {
-    return;
+    return { componentStandalone: false, createdGroup: false };
   }
   if ('groupId' in target) {
-    if (insertIntoGroup(form, target.groupId, fieldId, target.index)) {
-      return;
+    if (isStandaloneComponent(field)) {
+      if (insertStandaloneAfterGroup(form, target.groupId, fieldId)) {
+        return { componentStandalone: true, createdGroup: false };
+      }
+      const createdGroup = placeOnCanvas(form, field, form.canvas.length);
+      return { componentStandalone: false, createdGroup };
     }
-    placeOnCanvas(form, field, form.canvas.length);
-    return;
+    if (insertIntoGroup(form, target.groupId, fieldId, target.index)) {
+      return { componentStandalone: false, createdGroup: false };
+    }
+    const createdGroup = placeOnCanvas(form, field, form.canvas.length);
+    return { componentStandalone: false, createdGroup };
   }
-  placeOnCanvas(form, field, target.canvasIndex);
+  const createdGroup = placeOnCanvas(form, field, target.canvasIndex);
+  return { componentStandalone: false, createdGroup };
 }
 
 /** 在 canvas 指定位置插入一个分组（PRD 3.3 第 2 条）。 */
@@ -161,14 +218,66 @@ export function insertField(
   form: FormConfig,
   field: FieldConfig,
   target: CanvasTarget,
-): FormConfig {
+): FieldPlaceResult {
   const next = deepClone(form);
   next.fields[field.id] = field;
-  placeField(next, field.id, target);
-  return next;
+  const placed = placeField(next, field.id, target);
+  return { form: next, ...placed };
 }
 
-/** 添加系统默认字段：已有记录时复用（移出过的恢复原记录），已在画布时不变化。 */
+/** 画布当前选中的对象（分组或字段），与页面的选中态一致。 */
+export type CanvasSelection = { kind: 'group' | 'field'; id: ID } | null;
+
+/**
+ * 点击组件库卡片时的落点（R2 表单设计器重点第 2 条）：
+ * 追加到当前选中分组末尾；选中的是组内字段时追加到其所在分组；
+ * 没有选中分组时追加到最后一个分组；画布上没有分组时按画布末尾落点新建「基本信息」。
+ */
+export function resolveClickTarget(
+  form: FormConfig,
+  selected: CanvasSelection,
+): CanvasTarget {
+  if (selected?.kind === 'group') {
+    const group = findGroup(form, selected.id);
+    if (group) {
+      return { groupId: group.id, index: group.fieldIds.length };
+    }
+  }
+  if (selected?.kind === 'field') {
+    const at = locateField(form, selected.id);
+    if (at && 'groupId' in at) {
+      const group = findGroup(form, at.groupId);
+      if (group) {
+        return { groupId: group.id, index: group.fieldIds.length };
+      }
+    }
+  }
+  const groups = form.canvas.filter(isGroupNode);
+  const last = groups[groups.length - 1];
+  if (last) {
+    return { groupId: last.id, index: last.fieldIds.length };
+  }
+  return { canvasIndex: form.canvas.length };
+}
+
+/**
+ * 点击组件库卡片添加字段（R2 表单设计器重点第 2 条）：
+ * 普通字段落到当前分组末尾；自定义表格等组件作为独立节点放到最后。
+ */
+export function addFieldByClick(
+  form: FormConfig,
+  field: FieldConfig,
+  selected: CanvasSelection,
+): FieldPlaceResult {
+  if (isStandaloneComponent(field)) {
+    return insertField(form, field, { canvasIndex: form.canvas.length });
+  }
+  return insertField(form, field, resolveClickTarget(form, selected));
+}
+
+/**
+ * 添加系统默认字段：已有记录时复用（移出过的恢复原记录），已在画布时不变化。
+ */
 export function addSystemField(
   form: FormConfig,
   key: SystemFieldKey,
@@ -198,15 +307,23 @@ export function moveField(
   form: FormConfig,
   fieldId: ID,
   target: CanvasTarget,
-): FormConfig {
+): FieldPlaceResult {
   const next = deepClone(form);
   const field = next.fields[fieldId];
   if (!field) {
-    return next;
+    return { form: next, componentStandalone: false, createdGroup: false };
   }
   const source = locateField(next, fieldId);
   detachField(next, fieldId);
   if ('groupId' in target) {
+    // 组件拖到分组上：不放进分组，改放到该分组之后的独立节点（PRD 3.3）。
+    if (isStandaloneComponent(field)) {
+      if (insertStandaloneAfterGroup(next, target.groupId, fieldId)) {
+        return { form: next, componentStandalone: true, createdGroup: false };
+      }
+      const createdGroup = placeOnCanvas(next, field, next.canvas.length);
+      return { form: next, componentStandalone: false, createdGroup };
+    }
     let index = target.index;
     if (
       source &&
@@ -217,12 +334,13 @@ export function moveField(
       index -= 1;
     }
     if (!insertIntoGroup(next, target.groupId, fieldId, index)) {
-      placeOnCanvas(next, field, next.canvas.length);
+      const createdGroup = placeOnCanvas(next, field, next.canvas.length);
+      return { form: next, componentStandalone: false, createdGroup };
     }
-    return next;
+    return { form: next, componentStandalone: false, createdGroup: false };
   }
-  placeOnCanvas(next, field, target.canvasIndex);
-  return next;
+  const createdGroup = placeOnCanvas(next, field, target.canvasIndex);
+  return { form: next, componentStandalone: false, createdGroup };
 }
 
 /** 整组调序。 */
@@ -287,6 +405,19 @@ export function removeSystemField(form: FormConfig, fieldId: ID): FormConfig {
   return next;
 }
 
+/** 当前正式版包含的字段 id：删除时据此区分「置待删除」与「彻底删除」。 */
+export function publishedFieldIdsOf(
+  ledger: Pick<LedgerFunction, 'currentVersion' | 'versions'> | null,
+): ID[] {
+  if (!ledger || ledger.currentVersion === 0) {
+    return [];
+  }
+  const published = ledger.versions.find(
+    (item) => item.version === ledger.currentVersion,
+  );
+  return published ? Object.keys(published.snapshot.form.fields) : [];
+}
+
 /**
  * 删除自定义字段（PRD 5.1）：
  * - 从未发布过的字段直接删除；
@@ -324,27 +455,51 @@ export function undoDeleteCustomField(
 }
 
 /**
- * 续编归一：把画布上非自定义表格的独立节点归入「基本信息」组
- * （不存在则在最前面新建），自定义表格保持独立（PRD 3.3）。
+ * 续编归一：
+ * - 分组内混入的自定义表格移出，作为独立节点放在该分组之后；
+ * - 画布上非自定义表格的独立节点归入「基本信息」组（不存在则在最前面新建）；
+ * - 自定义表格保持独立（PRD 3.3）。
  */
 export function normalizeCanvas(form: FormConfig): FormConfig {
   const next = deepClone(form);
   const orphans: ID[] = [];
-  next.canvas = next.canvas.filter((node) => {
-    if (node.kind !== 'standalone') {
-      return true;
+  const rebuilt: CanvasNode[] = [];
+  const standaloneIds = new Set<ID>();
+  for (const node of next.canvas) {
+    if (node.kind === 'group') {
+      const relocated: ID[] = [];
+      node.fieldIds = node.fieldIds.filter((fieldId) => {
+        if (isStandaloneComponent(next.fields[fieldId])) {
+          relocated.push(fieldId);
+          return false;
+        }
+        return true;
+      });
+      rebuilt.push(node);
+      for (const fieldId of relocated) {
+        if (standaloneIds.has(fieldId)) {
+          continue;
+        }
+        standaloneIds.add(fieldId);
+        rebuilt.push({ kind: 'standalone', fieldId });
+      }
+      continue;
     }
-    const field = next.fields[node.fieldId];
-    if (field && field.type === 'customTable') {
-      return true;
+    if (isStandaloneComponent(next.fields[node.fieldId])) {
+      if (standaloneIds.has(node.fieldId)) {
+        continue;
+      }
+      standaloneIds.add(node.fieldId);
+      rebuilt.push(node);
+      continue;
     }
     orphans.push(node.fieldId);
-    return false;
-  });
+  }
+  next.canvas = rebuilt;
   if (orphans.length === 0) {
     return next;
   }
-  const group = ensureBasicGroup(next);
+  const group = ensureBasicGroup(next, 0);
   for (const fieldId of orphans) {
     if (!group.fieldIds.includes(fieldId)) {
       group.fieldIds.push(fieldId);

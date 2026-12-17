@@ -1,0 +1,32 @@
+{
+  "issues": [
+    {
+      "file": "C:/Users/rd001/orca/workspaces/ant-design-pro-path-test/lowcode-P06/src/pages/lowcode-engine/shell/LowcodeWrapper.tsx",
+      "line": 59,
+      "rule": "deprecated",
+      "severity": "warning",
+      "message": "Spin `tip` is deprecated. Customize description content when Spin has children. Deprecated, use `description` instead"
+    },
+    {
+      "file": "C:/Users/rd001/orca/workspaces/ant-design-pro-path-test/lowcode-P06/src/pages/lowcode-engine/workbench/form-designer/properties/ConditionalDefaultsEditor.tsx",
+      "line": 561,
+      "rule": "deprecated",
+      "severity": "warning",
+      "message": "Alert `message` is deprecated. Content of Alert, please use `title` instead"
+    },
+    {
+      "file": "C:/Users/rd001/orca/workspaces/ant-design-pro-path-test/lowcode-P06/src/pages/lowcode-engine/workbench/form-designer/properties/index.tsx",
+      "line": 186,
+      "rule": "deprecated",
+      "severity": "warning",
+      "message": "Collapse `expandIconPosition` is deprecated. Set expand icon position, Please use `expandIconPlacement` instead"
+    }
+  ],
+  "summary": {
+    "total": 3,
+    "deprecated": 3,
+    "a11y": 0,
+    "usage": 0,
+    "performance": 0
+  }
+}

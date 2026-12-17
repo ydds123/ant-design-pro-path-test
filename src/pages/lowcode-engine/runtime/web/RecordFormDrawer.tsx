@@ -1,5 +1,5 @@
 import { Alert, App, Button, Drawer, Space } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   type FormValues,
@@ -8,17 +8,34 @@ import {
   validateFormValues,
   visibleFormLayout,
 } from '../../engine/rules/formValues';
+import {
+  emptyBusinessData,
+  type SelectSourceCtx,
+} from '../../engine/rules/selectSource';
+import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
+import { useDemoState } from '../../engine/store';
 import type {
   FieldValue,
+  FormConfig,
   ID,
   LedgerRecord,
   OptionSource,
+  Role,
 } from '../../engine/types';
 import FormRenderer from '../../shared/FormRenderer';
+import {
+  firstErrorFieldId,
+  revealField,
+  validationCountText,
+} from '../../shared/formErrors';
+import { useServiceRequest } from '../../shared/useServiceRequest';
 
 export type RecordFormMode = 'create' | 'edit';
+
+/** 空业务数据只建一次，避免每次渲染都换引用导致初始值副作用反复触发。 */
+const EMPTY_BUSINESS_DATA = emptyBusinessData();
 
 export interface RecordFormDrawerProps {
   open: boolean;
@@ -28,6 +45,8 @@ export interface RecordFormDrawerProps {
   meta: RuntimeMeta;
   optionSources: OptionSource[];
   displayCtx: DisplayCtx;
+  /** 外部校验（如提交前校验）失败时带入的字段错误，用于定位字段 */
+  initialErrors?: Record<ID, string>;
   onCancel: () => void;
   onSaved: (record: LedgerRecord, mode: RecordFormMode) => void;
   onMetaUpdated?: (meta: RuntimeMeta) => void;
@@ -43,6 +62,15 @@ function hasVisibleSerialNo(form: RuntimeMeta['version']['snapshot']['form']) {
   });
 }
 
+/** 暂存不校验必填，但格式、唯一性等其他校验照常做（Q-通用说明决定 3）。 */
+function withoutRequiredFields(form: FormConfig): FormConfig {
+  const fields: FormConfig['fields'] = {};
+  for (const [fieldId, field] of Object.entries(form.fields)) {
+    fields[fieldId] = { ...field, required: false };
+  }
+  return { ...form, fields };
+}
+
 /**
  * 新增／编辑抽屉（PRD 4.1、5.1）：
  * 保存前做本地校验，服务端校验失败按字段定位；
@@ -56,62 +84,179 @@ export default function RecordFormDrawer({
   meta,
   optionSources,
   displayCtx,
+  initialErrors,
   onCancel,
   onSaved,
   onMetaUpdated,
   onRefresh,
 }: RecordFormDrawerProps) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
   const [values, setValues] = useState<FormValues>({});
   const [errors, setErrors] = useState<Record<ID, string>>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState<'draft' | 'submit' | null>(null);
+  const [persistedRecord, setPersistedRecord] = useState<LedgerRecord | null>(
+    record,
+  );
+  const submitting = saving !== null;
   const [configUpdated, setConfigUpdated] = useState(false);
+  // 打开时的初始值，用于关闭时判断是否有未保存输入（R-18）。
+  const [baseline, setBaseline] = useState('{}');
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // 业务数据（分析对象、分析单元、管控措施等）与角色：默认值与候选项都需要（FX3 第 1 节）。
+  const businessRequest = useServiceRequest(
+    () => ledgerService.listBusinessData(),
+    [],
+  );
+  const rolesRequest = useServiceRequest<Role[]>(
+    () => ledgerService.listRoles(),
+    [],
+  );
+  const selectCtx: SelectSourceCtx = {
+    optionSources,
+    businessData: businessRequest.data ?? EMPTY_BUSINESS_DATA,
+    users: displayCtx.users,
+    depts: displayCtx.depts,
+    roles: rolesRequest.data ?? [],
+  };
+  // 业务数据异步到达时才补齐默认值，用户已输入时不覆盖。
+  const dirtyRef = useRef(false);
 
   useEffect(() => {
     if (!open) {
       return;
     }
     setRuntime(meta);
-    setErrors({});
-    setSubmitting(false);
+    setErrors(initialErrors ?? {});
+    setSaving(null);
+    setPersistedRecord(record);
     setConfigUpdated(false);
-    setValues(
-      record
-        ? { ...record.values }
-        : initialValues(meta.version.snapshot.form, optionSources),
-    );
+    const next = record
+      ? { ...record.values }
+      : initialValues(meta.version.snapshot.form, optionSources, selectCtx);
+    setValues(next);
+    setBaseline(JSON.stringify(next));
     // 只在打开抽屉或切换记录时重置；发布新版后保留用户已填的值。
   }, [open, mode, record?.id]);
+
+  // 业务数据（分析对象等来源的默认选项）到达后补齐初始值：仍等于基线才应用。
+  useEffect(() => {
+    if (!open || record || dirtyRef.current) {
+      return;
+    }
+    const next = initialValues(
+      runtime.version.snapshot.form,
+      optionSources,
+      selectCtx,
+    );
+    setValues(next);
+    setBaseline(JSON.stringify(next));
+  }, [businessRequest.data, rolesRequest.data]);
 
   const snapshot = runtime.version.snapshot;
   const form = snapshot.form;
   const menuName = snapshot.menu.name;
+  const approvalInvolved = isApprovalInvolved(snapshot);
+  const dirty = JSON.stringify(values) !== baseline;
+  dirtyRef.current = dirty;
 
   const handleChange = (fieldId: ID, value: FieldValue) => {
     setValues((previous) => ({ ...previous, [fieldId]: value }));
   };
 
-  const handleSave = async () => {
+  /** 校验失败后滚动／聚焦到第一个错误字段，并提示错误数量（R-16）。 */
+  const revealErrors = (next: Record<ID, string>) => {
+    const count = Object.values(next).filter(Boolean).length;
+    if (count === 0) {
+      return;
+    }
+    message.error(validationCountText(count));
+    const first = firstErrorFieldId(next);
+    if (!first) {
+      return;
+    }
+    // 等错误文案渲染完成后再定位。
+    setTimeout(() => {
+      revealField(bodyRef.current, first);
+    }, 0);
+  };
+
+  const requestClose = () => {
+    if (submitting) {
+      return;
+    }
+    if (!dirty) {
+      onCancel();
+      return;
+    }
+    modal.confirm({
+      title: '表单尚未保存，是否放弃本次输入？',
+      okText: '放弃',
+      cancelText: '继续编辑',
+      okButtonProps: { danger: true },
+      onOk: () => onCancel(),
+    });
+  };
+
+  const handleSave = async (submitAfter: boolean) => {
+    if (submitting) {
+      return;
+    }
     const normalized = normalizeFormValues(form, values, mode);
-    const localErrors = validateFormValues(form, normalized, {
+    const validationForm =
+      submitAfter || !approvalInvolved ? form : withoutRequiredFields(form);
+    const localErrors = validateFormValues(validationForm, normalized, {
       mode,
       optionSources,
+      selectCtx,
     });
     setErrors(localErrors);
     if (Object.keys(localErrors).length > 0) {
+      revealErrors(localErrors);
       return;
     }
-    setSubmitting(true);
+    setSaving(submitAfter ? 'submit' : 'draft');
     try {
       const saved = await ledgerService.saveRecord({
         ledgerId: runtime.ledger.id,
-        recordId: mode === 'edit' ? (record?.id ?? undefined) : undefined,
-        baseRev: mode === 'edit' ? record?.rev : undefined,
+        recordId: persistedRecord?.id,
+        baseRev: persistedRecord?.rev,
         values: normalized,
         terminal: 'web',
       });
-      if (mode === 'create') {
+      setPersistedRecord(saved);
+      if (submitAfter) {
+        try {
+          const submitted = await ledgerService.submitRecord({
+            ledgerId: runtime.ledger.id,
+            recordId: saved.id,
+            terminal: 'web',
+          });
+          message.success('已提交审批');
+          onSaved(submitted, mode);
+        } catch (submitFailure) {
+          const submitError = submitFailure as ServiceError;
+          if (submitError.code === 'VALIDATION') {
+            const next: Record<ID, string> = {};
+            for (const issue of submitError.issues) {
+              if (issue.tab === 'form' && form.fields[issue.target]) {
+                next[issue.target] = issue.message;
+              }
+            }
+            if (Object.keys(next).length > 0) {
+              setErrors(next);
+              revealErrors(next);
+            }
+          }
+          message.error(submitError.message);
+        }
+        return;
+      }
+      if (approvalInvolved) {
+        message.success('已暂存');
+      } else if (mode === 'create') {
         if (hasVisibleSerialNo(form) && saved.sys.businessNo === null) {
           message.warning('记录已保存，业务编号未生成。');
         } else {
@@ -141,6 +286,7 @@ export default function RecordFormDrawer({
           }
         }
         setErrors(next);
+        revealErrors(next);
       } else if (
         error.code === 'CONFLICT' ||
         error.code === 'NOT_FOUND' ||
@@ -159,25 +305,76 @@ export default function RecordFormDrawer({
         );
       }
     } finally {
-      setSubmitting(false);
+      setSaving(null);
     }
   };
+
+  const errorCount = Object.values(errors).filter(Boolean).length;
+  // 提交只给创建人；新增时当前用户就是创建人（Q04 第 4 节、决定 11）。
+  const canSubmit =
+    approvalInvolved &&
+    runtime.allowedOps.includes('submit') &&
+    (mode === 'create' || record?.sys.createBy === currentUserId);
+
+  // 外部带入字段错误时，等表单渲染完成后定位到第一个出错字段。
+  useEffect(() => {
+    if (!open || !initialErrors) {
+      return;
+    }
+    const count = Object.values(initialErrors).filter(Boolean).length;
+    if (count === 0) {
+      return;
+    }
+    setTimeout(() => {
+      revealErrors(initialErrors);
+    }, 0);
+  }, [open, record?.id, initialErrors]);
 
   return (
     <Drawer
       open={open}
       size={800}
-      title={`${mode === 'create' ? '新增' : '编辑'}${menuName}`}
-      onClose={onCancel}
+      title={`${mode === 'create' ? '新增' : '编辑'}${menuName}记录`}
+      onClose={requestClose}
       mask={{ closable: false }}
+      // 提交中不允许关闭，避免用户误以为已取消（R-17）。
+      closable={!submitting}
+      keyboard={!submitting}
       footer={
         <Space style={{ float: 'right' }}>
-          <Button onClick={onCancel} disabled={submitting}>
+          <Button onClick={requestClose} disabled={submitting}>
             取消
           </Button>
-          <Button type="primary" loading={submitting} onClick={handleSave}>
-            {submitting ? '保存中…' : '保存'}
-          </Button>
+          {approvalInvolved ? (
+            <>
+              <Button
+                loading={saving === 'draft'}
+                disabled={submitting && saving !== 'draft'}
+                onClick={() => void handleSave(false)}
+              >
+                {saving === 'draft' ? '保存中…' : '暂存'}
+              </Button>
+              {canSubmit ? (
+                <Button
+                  type="primary"
+                  loading={saving === 'submit'}
+                  disabled={submitting && saving !== 'submit'}
+                  onClick={() => void handleSave(true)}
+                >
+                  {saving === 'submit' ? '处理中…' : '提交'}
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Button
+              type="primary"
+              loading={saving === 'draft'}
+              disabled={submitting && saving !== 'draft'}
+              onClick={() => void handleSave(false)}
+            >
+              {saving === 'draft' ? '保存中…' : '保存'}
+            </Button>
+          )}
         </Space>
       }
     >
@@ -189,16 +386,27 @@ export default function RecordFormDrawer({
           title="台账配置已更新，已按新版表单重新显示，请核对后重新保存"
         />
       ) : null}
-      <FormRenderer
-        form={form}
-        mode={mode}
-        values={values}
-        onChange={handleChange}
-        errors={errors}
-        record={record}
-        optionSources={optionSources}
-        ctx={displayCtx}
-      />
+      {errorCount > 0 ? (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title={validationCountText(errorCount)}
+        />
+      ) : null}
+      <div ref={bodyRef}>
+        <FormRenderer
+          form={form}
+          mode={mode}
+          values={values}
+          onChange={handleChange}
+          errors={errors}
+          record={record}
+          optionSources={optionSources}
+          selectCtx={selectCtx}
+          ctx={displayCtx}
+        />
+      </div>
     </Drawer>
   );
 }

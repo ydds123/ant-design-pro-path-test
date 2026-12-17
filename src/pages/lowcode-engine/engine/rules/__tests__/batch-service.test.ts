@@ -178,6 +178,31 @@ describe('batchUpdateRecords（PRD 5.7）', () => {
     expect(recordById(outOfScope.id)).toEqual(before.get(outOfScope.id));
   });
 
+  it('批量值与现值相同不算实际变更：数据版本、最近编辑时间与 rev 不变', async () => {
+    await publishBatch({ whitelist: [NAME] });
+    const record = getState().records.find(
+      (item) =>
+        item.ledgerId === 'L1' &&
+        !item.deleted &&
+        typeof item.values[NAME] === 'string' &&
+        String(item.values[NAME]).length > 0,
+    );
+    if (!record) {
+      throw new Error('种子数据缺少带巡检点名称的记录');
+    }
+    const before = deepClone(record);
+
+    const results = await ledgerService.batchUpdateRecords({
+      ledgerId: 'L1',
+      terminal: 'web',
+      recordIds: [record.id],
+      values: { [NAME]: record.values[NAME] },
+    });
+
+    expect(results).toEqual([{ targetId: record.id, ok: true }]);
+    expect(recordById(record.id)).toEqual(before);
+  });
+
   it('字段在提交前被停用并发布：所选字段已不可修改', async () => {
     await publishBatch();
     await publishBatch({ cycleDisabled: true });
@@ -225,6 +250,35 @@ describe('batchUpdateRecords（PRD 5.7）', () => {
         message: '启用日期不能早于当前日期，请重新选择',
       },
     ]);
+  });
+  it('所选项已失效：逐条返回「选项已失效」，不写入（FX3 第 1 节）', async () => {
+    await publishBatch();
+    const records = getState()
+      .records.filter((record) => record.ledgerId === 'L1' && !record.deleted)
+      .slice(0, 2);
+    const before = records.map((record) => deepClone(record));
+
+    const results = await ledgerService.batchUpdateRecords({
+      ledgerId: 'L1',
+      terminal: 'web',
+      recordIds: records.map((record) => record.id),
+      values: {
+        [CYCLE]: [
+          { sourceId: 'src-cycle', id: 'oi-cycle-gone', label: '已停用' },
+        ],
+      },
+    });
+
+    expect(results).toEqual(
+      records.map((record) => ({
+        targetId: record.id,
+        ok: false,
+        message: '巡检周期的选项已失效，请重新选择',
+      })),
+    );
+    records.forEach((record, index) => {
+      expect(recordById(record.id)).toEqual(before[index]);
+    });
   });
 });
 
@@ -357,7 +411,7 @@ describe('batchUpdateDetailRows（PRD 5.7）', () => {
     expect(listed[1].cells[COL_RESULT]).toEqual(cells[COL_RESULT]);
     expect(listed[1].updatedAt >= rows[1].updatedAt).toBe(true);
 
-    // 主记录的最近更新时间、版本与 rev 都不变。
+    // 主记录的最近编辑时间、数据版本与 rev 都不变。
     const recordAfter = recordById(record.id);
     expect(recordAfter.sys.updateTime).toBe(recordBefore.sys.updateTime);
     expect(recordAfter.sys.version).toBe(recordBefore.sys.version);

@@ -67,4 +67,5 @@ export default {
   'menu.safety-measure': 'Medidas de Segurança',
   'menu.data-report-record': 'Registros de Envio de Dados',
   'menu.jsa-sign': 'Assinatura Item a Item do JSA',
+  'menu.lowcode-workflow': 'Aprovação de Fluxo',
 };

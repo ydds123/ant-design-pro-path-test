@@ -2,6 +2,8 @@
  * 运行端权限（PRD 2.4）：进入台账、可用操作、记录数据范围。纯函数，不依赖 React。
  * 菜单与按钮权限来自模拟平台的「菜单管理」「角色管理」，配置开关取当前正式版快照。
  */
+
+import { WORKFLOW_STATUS_OPTION_IDS } from '../constants';
 import type {
   DemoState,
   Dept,
@@ -11,7 +13,10 @@ import type {
   Role,
   Terminal,
   User,
+  WorkflowInstance,
+  WorkflowTask,
 } from '../types';
+import { isApprovalInvolved } from './workflow';
 
 function currentUser(state: DemoState): User | undefined {
   return state.platform.users.find(
@@ -123,7 +128,139 @@ export function allowedOps(
       result.push(op);
     }
   }
+  // 流程三项不在列表开关里配置：启用审批的台账发布时自动注册按钮权限项（P03），
+  // 按已注册、已授权且按钮正常的权限项判断。
+  const workflowOps: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
+  if (isApprovalInvolved(snapshot)) {
+    for (const op of workflowOps) {
+      if (seen.has(op)) {
+        continue;
+      }
+      const permKey = ledger.registeredButtons[terminal]?.[op];
+      if (!permKey || !granted.has(permKey)) {
+        continue;
+      }
+      if (buttons.some((button) => button.permKey === permKey)) {
+        seen.add(op);
+        result.push(op);
+      }
+    }
+  }
   return result;
+}
+
+/**
+ * 记录流程状态限制：
+ * 审批中禁止普通编辑、删除、批量；已通过、已终止只读。可操作时返回 null。
+ * v2.0 起权限只看内部阶段 WorkflowInstance.status；这里同时兼容旧的六态键与
+ * 默认状态字典的选项 id，供尚未改造（Q04/Q05）的旧界面调用。
+ */
+export function recordWorkflowBlockMessage(
+  status: string | null | undefined,
+): string | null {
+  if (!status) {
+    return null;
+  }
+  if (
+    status === 'waiting' ||
+    status === 'pending' ||
+    status === 'processing' ||
+    status === WORKFLOW_STATUS_OPTION_IDS.pending ||
+    status === WORKFLOW_STATUS_OPTION_IDS.processing
+  ) {
+    return '记录正在审批中，请先撤回';
+  }
+  if (
+    status === 'finish' ||
+    status === 'termination' ||
+    status === WORKFLOW_STATUS_OPTION_IDS.approved ||
+    status === WORKFLOW_STATUS_OPTION_IDS.terminated
+  ) {
+    return '记录已办结，不能修改';
+  }
+  return null;
+}
+
+/**
+ * 某条记录最近一次流程实例（按启动时间，同一秒按状态中的追加顺序取后者）。
+ * 权限只看内部阶段 WorkflowInstance.status，不看状态字典值（Q-通用说明决定 1）。
+ */
+export function latestInstanceOf(
+  state: DemoState,
+  ledgerId: string,
+  recordId: string,
+): WorkflowInstance | null {
+  let latest: WorkflowInstance | null = null;
+  for (const instance of state.workflowInstances) {
+    if (instance.ledgerId !== ledgerId || instance.recordId !== recordId) {
+      continue;
+    }
+    if (latest === null || instance.startedAt >= latest.startedAt) {
+      latest = instance;
+    }
+  }
+  return latest;
+}
+
+/** 记录当前所处的流程阶段；从未提交（无实例）返回 null。 */
+export function recordWorkflowStage(
+  state: DemoState,
+  record: Pick<LedgerRecord, 'id' | 'ledgerId'>,
+): WorkflowInstance['status'] | null {
+  return latestInstanceOf(state, record.ledgerId, record.id)?.status ?? null;
+}
+
+/**
+ * 按内部阶段判断记录能否普通编辑、删除、批量修改：
+ * running 提示审批中，approved / terminated 提示已办结；其余阶段可编辑。
+ */
+export function recordStageBlockMessage(
+  state: DemoState,
+  record: Pick<LedgerRecord, 'id' | 'ledgerId'>,
+): string | null {
+  const stage = recordWorkflowStage(state, record);
+  if (stage === 'running') {
+    return '记录正在审批中，请先撤回';
+  }
+  if (stage === 'approved' || stage === 'terminated') {
+    return '记录已办结，不能修改';
+  }
+  return null;
+}
+
+/** 任务是否为某用户的待办：pending、办理人含该用户或任务 openToAll、且该用户尚未同意。 */
+export function isPendingTaskForUser(
+  task: WorkflowTask,
+  userId: string,
+): boolean {
+  return (
+    task.status === 'pending' &&
+    (task.openToAll || task.assigneeIds.includes(userId)) &&
+    !task.approvedByIds.includes(userId)
+  );
+}
+
+/** 记录是否有当前用户的待办任务（运行中实例下的待办任务）。 */
+export function recordHasTodo(
+  state: DemoState,
+  recordId: string,
+  userId: string,
+): boolean {
+  const runningIds = new Set(
+    state.workflowInstances
+      .filter(
+        (instance) =>
+          instance.recordId === recordId && instance.status === 'running',
+      )
+      .map((instance) => instance.id),
+  );
+  if (runningIds.size === 0) {
+    return false;
+  }
+  return state.workflowTasks.some(
+    (task) =>
+      runningIds.has(task.instanceId) && isPendingTaskForUser(task, userId),
+  );
 }
 
 /** 某个部门及其全部下级部门 id（防环）。 */

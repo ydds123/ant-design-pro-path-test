@@ -31,6 +31,8 @@ interface OpGroupProps {
 
 function OpGroup({ title, items, onChange, onConfigure }: OpGroupProps) {
   const dragIndex = useRef<number | null>(null);
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
 
   const update = (index: number, enabled: boolean) => {
     onChange(
@@ -62,32 +64,79 @@ function OpGroup({ title, items, onChange, onConfigure }: OpGroupProps) {
             draggable
             onDragStart={(event) => {
               dragIndex.current = index;
+              setDraggingKey(item.key);
+              event.dataTransfer.effectAllowed = 'move';
               event.dataTransfer.setData('text/plain', item.key);
             }}
             onDragOver={(event) => {
               event.preventDefault();
+              if (overKey !== item.key) {
+                setOverKey(item.key);
+              }
             }}
             onDrop={(event) => {
               event.preventDefault();
               const from = dragIndex.current;
               dragIndex.current = null;
+              setDraggingKey(null);
+              setOverKey(null);
               if (from !== null) {
                 move(from, index);
               }
+            }}
+            onDragEnd={() => {
+              dragIndex.current = null;
+              setDraggingKey(null);
+              setOverKey(null);
             }}
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 8,
               padding: '8px 12px',
+              opacity: draggingKey === item.key ? 0.55 : 1,
+              background:
+                overKey === item.key && draggingKey !== item.key
+                  ? '#e6f4ff'
+                  : undefined,
             }}
           >
-            <HolderOutlined style={{ color: '#bfbfbf', cursor: 'move' }} />
+            <button
+              type="button"
+              className="lc-focusable"
+              aria-label={`拖动排序：${item.label}，按上下方向键调整顺序`}
+              title="拖动排序，或聚焦后按上下方向键调整顺序"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: 32,
+                height: 32,
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                color: '#595959',
+                cursor: 'move',
+                borderRadius: 4,
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  move(index, Math.max(0, index - 1));
+                } else if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  move(index, Math.min(items.length - 1, index + 1));
+                }
+              }}
+            >
+              <HolderOutlined aria-hidden />
+            </button>
             <span style={{ flex: 1 }}>{item.label}</span>
             {item.key === 'batchEdit' ? (
               <Button
                 type="link"
                 size="small"
+                aria-label={`配置${item.label}字段`}
                 style={{ padding: 0 }}
                 disabled={!item.enabled}
                 onClick={onConfigure}
@@ -96,6 +145,7 @@ function OpGroup({ title, items, onChange, onConfigure }: OpGroupProps) {
               </Button>
             ) : null}
             <Switch
+              aria-label={`${item.label}开关`}
               checked={item.enabled}
               onChange={(checked) => update(index, checked)}
             />

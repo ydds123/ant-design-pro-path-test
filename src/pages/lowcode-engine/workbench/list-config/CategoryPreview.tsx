@@ -83,12 +83,37 @@ function toNodes(branches: PreviewBranch[], showCount: boolean): PreviewNode[] {
         <span
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
+            alignItems: 'center',
             gap: 8,
+            width: '100%',
+            minWidth: 0,
           }}
         >
-          <span>{branch.label}</span>
-          {showCount ? <span style={{ color: '#8c8c8c' }}>—</span> : null}
+          <span
+            title={branch.label}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {branch.label}
+          </span>
+          {showCount ? (
+            <span
+              style={{
+                flex: '0 0 auto',
+                width: 24,
+                textAlign: 'right',
+                color: '#595959',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              —
+            </span>
+          ) : null}
         </span>
       ),
       children: children.length > 0 ? children : undefined,
@@ -125,13 +150,13 @@ export default function CategoryPreview() {
   }
 
   if (request.loading) {
-    return <div style={{ color: '#8c8c8c' }}>正在加载…</div>;
+    return <div style={{ color: '#595959' }}>正在加载…</div>;
   }
 
   if (request.error) {
     return (
       <div>
-        <div style={{ color: '#ff4d4f' }}>{LOAD_FAILED}</div>
+        <div style={{ color: '#cf1322' }}>{LOAD_FAILED}</div>
         <Button
           type="link"
           size="small"
@@ -145,7 +170,7 @@ export default function CategoryPreview() {
   }
 
   if (!category.showTree) {
-    return <div style={{ color: '#8c8c8c' }}>{HIDDEN_TEXT}</div>;
+    return <div style={{ color: '#595959' }}>{HIDDEN_TEXT}</div>;
   }
 
   const issues = validateCategoryForPublish(snapshot, request.data ?? []);
@@ -185,6 +210,7 @@ export default function CategoryPreview() {
       ) : null}
       <Input.Search
         allowClear
+        aria-label="搜索分类"
         placeholder="请输入分类名称"
         value={keyword}
         onChange={(event) => setKeyword(event.target.value)}

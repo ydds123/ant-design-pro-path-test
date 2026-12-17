@@ -1,0 +1,774 @@
+/**
+ * 流程画布（bpmn-js）React 封装：
+ * - mode='edit'：Modeler + 自定义模块；commandStack 同步画布改动到 WorkflowConfig；
+ *   右侧面板属性修改包装为 workflow.patch 自定义命令，与画布操作共用撤销 / 重做。
+ * - mode='view'：NavigatedViewer，支持按节点状态加标记着色、连线高亮（供审批进度使用）。
+ */
+import 'bpmn-js/dist/assets/diagram-js.css';
+import 'bpmn-js/dist/assets/bpmn-js.css';
+import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import { theme } from 'antd';
+import Modeler from 'bpmn-js/lib/Modeler';
+import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
+import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import { deepClone } from '../../../engine/clone';
+import type { ID, WorkflowConfig } from '../../../engine/types';
+import { workflowCssVars } from '../tokens';
+import {
+  BPMN_TYPE_BY_KIND,
+  buildBpmnXml,
+  diagramFromElements,
+  diagramToWorkflow,
+  isSupportedBpmnType,
+  type NodeFactoryContext,
+  nodeKindFromBpmnType,
+} from './convert';
+import { getWorkflowCanvasModules } from './modules';
+import { defaultNodeName } from './modules/names';
+import type {
+  BpmnElementLike,
+  CanvasNodeKind,
+  CanvasSelection,
+  DiagramConnection,
+  FlowNodeState,
+} from './types';
+import './canvas.css';
+
+interface CommandStackService {
+  register(
+    command: string,
+    handler: {
+      execute: (context: WorkflowPatchContext) => null;
+      revert: (context: WorkflowPatchContext) => null;
+    },
+  ): void;
+  execute(command: string, context: WorkflowPatchContext): unknown;
+  undo(): void;
+  redo(): void;
+  canUndo(): boolean;
+  canRedo(): boolean;
+}
+
+interface ElementRegistryService {
+  getAll(): BpmnElementLike[];
+  get(id: string): BpmnElementLike | undefined;
+}
+
+interface Viewbox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface CanvasService {
+  zoom(scale?: number | 'fit-viewport'): number;
+  viewbox(box?: Viewbox): Viewbox;
+  scrollToElement(element: BpmnElementLike, padding?: number): void;
+  addMarker(element: BpmnElementLike | string, marker: string): void;
+  removeMarker(element: BpmnElementLike | string, marker: string): void;
+  resized(): void;
+}
+
+interface SelectionService {
+  select(elements: BpmnElementLike[]): void;
+}
+
+interface ModelingService {
+  updateProperties(
+    element: BpmnElementLike,
+    properties: Record<string, unknown>,
+  ): void;
+}
+
+interface ElementFactoryService {
+  createShape(attrs: { type: string }): BpmnElementLike & {
+    businessObject?: { name?: string } | null;
+  };
+}
+
+interface CreateService {
+  start(
+    event: Event,
+    shape: unknown,
+    context?: { source?: BpmnElementLike } | null,
+  ): void;
+}
+
+interface RuntimeServices {
+  commandStack: CommandStackService | null;
+  elementRegistry: ElementRegistryService;
+  canvas: CanvasService;
+  selection: SelectionService;
+  modeling: ModelingService | null;
+  elementFactory: ElementFactoryService | null;
+  create: CreateService | null;
+}
+
+interface WorkflowPatchContext {
+  before: WorkflowConfig;
+  after: WorkflowConfig;
+}
+
+export interface FlowCanvasProps {
+  mode: 'edit' | 'view';
+  workflow: WorkflowConfig;
+  selectedTarget?: CanvasSelection | null;
+  nodeErrors?: ReadonlySet<ID>;
+  edgeErrors?: ReadonlySet<ID>;
+  /** 只读模式：节点状态标记（已完成 / 进行中 / 未完成 / 未经过） */
+  nodeStates?: Record<ID, FlowNodeState>;
+  /** 只读模式：本次实例走过的连线（高亮） */
+  traversedEdgeIds?: ID[];
+  /** 只读模式点击节点 */
+  onNodeClick?: (nodeId: ID) => void;
+  /** 只读模式节点悬浮 / 离开（离开时为 null，供审批进度显示节点详情） */
+  onNodeHover?: (nodeId: ID | null) => void;
+  /** 为画布新增节点生成默认业务属性 */
+  createNode: (context: NodeFactoryContext) => WorkflowConfig['nodes'][number];
+  onChange?: (next: WorkflowConfig) => void;
+  onSelectionChange?: (selection: CanvasSelection | null) => void;
+  onHistoryChange?: (state: {
+    canUndo: boolean;
+    canRedo: boolean;
+    zoom: number;
+  }) => void;
+}
+
+export interface FlowCanvasHandle {
+  fitViewport(): void;
+  resetView(): void;
+  zoomIn(): void;
+  zoomOut(): void;
+  undo(): void;
+  redo(): void;
+  startCreate(kind: CanvasNodeKind, event: Event): void;
+  locate(target: CanvasSelection): void;
+  renameNode(nodeId: ID, name: string): boolean;
+  applyPatch(mutate: (draft: WorkflowConfig) => void): void;
+}
+
+const SCALE_MIN = 0.2;
+const SCALE_MAX = 3;
+
+function structuralSignature(workflow: WorkflowConfig): string {
+  return JSON.stringify({
+    nodes: workflow.nodes.map((node) => ({
+      id: node.id,
+      kind: node.kind,
+      name: node.name,
+      x: node.position.x,
+      y: node.position.y,
+    })),
+    edges: workflow.edges.map((edge) => ({
+      id: edge.id,
+      sourceId: edge.sourceId,
+      targetId: edge.targetId,
+      waypoints: edge.waypoints,
+    })),
+  });
+}
+
+function supportedTypeOf(element: BpmnElementLike): string {
+  return element.businessObject?.$type ?? element.type;
+}
+
+function resolveSelection(
+  element: BpmnElementLike | undefined,
+): CanvasSelection | null {
+  if (!element) {
+    return null;
+  }
+  const target = element.labelTarget as BpmnElementLike | undefined;
+  const candidate = target ?? element;
+  const type = supportedTypeOf(candidate);
+  if (type === 'bpmn:SequenceFlow') {
+    return { kind: 'edge', id: candidate.id };
+  }
+  if (isSupportedBpmnType(type)) {
+    return { kind: 'node', id: candidate.id };
+  }
+  return null;
+}
+
+function sameSelection(
+  left: CanvasSelection | null,
+  right: CanvasSelection | null,
+): boolean {
+  if (left === null || right === null) {
+    return left === right;
+  }
+  return left.kind === right.kind && left.id === right.id;
+}
+
+function nodeKindOfElement(element: BpmnElementLike): CanvasNodeKind | null {
+  return nodeKindFromBpmnType(supportedTypeOf(element));
+}
+
+/** 把内容几何中心移到画布中心（现有 fitViewport / 进度图居中的做法）。 */
+function centerContent(services: RuntimeServices): void {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const element of services.elementRegistry.getAll()) {
+    if (
+      element.labelTarget ||
+      element.type === 'label' ||
+      typeof element.x !== 'number' ||
+      typeof element.y !== 'number' ||
+      typeof element.width !== 'number' ||
+      typeof element.height !== 'number'
+    ) {
+      continue;
+    }
+    minX = Math.min(minX, element.x);
+    minY = Math.min(minY, element.y);
+    maxX = Math.max(maxX, element.x + element.width);
+    maxY = Math.max(maxY, element.y + element.height);
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return;
+  }
+  const midX = (minX + maxX) / 2;
+  const midY = (minY + maxY) / 2;
+  const box = services.canvas.viewbox();
+  services.canvas.viewbox({
+    x: midX - box.width / 2,
+    y: midY - box.height / 2,
+    width: box.width,
+    height: box.height,
+  });
+}
+
+/** 自适应后把内容几何中心移到画布中心。 */
+function fitAndCenter(services: RuntimeServices): void {
+  services.canvas.zoom('fit-viewport');
+  centerContent(services);
+}
+
+const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
+  function FlowCanvas(props, ref) {
+    const {
+      mode,
+      workflow,
+      selectedTarget = null,
+      nodeErrors,
+      edgeErrors,
+      nodeStates,
+      traversedEdgeIds,
+    } = props;
+    const containerRef = useRef<HTMLDivElement>(null);
+    const modelerRef = useRef<Modeler | NavigatedViewer | null>(null);
+    const servicesRef = useRef<RuntimeServices | null>(null);
+    const readyRef = useRef(false);
+    const mountedRef = useRef(true);
+    const workflowRef = useRef(workflow);
+    const syncedSignatureRef = useRef('');
+    const selectionRef = useRef<CanvasSelection | null>(null);
+    const importingRef = useRef(false);
+    const applyingPatchRef = useRef(false);
+    const [importVersion, setImportVersion] = useState(0);
+    const { token } = theme.useToken();
+
+    workflowRef.current = workflow;
+
+    const callbacksRef = useRef(props);
+    callbacksRef.current = props;
+
+    const emitStatus = useCallback(() => {
+      const services = servicesRef.current;
+      const callback = callbacksRef.current.onHistoryChange;
+      if (!services || !callback) {
+        return;
+      }
+      callback({
+        canUndo: services.commandStack
+          ? services.commandStack.canUndo()
+          : false,
+        canRedo: services.commandStack
+          ? services.commandStack.canRedo()
+          : false,
+        zoom: services.canvas.zoom(),
+      });
+    }, []);
+
+    const emitSelection = useCallback((next: CanvasSelection | null) => {
+      if (sameSelection(selectionRef.current, next)) {
+        return;
+      }
+      selectionRef.current = next;
+      callbacksRef.current.onSelectionChange?.(next);
+    }, []);
+
+    const syncFromModeler = useCallback(() => {
+      const services = servicesRef.current;
+      if (!services) {
+        return;
+      }
+      const snapshot = diagramFromElements(services.elementRegistry.getAll());
+      const current = workflowRef.current;
+      const next = diagramToWorkflow(current, snapshot, {
+        createNode: (context) => callbacksRef.current.createNode(context),
+      });
+      if (JSON.stringify(next) === JSON.stringify(current)) {
+        emitStatus();
+        return;
+      }
+      workflowRef.current = next;
+      syncedSignatureRef.current = structuralSignature(next);
+      callbacksRef.current.onChange?.(next);
+      emitStatus();
+    }, [emitStatus]);
+
+    const selectInCanvas = useCallback(
+      (target: CanvasSelection | null) => {
+        const services = servicesRef.current;
+        if (!services || mode !== 'edit') {
+          return;
+        }
+        if (target === null) {
+          services.selection.select([]);
+          emitSelection(null);
+          return;
+        }
+        const element = services.elementRegistry.get(target.id);
+        if (!element) {
+          return;
+        }
+        services.selection.select([element]);
+        emitSelection(target);
+      },
+      [emitSelection, mode],
+    );
+
+    const importWorkflow = useCallback(
+      async (targetWorkflow: WorkflowConfig) => {
+        const modeler = modelerRef.current;
+        const services = servicesRef.current;
+        if (!modeler || !services || !mountedRef.current) {
+          return;
+        }
+        importingRef.current = true;
+        try {
+          const xml = buildBpmnXml(targetWorkflow);
+          await modeler.importXML(xml);
+          if (!mountedRef.current || !servicesRef.current) {
+            return;
+          }
+          readyRef.current = true;
+          workflowRef.current = targetWorkflow;
+          syncedSignatureRef.current = structuralSignature(targetWorkflow);
+          selectionRef.current = null;
+          try {
+            fitAndCenter(services);
+          } catch {
+            // 空画布时 fit-viewport 可能抛错，忽略即可
+          }
+          setImportVersion((version) => version + 1);
+          emitStatus();
+        } catch (error) {
+          // 导入失败时保留旧画布，避免页面崩溃
+          console.error('[workflow-canvas] 导入流程失败', error);
+        } finally {
+          importingRef.current = false;
+        }
+      },
+      [emitStatus],
+    );
+
+    // 初始化 bpmn-js 实例、注册自定义命令与事件监听
+    useEffect(() => {
+      mountedRef.current = true;
+      const container = containerRef.current;
+      if (!container) {
+        return;
+      }
+      const modules = getWorkflowCanvasModules(mode);
+      const modeler =
+        mode === 'edit'
+          ? new Modeler({
+              container,
+              keyboard: { bindTo: window },
+              additionalModules: modules,
+            })
+          : new NavigatedViewer({
+              container,
+              additionalModules: modules,
+            });
+      modelerRef.current = modeler;
+
+      const elementRegistry =
+        modeler.get<ElementRegistryService>('elementRegistry');
+      const canvas = modeler.get<CanvasService>('canvas');
+      const selection = modeler.get<SelectionService>('selection');
+      // 只读 Viewer 没有创建 / 元素工厂服务，仅编辑模式获取
+      const elementFactory =
+        mode === 'edit'
+          ? modeler.get<ElementFactoryService>('elementFactory')
+          : null;
+      const create =
+        mode === 'edit' ? modeler.get<CreateService>('create') : null;
+      const commandStack =
+        mode === 'edit'
+          ? modeler.get<CommandStackService>('commandStack')
+          : null;
+      const modeling =
+        mode === 'edit' ? modeler.get<ModelingService>('modeling') : null;
+      const services: RuntimeServices = {
+        commandStack,
+        elementRegistry,
+        canvas,
+        selection,
+        modeling,
+        elementFactory,
+        create,
+      };
+      servicesRef.current = services;
+
+      if (commandStack) {
+        commandStack.register('workflow.patch', {
+          execute: (context: WorkflowPatchContext) => {
+            applyingPatchRef.current = true;
+            workflowRef.current = context.after;
+            callbacksRef.current.onChange?.(context.after);
+            return null;
+          },
+          revert: (context: WorkflowPatchContext) => {
+            applyingPatchRef.current = true;
+            workflowRef.current = context.before;
+            callbacksRef.current.onChange?.(context.before);
+            return null;
+          },
+        });
+      }
+
+      modeler.on('commandStack.changed', () => {
+        if (!readyRef.current || importingRef.current) {
+          return;
+        }
+        if (applyingPatchRef.current) {
+          applyingPatchRef.current = false;
+          emitStatus();
+          return;
+        }
+        syncFromModeler();
+      });
+
+      modeler.on(
+        'selection.changed',
+        (event: { newSelection?: BpmnElementLike[] }) => {
+          if (mode !== 'edit' || !readyRef.current || importingRef.current) {
+            return;
+          }
+          emitSelection(resolveSelection(event.newSelection?.[0]));
+        },
+      );
+
+      modeler.on('element.hover', (event: { element?: BpmnElementLike }) => {
+        if (mode !== 'view' || !event.element) {
+          return;
+        }
+        if (nodeKindOfElement(event.element)) {
+          callbacksRef.current.onNodeHover?.(event.element.id);
+        }
+      });
+
+      modeler.on('element.out', () => {
+        if (mode === 'view') {
+          callbacksRef.current.onNodeHover?.(null);
+        }
+      });
+
+      modeler.on('element.click', (event: { element?: BpmnElementLike }) => {
+        const element = event.element;
+        if (!element) {
+          return;
+        }
+        if (mode === 'view') {
+          const kind = nodeKindOfElement(element);
+          if (kind) {
+            callbacksRef.current.onNodeClick?.(element.id);
+          }
+          return;
+        }
+        if (supportedTypeOf(element) === 'bpmn:Process') {
+          emitSelection(null);
+        }
+      });
+
+      let observer: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(() => {
+          servicesRef.current?.canvas.resized();
+        });
+        observer.observe(container);
+      }
+
+      void importWorkflow(workflowRef.current);
+
+      return () => {
+        mountedRef.current = false;
+        readyRef.current = false;
+        observer?.disconnect();
+        servicesRef.current = null;
+        modelerRef.current = null;
+        try {
+          modeler.destroy();
+        } catch {
+          // 忽略销毁时的 DOM 异常
+        }
+      };
+      // mode 改变时重建画布
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [mode]);
+
+    // 外部配置结构性变化（重置、整理布局、切换台账）时重新导入画布
+    useEffect(() => {
+      if (!readyRef.current || !servicesRef.current) {
+        return;
+      }
+      const signature = structuralSignature(workflow);
+      if (signature === syncedSignatureRef.current) {
+        return;
+      }
+      syncedSignatureRef.current = signature;
+      void importWorkflow(workflow);
+    }, [workflow, importWorkflow]);
+
+    // 选中目标与 bpmn-js 选中态同步
+    useEffect(() => {
+      if (mode !== 'edit' || !readyRef.current || !servicesRef.current) {
+        return;
+      }
+      if (sameSelection(selectionRef.current, selectedTarget)) {
+        return;
+      }
+      selectInCanvas(selectedTarget);
+    }, [selectedTarget, importVersion, mode, selectInCanvas]);
+
+    // 校验标红标记
+    useEffect(() => {
+      if (mode !== 'edit' || !readyRef.current || !servicesRef.current) {
+        return;
+      }
+      const services = servicesRef.current;
+      for (const element of services.elementRegistry.getAll()) {
+        services.canvas.removeMarker(element, 'lc-node-error');
+        services.canvas.removeMarker(element, 'lc-edge-error');
+      }
+      for (const id of nodeErrors ?? []) {
+        const element = services.elementRegistry.get(id);
+        if (element) {
+          services.canvas.addMarker(element, 'lc-node-error');
+        }
+      }
+      for (const id of edgeErrors ?? []) {
+        const element = services.elementRegistry.get(id);
+        if (element) {
+          services.canvas.addMarker(element, 'lc-edge-error');
+        }
+      }
+    }, [nodeErrors, edgeErrors, importVersion, mode]);
+
+    // 只读模式：节点状态着色 / 连线高亮
+    useEffect(() => {
+      if (mode !== 'view' || !readyRef.current || !servicesRef.current) {
+        return;
+      }
+      const services = servicesRef.current;
+      const stateMarkers = [
+        'lc-state-done',
+        'lc-state-active',
+        'lc-state-pending',
+        'lc-state-skipped',
+        'lc-edge-traversed',
+      ];
+      for (const element of services.elementRegistry.getAll()) {
+        for (const marker of stateMarkers) {
+          services.canvas.removeMarker(element, marker);
+        }
+      }
+      if (nodeStates) {
+        for (const [id, state] of Object.entries(nodeStates)) {
+          const element = services.elementRegistry.get(id);
+          if (element) {
+            services.canvas.addMarker(element, `lc-state-${state}`);
+          }
+        }
+      }
+      for (const id of traversedEdgeIds ?? []) {
+        const element = services.elementRegistry.get(id);
+        if (element) {
+          services.canvas.addMarker(element, 'lc-edge-traversed');
+        }
+      }
+    }, [mode, nodeStates, traversedEdgeIds, importVersion]);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        fitViewport: () => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          fitAndCenter(services);
+          emitStatus();
+        },
+        resetView: () => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          services.canvas.zoom(1);
+          centerContent(services);
+          emitStatus();
+        },
+        zoomIn: () => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          const next = Math.min(
+            SCALE_MAX,
+            Math.round((services.canvas.zoom() + 0.1) * 100) / 100,
+          );
+          services.canvas.zoom(next);
+          emitStatus();
+        },
+        zoomOut: () => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          const next = Math.max(
+            SCALE_MIN,
+            Math.round((services.canvas.zoom() - 0.1) * 100) / 100,
+          );
+          services.canvas.zoom(next);
+          emitStatus();
+        },
+        undo: () => {
+          const services = servicesRef.current;
+          if (!services?.commandStack) {
+            return;
+          }
+          services.commandStack.undo();
+        },
+        redo: () => {
+          const services = servicesRef.current;
+          if (!services?.commandStack) {
+            return;
+          }
+          services.commandStack.redo();
+        },
+        startCreate: (kind: CanvasNodeKind, event: Event) => {
+          const services = servicesRef.current;
+          if (
+            !services ||
+            mode !== 'edit' ||
+            !services.elementFactory ||
+            !services.create
+          ) {
+            return;
+          }
+          const pointerEvent = event as { clientX?: number; clientY?: number };
+          if (
+            typeof pointerEvent.clientX !== 'number' ||
+            typeof pointerEvent.clientY !== 'number'
+          ) {
+            return;
+          }
+          if (
+            kind === 'start' &&
+            workflowRef.current.nodes.some((node) => node.kind === 'start')
+          ) {
+            return;
+          }
+          const shape = services.elementFactory.createShape({
+            type: BPMN_TYPE_BY_KIND[kind],
+          });
+          const preview = callbacksRef.current.createNode({
+            kind,
+            id: 'pending',
+            name: '',
+            existingNodes: workflowRef.current.nodes,
+          });
+          const name = preview.name || defaultNodeName(kind, []);
+          if (!shape.businessObject) {
+            shape.businessObject = {};
+          }
+          shape.businessObject.name = name;
+          shape.name = name;
+          services.create.start(event, shape, null);
+        },
+        locate: (target: CanvasSelection) => {
+          const services = servicesRef.current;
+          if (!services) {
+            return;
+          }
+          const element = services.elementRegistry.get(target.id);
+          if (!element) {
+            return;
+          }
+          if (mode === 'edit') {
+            services.selection.select([element]);
+          }
+          services.canvas.scrollToElement(element, 80);
+          emitSelection(target);
+        },
+        renameNode: (nodeId: ID, name: string) => {
+          const services = servicesRef.current;
+          if (!services?.modeling) {
+            return false;
+          }
+          const element = services.elementRegistry.get(nodeId);
+          if (!element) {
+            return false;
+          }
+          services.modeling.updateProperties(element, { name });
+          return true;
+        },
+        applyPatch: (mutate: (draft: WorkflowConfig) => void) => {
+          const services = servicesRef.current;
+          if (!services?.commandStack) {
+            const next = deepClone(workflowRef.current);
+            mutate(next);
+            workflowRef.current = next;
+            callbacksRef.current.onChange?.(next);
+            return;
+          }
+          const before = deepClone(workflowRef.current);
+          const after = deepClone(workflowRef.current);
+          mutate(after);
+          if (JSON.stringify(before) === JSON.stringify(after)) {
+            return;
+          }
+          services.commandStack.execute('workflow.patch', { before, after });
+        },
+      }),
+      [emitSelection, emitStatus, mode],
+    );
+
+    return (
+      <div
+        ref={containerRef}
+        className={`lc-wf-canvas${mode === 'view' ? ' lc-wf-canvas-view' : ''}`}
+        data-flow-canvas={mode}
+        style={workflowCssVars(token)}
+      />
+    );
+  },
+);
+
+export default FlowCanvas;
+
+export type { DiagramConnection };

@@ -7,7 +7,14 @@ import type {
   ID,
   LedgerRecord,
   OptionSource,
+  SelectField,
 } from '../types';
+import {
+  emptySelectSourceCtx,
+  type SelectSourceCtx,
+  selectCandidates,
+  selectSourceKey,
+} from './selectSource';
 
 /** 分类数据来源未选择（PRD 5.5「请选择分类数据来源」）。 */
 export const CATEGORY_FIELD_REQUIRED_MESSAGE = '请选择分类数据来源';
@@ -21,6 +28,16 @@ export const CATEGORY_SOURCE_INVALID_MESSAGE =
   '分类来源已失效，请重新选择有效的单选选择器';
 /** 引用的选择器改为多选（PRD 5.5 原文）。 */
 export const CATEGORY_SELECT_MULTIPLE_MESSAGE = '请改选有效的单选选择器';
+
+/** 层级深度限制 1–4 层；历史数据的「不限」或 5 层统一收敛到 4 层。 */
+export function normalizeCategoryDepth(
+  maxDepth: unknown,
+): CategoryConfig['maxDepth'] {
+  if (maxDepth === 1 || maxDepth === 2 || maxDepth === 3 || maxDepth === 4) {
+    return maxDepth;
+  }
+  return 4;
+}
 
 /** 解析后的分类节点：自定义来自组件 nodes，引用来自选项来源 items。 */
 export interface ResolvedCategoryNode {
@@ -90,41 +107,47 @@ function fieldUsable(form: FormConfig, fieldId: ID): boolean {
 }
 
 /** 引用来源的选项：只保留 enabled 且祖先全部 enabled 的项。 */
-function optionSourceNodes(source: OptionSource): ResolvedCategoryNode[] {
-  const byId = new Map(source.items.map((item) => [item.id, item]));
-  const valid = (itemId: ID): boolean => {
-    const item = byId.get(itemId);
-    if (!item?.enabled) {
-      return false;
+function referencedCategoryNodes(
+  field: SelectField,
+  ctx: SelectSourceCtx,
+): ResolvedCategoryNode[] {
+  const { items } = selectCandidates(field, ctx);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const usable = new Map<ID, ResolvedCategoryNode>();
+  for (const item of items) {
+    if (!item.enabled || !item.selectable) {
+      continue;
     }
-    const seen = new Set<ID>([itemId]);
+    // 分组节点（人员/部门的部门节点）不可选，但树展示需要保留其祖先链。
     let parentId = item.parentId;
-    while (parentId !== null) {
-      if (seen.has(parentId)) {
-        return false;
-      }
+    const seen = new Set<ID>([item.id]);
+    while (parentId !== null && !seen.has(parentId)) {
       seen.add(parentId);
       const parent = byId.get(parentId);
       if (!parent?.enabled) {
-        return false;
+        break;
       }
+      usable.set(parent.id, {
+        id: parent.id,
+        label: parent.label,
+        parentId: parent.parentId,
+        order: parent.order,
+      });
       parentId = parent.parentId;
     }
-    return true;
-  };
-  return source.items
-    .filter((item) => valid(item.id))
-    .map((item) => ({
+    usable.set(item.id, {
       id: item.id,
       label: item.label,
       parentId: item.parentId,
       order: item.order,
-    }));
+    });
+  }
+  return [...usable.values()];
 }
 
 export function categoryAvailability(
   form: FormConfig,
-  optionSources: OptionSource[],
+  ctx: SelectSourceCtx,
 ): CategoryAvailability {
   let customFieldId: ID | null = null;
   const selectorCandidates: SelectorCandidate[] = [];
@@ -145,20 +168,16 @@ export function categoryAvailability(
       }
       continue;
     }
-    if (field.type !== 'select' || !field.sourceId) {
+    if (field.type !== 'select') {
       continue;
     }
-    const source = optionSources.find((item) => item.id === field.sourceId);
-    if (!source?.enabled) {
-      continue;
-    }
-    if (source.selectMode !== 'single') {
+    if (field.sourceType === null || field.selectMode !== 'single') {
       continue;
     }
     selectorCandidates.push({
       fieldId: field.id,
       name: field.name,
-      hierarchical: source.hierarchical,
+      hierarchical: selectCandidates(field, ctx).hierarchical,
     });
   }
 
@@ -203,7 +222,9 @@ export function applyCategoryConfig(
     }
   }
 
-  draft.list.category = next ? deepClone(next) : null;
+  draft.list.category = next
+    ? { ...deepClone(next), maxDepth: normalizeCategoryDepth(next.maxDepth) }
+    : null;
 }
 
 /**
@@ -236,10 +257,12 @@ function pruneOrphanNodes(
 /**
  * 解析来源；来源失效时返回 null。
  * 自定义来源同样丢弃 parentId 指向不存在节点的孤儿节点。
+ * 只传 optionSources 时只能解析自定义选项与数据字典来源。
  */
 export function resolveCategoryNodes(
   snapshot: ConfigSnapshot,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): ResolvedCategory | null {
   const config = snapshot.list.category;
   if (!config?.fieldId) {
@@ -269,18 +292,19 @@ export function resolveCategoryNodes(
     };
   }
 
-  if (field.type !== 'select' || !field.sourceId) {
+  if (field.type !== 'select' || field.selectMode !== 'single') {
     return null;
   }
-  const source = optionSources.find((item) => item.id === field.sourceId);
-  if (!source?.enabled) {
+  const sourceKey = selectSourceKey(field);
+  if (sourceKey === null) {
     return null;
   }
+  const ctx = selectCtx ?? emptySelectSourceCtx(optionSources);
   return {
-    sourceKey: source.id,
+    sourceKey,
     fieldId: field.id,
-    hierarchical: source.hierarchical,
-    nodes: optionSourceNodes(source),
+    hierarchical: selectCandidates(field, ctx).hierarchical,
+    nodes: pruneOrphanNodes(referencedCategoryNodes(field, ctx)),
   };
 }
 
@@ -468,6 +492,7 @@ export function categoryFormIssues(
 export function validateCategoryForPublish(
   snapshot: ConfigSnapshot,
   optionSources: OptionSource[],
+  selectCtx?: SelectSourceCtx,
 ): ValidationIssue[] {
   const config = snapshot.list.category;
   if (!config) {
@@ -487,14 +512,19 @@ export function validateCategoryForPublish(
     if (!field || field.type !== 'select') {
       return [issue(CATEGORY_SOURCE_INVALID_MESSAGE)];
     }
-    const source = field.sourceId
-      ? optionSources.find((item) => item.id === field.sourceId)
-      : undefined;
-    if (!source?.enabled) {
+    if (field.sourceType === null || selectSourceKey(field) === null) {
       return [issue(CATEGORY_SOURCE_INVALID_MESSAGE)];
     }
-    if (source.selectMode !== 'single') {
+    if (field.selectMode !== 'single') {
       return [issue(CATEGORY_SELECT_MULTIPLE_MESSAGE)];
+    }
+    if (field.sourceType === 'dict') {
+      const source = selectCtx
+        ? selectCtx.optionSources.find((item) => item.id === field.sourceId)
+        : optionSources.find((item) => item.id === field.sourceId);
+      if (!source?.enabled) {
+        return [issue(CATEGORY_SOURCE_INVALID_MESSAGE)];
+      }
     }
   }
 
@@ -502,7 +532,7 @@ export function validateCategoryForPublish(
 }
 
 function depthRank(maxDepth: CategoryConfig['maxDepth']): number {
-  return maxDepth === 'unlimited' ? Number.POSITIVE_INFINITY : maxDepth;
+  return normalizeCategoryDepth(maxDepth);
 }
 
 /** 与上一正式版本相比是否收紧（T09 据此决定是否检查存量冲突）。 */

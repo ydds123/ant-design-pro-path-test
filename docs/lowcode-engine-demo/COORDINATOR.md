@@ -121,3 +121,42 @@
 - **W8**：T16 规格 7.2 第 1、2 条；T20 规格第 3 节授权页在赵六身份下保存一次授权，并按第 4.2 节做一次功能停用与恢复。
 - **FX1**（与 W9 同波）：FX1 规格 3.2 第 1、3 条。
 - **W9**：T18 规格 9.2 第 1、2、3、6、9 条。最后再从 Web 端走一遍 T10 规格 9.3 的第 2 步，确认 Web 端没有被 APP 改动影响。
+
+### 4.4 流程与审批（P1～P5，2026-12-15）
+
+| 波次 | 任务（工作区名 → 规格文件 → 报告文件） | 冒烟 |
+|---|---|---|
+| P1 | lowcode-P01 → tasks/P01-契约与流程规则.md → reports/P01.md | 重置演示数据后，原有台账（L1～L3）的 Web 列表、表单设计器、APP 首页能正常打开；L4 出现在「设备管理」下 |
+| P2 | lowcode-P02 → tasks/P02-流程设计页签.md；lowcode-P03 → tasks/P03-流程发布校验与改版.md；lowcode-P04 → tasks/P04-审批引擎.md（报告同名） | 合并顺序 P04 → P03 → P02；冒烟：P02 界面验收、P03 第 5 条 |
+| FX-a | lowcode-FX4 → tasks/FX4-数据迁移与隐患治理保留.md → reports/FX4.md | FX4 界面验收全部（第 1 条要先把本地数据写成 v2 夹具，不能先重置） |
+| FX-b | lowcode-FX5 → tasks/FX5-是否涉及审批与P2裁定.md → reports/FX5.md | 重置后做 FX5 界面验收全部（已包含 P2 原冒烟项）；P2 冒烟以此为准 |
+| P3 | lowcode-P05 → tasks/P05-Web审批.md → reports/P05.md | P05 界面验收全部 |
+| P4 | lowcode-P06 → tasks/P06-APP审批.md → reports/P06.md | P06 界面验收全部 |
+| P5 | lowcode-P07 → tasks/P07-流程权限异常与走查.md → reports/P07.md | 走查第 1、2、4 条 |
+| FX-c | lowcode-FX6 → tasks/FX6-流程审批收尾.md → reports/FX6.md | 重置后做 FX6 界面验收全部，再复走 P07 走查第 2 条（Web→APP→Web 全流程） |
+
+每个 worker 先读 `tasks/P-通用说明.md`。P01 含契约 v1.3 与 `schemaVersion` 3，**每波冒烟前都先重置演示数据**。
+
+**2026-12-15 调整（`reviews/P2-review.md`）**：P2 之后先跑 FX-a、FX-b，再跑 P3～P5。「重置演示数据」只在协调者工作区自己的开发服务器上做，**不在用户日常使用的浏览器上做**；FX4 合并后结构升级会自动迁移，不再整份重置。
+
+### 4.5 流程与审批 v2（Q1～Q5，2026-12-16）
+
+> 依据 `tasks/Q-通用说明.md`。FX-c（FX6）**取消**，内容已并入本轮。每个 worker 先读 `tasks/Q-通用说明.md` 和 `mockups/workflow-v2/`。重置演示数据只在协调者工作区自己的开发服务器上做。
+>
+> **交互以现有系统为准**（Q-通用说明第 0 节）：Q02、Q04、Q05 的派发提示里写明「交互逻辑复用 E:\HSE\welleyao-hse-web 的现有做法，第一个提交是交互对照表」。合并前检查：
+> - 报告附了 `research/interaction-Q0x.md`；
+> - 对照表里每条「有差异」都有原因；
+> - worker 是否读到了 `E:\HSE`（读不到就是未完成的验收项，按第 4.2 节停下）。
+
+| 波次 | 任务（工作区名 → 规格文件 → 报告文件） | 冒烟 |
+|---|---|---|
+| Q1 | lowcode-Q01 → tasks/Q01-契约v2与流程规则.md → reports/Q01.md | Q01 界面验收全部 |
+| Q2 | lowcode-Q02 → tasks/Q02-拖拽画布设计器.md；lowcode-Q03 → tasks/Q03-流程服务与集中页数据.md（报告同名） | 合并顺序 Q03 → Q02；冒烟：Q02 界面验收第 1、2、5 条 |
+| Q3 | lowcode-Q04 → tasks/Q04-Web流程审批.md → reports/Q04.md | Q04 界面验收全部 |
+| FX-d | lowcode-FX7 → tasks/FX7-流程参与人与契约v2.1.md → reports/FX7.md | FX7 界面验收全部，然后补做 Q04 界面验收第 3～7 条（第 5 条按更正后的文字） |
+| Q4 | lowcode-Q05 → tasks/Q05-APP流程审批.md → reports/Q05.md | Q05 界面验收全部 |
+| Q5 | lowcode-Q06 → tasks/Q06-流程v2走查.md → reports/Q06.md | 走查第 1、4、5 条现场复核 |
+| UX-a | lowcode-UX1 → tasks/UX1-流程审批界面对齐DESIGN.md → reports/UX1.md | UX1 界面验收第 1～3 条，对照改动前截图；`verify` 输出里范围内文件的「界面约定检查」没有新违规 |
+| FX-e | lowcode-FX8 → tasks/FX8-UX1收尾.md → reports/FX8.md | FX8 界面验收全部；界面约定检查三项全部阻断，不能有新违规 |
+| FX-f | lowcode-FX9 → tasks/FX9-去重复实现.md → reports/FX9.md | FX9 验收第 3 条；verify --full 通过 |
+

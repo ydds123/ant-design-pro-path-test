@@ -34,7 +34,7 @@ describe('表单设计器与 service 集成（PRD 3.3）', () => {
     const base = draft as ConfigSnapshot;
     const withField: ConfigSnapshot = {
       ...base,
-      form: insertField(base.form, field, { canvasIndex: 0 }),
+      form: insertField(base.form, field, { canvasIndex: 0 }).form,
     };
 
     const saved = await ledgerService.saveDraft({

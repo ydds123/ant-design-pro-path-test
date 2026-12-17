@@ -1,0 +1,229 @@
+/* 表单设计器局部样式：只用在本目录组件上，类名统一 lc- 前缀（R2-A）。 */
+
+/* 键盘焦点统一可见（F-32）。 */
+.lc-focusable:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 2px;
+}
+
+/* 跳到画布：仅保留给读屏与键盘操作，视觉上始终隐藏（sr-only，F-33）。 */
+.lc-skip-link {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/*
+ * 画布字段网格（布局方案 4.1）：
+ * 50% 字段始终两人一行、各占一半；100% 字段由卡片自身 grid-column: 1 / -1 占满一行。
+ * 分组内容区很窄（<480px）时退化为单列，避免 50% 单元格过窄。
+ */
+.lc-group {
+  position: relative;
+  container-type: inline-size;
+}
+
+.lc-group.lc-selected::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #1677ff;
+  border-start-start-radius: 8px;
+  border-end-start-radius: 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lc-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@container (max-width: 480px) {
+  .lc-field-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 字段名称按钮：卡片内可 Tab 聚焦、Enter / Space 选中的语义按钮。 */
+.lc-field-select {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 操作按钮平时隐藏，卡片 hover / 键盘聚焦 / 选中时出现（F-10）。 */
+.lc-hover-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.lc-field-card:hover .lc-hover-actions,
+.lc-field-card .lc-hover-actions:focus-within,
+.lc-group-head:hover .lc-hover-actions,
+.lc-group-head .lc-hover-actions:focus-within {
+  opacity: 1;
+}
+
+/* 分类节点操作：hover / 键盘聚焦出现，触屏常显。 */
+.lc-category-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.ant-tree-treenode:hover .lc-category-actions,
+.ant-tree-treenode:focus-within .lc-category-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lc-category-actions {
+    opacity: 1;
+  }
+}
+
+/* 拖拽手柄常显 40%，hover / 键盘聚焦提到 100%，触屏强制常显。 */
+.lc-drag-handle {
+  display: inline-flex;
+  color: rgba(0, 0, 0, 0.35);
+  cursor: grab;
+  opacity: 0.4;
+  touch-action: none;
+  transition: opacity 0.15s;
+}
+
+.lc-drag-handle:hover,
+.lc-drag-handle:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .lc-drag-handle {
+    opacity: 1;
+  }
+}
+
+/* 字段之间的 2px 插入指示线。 */
+.lc-insert-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1677ff;
+  box-shadow: 0 0 0 1px rgba(22, 119, 255, 0.15);
+  pointer-events: none;
+}
+
+/* 半宽字段按阅读顺序左右插入：竖线表示插到该字段左侧/右侧。 */
+.lc-insert-line-vertical {
+  top: -1px;
+  bottom: -1px;
+  width: 3px;
+  height: auto;
+}
+
+/* 窄屏属性面板覆盖层：右侧滑出，不压缩画布。 */
+.lc-overlay-panel {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.12);
+  overflow: hidden;
+}
+
+/* 收起后的图标条。 */
+.lc-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 8px 0;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* 属性面板表单：统一标签字号、标签与控件间距。 */
+.lc-prop-form .ant-form-item {
+  margin-bottom: 16px;
+}
+
+.lc-prop-form .ant-form-item-label {
+  padding-bottom: 4px;
+}
+
+.lc-prop-form .ant-form-item-label > label {
+  height: auto;
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+/* 属性面板分节：扁平分节 + 细分隔线，紧凑但边界清楚。 */
+.lc-prop-sections .ant-collapse-item {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.lc-prop-sections .ant-collapse-item:last-child {
+  border-bottom: 0;
+}
+
+.lc-prop-sections .ant-collapse-header {
+  padding: 8px 4px 8px 0 !important;
+}
+
+.lc-prop-sections .ant-collapse-body,
+.lc-prop-sections .ant-collapse-content-box {
+  padding: 0 0 8px !important;
+}
+
+/* 顶部页签：贴住工具栏底边，活动下划线落在分隔线上。 */
+.lc-workbench-tabs,
+.lc-workbench-tabs .ant-tabs-nav {
+  height: 100%;
+}
+
+.lc-workbench-tabs .ant-tabs-nav {
+  margin: 0 !important;
+}
+
+.lc-workbench-tabs .ant-tabs-nav::before {
+  display: none;
+}
+
+.lc-workbench-tabs .ant-tabs-tab {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}

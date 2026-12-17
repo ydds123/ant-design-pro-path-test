@@ -5,13 +5,15 @@ import {
   SettingOutlined,
 } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
-import { Alert, Button, Card, Col, Empty, Pagination, Row, Table } from 'antd';
-import { useState } from 'react';
+import { Button, Card, Empty, Pagination, Table } from 'antd';
+import { useEffect, useState } from 'react';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
 import type { ListColumn } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
+import InfoTip from '../../shared/InfoTip';
+import { useFillHeight } from '../layout';
 import { useWorkbench } from '../WorkbenchContext';
 import CategoryPreview from './CategoryPreview';
 
@@ -48,6 +50,7 @@ export default function ListPreview({
 }: ListPreviewProps) {
   const { snapshot } = useWorkbench();
   const { list, form } = snapshot;
+  const fill = useFillHeight<HTMLDivElement>();
   const [filters, setFilters] = useState<
     Record<string, FilterValue | undefined>
   >({});
@@ -56,6 +59,31 @@ export default function ListPreview({
     (column) =>
       column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
   );
+
+  // 列被删除或取消筛选后，丢弃该条件已输入的值，避免重新加回时旧值残留。
+  useEffect(() => {
+    const active = new Set(
+      list.columns
+        .filter(
+          (column) =>
+            column.filterable && filterSpecOf(column.ref, form).kind !== 'none',
+        )
+        .map((column) => refKey(column.ref)),
+    );
+    setFilters((previous) => {
+      const keys = Object.keys(previous);
+      if (keys.every((key) => active.has(key))) {
+        return previous;
+      }
+      const next: Record<string, FilterValue | undefined> = {};
+      for (const key of keys) {
+        if (active.has(key)) {
+          next[key] = previous[key];
+        }
+      }
+      return next;
+    });
+  }, [list.columns, form]);
 
   const tableColumns: TableColumnsType<PreviewRow> = list.columns.map(
     (column, index) => ({
@@ -77,7 +105,7 @@ export default function ListPreview({
       render: () => (
         <span>
           {enabledRowOps.map((op) => (
-            <Button key={op.key} type="link" size="small">
+            <Button key={op.key} type="link" size="small" disabled>
               {ROW_OP_LABEL[op.key]}
             </Button>
           ))}
@@ -101,75 +129,165 @@ export default function ListPreview({
       return <CenterHint text={NO_FILTER_TEXT} />;
     }
     return (
-      <Row gutter={16}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'flex-end',
+          gap: '12px 16px',
+        }}
+      >
         {filterableColumns.map((column: ListColumn) => {
           const key = refKey(column.ref);
           const spec = filterSpecOf(column.ref, form);
+          const controlId = `lc-preview-filter-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+          const labelId = `${controlId}-label`;
+          const composite =
+            spec.kind === 'dateRange' || spec.kind === 'dateTimeRange';
           return (
-            <Col span={6} key={key} style={{ marginBottom: 16 }}>
-              <div style={LABEL_STYLE}>{spec.label}</div>
+            <div
+              key={key}
+              style={{
+                flex: '1 1 200px',
+                minWidth: 180,
+                maxWidth: 340,
+              }}
+            >
+              <label
+                id={labelId}
+                htmlFor={composite ? undefined : controlId}
+                style={{ ...LABEL_STYLE, display: 'block' }}
+              >
+                {spec.label}
+              </label>
               <FilterControl
                 spec={spec}
                 form={form}
+                controlId={composite ? undefined : controlId}
+                labelledBy={labelId}
                 value={filters[key]}
                 onChange={(value) => {
                   setFilters((previous) => ({ ...previous, [key]: value }));
                 }}
               />
-            </Col>
+            </div>
           );
         })}
-        <Col
-          span={6}
-          style={{
-            marginBottom: 16,
-            display: 'flex',
-            alignItems: 'flex-end',
-          }}
-        >
-          <Button type="primary" icon={<SearchOutlined />}>
+        <div style={{ marginInlineStart: 'auto', display: 'flex', gap: 8 }}>
+          <Button type="primary" icon={<SearchOutlined />} disabled>
             查询
           </Button>
-          <Button
-            icon={<ReloadOutlined />}
-            style={{ marginLeft: 8 }}
-            onClick={() => setFilters({})}
-          >
+          <Button icon={<ReloadOutlined />} onClick={() => setFilters({})}>
             重置
           </Button>
-        </Col>
-      </Row>
+        </div>
+      </div>
     );
   };
 
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16 }}>
+    <div
+      ref={fill.ref}
+      style={{
+        display: 'flex',
+        alignItems: 'stretch',
+        gap: 16,
+        height: fill.height,
+        minHeight: 0,
+      }}
+    >
       <Card
         title="分类树"
-        style={{ flex: '0 0 260px', width: 260 }}
+        style={{
+          flex: '0 0 280px',
+          width: 280,
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+        }}
+        styles={{
+          header: { padding: '0 16px', minHeight: 44 },
+          body: {
+            flex: 1,
+            minHeight: 0,
+            padding: 16,
+            display: 'flex',
+            flexDirection: 'column',
+          },
+        }}
         extra={
           <Button icon={<SettingOutlined />} onClick={onOpenCategorySettings}>
-            设置
+            分类树设置
           </Button>
         }
       >
-        <CategoryPreview />
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            paddingRight: 4,
+          }}
+        >
+          <CategoryPreview />
+        </div>
       </Card>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <Alert
-          type="info"
-          showIcon
-          title="预览不展示业务数据"
-          style={{ marginBottom: 16 }}
-        />
-        <Card title="筛选查询" style={{ marginBottom: 16 }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          position: 'relative',
+        }}
+      >
+        <div
+          style={{
+            position: 'absolute',
+            top: 14,
+            right: 16,
+            zIndex: 2,
+          }}
+        >
+          <InfoTip
+            label="列表预览"
+            title="预览不展示业务数据，预览中的按钮不可操作"
+          />
+        </div>
+        <Card
+          title="筛选查询"
+          style={{ flex: '0 0 auto', marginBottom: 12 }}
+          styles={{
+            header: { padding: '0 16px', minHeight: 44 },
+            body: { padding: '12px 16px' },
+          }}
+        >
           {renderFilterBody()}
         </Card>
         <Card
           title="列表数据"
+          style={{
+            flex: 1,
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+          styles={{
+            header: { padding: '0 16px', minHeight: 44 },
+            body: {
+              flex: 1,
+              minHeight: 0,
+              padding: '12px 16px',
+              overflow: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+            },
+          }}
           extra={
             <Button icon={<SettingOutlined />} onClick={onOpenSettings}>
-              设置
+              列表设置
             </Button>
           }
         >
@@ -177,17 +295,26 @@ export default function ListPreview({
             <Empty description={NO_COLUMN_DESC} />
           ) : (
             <>
-              <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-                {enabledToolbarOps.map((op) =>
-                  op.key === 'add' ? (
-                    <Button key={op.key} type="primary" icon={<PlusOutlined />}>
-                      新增
-                    </Button>
-                  ) : (
-                    <Button key={op.key}>表单批量操作</Button>
-                  ),
-                )}
-              </div>
+              {enabledToolbarOps.length > 0 ? (
+                <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+                  {enabledToolbarOps.map((op) =>
+                    op.key === 'add' ? (
+                      <Button
+                        key={op.key}
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        disabled
+                      >
+                        新增
+                      </Button>
+                    ) : (
+                      <Button key={op.key} disabled>
+                        表单批量操作
+                      </Button>
+                    ),
+                  )}
+                </div>
+              ) : null}
               <Table<PreviewRow>
                 rowKey="key"
                 size="small"
@@ -202,7 +329,7 @@ export default function ListPreview({
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
-                  marginTop: 16,
+                  marginTop: 12,
                 }}
               >
                 <span>共 0 条</span>
@@ -227,8 +354,8 @@ function CenterHint({ text }: { text: string }) {
     <div
       style={{
         textAlign: 'center',
-        color: '#8c8c8c',
-        padding: '24px 0',
+        color: '#595959',
+        padding: '16px 0',
       }}
     >
       {text}

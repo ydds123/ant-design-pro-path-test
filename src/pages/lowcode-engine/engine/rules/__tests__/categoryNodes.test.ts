@@ -14,9 +14,9 @@ import {
 } from '../categoryNodes';
 import { createEmptySnapshot } from '../draftDefaults';
 
-const TREE_UNLIMITED = {
+const TREE_MAX = {
   structure: 'tree' as const,
-  maxDepth: 'unlimited' as const,
+  maxDepth: 4 as const,
   duplicateRule: 'forbidSameLevel' as const,
 };
 
@@ -58,7 +58,7 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
   it('9. 默认约束下可添加两层节点，同级重名被拒，allow 时允许重名', () => {
     const next = idGen();
     const root = expectOk(
-      addCategoryNode([], null, '生产区域', TREE_UNLIMITED, next),
+      addCategoryNode([], null, '生产区域', TREE_MAX, next),
     );
     const rootId = root.nodeId;
     if (!rootId) {
@@ -67,7 +67,7 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
     expect(nodeDepth(root.nodes, rootId)).toBe(1);
 
     const child = expectOk(
-      addCategoryNode(root.nodes, rootId, 'LNG罐区', TREE_UNLIMITED, next),
+      addCategoryNode(root.nodes, rootId, 'LNG罐区', TREE_MAX, next),
     );
     expect(nodeDepth(child.nodes, child.nodes[1].id)).toBe(2);
     expect(nodePath(child.nodes, child.nodes[1].id)).toBe('生产区域 / LNG罐区');
@@ -76,7 +76,7 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
       child.nodes,
       rootId,
       'LNG罐区',
-      TREE_UNLIMITED,
+      TREE_MAX,
       next,
     );
     expect(expectFail(duplicated)).toBe('同级已有同名分类');
@@ -87,7 +87,7 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
         rootId,
         'LNG罐区',
         {
-          ...TREE_UNLIMITED,
+          ...TREE_MAX,
           duplicateRule: 'allow',
         },
         next,
@@ -96,19 +96,11 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
     expect(allowed.nodes).toHaveLength(3);
 
     expect(
-      expectFail(
-        addCategoryNode(child.nodes, null, '  ', TREE_UNLIMITED, next),
-      ),
+      expectFail(addCategoryNode(child.nodes, null, '  ', TREE_MAX, next)),
     ).toBe('请输入分类名称');
     expect(
       expectFail(
-        addCategoryNode(
-          child.nodes,
-          null,
-          '分类'.repeat(20),
-          TREE_UNLIMITED,
-          next,
-        ),
+        addCategoryNode(child.nodes, null, '分类'.repeat(20), TREE_MAX, next),
       ),
     ).toBe('分类名称最多 32 个字符');
   });
@@ -116,11 +108,11 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
   it('9. maxDepth=2 时给第 2 层添加下级被拒', () => {
     const next = idGen();
     const root = expectOk(
-      addCategoryNode([], null, '生产区域', TREE_UNLIMITED, next),
+      addCategoryNode([], null, '生产区域', TREE_MAX, next),
     );
     const rootId = root.nodeId as ID;
     const level2 = expectOk(
-      addCategoryNode(root.nodes, rootId, 'LNG罐区', TREE_UNLIMITED, next),
+      addCategoryNode(root.nodes, rootId, 'LNG罐区', TREE_MAX, next),
     );
     const level2Id = level2.nodes[1].id;
     expect(
@@ -143,15 +135,15 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
   it('9. 把带子节点的节点降级导致超深时被拒', () => {
     const next = idGen();
     const first = expectOk(
-      addCategoryNode([], null, '生产区域', TREE_UNLIMITED, next),
+      addCategoryNode([], null, '生产区域', TREE_MAX, next),
     );
     const aId = first.nodeId as ID;
     const second = expectOk(
-      addCategoryNode(first.nodes, null, '公用工程', TREE_UNLIMITED, next),
+      addCategoryNode(first.nodes, null, '公用工程', TREE_MAX, next),
     );
     const bId = second.nodeId as ID;
     const withChild = expectOk(
-      addCategoryNode(second.nodes, bId, '循环水站', TREE_UNLIMITED, next),
+      addCategoryNode(second.nodes, bId, '循环水站', TREE_MAX, next),
     );
     expect(
       expectFail(
@@ -167,15 +159,13 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
 
   it('9. 平铺结构添加下级或降级被拒', () => {
     const next = idGen();
-    const first = expectOk(
-      addCategoryNode([], null, 'A', TREE_UNLIMITED, next),
-    );
+    const first = expectOk(addCategoryNode([], null, 'A', TREE_MAX, next));
     const second = expectOk(
-      addCategoryNode(first.nodes, null, 'B', TREE_UNLIMITED, next),
+      addCategoryNode(first.nodes, null, 'B', TREE_MAX, next),
     );
     const flat = {
       structure: 'flat' as const,
-      maxDepth: 'unlimited' as const,
+      maxDepth: 4 as const,
       duplicateRule: 'forbidSameLevel' as const,
     };
     expect(
@@ -192,7 +182,7 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
       node('b', 'B', null, 20),
       node('c', 'C', null, 30),
     ];
-    const movedUp = expectOk(moveCategoryNode(base, 'c', 'up', TREE_UNLIMITED));
+    const movedUp = expectOk(moveCategoryNode(base, 'c', 'up', TREE_MAX));
     expect(
       [...movedUp.nodes]
         .sort((left, right) => left.order - right.order)
@@ -200,24 +190,20 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
     ).toEqual(['a', 'c', 'b']);
     expect(movedUp.nodes.map((item) => item.order)).toEqual([10, 30, 20]);
 
-    const movedDown = expectOk(
-      moveCategoryNode(base, 'a', 'down', TREE_UNLIMITED),
-    );
+    const movedDown = expectOk(moveCategoryNode(base, 'a', 'down', TREE_MAX));
     expect(
       [...movedDown.nodes]
         .sort((left, right) => left.order - right.order)
         .map((item) => item.id),
     ).toEqual(['b', 'a', 'c']);
 
-    const indented = expectOk(
-      moveCategoryNode(base, 'b', 'indent', TREE_UNLIMITED),
-    );
+    const indented = expectOk(moveCategoryNode(base, 'b', 'indent', TREE_MAX));
     expect(indented.nodes.find((item) => item.id === 'b')?.parentId).toBe('a');
     expect(indented.nodes.find((item) => item.id === 'b')?.order).toBe(10);
     expect(indented.nodes.find((item) => item.id === 'c')?.order).toBe(20);
 
     const outdented = expectOk(
-      moveCategoryNode(indented.nodes, 'b', 'outdent', TREE_UNLIMITED),
+      moveCategoryNode(indented.nodes, 'b', 'outdent', TREE_MAX),
     );
     expect(
       outdented.nodes.find((item) => item.id === 'b')?.parentId,
@@ -229,17 +215,17 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
     ).toEqual(['a', 'b', 'c']);
 
     // 边界：上移到顶、下移到底、最上层升级、第一个同级降级都不报错也不变化。
+    expect(expectOk(moveCategoryNode(base, 'a', 'up', TREE_MAX)).nodes).toEqual(
+      base,
+    );
     expect(
-      expectOk(moveCategoryNode(base, 'a', 'up', TREE_UNLIMITED)).nodes,
+      expectOk(moveCategoryNode(base, 'c', 'down', TREE_MAX)).nodes,
     ).toEqual(base);
     expect(
-      expectOk(moveCategoryNode(base, 'c', 'down', TREE_UNLIMITED)).nodes,
+      expectOk(moveCategoryNode(base, 'a', 'outdent', TREE_MAX)).nodes,
     ).toEqual(base);
     expect(
-      expectOk(moveCategoryNode(base, 'a', 'outdent', TREE_UNLIMITED)).nodes,
-    ).toEqual(base);
-    expect(
-      expectOk(moveCategoryNode(base, 'a', 'indent', TREE_UNLIMITED)).nodes,
+      expectOk(moveCategoryNode(base, 'a', 'indent', TREE_MAX)).nodes,
     ).toEqual(base);
   });
 
@@ -293,7 +279,7 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
     const snapshot: ConfigSnapshot = createEmptySnapshot('w-equip-mgr');
     expect(categoryConstraintsFor(snapshot, 'fld-tree')).toEqual({
       structure: 'tree',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'forbidSameLevel',
     });
 
@@ -314,19 +300,53 @@ describe('分类树节点维护（PRD 3.3、5.5）', () => {
     });
     expect(categoryConstraintsFor(snapshot, 'fld-other')).toEqual({
       structure: 'tree',
-      maxDepth: 'unlimited',
+      maxDepth: 4,
       duplicateRule: 'forbidSameLevel',
     });
+    // 历史数据「不限」按 4 层上限收敛。
+    snapshot.list.category = {
+      ...snapshot.list.category,
+      maxDepth: 'unlimited' as unknown as 4,
+    };
+    expect(categoryConstraintsFor(snapshot, 'fld-tree').maxDepth).toBe(4);
+  });
+
+  it('9. 层级深度限制为 1–4 层：1 层禁止下级，4 层禁止第 5 层', () => {
+    const next = idGen();
+    const oneLayer = {
+      structure: 'tree' as const,
+      maxDepth: 1 as const,
+      duplicateRule: 'forbidSameLevel' as const,
+    };
+    const root = expectOk(addCategoryNode([], null, '一级', oneLayer, next));
+    expect(
+      expectFail(
+        addCategoryNode(root.nodes, root.nodeId as ID, '二级', oneLayer, next),
+      ),
+    ).toBe('最多 1 层分类');
+
+    let nodes: CategoryNode[] = [];
+    let parentId: ID | null = null;
+    for (let depth = 1; depth <= 4; depth += 1) {
+      const added = expectOk(
+        addCategoryNode(nodes, parentId, `第${depth}层`, TREE_MAX, next),
+      );
+      nodes = added.nodes;
+      parentId = added.nodeId as ID;
+    }
+    expect(
+      expectFail(addCategoryNode(nodes, parentId, '第5层', TREE_MAX, next)),
+    ).toBe('最多 4 层分类');
   });
 
   it('9. 重命名走同一套名称与重名校验', () => {
     const nodes = [node('x', 'A', null, 10), node('y', 'B', null, 20)];
+    expect(expectFail(renameCategoryNode(nodes, 'y', 'A', TREE_MAX))).toBe(
+      '同级已有同名分类',
+    );
     expect(
-      expectFail(renameCategoryNode(nodes, 'y', 'A', TREE_UNLIMITED)),
-    ).toBe('同级已有同名分类');
-    expect(
-      expectOk(renameCategoryNode(nodes, 'y', '  新名称  ', TREE_UNLIMITED))
-        .nodes[1].label,
+      expectOk(renameCategoryNode(nodes, 'y', '  新名称  ', TREE_MAX)).nodes[1]
+        .label,
     ).toBe('新名称');
   });
 

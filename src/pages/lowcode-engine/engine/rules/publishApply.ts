@@ -4,6 +4,7 @@
  * 直接修改 state，由 service 在 updateState 回调里调用。
  */
 import { deepClone } from '../clone';
+import { LEDGER_OP_LABELS } from '../constants';
 import type {
   ConfigSnapshot,
   DateTimeStr,
@@ -16,27 +17,43 @@ import type {
   Role,
   Terminal,
 } from '../types';
-import { normalizeSort } from './listColumns';
+import { normalizeCategoryDepth } from './category';
+import { cleanupFieldReferences } from './fieldRefCleanup';
 import { normalizeMultiLine } from './valueRules';
+import { isApprovalInvolved } from './workflow';
 
-/** 操作名称（PRD 3.4、3.5）。 */
-const OP_NAMES: Record<LedgerOpKey, string> = {
-  add: '新增',
-  batchEdit: '表单批量操作',
-  view: '查看',
-  edit: '编辑',
-  delete: '删除',
-};
+/** 流程启用时自动注册的按钮权限项（PRD 2.4、3.5，契约 v1.3）。 */
+const WORKFLOW_BUTTON_OPS: LedgerOpKey[] = [
+  'submit',
+  'approve',
+  'approvalRecord',
+];
 
-function isOpEnabled(list: ConfigSnapshot['list'], op: LedgerOpKey): boolean {
+function isWorkflowOp(op: LedgerOpKey): boolean {
+  return op === 'submit' || op === 'approve' || op === 'approvalRecord';
+}
+
+function isOpEnabled(snapshot: ConfigSnapshot, op: LedgerOpKey): boolean {
+  if (isWorkflowOp(op)) {
+    return isApprovalInvolved(snapshot);
+  }
+  const { list } = snapshot;
   const switches =
     op === 'add' || op === 'batchEdit' ? list.toolbarOps : list.rowOps;
   return switches.some((item) => item.key === op && item.enabled);
 }
 
-/** 本台账的全部操作，保持工具栏、行操作的顺序。 */
+/** 本台账的全部操作：工具栏、行操作，最后追加流程三项。 */
 function operationOrder(list: ConfigSnapshot['list']): LedgerOpKey[] {
-  return [...list.toolbarOps, ...list.rowOps].map((item) => item.key);
+  const ops: LedgerOpKey[] = [...list.toolbarOps, ...list.rowOps].map(
+    (item) => item.key,
+  );
+  for (const op of WORKFLOW_BUTTON_OPS) {
+    if (!ops.includes(op)) {
+      ops.push(op);
+    }
+  }
+  return ops;
 }
 
 function opPermKey(terminal: Terminal, code: string, op: LedgerOpKey): string {
@@ -56,12 +73,12 @@ function nextOrder(
   return max + 10;
 }
 
-/** 1. 清除待删除字段及其关联配置、历史值（PRD 5.1）。 */
+/** 1. 清除待删除字段及其关联配置、历史值（PRD 5.1）：收集集合后统一清理引用。 */
 function clearPendingDeleteFields(
   state: DemoState,
   ledgerId: ID,
   snapshot: ConfigSnapshot,
-): void {
+): ConfigSnapshot {
   const deleted = new Set<ID>();
   for (const field of Object.values(snapshot.form.fields)) {
     if (field.pendingDelete) {
@@ -69,55 +86,6 @@ function clearPendingDeleteFields(
     }
   }
   if (deleted.size > 0) {
-    for (const fieldId of deleted) {
-      delete snapshot.form.fields[fieldId];
-    }
-    snapshot.form.canvas = snapshot.form.canvas
-      .map((node) =>
-        node.kind === 'group'
-          ? {
-              ...node,
-              fieldIds: node.fieldIds.filter(
-                (fieldId) => !deleted.has(fieldId),
-              ),
-            }
-          : node,
-      )
-      .filter((node) => node.kind === 'group' || !deleted.has(node.fieldId));
-
-    snapshot.list.columns = snapshot.list.columns.filter(
-      (column) =>
-        column.ref.kind !== 'field' || !deleted.has(column.ref.fieldId),
-    );
-    snapshot.list.batchWhitelist = {
-      web: snapshot.list.batchWhitelist.web.filter(
-        (fieldId) => !deleted.has(fieldId),
-      ),
-      app: snapshot.list.batchWhitelist.app.filter(
-        (fieldId) => !deleted.has(fieldId),
-      ),
-    };
-
-    // 条件默认里引用被删字段的赋值项一并移除；规则没有赋值项后整条移除。
-    for (const field of Object.values(snapshot.form.fields)) {
-      if (field.type !== 'select' && field.type !== 'categoryTree') {
-        continue;
-      }
-      field.conditionalDefaults = field.conditionalDefaults
-        .map((rule) => ({
-          ...rule,
-          assignments: rule.assignments.filter(
-            (assignment) =>
-              !deleted.has(assignment.targetFieldId) &&
-              !(
-                assignment.sourceRef.kind === 'field' &&
-                deleted.has(assignment.sourceRef.fieldId)
-              ),
-          ),
-        }))
-        .filter((rule) => rule.assignments.length > 0);
-    }
-
     const recordIds = new Set(
       state.records
         .filter((record) => record.ledgerId === ledgerId)
@@ -135,9 +103,9 @@ function clearPendingDeleteFields(
       (row) => !(deleted.has(row.fieldId) && recordIds.has(row.recordId)),
     );
   }
-
-  // 默认排序字段失效（删除、停用等）后回退到「最近更新时间」降序（PRD 3.4）。
-  snapshot.list = normalizeSort(snapshot.list, snapshot.form).list;
+  // 字段配置、画布、流程/列表/表单引用与默认排序统一由字段引用清理处理。
+  return cleanupFieldReferences(snapshot, deleted, { deleteFields: true })
+    .snapshot;
 }
 
 interface MenuRegistrationResult {
@@ -266,7 +234,7 @@ function registerButtons(
       ...(ledger.registeredButtons[terminal] ?? {}),
     };
     for (const op of operations) {
-      const enabled = isOpEnabled(list, op);
+      const enabled = isOpEnabled(snapshot, op);
       const permKey = registered[op];
       if (permKey) {
         const button = state.platform.menus.find(
@@ -275,7 +243,7 @@ function registerButtons(
         if (button) {
           button.status = enabled ? 'normal' : 'disabled';
           button.parentId = menuId;
-          button.name = `${menuName}-${OP_NAMES[op]}`;
+          button.name = `${menuName}-${LEDGER_OP_LABELS[op]}`;
           continue;
         }
         if (!enabled) {
@@ -290,7 +258,7 @@ function registerButtons(
         id: `${menuId}-${op}`,
         terminal,
         parentId: menuId,
-        name: `${menuName}-${OP_NAMES[op]}`,
+        name: `${menuName}-${LEDGER_OP_LABELS[op]}`,
         order: nextOrder(state.platform.menus, terminal, menuId),
         kind: 'button',
         status: 'normal',
@@ -359,9 +327,14 @@ export function applyPublish(
   if (!ledger?.draft) {
     throw new Error('applyPublish 需要存在草稿的台账');
   }
-  const snapshot = deepClone(ledger.draft);
+  const draft = deepClone(ledger.draft);
+  if (draft.list.category) {
+    draft.list.category.maxDepth = normalizeCategoryDepth(
+      draft.list.category.maxDepth,
+    );
+  }
 
-  clearPendingDeleteFields(state, ledgerId, snapshot);
+  const snapshot = clearPendingDeleteFields(state, ledgerId, draft);
 
   const version = ledger.currentVersion + 1;
   const published: PublishedVersion = {

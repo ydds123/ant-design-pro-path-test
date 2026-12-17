@@ -9,6 +9,9 @@ export default function TextField({
   onChange,
   error,
   disabled,
+  controlId,
+  describedBy,
+  invalid,
 }: FieldEditProps) {
   if (field.type !== 'text') {
     return null;
@@ -16,6 +19,10 @@ export default function TextField({
   const current = typeof value === 'string' ? value : '';
   return (
     <Input
+      id={controlId}
+      aria-describedby={describedBy}
+      aria-invalid={invalid ? true : undefined}
+      aria-required={field.required || undefined}
       placeholder={`请输入${field.name}`}
       value={current}
       disabled={disabled}

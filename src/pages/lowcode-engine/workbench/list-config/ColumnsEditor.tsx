@@ -74,6 +74,8 @@ export default function ColumnsEditor({
   const { message } = App.useApp();
   const [addOpen, setAddOpen] = useState(false);
   const dragIndex = useRef<number | null>(null);
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
 
   const updateColumn = (index: number, patch: Partial<ListColumn>) => {
     onChange({
@@ -114,9 +116,44 @@ export default function ColumnsEditor({
       key: 'handle',
       width: 44,
       title: '',
-      render: () => (
-        <HolderOutlined style={{ color: '#bfbfbf', cursor: 'move' }} />
-      ),
+      render: (_, row) => {
+        const name = fieldName(row.column.ref, form);
+        return (
+          <button
+            type="button"
+            className="lc-focusable"
+            aria-label={`拖动排序：${name}，按上下方向键调整顺序`}
+            title="拖动排序，或聚焦后按上下方向键调整顺序"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 32,
+              height: 32,
+              padding: 0,
+              border: 'none',
+              background: 'transparent',
+              color: '#595959',
+              cursor: 'move',
+              borderRadius: 4,
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                moveColumn(row.index, Math.max(0, row.index - 1));
+              } else if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                moveColumn(
+                  row.index,
+                  Math.min(list.columns.length - 1, row.index + 1),
+                );
+              }
+            }}
+          >
+            <HolderOutlined aria-hidden />
+          </button>
+        );
+      },
     },
     {
       key: 'field',
@@ -125,11 +162,11 @@ export default function ColumnsEditor({
         const valid = isColumnSourceValid(row.column.ref, form);
         return (
           <div>
-            <div style={valid ? undefined : { color: '#ff4d4f' }}>
+            <div style={valid ? undefined : { color: '#cf1322' }}>
               {fieldName(row.column.ref, form)}
             </div>
             {valid ? null : (
-              <div style={{ color: '#ff4d4f', fontSize: 12 }}>
+              <div style={{ color: '#cf1322', fontSize: 12 }}>
                 {SOURCE_INVALID_MESSAGE}
               </div>
             )}
@@ -153,6 +190,7 @@ export default function ColumnsEditor({
         return (
           <div>
             <InputNumber
+              aria-label={`${fieldName(row.column.ref, form)} 列宽`}
               style={{ width: 96 }}
               step={1}
               value={Number.isFinite(width) ? width : undefined}
@@ -161,7 +199,7 @@ export default function ColumnsEditor({
               }}
             />
             {widthInvalid || widthIssue ? (
-              <div style={{ color: '#ff4d4f', fontSize: 12 }}>
+              <div style={{ color: '#cf1322', fontSize: 12 }}>
                 {WIDTH_MESSAGE}
               </div>
             ) : null}
@@ -177,6 +215,7 @@ export default function ColumnsEditor({
         const unsupported = filterSpecOf(row.column.ref, form).kind === 'none';
         const checkbox = (
           <Checkbox
+            aria-label={`${fieldName(row.column.ref, form)} 是否筛选`}
             checked={row.column.filterable}
             disabled={unsupported}
             onChange={(event) => {
@@ -201,21 +240,26 @@ export default function ColumnsEditor({
         <div>
           <div>APP 列表样式</div>
           {appTitleMissing ? (
-            <div style={{ color: '#faad14', fontSize: 12, fontWeight: 400 }}>
+            <div style={{ color: '#ad6800', fontSize: 12, fontWeight: 400 }}>
               {APP_TITLE_MESSAGE}
             </div>
           ) : null}
         </div>
       ),
       render: (_, row) => {
+        const name = fieldName(row.column.ref, form);
         const isVersion =
           row.column.ref.kind === 'system' && row.column.ref.key === 'version';
         const hasOtherTitle = list.columns.some(
           (column) =>
-            refKey(column.ref) !== row.key && column.appStyle === 'title',
+            refKey(column.ref) !== row.key &&
+            column.appStyle === 'title' &&
+            !(column.ref.kind === 'system' && column.ref.key === 'version') &&
+            isColumnSourceValid(column.ref, form),
         );
         const select = (
           <Select
+            aria-label={`${name} APP 列表样式`}
             style={{ width: 120 }}
             value={row.column.appStyle}
             options={[
@@ -232,7 +276,7 @@ export default function ColumnsEditor({
             }}
           />
         );
-        if (!hasOtherTitle) {
+        if (!hasOtherTitle || isVersion) {
           return select;
         }
         return <Tooltip title={APP_TITLE_OCCUPIED}>{select}</Tooltip>;
@@ -249,7 +293,8 @@ export default function ColumnsEditor({
         type="link"
         size="small"
         danger
-        style={{ padding: 0 }}
+        aria-label={`删除列：${fieldName(row.column.ref, form)}`}
+        style={{ padding: '4px 0' }}
         onClick={() => removeColumn(row.index)}
       >
         删除
@@ -268,7 +313,12 @@ export default function ColumnsEditor({
         }}
       >
         <span style={{ fontSize: 14, fontWeight: 600 }}>列与显示</span>
-        <span style={{ color: '#8c8c8c' }}>
+        <span
+          style={{
+            color: '#595959',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
           已勾选 {list.columns.length}/{LIST_COLUMN_MAX}
         </span>
       </div>
@@ -286,22 +336,42 @@ export default function ColumnsEditor({
         pagination={false}
         dataSource={rows}
         columns={tableColumns}
+        locale={{ emptyText: '暂无展示列，请点击下方「添加字段」' }}
         onRow={(row, index) => ({
           draggable: true,
+          style: {
+            opacity: draggingKey === row.key ? 0.55 : 1,
+            background:
+              overKey === row.key && draggingKey !== row.key
+                ? '#e6f4ff'
+                : undefined,
+          },
           onDragStart: (event) => {
             dragIndex.current = index ?? null;
+            setDraggingKey(row.key);
+            event.dataTransfer.effectAllowed = 'move';
             event.dataTransfer.setData('text/plain', row.key);
           },
           onDragOver: (event) => {
             event.preventDefault();
+            if (overKey !== row.key) {
+              setOverKey(row.key);
+            }
           },
           onDrop: (event) => {
             event.preventDefault();
             const from = dragIndex.current;
             dragIndex.current = null;
+            setDraggingKey(null);
+            setOverKey(null);
             if (from !== null && index !== undefined) {
               moveColumn(from, index);
             }
+          },
+          onDragEnd: () => {
+            dragIndex.current = null;
+            setDraggingKey(null);
+            setOverKey(null);
           },
         })}
       />

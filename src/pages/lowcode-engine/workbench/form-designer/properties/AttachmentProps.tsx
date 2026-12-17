@@ -5,7 +5,7 @@ import {
 } from '../../../engine/constants';
 import { validateFieldForSave } from '../../../engine/rules/fieldProps';
 import type { AttachmentField } from '../../../engine/types';
-import { HINT_STYLE, PropItem, type UpdateField } from './CommonProps';
+import { PropItem, type UpdateField } from './CommonProps';
 
 export interface AttachmentPropsProps {
   field: AttachmentField;
@@ -41,7 +41,12 @@ export default function AttachmentProps({
         />
       </PropItem>
 
-      <PropItem label="支持类型" required error={messages.accept}>
+      <PropItem
+        label="支持类型"
+        required
+        error={messages.accept}
+        hint={`单件不超过 ${maxSizeMb} MB`}
+      >
         <Checkbox.Group
           value={field.accept}
           style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px' }}
@@ -57,10 +62,6 @@ export default function AttachmentProps({
           }}
         />
       </PropItem>
-
-      <div style={{ ...HINT_STYLE, marginTop: 0 }}>
-        单件不超过 {maxSizeMb} MB
-      </div>
 
       <PropItem label="强制拍照" hint="开启后，APP 新增图片只提供现场拍照入口">
         <Switch

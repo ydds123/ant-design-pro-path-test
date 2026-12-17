@@ -76,6 +76,7 @@ export default function BatchFieldsModal({
   const [web, setWeb] = useState<Set<ID>>(new Set());
   const [app, setApp] = useState<Set<ID>>(new Set());
   const [search, setSearch] = useState('');
+  const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 
   const candidates = useMemo(() => batchConfigCandidates(form), [form]);
 
@@ -86,6 +87,7 @@ export default function BatchFieldsModal({
     setWeb(new Set(list.batchWhitelist.web));
     setApp(new Set(list.batchWhitelist.app));
     setSearch('');
+    setCollapsedKeys(new Set());
   }, [open]);
 
   const keyword = search.trim().toLowerCase();
@@ -123,6 +125,7 @@ export default function BatchFieldsModal({
       candidate.state !== 'available' || (terminal === 'app' && !supportApp);
     return (
       <Checkbox
+        aria-label={`${candidate.name} ${terminal === 'web' ? 'Web' : 'APP'} 端批量操作`}
         checked={selected}
         disabled={disabled}
         onChange={(event) => toggle(terminal, fieldId, event.target.checked)}
@@ -143,10 +146,8 @@ export default function BatchFieldsModal({
     );
   };
 
-  const dataSource: BatchRow[] = visibleGroups.map((group) => ({
-    key: `group:${group.group}`,
-    name: <span style={{ fontWeight: 600 }}>{group.group}</span>,
-    children: group.items.map((candidate) => ({
+  const fieldRows = (items: BatchCandidate[]): BatchRow[] =>
+    items.map((candidate) => ({
       key:
         candidate.ref.kind === 'system'
           ? `sys:${candidate.ref.key}`
@@ -154,8 +155,50 @@ export default function BatchFieldsModal({
       name: renderName(candidate),
       web: renderCheckbox(candidate, 'web'),
       app: renderCheckbox(candidate, 'app'),
-    })),
-  }));
+    }));
+
+  const systemGroup = visibleGroups.find(
+    (group) => group.group === '系统默认字段',
+  );
+  const formGroups = visibleGroups.filter(
+    (group) => group.group !== '系统默认字段',
+  );
+
+  const dataSource: BatchRow[] = [];
+  if (systemGroup) {
+    dataSource.push({
+      key: 'group:system',
+      name: <span style={{ fontWeight: 600 }}>系统默认字段</span>,
+      children: fieldRows(systemGroup.items),
+    });
+  }
+  if (formGroups.length > 0) {
+    dataSource.push({
+      key: 'group:form',
+      name: <span style={{ fontWeight: 600 }}>表单字段</span>,
+      children: formGroups.map((group) => ({
+        key: `group:${group.group}`,
+        name: <span style={{ fontWeight: 600 }}>{group.group}</span>,
+        children: fieldRows(group.items),
+      })),
+    });
+  }
+
+  const expandableKeys: string[] = [];
+  const collectKeys = (rows: BatchRow[]) => {
+    for (const row of rows) {
+      if (row.children && row.children.length > 0) {
+        expandableKeys.push(row.key);
+      }
+      if (row.children) {
+        collectKeys(row.children);
+      }
+    }
+  };
+  collectKeys(dataSource);
+  const expandedRowKeys = keyword
+    ? expandableKeys
+    : expandableKeys.filter((key) => !collapsedKeys.has(key));
 
   const columns: TableColumnsType<BatchRow> = [
     { key: 'name', title: '字段名称', dataIndex: 'name' },
@@ -191,9 +234,11 @@ export default function BatchFieldsModal({
       cancelText="取消"
       onOk={handleOk}
       onCancel={onCancel}
+      destroyOnHidden
     >
       <Input
         allowClear
+        aria-label="搜索字段名称"
         prefix={<SearchOutlined />}
         placeholder="请输入字段名称"
         style={{ marginBottom: 12 }}
@@ -208,8 +253,19 @@ export default function BatchFieldsModal({
         dataSource={dataSource}
         scroll={{ y: 380 }}
         expandable={{
-          expandedRowKeys: visibleGroups.map((group) => `group:${group.group}`),
+          expandedRowKeys,
           indentSize: 16,
+          onExpand: (expanded, row) => {
+            setCollapsedKeys((previous) => {
+              const next = new Set(previous);
+              if (expanded) {
+                next.delete(row.key);
+              } else {
+                next.add(row.key);
+              }
+              return next;
+            });
+          },
         }}
         locale={{ emptyText: '暂无可选项' }}
       />

@@ -46,6 +46,7 @@ export default function AddFieldModal({
   const { message } = App.useApp();
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [collapsedKeys, setCollapsedKeys] = useState<Set<string>>(new Set());
 
   const candidates = useMemo(() => listCandidates(form), [form]);
 
@@ -55,6 +56,7 @@ export default function AddFieldModal({
     }
     setSelectedKeys(new Set(selected.map((ref) => refKey(ref))));
     setSearch('');
+    setCollapsedKeys(new Set());
   }, [open]);
 
   const listKeys = new Set(selected.map((ref) => refKey(ref)));
@@ -149,16 +151,59 @@ export default function AddFieldModal({
     );
   };
 
-  const dataSource: CandidateRow[] = visibleGroups.map((group) => ({
-    key: group.key,
-    name: <span style={{ fontWeight: 600 }}>{group.name}</span>,
-    typeLabel: '',
-    children: group.fields.map((candidate) => ({
+  const systemGroup = visibleGroups.find(
+    (group) => group.key === 'group:system',
+  );
+  const formGroups = visibleGroups.filter(
+    (group) => group.key !== 'group:system',
+  );
+
+  const fieldRows = (list: ColumnCandidate[]): CandidateRow[] =>
+    list.map((candidate) => ({
       key: refKey(candidate.ref),
       name: renderName(candidate),
       typeLabel: candidate.typeLabel,
-    })),
-  }));
+    }));
+
+  const dataSource: CandidateRow[] = [];
+  const systemFields = systemGroup?.fields ?? [];
+  if (systemFields.length > 0) {
+    dataSource.push({
+      key: 'group:system',
+      name: <span style={{ fontWeight: 600 }}>系统默认字段</span>,
+      typeLabel: '',
+      children: fieldRows(systemFields),
+    });
+  }
+  if (formGroups.length > 0) {
+    dataSource.push({
+      key: 'group:form',
+      name: <span style={{ fontWeight: 600 }}>表单字段</span>,
+      typeLabel: '',
+      children: formGroups.map((group) => ({
+        key: group.key,
+        name: <span style={{ fontWeight: 600 }}>{group.name}</span>,
+        typeLabel: '',
+        children: fieldRows(group.fields),
+      })),
+    });
+  }
+
+  const expandableKeys: string[] = [];
+  const collectKeys = (rows: CandidateRow[]) => {
+    for (const row of rows) {
+      if (row.children && row.children.length > 0) {
+        expandableKeys.push(row.key);
+      }
+      if (row.children) {
+        collectKeys(row.children);
+      }
+    }
+  };
+  collectKeys(dataSource);
+  const expandedRowKeys = keyword
+    ? expandableKeys
+    : expandableKeys.filter((key) => !collapsedKeys.has(key));
 
   const columns: TableColumnsType<CandidateRow> = [
     { key: 'name', title: '字段名称', dataIndex: 'name' },
@@ -181,6 +226,7 @@ export default function AddFieldModal({
       cancelText="取消"
       onOk={handleOk}
       onCancel={onCancel}
+      destroyOnHidden
     >
       <div
         style={{
@@ -192,13 +238,18 @@ export default function AddFieldModal({
       >
         <Input
           allowClear
+          aria-label="搜索字段名称"
           prefix={<SearchOutlined />}
           placeholder="请输入字段名称"
           style={{ flex: 1 }}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <span style={{ color: '#8c8c8c' }}>
+        <span
+          role="status"
+          aria-live="polite"
+          style={{ color: '#595959', fontVariantNumeric: 'tabular-nums' }}
+        >
           已勾选 {selectedKeys.size}/{LIST_COLUMN_MAX}
         </span>
       </div>
@@ -210,8 +261,19 @@ export default function AddFieldModal({
         dataSource={dataSource}
         scroll={{ y: 360 }}
         expandable={{
-          expandedRowKeys: visibleGroups.map((group) => group.key),
+          expandedRowKeys,
           indentSize: 16,
+          onExpand: (expanded, row) => {
+            setCollapsedKeys((previous) => {
+              const next = new Set(previous);
+              if (expanded) {
+                next.delete(row.key);
+              } else {
+                next.add(row.key);
+              }
+              return next;
+            });
+          },
         }}
         locale={{ emptyText: '暂无可选项' }}
       />
