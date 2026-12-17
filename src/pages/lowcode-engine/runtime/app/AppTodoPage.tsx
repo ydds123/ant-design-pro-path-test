@@ -394,6 +394,7 @@ export default function AppTodoPage() {
             model={model}
             currentNodeName={row.currentNodeName}
             status={row.status}
+            pendingOperationKey={row.pendingOperationKey}
             onOpen={() => openCard(row)}
             ariaVerb={canApprove ? '审批' : '查看'}
           />

@@ -37,6 +37,7 @@ import WorkflowFilters from '../shared/workflowList/WorkflowFilters';
 import WorkflowRowActions from '../shared/workflowList/WorkflowRowActions';
 import WorkflowTabs from '../shared/workflowList/WorkflowTabs';
 import { workflowColumns } from '../shared/workflowList/workflowColumns';
+
 import {
   buildWorkflowDocQuery,
   EMPTY_WORKFLOW_CENTER_FILTERS,
@@ -68,7 +69,6 @@ export default function WorkflowCenterPage() {
   const { message, modal } = App.useApp();
   const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
-  const workflowInstances = useDemoState((state) => state.workflowInstances);
   const [activeTab, setActiveTab] = useState<WorkflowDocTab>('todo');
   const [formFilters, setFormFilters] = useState<WorkflowCenterFilters>(
     EMPTY_WORKFLOW_CENTER_FILTERS,
@@ -295,7 +295,6 @@ export default function WorkflowCenterPage() {
     },
     ...workflowColumns({
       optionSources,
-      workflowInstances,
       variant: 'center',
     }),
     {

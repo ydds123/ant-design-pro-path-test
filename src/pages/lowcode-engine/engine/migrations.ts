@@ -14,6 +14,7 @@ import {
   WORKFLOW_STATUS_OPTION_IDS,
 } from './constants';
 import { visibleFormLayout } from './rules/formValues';
+import { normalizeSystemFieldNames } from './rules/systemFieldNames';
 import { autoLayout } from './rules/workflowLayout';
 import { ensureSystemFieldRecords } from './rules/workflowSystemFields';
 import {
@@ -39,10 +40,13 @@ import type {
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
+  ListColumn,
+  ListConfig,
   NodeFieldPermission,
   NodeOperation,
   PlatformMenu,
   Role,
+  SignMethod,
   User,
   ValueAssignment,
   ValueSource,
@@ -54,7 +58,7 @@ import type {
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 7;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
@@ -806,10 +810,14 @@ function normalizeWorkflowV21State(state: DemoState): DemoState {
   }
   for (const ledger of state.ledgers) {
     if (ledger.draft) {
-      ledger.draft.form = ensureSystemFieldRecords(ledger.draft.form);
+      ledger.draft.form = normalizeSystemFieldNames(
+        ensureSystemFieldRecords(ledger.draft.form),
+      );
     }
     for (const version of ledger.versions) {
-      version.snapshot.form = ensureSystemFieldRecords(version.snapshot.form);
+      version.snapshot.form = normalizeSystemFieldNames(
+        ensureSystemFieldRecords(version.snapshot.form),
+      );
     }
   }
   return state;
@@ -1038,6 +1046,89 @@ function migrateV6ToV7(state: DemoState): DemoState {
   return state;
 }
 
+// ============================================================
+// v7 → v8：列表筛选项独立于列、逐笔签字字段、平台签字方式与签名库
+// ============================================================
+
+/** v2.5 之前的列带 filterable 布尔值；迁移后移除，改为 ListConfig.filters。 */
+type LegacyListColumn = ListColumn & { filterable?: boolean };
+
+function migrateListV7ToV8(list: ListConfig): void {
+  const columns = list.columns as LegacyListColumn[];
+  if (!Array.isArray(list.filters)) {
+    list.filters = columns
+      .filter((column) => column.filterable === true)
+      .map((column) => ({ ...column.ref }));
+  }
+  for (const column of columns) {
+    if ('filterable' in column) {
+      delete column.filterable;
+    }
+  }
+}
+
+function migrateSnapshotV7ToV8(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  if (snapshot.list) {
+    migrateListV7ToV8(snapshot.list);
+  }
+}
+
+interface LegacySignature {
+  userId: ID;
+  image?: string;
+  signerName?: string;
+  signedAt?: string;
+  method?: SignMethod;
+}
+
+function migrateWorkflowActionsV7ToV8(state: DemoState): void {
+  for (const action of state.workflowActions) {
+    const rawSignatures = action.signatures as unknown;
+    if (!Array.isArray(rawSignatures)) {
+      action.signatures = [];
+      continue;
+    }
+    action.signatures = (rawSignatures as LegacySignature[]).map((item) => {
+      const user = state.platform.users.find(
+        (candidate) => candidate.id === item.userId,
+      );
+      return {
+        userId: item.userId,
+        signerName: item.signerName ?? user?.name ?? '现场签字',
+        image: item.image ?? '',
+        signedAt: item.signedAt ?? action.createdAt,
+        method: item.method ?? 'handwrite',
+      };
+    });
+  }
+}
+
+/** v7 → v8：列表筛选项独立、逐笔签字字段、平台签字方式与签名库。 */
+function migrateV7ToV8(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV7ToV8(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV7ToV8(version.snapshot);
+    }
+  }
+  if (!Array.isArray(state.workflowActions)) {
+    state.workflowActions = [];
+  }
+  migrateWorkflowActionsV7ToV8(state);
+  if (!state.platform.signatureMethod) {
+    state.platform.signatureMethod = 'face';
+  }
+  if (!state.platform.userSignatures) {
+    state.platform.userSignatures = {};
+  }
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
@@ -1045,6 +1136,7 @@ const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
     4: migrateV4ToV5,
     5: migrateV5ToV6,
     6: migrateV6ToV7,
+    7: migrateV7ToV8,
   };
 
 // ============================================================

@@ -162,6 +162,9 @@ function columnIssue(
   if (field.pendingDelete || field.status === 'disabled') {
     return null;
   }
+  if (field.type === 'serialNo') {
+    return null;
+  }
   if (
     field.binding.kind !== 'column' ||
     field.binding.columnStatus !== 'ready'

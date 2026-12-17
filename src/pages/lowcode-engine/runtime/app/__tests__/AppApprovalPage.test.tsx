@@ -141,6 +141,7 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     operations,
     defaultBackTargetId: 'wf-start',
     pendingOperation: null,
+    signatureMethod: 'face',
   };
 }
 
@@ -284,8 +285,8 @@ describe('APP 审批页（Q05 验收 5.1.2）', () => {
     const approveButton = screen.getByRole('button', {
       name: buttonName('审批'),
     });
-    expect(terminateButton.className).not.toContain('ant-btn-primary');
-    expect(approveButton.className).toContain('ant-btn-primary');
+    expect(terminateButton.className).toContain('ant-btn-primary');
+    expect(approveButton.className).not.toContain('ant-btn-primary');
     fireEvent.click(moreButton);
     expect(await screen.findByText('暂存')).toBeTruthy();
     expect(screen.getByText('退回')).toBeTruthy();

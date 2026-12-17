@@ -479,7 +479,7 @@ describe('FX7 审批不可编辑字段静默忽略（验收 6）', () => {
       comment: '同意实施',
       attachments: [],
       ccUserIds: [],
-      signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+      signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
     });
     expect(approved.values[DEVICE]).toBe(deviceBefore);
     expect(approved.values[REMARK]).toBe('同意实施');

@@ -199,7 +199,11 @@ export function pendingDeleteImpacts(
   if (columns.length > 0) {
     impacts.push('列表');
   }
-  if (columns.some((column) => column.filterable)) {
+  if (
+    snapshot.list.filters.some(
+      (ref) => ref.kind === 'field' && ref.fieldId === fieldId,
+    )
+  ) {
     impacts.push('筛选');
   }
   if (

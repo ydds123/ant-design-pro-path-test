@@ -1,20 +1,17 @@
 import { type TableColumnsType, Tag } from 'antd';
-import {
-  pendingOperationOf,
-  pendingOperationTagLabel,
-} from '../../engine/rules/workflowOperations';
+import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import type { WorkflowDocRow } from '../../engine/serviceContract';
-import type { OptionSource, WorkflowInstance } from '../../engine/types';
+import type { OptionSource } from '../../engine/types';
 import { DASH, fmtDateTime } from '../format';
 import StatusTag from '../workflow/StatusTag';
 import { resolveRowStatus } from './statusInfo';
 
 export interface WorkflowColumnsOptions {
   optionSources?: OptionSource[];
-  workflowInstances?: WorkflowInstance[];
   /**
    * center = 集中页固定列（发起人、所属部门/区域、当前节点、流程状态、发起时间、更新时间）；
    * ledger = 台账内审批列表固定列（当前节点、流程状态、发起人、发起时间、更新时间）。
+   * ledger 的流程列固定在右侧（FX12，业务列横向滚动时始终可见）。
    */
   variant?: 'center' | 'ledger';
   /** 台账业务列已有 sys:status 时传 false，不重复加「流程状态」列 */
@@ -43,14 +40,15 @@ function EllipsisText({ text }: { text: string }) {
  */
 export function workflowColumns({
   optionSources = [],
-  workflowInstances = [],
   variant = 'center',
   includeStatus = true,
 }: WorkflowColumnsOptions): TableColumnsType<WorkflowDocRow> {
+  const fixed = variant === 'ledger' ? ('right' as const) : undefined;
   const initiatorColumn = {
     key: 'initiatorName',
     title: '发起人',
     width: 120,
+    fixed,
     render: (_value: unknown, row: WorkflowDocRow) => (
       <EllipsisText text={row.initiatorName} />
     ),
@@ -67,40 +65,35 @@ export function workflowColumns({
     key: 'currentNodeName',
     title: '当前节点',
     width: 200,
-    render: (_value: unknown, row: WorkflowDocRow) => {
-      const pending = pendingOperationOf(
-        workflowInstances,
-        row.ledgerId,
-        row.recordId,
-      );
-      return (
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 4,
-            maxWidth: '100%',
-          }}
-        >
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <EllipsisText text={row.currentNodeName ?? DASH} />
-          </span>
-          {pending ? (
-            <Tag
-              color="processing"
-              style={{ marginInlineEnd: 0, flex: '0 0 auto' }}
-            >
-              {pendingOperationTagLabel(pending.key)}
-            </Tag>
-          ) : null}
+    fixed,
+    render: (_value: unknown, row: WorkflowDocRow) => (
+      <span
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          maxWidth: '100%',
+        }}
+      >
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <EllipsisText text={row.currentNodeName ?? DASH} />
         </span>
-      );
-    },
+        {row.pendingOperationKey ? (
+          <Tag
+            color="processing"
+            style={{ marginInlineEnd: 0, flex: '0 0 auto' }}
+          >
+            {pendingOperationTagLabel(row.pendingOperationKey)}
+          </Tag>
+        ) : null}
+      </span>
+    ),
   };
   const statusColumn = {
     key: 'status',
     title: '流程状态',
     width: 104,
+    fixed,
     render: (_value: unknown, row: WorkflowDocRow) => (
       <StatusTag
         status={row.status?.optionId}
@@ -112,6 +105,7 @@ export function workflowColumns({
     key: 'startedAt',
     title: '发起时间',
     width: 148,
+    fixed,
     render: (_value: unknown, row: WorkflowDocRow) => (
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>
         {row.startedAt ? fmtDateTime(row.startedAt) : DASH}
@@ -122,6 +116,7 @@ export function workflowColumns({
     key: 'updatedAt',
     title: '更新时间',
     width: 148,
+    fixed,
     render: (_value: unknown, row: WorkflowDocRow) => (
       <span style={{ fontVariantNumeric: 'tabular-nums' }}>
         {fmtDateTime(row.updatedAt)}

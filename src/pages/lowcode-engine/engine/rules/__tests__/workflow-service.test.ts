@@ -157,7 +157,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     const before = recordOf('10031');
     const signature = {
       userId: 'u-lisi',
-      image: 'data:image/png;base64,AAAA',
+      method: 'handwrite' as const,
     };
     const saved = await ledgerService.approveTask({
       taskId: 'wft-l4-04-equip',
@@ -182,7 +182,15 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
         item.action === 'approve' &&
         item.nodeId === 'wf-l4-equip',
     );
-    expect(approveAction?.signatures).toEqual([signature]);
+    expect(approveAction?.signatures).toEqual([
+      {
+        userId: 'u-lisi',
+        signerName: '李四',
+        image: getState().platform.userSignatures['u-lisi'],
+        signedAt: expect.any(String),
+        method: 'handwrite',
+      },
+    ]);
     const ccAction = getState().workflowActions.find(
       (item) => item.instanceId === 'wfi-l4-04' && item.action === 'cc',
     );

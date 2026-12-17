@@ -45,6 +45,7 @@ const ROW: WorkflowDocRow = {
   startedAt: '2026-12-15 09:25:00',
   updatedAt: '2026-12-15 09:25:00',
   ops: ['view', 'approve', 'progress'],
+  pendingOperationKey: null,
 };
 
 function ctxOf(snapshot: ConfigSnapshot): DisplayCtx {

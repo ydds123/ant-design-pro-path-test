@@ -1,6 +1,7 @@
-import { Card, theme } from 'antd';
+import { Card, Tag, theme } from 'antd';
 import type { ReactNode } from 'react';
 import type { WorkflowCardModel } from '../../engine/rules/workflowCard';
+import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import type { WorkflowDocRow } from '../../engine/serviceContract';
 import StatusTag from '../workflow/StatusTag';
 
@@ -8,6 +9,8 @@ export interface WorkflowDocCardProps {
   model: WorkflowCardModel;
   currentNodeName: string | null;
   status: WorkflowDocRow['status'];
+  /** 待生效操作（由服务端 WorkflowDocRow.pendingOperationKey 返回） */
+  pendingOperationKey?: WorkflowDocRow['pendingOperationKey'];
   /** 点击卡片进入详情/审批页 */
   onOpen: () => void;
   /** 无障碍名称前缀：审批 / 查看 */
@@ -50,6 +53,7 @@ export default function WorkflowDocCard({
   model,
   currentNodeName,
   status,
+  pendingOperationKey = null,
   onOpen,
   ariaVerb = '查看',
 }: WorkflowDocCardProps) {
@@ -118,6 +122,11 @@ export default function WorkflowDocCard({
                 status ? { label: status.label, color: status.color } : null
               }
             />
+            {pendingOperationKey ? (
+              <Tag color="processing" style={{ marginInlineEnd: 0 }}>
+                {pendingOperationTagLabel(pendingOperationKey)}
+              </Tag>
+            ) : null}
           </div>
         </div>
         {model.fields.map((field) => (

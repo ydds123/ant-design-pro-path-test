@@ -115,10 +115,10 @@ export default function ApprovalConfirm({
     } else {
       setCommentError(undefined);
     }
-    const signatureList = Object.entries(signatures)
-      .filter(([, image]) => image.length > 0)
-      .map(([userId, image]) => ({ userId, image }));
-    if (signRequired && signatureList.length === 0) {
+    const signatureImages = Object.entries(signatures).filter(
+      ([, image]) => image.length > 0,
+    );
+    if (signRequired && signatureImages.length === 0) {
       setSignError('请完成签字');
       valid = false;
     } else {
@@ -130,6 +130,10 @@ export default function ApprovalConfirm({
     setActionError(undefined);
     setSubmitting(true);
     try {
+      // v2.5 手写板签字最小适配：先把本次手写的签名图片写入签名库，再提交签字人与识别方式。
+      for (const [userId, image] of signatureImages) {
+        await ledgerService.saveUserSignature({ userId, image });
+      }
       const record = await ledgerService.approveTask({
         taskId,
         terminal,
@@ -138,7 +142,10 @@ export default function ApprovalConfirm({
         comment: trimmed,
         attachments,
         ccUserIds,
-        signatures: signatureList,
+        signatures: signatureImages.map(([userId]) => ({
+          userId,
+          method: 'handwrite' as const,
+        })),
       });
       message.success('审批成功');
       onDone(record);

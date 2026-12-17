@@ -190,6 +190,11 @@ function trimList(
   );
   removed += list.columns.length - columns.length;
 
+  const filters = list.filters.filter(
+    (ref) => ref.kind !== 'field' || !deleted.has(ref.fieldId),
+  );
+  removed += list.filters.length - filters.length;
+
   const sortRef = list.defaultSort.ref;
   if (sortRef.kind === 'field' && deleted.has(sortRef.fieldId)) {
     removed += 1;
@@ -211,6 +216,7 @@ function trimList(
   const next: ListConfig = {
     ...list,
     columns,
+    filters,
     category,
     batchWhitelist: { web, app },
   };

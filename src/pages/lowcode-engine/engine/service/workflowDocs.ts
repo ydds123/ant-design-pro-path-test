@@ -266,6 +266,7 @@ function buildCandidates(
           configuredRowOps,
           isParticipant,
         }),
+        pendingOperationKey: latest?.pendingOperation?.key ?? null,
       };
       const tabs = emptyTabs();
       tabs.draft = isCreator && isEditableStage(stage);

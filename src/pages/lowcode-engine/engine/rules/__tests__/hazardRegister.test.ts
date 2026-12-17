@@ -113,22 +113,20 @@ function buildFixture(): Fixture {
       {
         ref: { kind: 'field', fieldId: CUSTOM_REGIST_TIME },
         width: 170,
-        filterable: false,
         appStyle: 'subtitle',
       },
       {
         ref: { kind: 'system', key: 'createTime' },
         width: 170,
-        filterable: false,
         appStyle: 'subtitle',
       },
       {
         ref: { kind: 'field', fieldId: CUSTOM_REGISTRANT },
         width: 120,
-        filterable: false,
         appStyle: 'subtitle',
       },
     ],
+    filters: [],
     pageSize: 10,
     fixFirstColumn: true,
     defaultSort: {

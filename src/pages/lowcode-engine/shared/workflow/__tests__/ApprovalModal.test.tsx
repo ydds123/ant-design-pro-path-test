@@ -157,6 +157,7 @@ function approvalFixture(
     operations,
     defaultBackTargetId: 'wf-dept',
     pendingOperation,
+    signatureMethod: 'face',
   };
 }
 
@@ -288,7 +289,7 @@ describe('FX11 审批弹窗按钮排列与待生效目标', () => {
       footerButtons.map((button) =>
         (button.textContent ?? '').replace(/\s+/g, ''),
       ),
-    ).toEqual(['更多', '申请终止', '审批']);
+    ).toEqual(['更多', '审批', '申请终止']);
     expect(footerButtons[1].className).not.toContain('ant-btn-primary');
     expect(footerButtons[2].className).toContain('ant-btn-primary');
 

@@ -38,7 +38,7 @@ describe('APP 审批规则（P06）', () => {
     expect(byKey.get('sys:status')?.kind).toBe('enum');
     expect(byKey.get('sys:taskNodeName')?.kind).toBe('containsText');
     expect(byKey.get('sys:taskAssignee')?.kind).toBe('user');
-    expect(byKey.get('sys:status')?.label).toBe('状态');
+    expect(byKey.get('sys:status')?.label).toBe('流程状态');
     expect(byKey.get('sys:taskAssignee')?.label).toBe('当前任务节点办理人');
   });
 

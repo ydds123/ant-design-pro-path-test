@@ -44,6 +44,7 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
     },
     list: {
       columns: [],
+      filters: [],
       pageSize: 50,
       fixFirstColumn: false,
       defaultSort: {

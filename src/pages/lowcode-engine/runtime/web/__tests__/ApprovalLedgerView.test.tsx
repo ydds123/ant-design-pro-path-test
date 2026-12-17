@@ -107,6 +107,7 @@ function makeRows(): { todo: WorkflowDocRow; draft: WorkflowDocRow } {
       startedAt: '2026-12-15 09:25:00',
       updatedAt: recordTodo.sys.updateTime,
       ops: ['view', 'approve', 'progress'],
+      pendingOperationKey: null,
       record: recordTodo,
     },
     draft: {
@@ -126,6 +127,7 @@ function makeRows(): { todo: WorkflowDocRow; draft: WorkflowDocRow } {
       startedAt: null,
       updatedAt: recordDraft.sys.updateTime,
       ops: ['view', 'edit', 'submit', 'progress', 'delete'],
+      pendingOperationKey: null,
       record: recordDraft,
     },
   };
@@ -253,8 +255,13 @@ describe('UX2 Web 台账审批列表（ApprovalLedgerView）', () => {
     const headersWithStatus = screen
       .getAllByRole('columnheader')
       .map((node) => node.textContent?.trim() ?? '');
-    expect(headersWithStatus).toContain('状态');
-    expect(headersWithStatus).not.toContain('流程状态');
+    expect(headersWithStatus).toContain('流程状态');
+    expect(
+      headersWithStatus.filter((header) => header === '流程状态'),
+    ).toHaveLength(1);
+    expect(
+      headersWithStatus.filter((header) => header === '当前节点'),
+    ).toHaveLength(1);
     withStatus.unmount();
 
     const withoutSystemStatus = {
@@ -273,6 +280,41 @@ describe('UX2 Web 台账审批列表（ApprovalLedgerView）', () => {
       .getAllByRole('columnheader')
       .map((node) => node.textContent?.trim() ?? '');
     expect(headersWithoutStatus).toContain('流程状态');
+  });
+
+  it('台账筛选项已有流程状态/当前节点时，流程筛选不重复显示对应项；没有时仍显示', async () => {
+    const rows = makeRows();
+    const listDocs = jest.fn(async () => ({
+      rows: [rows.todo],
+      total: 1,
+      tabCounts: TAB_COUNTS,
+    }));
+    mockPlatform(listDocs);
+    expect(
+      l4Snapshot.list.filters.some(
+        (ref) => ref.kind === 'system' && ref.key === 'status',
+      ),
+    ).toBe(true);
+    expect(
+      l4Snapshot.list.filters.some(
+        (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
+      ),
+    ).toBe(true);
+    const view = renderApprovalView(metaOf(l4, l4Snapshot));
+    await screen.findByText('3号装车泵');
+    expect(document.getElementById('lc-approval-query-status')).toBeNull();
+    expect(document.getElementById('lc-approval-query-node')).toBeNull();
+    expect(document.getElementById('lc-approval-query-initiator')).toBeTruthy();
+    view.unmount();
+
+    const withoutFlowFilters = {
+      ...l4Snapshot,
+      list: { ...l4Snapshot.list, filters: [] },
+    };
+    renderApprovalView(metaOf(l4, withoutFlowFilters));
+    await screen.findByText('3号装车泵');
+    expect(document.getElementById('lc-approval-query-status')).toBeTruthy();
+    expect(document.getElementById('lc-approval-query-node')).toBeTruthy();
   });
 
   it('LedgerPage 按正式版「是否涉及审批」分流：是渲染审批列表，否保持原台账列表', async () => {

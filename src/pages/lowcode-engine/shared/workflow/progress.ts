@@ -12,6 +12,7 @@ import type {
   AttachmentValue,
   DateTimeStr,
   ID,
+  WorkflowAction,
   WorkflowConfig,
   WorkflowNode,
 } from '../../engine/types';
@@ -152,7 +153,7 @@ export interface AppProgressStep {
   completedAt: DateTimeStr | null;
   durationText: string | null;
   attachments: AttachmentValue[];
-  signatures: Array<{ userId: ID; image: string }>;
+  signatures: WorkflowAction['signatures'];
   candidateCount: number | null;
   openToAll: boolean;
   modeLabel: string | null;

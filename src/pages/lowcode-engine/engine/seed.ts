@@ -27,6 +27,7 @@ import type {
   LedgerOpKey,
   LedgerRecord,
   ListColumn,
+  ListConfig,
   NodeFieldPermission,
   OptionItem,
   OptionRef,
@@ -1781,19 +1782,16 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
     {
       ref: { kind: 'field', fieldId: FIELD.name },
       width: 160,
-      filterable: true,
       appStyle: 'title',
     },
     {
       ref: { kind: 'field', fieldId: FIELD.area },
       width: 160,
-      filterable: true,
       appStyle: 'subtitle',
     },
     {
       ref: { kind: 'field', fieldId: FIELD.cycle },
       width: 160,
-      filterable: true,
       appStyle: 'subtitle',
     },
   ];
@@ -1801,7 +1799,6 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
     columns.push({
       ref: { kind: 'field', fieldId: FIELD.start },
       width: 160,
-      filterable: true,
       appStyle: 'hidden',
     });
   }
@@ -1809,17 +1806,28 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
     {
       ref: { kind: 'system', key: 'updateTime' },
       width: 160,
-      filterable: true,
       appStyle: 'hidden',
     },
     {
       ref: { kind: 'system', key: 'version' },
       width: 160,
-      filterable: false,
       appStyle: 'subtitle',
     },
   );
   return columns;
+}
+
+function l1Filters(withStartDate: boolean): ListConfig['filters'] {
+  const filters: ListConfig['filters'] = [
+    { kind: 'field', fieldId: FIELD.name },
+    { kind: 'field', fieldId: FIELD.area },
+    { kind: 'field', fieldId: FIELD.cycle },
+  ];
+  if (withStartDate) {
+    filters.push({ kind: 'field', fieldId: FIELD.start });
+  }
+  filters.push({ kind: 'system', key: 'updateTime' });
+  return filters;
 }
 
 /** 不涉及审批的台账使用空流程配置（契约 v2.0 必填字段齐全）。 */
@@ -1877,6 +1885,7 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
     },
     list: {
       columns: l1Columns(withNote),
+      filters: l1Filters(withNote),
       pageSize: 50,
       fixFirstColumn: true,
       defaultSort: {
@@ -1978,6 +1987,7 @@ function l2Draft(): ConfigSnapshot {
     },
     list: {
       columns: [],
+      filters: [],
       pageSize: 50,
       fixFirstColumn: true,
       defaultSort: {
@@ -2253,27 +2263,29 @@ function l3Draft(): ConfigSnapshot {
         {
           ref: { kind: 'field', fieldId: L3_FIELD.desc },
           width: 200,
-          filterable: true,
           appStyle: 'title',
         },
         {
           ref: { kind: 'field', fieldId: L3_FIELD.rectifyMode },
           width: 160,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'field', fieldId: L3_FIELD.rectifier },
           width: 160,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'updateTime' },
           width: 160,
-          filterable: true,
           appStyle: 'hidden',
         },
+      ],
+      filters: [
+        { kind: 'field', fieldId: L3_FIELD.desc },
+        { kind: 'field', fieldId: L3_FIELD.rectifyMode },
+        { kind: 'field', fieldId: L3_FIELD.rectifier },
+        { kind: 'system', key: 'updateTime' },
       ],
       pageSize: 50,
       fixFirstColumn: true,
@@ -2760,57 +2772,53 @@ function l4Snapshot(): ConfigSnapshot {
         {
           ref: { kind: 'field', fieldId: L4_FIELD.device },
           width: 200,
-          filterable: false,
           appStyle: 'title',
         },
         {
           ref: { kind: 'field', fieldId: L4_FIELD.level },
           width: 120,
-          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'field', fieldId: L4_FIELD.planDate },
           width: 140,
-          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'createDept' },
           width: 160,
-          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'createBy' },
           width: 120,
-          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'status' },
           width: 120,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'taskNodeName' },
           width: 180,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'taskAssignee' },
           width: 180,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'updateTime' },
           width: 180,
-          filterable: false,
           appStyle: 'hidden',
         },
+      ],
+      filters: [
+        { kind: 'system', key: 'status' },
+        { kind: 'system', key: 'taskNodeName' },
+        { kind: 'system', key: 'taskAssignee' },
       ],
       pageSize: 50,
       fixFirstColumn: true,
@@ -3978,7 +3986,7 @@ interface L4ActionSeed {
   targetNodeName?: string | null;
   transferToId?: string | null;
   ccUserIds?: string[];
-  signatures?: Array<{ userId: string; image: string }>;
+  signatures?: WorkflowAction['signatures'];
 }
 
 function l4Action(seed: L4ActionSeed): WorkflowAction {
@@ -4136,7 +4144,15 @@ function l4WorkflowActions(): WorkflowAction[] {
       operatorId: 'u-lisi',
       comment: '同意实施检修，作业过程请落实监护、双人确认并做好能量隔离。',
       createdAt: '2026-12-14 10:05:00',
-      signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+      signatures: [
+        {
+          userId: 'u-lisi',
+          signerName: '李四',
+          image: SIG_IMAGE,
+          signedAt: '2026-12-14 10:05:00',
+          method: 'handwrite',
+        },
+      ],
     }),
     l4Action({
       id: 'wfa-l4-06-cc',
@@ -4236,7 +4252,15 @@ function l4WorkflowActions(): WorkflowAction[] {
       operatorId: 'u-lisi',
       comment: '同意实施',
       createdAt: '2026-12-11 11:30:00',
-      signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+      signatures: [
+        {
+          userId: 'u-lisi',
+          signerName: '李四',
+          image: SIG_IMAGE,
+          signedAt: '2026-12-11 11:30:00',
+          method: 'handwrite',
+        },
+      ],
     }),
     l4Action({
       id: 'wfa-l4-08-cc',
@@ -4346,7 +4370,7 @@ function l4WorkflowActions(): WorkflowAction[] {
 
 export function createSeedState(): DemoState {
   const state: DemoState = {
-    schemaVersion: 7,
+    schemaVersion: 8,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),
@@ -4356,6 +4380,8 @@ export function createSeedState(): DemoState {
       users: users(),
       roles: roles(),
       posts: createSeedPosts(),
+      signatureMethod: 'face',
+      userSignatures: { 'u-lisi': SIG_IMAGE },
     },
     ledgers: ledgers(),
     records: [...records(), ...l4Records()],

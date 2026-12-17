@@ -23,6 +23,7 @@ describe('新建台账的空白快照（PRD 3.2 / 3.4）', () => {
       },
       list: {
         columns: [],
+        filters: [],
         pageSize: 50,
         fixFirstColumn: false,
         defaultSort: {

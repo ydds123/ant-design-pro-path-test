@@ -133,17 +133,17 @@ const SYSTEM_CASES: Record<
     placeholder: ['开始时间', '结束时间'],
   },
   businessNo: { kind: 'containsText', placeholder: '请输入全部或部分编号' },
-  status: { kind: 'enum', placeholder: '请选择状态' },
+  status: { kind: 'enum', placeholder: '请选择流程状态' },
   taskNodeName: {
     kind: 'containsText',
-    placeholder: '请输入当前任务节点名称关键词',
+    placeholder: '请输入当前节点关键词',
   },
   taskAssignee: { kind: 'user', placeholder: '请选择当前任务节点办理人' },
   version: { kind: 'none', placeholder: '' },
 };
 
 describe('字段 → 筛选控件规格（PRD 2.7）', () => {
-  it('6. 系统字段逐行匹配映射表，标签取 2.6 的字段名称', () => {
+  it('6. 系统字段逐行匹配映射表，标签取 2.6 的字段名称（v2.5 统一为流程状态/当前节点）', () => {
     const form = buildForm();
     for (const meta of SYSTEM_FIELDS) {
       const expected = SYSTEM_CASES[meta.key];

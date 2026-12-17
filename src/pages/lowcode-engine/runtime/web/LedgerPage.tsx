@@ -402,11 +402,10 @@ function StandardLedgerPage({
     if (!snapshot) {
       return [];
     }
-    return snapshot.list.columns
-      .filter((column) => column.filterable)
-      .map((column) => ({
-        key: refKey(column.ref),
-        spec: filterSpecOf(column.ref, snapshot.form),
+    return snapshot.list.filters
+      .map((ref) => ({
+        key: refKey(ref),
+        spec: filterSpecOf(ref, snapshot.form),
       }))
       .filter((entry) => entry.spec.kind !== 'none');
   }, [snapshot]);

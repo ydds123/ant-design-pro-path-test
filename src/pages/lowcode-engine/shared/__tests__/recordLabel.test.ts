@@ -33,10 +33,10 @@ const SOURCE: LabelSource = {
       {
         ref: { kind: 'field', fieldId: FIELD.id },
         width: 160,
-        filterable: true,
         appStyle: 'title',
       },
     ],
+    filters: [],
     pageSize: 50,
     fixFirstColumn: true,
     defaultSort: { ref: { kind: 'system', key: 'updateTime' }, order: 'desc' },

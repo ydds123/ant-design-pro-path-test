@@ -1,10 +1,11 @@
-import { Alert, App, Button, Modal, Tabs } from 'antd';
+import { Alert, App, Button, Modal, Tabs, theme } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import { normalizeSort } from '../../engine/rules/listColumns';
 import type { ListConfig } from '../../engine/types';
 import { useWorkbench } from '../WorkbenchContext';
 import ColumnsEditor from './ColumnsEditor';
+import FiltersEditor from './FiltersEditor';
 import PagingSortEditor from './PagingSortEditor';
 import ToolbarOpsEditor from './ToolbarOpsEditor';
 
@@ -24,6 +25,7 @@ export default function ListSettingsDrawer({
   onClose,
 }: ListSettingsDrawerProps) {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const { snapshot, issues, saveWith } = useWorkbench();
   const [local, setLocal] = useState<ListConfig | null>(null);
   const [tab, setTab] = useState<'data' | 'ops'>('data');
@@ -133,7 +135,7 @@ export default function ListSettingsDrawer({
                 label: '数据与列表',
                 children: (
                   <>
-                    <div style={{ background: '#fff' }}>
+                    <div style={{ background: token.colorBgContainer }}>
                       <ColumnsEditor
                         list={local}
                         form={snapshot.form}
@@ -142,7 +144,24 @@ export default function ListSettingsDrawer({
                         onChange={handleChange}
                       />
                     </div>
-                    <div style={{ background: '#fff', marginTop: 24 }}>
+                    <div
+                      style={{
+                        background: token.colorBgContainer,
+                        marginTop: 24,
+                      }}
+                    >
+                      <FiltersEditor
+                        list={local}
+                        form={snapshot.form}
+                        onChange={handleChange}
+                      />
+                    </div>
+                    <div
+                      style={{
+                        background: token.colorBgContainer,
+                        marginTop: 24,
+                      }}
+                    >
                       <PagingSortEditor
                         list={local}
                         form={snapshot.form}

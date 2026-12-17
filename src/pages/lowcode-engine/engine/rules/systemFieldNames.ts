@@ -6,6 +6,8 @@ const LEGACY_SYSTEM_FIELD_NAMES: Partial<
 > = {
   updateTime: { from: '最近更新时间', to: '最近编辑时间' },
   version: { from: '版本', to: '数据版本' },
+  status: { from: '状态', to: '流程状态' },
+  taskNodeName: { from: '当前任务节点名称', to: '当前节点' },
 };
 
 /**
