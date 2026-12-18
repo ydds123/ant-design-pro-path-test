@@ -188,7 +188,7 @@ export const SYSTEM_FIELDS: SystemFieldMeta[] = [
   },
   {
     key: 'taskAssignee',
-    label: '当前任务节点办理人',
+    label: '当前办理人',
     filterable: true,
     widget: 'text',
   },
@@ -260,6 +260,7 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   saveTaskDraft: '暂存审批表单',
   approveTask: '同意',
   saveUserSignature: '保存电子签名',
+  getUserSignature: '读取电子签名',
   backTask: '退回',
   terminateTask: '终止',
   transferTask: '转办',

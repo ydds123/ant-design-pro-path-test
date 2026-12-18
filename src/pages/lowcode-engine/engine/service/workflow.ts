@@ -986,6 +986,7 @@ export const workflowService: Pick<
   | 'saveTaskDraft'
   | 'approveTask'
   | 'saveUserSignature'
+  | 'getUserSignature'
   | 'backTask'
   | 'terminateTask'
   | 'transferTask'
@@ -1721,6 +1722,17 @@ export const workflowService: Pick<
       updateState((draft) => {
         draft.platform.userSignatures[input.userId] = input.image;
       });
+    });
+  },
+
+  getUserSignature(userId) {
+    return run('getUserSignature', () => {
+      const state = getState();
+      currentUserOf(state);
+      const image = state.platform.userSignatures[userId];
+      return typeof image === 'string' && image.trim().length > 0
+        ? image
+        : null;
     });
   },
 

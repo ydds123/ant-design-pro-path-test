@@ -38,4 +38,20 @@ describe('系统字段默认名称归一（纯函数）', () => {
     const twice = normalizeSystemFieldNames(once);
     expect(twice).toBe(once);
   });
+
+  it('FX14：任务办理人旧默认名「当前任务节点办理人」归一为「当前办理人」', () => {
+    const assignee = createSystemField('taskAssignee', {
+      id: 'fld-a',
+      now: NOW,
+    });
+    const form = {
+      canvas: [],
+      fields: {
+        'fld-a': { ...assignee, name: '当前任务节点办理人' },
+      },
+    };
+    const next = normalizeSystemFieldNames(form);
+    expect(next.fields['fld-a'].name).toBe('当前办理人');
+    expect(form.fields['fld-a'].name).toBe('当前任务节点办理人');
+  });
 });

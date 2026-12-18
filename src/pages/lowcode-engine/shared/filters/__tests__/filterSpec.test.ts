@@ -138,7 +138,7 @@ const SYSTEM_CASES: Record<
     kind: 'containsText',
     placeholder: '请输入当前节点关键词',
   },
-  taskAssignee: { kind: 'user', placeholder: '请选择当前任务节点办理人' },
+  taskAssignee: { kind: 'user', placeholder: '请选择当前办理人' },
   version: { kind: 'none', placeholder: '' },
 };
 

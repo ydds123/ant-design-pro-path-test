@@ -360,8 +360,14 @@ export default class CustomRenderer extends BaseRenderer {
           conditionLabelLayout(name),
         );
       }
+      if (targetType === 'bpmn:EndEvent') {
+        const layout = nodeLabelLayoutFor('end', name);
+        if (layout) {
+          return drawExternalNodeLabel(visuals.ownerDocument, visuals, layout);
+        }
+      }
       if (
-        (targetType === 'bpmn:StartEvent' || targetType === 'bpmn:EndEvent') &&
+        targetType === 'bpmn:StartEvent' &&
         typeof labelTarget.x === 'number' &&
         typeof labelTarget.y === 'number'
       ) {
@@ -370,8 +376,7 @@ export default class CustomRenderer extends BaseRenderer {
           name,
         });
         if (registered) {
-          const kind = targetType === 'bpmn:StartEvent' ? 'start' : 'end';
-          const layout = nodeLabelLayoutFor(kind, name);
+          const layout = nodeLabelLayoutFor('start', name);
           if (layout) {
             return drawExternalNodeLabel(
               visuals.ownerDocument,

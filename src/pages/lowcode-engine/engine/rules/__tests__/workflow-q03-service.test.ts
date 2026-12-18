@@ -705,10 +705,10 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
     expect(draft.rows.some((row) => row.recordId === '10028')).toBe(false);
     expect(draft.tabCounts).toEqual({
       draft: 3,
-      started: 5,
+      started: 6,
       todo: 1,
       done: 0,
-      all: 13,
+      all: 14,
     });
 
     const started = await listTab('started');
@@ -718,6 +718,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       '10033',
       '10036',
       '10037',
+      '10039',
     ]);
     expect(started.rows.some((row) => row.recordId === '10026')).toBe(false);
 
@@ -726,7 +727,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
     expect(todo.rows.some((row) => row.recordId === '10028')).toBe(false);
 
     const all = await listTab('all');
-    expect(all.total).toBe(13);
+    expect(all.total).toBe(14);
     expect(all.rows.some((row) => row.recordId === '10001')).toBe(false);
   });
 
@@ -751,11 +752,11 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       started: 0,
       todo: 2,
       done: 2,
-      all: 13,
+      all: 14,
     });
     expect((await listTab('draft')).total).toBe(0);
     expect((await listTab('started')).total).toBe(0);
-    expect((await listTab('all')).total).toBe(13);
+    expect((await listTab('all')).total).toBe(14);
   });
 
   it('每行字段与 ops 与 docOps 一致', async () => {
@@ -877,7 +878,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       '10029',
       '10030',
     ]);
-    expect(byStatus.tabCounts.all).toBe(13);
+    expect(byStatus.tabCounts.all).toBe(14);
 
     const filters = await ledgerService.listWorkflowDocFilters('web');
     expect(filters.initiators.map((item) => item.id).sort()).toEqual([
@@ -886,7 +887,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       'u-zhangsan',
     ]);
     expect(filters.nodeNames.sort()).toEqual(
-      ['部门负责人审批', '设备部审批'].sort(),
+      ['部门负责人审批', '设备部审批', '终止审批'].sort(),
     );
     expect(filters.statuses.map((item) => item.optionId).sort()).toEqual([
       'oi-wf-approved',

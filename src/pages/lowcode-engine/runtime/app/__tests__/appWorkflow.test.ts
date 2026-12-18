@@ -39,7 +39,7 @@ describe('APP 审批规则（P06）', () => {
     expect(byKey.get('sys:taskNodeName')?.kind).toBe('containsText');
     expect(byKey.get('sys:taskAssignee')?.kind).toBe('user');
     expect(byKey.get('sys:status')?.label).toBe('流程状态');
-    expect(byKey.get('sys:taskAssignee')?.label).toBe('当前任务节点办理人');
+    expect(byKey.get('sys:taskAssignee')?.label).toBe('当前办理人');
   });
 
   it('详情底部操作栏按状态与权限显示提交、审批、审批记录、撤回', () => {

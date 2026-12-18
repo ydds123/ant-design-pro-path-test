@@ -226,7 +226,7 @@ const SYSTEM_FIELD_LABEL_FALLBACK: Record<SystemFieldKey, string> = {
   businessNo: '业务编号',
   status: '流程状态',
   taskNodeName: '当前节点',
-  taskAssignee: '当前任务节点办理人',
+  taskAssignee: '当前办理人',
   version: '数据版本',
 };
 

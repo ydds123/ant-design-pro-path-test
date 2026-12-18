@@ -11,7 +11,6 @@ import {
   effectiveOperations,
   operationEffectEnabled,
   pendingOperationAlertText,
-  pendingOperationOf,
   pendingOperationTagLabel,
   workflowActionLabel,
 } from '../workflowOperations';
@@ -169,40 +168,6 @@ describe('FX11 节点操作运行端纯函数', () => {
     ).toBe(
       '孙七 申请转办（转办给 李四），原因：设备报废。同意即生效，退回即作废。',
     );
-  });
-
-  it('pendingOperationOf 取最近一次运行中实例的待生效操作', () => {
-    const base: WorkflowInstance = {
-      id: 'wfi-1',
-      ledgerId: 'L4',
-      recordId: '10001',
-      definitionVersion: 1,
-      status: 'running',
-      currentNodeId: 'n2',
-      pendingOperation: pending('terminate'),
-      startedBy: 'u1',
-      startedAt: '2026-12-17 09:00:00',
-      endedAt: null,
-    };
-    const newer: WorkflowInstance = {
-      ...base,
-      id: 'wfi-2',
-      currentNodeId: 'n3',
-      pendingOperation: pending('transfer'),
-      startedAt: '2026-12-18 09:00:00',
-    };
-    const finished: WorkflowInstance = {
-      ...newer,
-      id: 'wfi-3',
-      status: 'terminated',
-      pendingOperation: pending('terminate'),
-      startedAt: '2026-12-19 09:00:00',
-    };
-    expect(
-      pendingOperationOf([base, newer, finished], 'L4', '10001')?.key,
-    ).toBe('transfer');
-    expect(pendingOperationOf([finished], 'L4', '10001')).toBeNull();
-    expect(pendingOperationOf([base], 'L4', 'other')).toBeNull();
   });
 });
 

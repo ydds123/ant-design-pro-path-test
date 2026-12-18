@@ -271,9 +271,9 @@ describe('L4 流程种子配置（Q01 第 3 节）', () => {
         },
         {
           key: 'terminate',
-          label: '终止',
+          label: '申请终止',
           category: 'other',
-          effectAfterNodeId: null,
+          effectAfterNodeId: 'wf-l4-terminate-approval',
         },
         {
           key: 'transfer',
@@ -342,6 +342,11 @@ describe('L4 流程种子配置（Q01 第 3 节）', () => {
       name: '终止',
       result: 'terminated',
       statusOptionId: 'oi-wf-terminated',
+    });
+    expect(byId.get('wf-l4-terminate-approval')).toMatchObject({
+      kind: 'approval',
+      name: '终止审批',
+      statusOptionId: 'oi-wf-processing',
     });
   });
 });
