@@ -635,3 +635,10 @@
 - antd lint：`total 2, deprecated 2`，均为既有文件，UX8 改动/新增文件 0 条；浏览器控制台除 `[React Intl] Missing message` 与既有 Spin tip 告警外无预期外运行错误
 - 合并前检查：报告「待 Claude 确认」5 条（新增 4 个测试文件与 lockfile 同步、Orca 浏览器截图超时改用 ego-browser、窄桌面视口 minimap 视窗框裁剪、FlowRecordTable `overflow:hidden` 包裹层、APP 通过 `fitWidth` 隐藏鸟瞰图）；改动文件均在 UX8 归属范围及新增测试
 - 清理：lowcode-UX8 工作区已移除，远端分支保留
+
+## UX-e（UX5 控制台与菜单）—— 停下待 Claude
+
+- 状态：**未合并**（协调者按 4.2 协议停下）
+- 原因：UX5 报告「完成情况」第 2 条为 ⚠️ 部分通过：停用 L1 后 Web / APP 菜单已隐藏，但直接访问 `/lowcode-engine/ledger/LDG0001` 显示 Result「当前无权访问该台账」，不满足 4.7 表冒烟「访问路由提示『该功能已停用』」。根因是 `engine/service/runtime.ts` 的 `getRuntimeMeta` 在 `canEnterLedger` 失败时固定抛 `FORBIDDEN`「当前无权访问该台账」，而该文件不在 UX5 归属范围；UX5 已在报告「待 Claude 确认」第 1 条说明，未越界修改。
+- 已做：拉取并阅读 `reports/UX5.md`，逐张查看 `reports/UX5/` 全部 6 张截图；控制台新列/新筛选、停用/启用、先停用再删除、隐藏「流程审批」菜单等条目均 ✅；报告 `verify --full` 158 套件 / 986 用例通过，antd lint 既有 2 条 deprecated，待 Claude 确认 4 条。
+- 未合并 / 后续：未合并 `ydds123/lowcode-UX5`（报告提交 `bb7f673d`），未推送其改动；第 1 批其余任务 UX6（报告已就绪）、UX7、UX9、FX16 均未合并，待 Claude 处理后继续。
