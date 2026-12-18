@@ -1,15 +1,19 @@
 import {
+  applyDeleteLedger,
+  applyLedgerStatus,
+} from '../rules/consoleLedgerActions';
+import {
   buildConsoleTree,
   filterConsoleTree,
   mergeConsolePerms,
 } from '../rules/consoleTree';
 import { type LedgerService, ServiceError } from '../serviceContract';
-import { getState } from '../store';
+import { getState, updateState } from '../store';
+import { nowStr } from '../time';
 import { run } from './core';
 
 const MENU_DELETED = '该菜单已删除，请重新选择上级或台账';
 const OP_FORBIDDEN = '当前无权执行此操作，请核对角色授权';
-const NOT_IMPLEMENTED_UX5 = '未实现（UX5）';
 
 /** 读取当前演示身份及其角色；用户不存在时抛 NOT_FOUND。 */
 function currentUserRoles() {
@@ -61,17 +65,32 @@ export const consoleService: Pick<
     });
   },
 
-  /** v3.0 启用/停用台账：由 UX5 实现，FX15 先留空实现。 */
-  setLedgerStatus() {
+  setLedgerStatus(input) {
     return run('setLedgerStatus', () => {
-      throw new ServiceError('NOT_IMPLEMENTED', NOT_IMPLEMENTED_UX5);
+      const { roles } = currentUserRoles();
+      if (!mergeConsolePerms(roles).edit) {
+        throw new ServiceError('FORBIDDEN', OP_FORBIDDEN);
+      }
+      let result: ReturnType<typeof applyLedgerStatus> | null = null;
+      updateState((draft) => {
+        result = applyLedgerStatus(draft, input);
+      });
+      if (!result) {
+        throw new ServiceError('FAILED', '操作失败，请重试');
+      }
+      return result;
     });
   },
 
-  /** v3.0 逻辑删除台账：由 UX5 实现，FX15 先留空实现。 */
-  deleteLedger() {
+  deleteLedger(ledgerId) {
     return run('deleteLedger', () => {
-      throw new ServiceError('NOT_IMPLEMENTED', NOT_IMPLEMENTED_UX5);
+      const { roles } = currentUserRoles();
+      if (!mergeConsolePerms(roles).edit) {
+        throw new ServiceError('FORBIDDEN', OP_FORBIDDEN);
+      }
+      updateState((draft) => {
+        applyDeleteLedger(draft, ledgerId, nowStr());
+      });
     });
   },
 

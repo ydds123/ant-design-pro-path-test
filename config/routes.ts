@@ -125,6 +125,7 @@ export default [
     name: 'lowcode-workflow',
     icon: 'audit',
     component: './lowcode-engine/shell/WorkflowPageWrapper',
+    hideInMenu: true,
   },
   {
     path: '/lowcode-engine',

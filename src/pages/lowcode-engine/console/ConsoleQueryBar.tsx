@@ -7,12 +7,16 @@ export interface ConsoleQueryFormValues {
   name: string;
   editable: NonNullable<ConsoleQuery['editable']>;
   terminals: NonNullable<ConsoleQuery['terminals']>;
+  functionType: NonNullable<ConsoleQuery['functionType']>;
+  status: NonNullable<ConsoleQuery['status']>;
 }
 
 export const DEFAULT_QUERY: ConsoleQueryFormValues = {
   name: '',
   editable: 'all',
   terminals: 'all',
+  functionType: 'all',
+  status: 'all',
 };
 
 const EDITABLE_OPTIONS: Array<{
@@ -31,6 +35,24 @@ const TERMINALS_OPTIONS: Array<{
   { value: 'all', label: '全部' },
   { value: 'web', label: 'Web' },
   { value: 'web+app', label: 'Web＋APP' },
+];
+
+const FUNCTION_TYPE_OPTIONS: Array<{
+  value: ConsoleQueryFormValues['functionType'];
+  label: string;
+}> = [
+  { value: 'all', label: '全部' },
+  { value: 'ledger', label: '台账' },
+  { value: 'ledgerWorkflow', label: '台账+审批流' },
+];
+
+const STATUS_OPTIONS: Array<{
+  value: ConsoleQueryFormValues['status'];
+  label: string;
+}> = [
+  { value: 'all', label: '全部' },
+  { value: 'active', label: '正常' },
+  { value: 'disabled', label: '停用' },
 ];
 
 export interface ConsoleQueryBarProps {
@@ -103,6 +125,32 @@ export default function ConsoleQueryBar({
           value={values.terminals}
           options={TERMINALS_OPTIONS}
           onChange={(value) => update({ terminals: value })}
+        />
+      </label>
+      <label
+        htmlFor="console-function-type"
+        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+      >
+        <span>功能类型</span>
+        <Select<ConsoleQueryFormValues['functionType']>
+          id="console-function-type"
+          style={{ width: 160 }}
+          value={values.functionType}
+          options={FUNCTION_TYPE_OPTIONS}
+          onChange={(value) => update({ functionType: value })}
+        />
+      </label>
+      <label
+        htmlFor="console-status"
+        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+      >
+        <span>状态</span>
+        <Select<ConsoleQueryFormValues['status']>
+          id="console-status"
+          style={{ width: 120 }}
+          value={values.status}
+          options={STATUS_OPTIONS}
+          onChange={(value) => update({ status: value })}
         />
       </label>
       <div

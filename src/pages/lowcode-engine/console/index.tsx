@@ -8,7 +8,18 @@ import {
 } from '@ant-design/icons';
 import { PageContainer, type ProColumns } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
-import { App, Button, Card, Empty, Result, Space, Tag } from 'antd';
+import {
+  App,
+  Badge,
+  Button,
+  Card,
+  Empty,
+  Modal,
+  Popconfirm,
+  Result,
+  Space,
+  Tag,
+} from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CommonTable } from '@/components';
 import type { ConsolePerms } from '../engine/rules/consoleTree';
@@ -33,6 +44,20 @@ const OP_LABELS: Record<ConsoleRow['ops'][number], string> = {
   delete: '删除',
 };
 
+/** 行操作：沿用服务端给出的「新增」「编辑」「版本说明」顺序，启停/删除排在最后。 */
+function displayedOps(row: ConsoleRow, perms: ConsolePerms): ConsoleRow['ops'] {
+  const ops = [...row.ops];
+  if (!perms.edit || !row.ledgerId || row.status === null) {
+    return ops;
+  }
+  if (row.status === 'disabled') {
+    ops.push('enable', 'delete');
+  } else {
+    ops.push('disable');
+  }
+  return ops;
+}
+
 function collectExpandKeys(rows: ConsoleRow[]): string[] {
   const keys: string[] = [];
   for (const row of rows) {
@@ -55,30 +80,34 @@ export default function ConsolePage() {
   );
 
   return (
-    <PageContainer title="台账配置引擎">
-      {userRequest.loading ? (
-        <Card>
-          <div style={{ padding: 48, textAlign: 'center' }}>正在加载菜单…</div>
-        </Card>
-      ) : userRequest.error ? (
-        <Card>
-          <Result
-            status="error"
-            title="当前用户加载失败"
-            extra={
-              <Button icon={<ReloadOutlined />} onClick={userRequest.reload}>
-                重新加载
-              </Button>
-            }
-          />
-        </Card>
-      ) : !perms.enter ? (
-        <Card>
-          <Result status="403" title="无权访问台账配置引擎" />
-        </Card>
-      ) : (
-        <ConsoleContent perms={perms} onReauth={userRequest.reload} />
-      )}
+    <PageContainer title={false}>
+      <section aria-label="台账配置引擎">
+        {userRequest.loading ? (
+          <Card>
+            <div style={{ padding: 48, textAlign: 'center' }}>
+              正在加载菜单…
+            </div>
+          </Card>
+        ) : userRequest.error ? (
+          <Card>
+            <Result
+              status="error"
+              title="当前用户加载失败"
+              extra={
+                <Button icon={<ReloadOutlined />} onClick={userRequest.reload}>
+                  重新加载
+                </Button>
+              }
+            />
+          </Card>
+        ) : !perms.enter ? (
+          <Card>
+            <Result status="403" title="无权访问台账配置引擎" />
+          </Card>
+        ) : (
+          <ConsoleContent perms={perms} onReauth={userRequest.reload} />
+        )}
+      </section>
     </PageContainer>
   );
 }
@@ -96,6 +125,11 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
   const [submitted, setSubmitted] = useState<ConsoleQuery>({});
   const [expandedKeys, setExpandedKeys] = useState<string[]>([]);
   const [pending, setPending] = useState<string>();
+  const [deleteTarget, setDeleteTarget] = useState<{
+    key: string;
+    ledgerId: string;
+  } | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
   const [notesTarget, setNotesTarget] = useState<{
     ledgerId: string;
     menuName: string;
@@ -136,6 +170,11 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
         tree.reload();
         return;
       }
+      if (failure.code === 'CONFLICT') {
+        message.error(failure.message);
+        tree.reload();
+        return;
+      }
       if (failure.code === 'FORBIDDEN') {
         message.error(failure.message);
         onReauth();
@@ -147,11 +186,52 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     message.error(failure instanceof Error ? failure.message : '操作失败');
   };
 
+  const handleStatusChange = async (
+    row: ConsoleRow,
+    op: 'enable' | 'disable',
+  ) => {
+    if (!row.ledgerId) {
+      return;
+    }
+    setPending(`${row.key}:${op}`);
+    try {
+      await ledgerService.setLedgerStatus({
+        ledgerId: row.ledgerId,
+        status: op === 'disable' ? 'disabled' : 'active',
+      });
+      message.success(op === 'disable' ? '已停用' : '已启用');
+      tree.reload();
+    } catch (failure) {
+      handleFailure(failure);
+    } finally {
+      setPending(undefined);
+    }
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget) {
+      return;
+    }
+    const target = deleteTarget;
+    setDeletePending(true);
+    setPending(`${target.key}:delete`);
+    try {
+      await ledgerService.deleteLedger(target.ledgerId);
+      message.success('已删除');
+      setDeleteTarget(null);
+      tree.reload();
+    } catch (failure) {
+      handleFailure(failure);
+    } finally {
+      setDeletePending(false);
+      setPending(undefined);
+    }
+  };
+
   const handleRowOp = async (
     row: ConsoleRow,
     op: ConsoleRow['ops'][number],
   ) => {
-    // FX15 只同步契约；启用、停用、删除三个操作由 UX5 接入。
     if (op === 'enable' || op === 'disable' || op === 'delete') {
       return;
     }
@@ -194,11 +274,13 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
       name: formValues.name,
       editable: formValues.editable,
       terminals: formValues.terminals,
+      functionType: formValues.functionType,
+      status: formValues.status,
     });
   };
 
   const reset = () => {
-    setFormValues(DEFAULT_QUERY);
+    setFormValues({ ...DEFAULT_QUERY });
     setSubmitted({});
   };
 
@@ -241,6 +323,32 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
       },
     },
     {
+      title: '功能类型',
+      dataIndex: 'functionType',
+      width: 112,
+      render: (_, row) => {
+        if (row.functionType === null) {
+          return null;
+        }
+        return row.functionType === 'ledgerWorkflow' ? '台账+审批流' : '台账';
+      },
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 80,
+      render: (_, row) => {
+        if (row.status === null) {
+          return null;
+        }
+        return row.status === 'active' ? (
+          <Badge status="success" text="正常" />
+        ) : (
+          <Tag style={{ marginInlineEnd: 0 }}>停用</Tag>
+        );
+      },
+    },
+    {
       title: '涉及范围',
       dataIndex: 'editable',
       width: 110,
@@ -260,7 +368,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '支持端',
       dataIndex: 'terminalsLabel',
-      width: 140,
+      width: 132,
       render: (_, row) => {
         if (!row.terminalsLabel) {
           return null;
@@ -301,7 +409,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '当前正式版本',
       dataIndex: 'currentVersionLabel',
-      width: 96,
+      width: 120,
     },
     {
       title: '最近更新时间',
@@ -311,37 +419,89 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     {
       title: '操作',
       key: 'ops',
-      width: 148,
+      width: 232,
       render: (_, row) => {
-        if (row.ops.length === 0) {
+        const ops = displayedOps(row, perms);
+        if (ops.length === 0) {
           return null;
         }
         return (
-          <Space size={12}>
-            {row.ops.map((op) => (
-              <Button
-                key={op}
-                type="link"
-                size="small"
-                style={{ padding: 0, height: 'auto' }}
-                disabled={Boolean(pending)}
-                loading={pending === `${row.key}:${op}`}
-                ref={
-                  op === 'versionNotes'
-                    ? (node) => {
-                        if (node) {
-                          notesButtonRefs.current.set(row.key, node);
-                        } else {
-                          notesButtonRefs.current.delete(row.key);
-                        }
+          <Space size={8}>
+            {ops.map((op) => {
+              if (op === 'enable' || op === 'disable') {
+                return (
+                  <Popconfirm
+                    key={op}
+                    title={
+                      op === 'disable'
+                        ? '停用后 Web、APP 菜单将隐藏，记录保留，可重新启用'
+                        : '启用后 Web、APP 菜单将恢复显示'
+                    }
+                    okText={OP_LABELS[op]}
+                    cancelText="取消"
+                    okButtonProps={{ danger: op === 'disable' }}
+                    onConfirm={() => handleStatusChange(row, op)}
+                  >
+                    <Button
+                      type="link"
+                      size="small"
+                      style={{ padding: 0, height: 'auto' }}
+                      disabled={Boolean(pending)}
+                      loading={pending === `${row.key}:${op}`}
+                    >
+                      {OP_LABELS[op]}
+                    </Button>
+                  </Popconfirm>
+                );
+              }
+              if (op === 'delete') {
+                return (
+                  <Button
+                    key={op}
+                    type="link"
+                    danger
+                    size="small"
+                    style={{ padding: 0, height: 'auto' }}
+                    disabled={Boolean(pending)}
+                    loading={pending === `${row.key}:delete`}
+                    onClick={() => {
+                      if (row.ledgerId) {
+                        setDeleteTarget({
+                          key: row.key,
+                          ledgerId: row.ledgerId,
+                        });
                       }
-                    : undefined
-                }
-                onClick={() => handleRowOp(row, op)}
-              >
-                {OP_LABELS[op]}
-              </Button>
-            ))}
+                    }}
+                  >
+                    {OP_LABELS[op]}
+                  </Button>
+                );
+              }
+              return (
+                <Button
+                  key={op}
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, height: 'auto' }}
+                  disabled={Boolean(pending)}
+                  loading={pending === `${row.key}:${op}`}
+                  ref={
+                    op === 'versionNotes'
+                      ? (node) => {
+                          if (node) {
+                            notesButtonRefs.current.set(row.key, node);
+                          } else {
+                            notesButtonRefs.current.delete(row.key);
+                          }
+                        }
+                      : undefined
+                  }
+                  onClick={() => handleRowOp(row, op)}
+                >
+                  {OP_LABELS[op]}
+                </Button>
+              );
+            })}
           </Space>
         );
       },
@@ -420,7 +580,7 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
               onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
               indentSize: 20,
             }}
-            scroll={{ x: 860, y: 'calc(100vh - 365px)' }}
+            scroll={{ x: 1146, y: 'calc(100vh - 325px)' }}
             locale={{ emptyText }}
             columns={columns}
           />
@@ -433,6 +593,26 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
           onClose={closeNotes}
         />
       ) : null}
+      <Modal
+        open={deleteTarget !== null}
+        title="删除台账"
+        width={560}
+        okText={deletePending ? '删除中…' : '删除'}
+        cancelText="取消"
+        okButtonProps={{ danger: true, disabled: deletePending }}
+        cancelButtonProps={{ disabled: deletePending }}
+        confirmLoading={deletePending}
+        closable={!deletePending}
+        onOk={handleDeleteConfirm}
+        onCancel={() => {
+          if (!deletePending) {
+            setDeleteTarget(null);
+          }
+        }}
+        destroyOnHidden
+      >
+        删除后不可恢复，菜单将被注销，已有记录不再可见
+      </Modal>
     </>
   );
 }
