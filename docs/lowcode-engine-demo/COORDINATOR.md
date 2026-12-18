@@ -186,3 +186,44 @@
 
 > 2026-12-17 用户确认（`research/hazard-confirm.md` 第 7 节）后派发 H2、H3。两波**自动推进**：H2 合并、冒烟通过后直接派 H3，不用等 Claude。H3 是界面配置任务，worker 要从头到尾用同一个浏览器配置文件。H3 的报告里「配不出来」一节是这次验证的主要产出：有内容不算失败，照实写。
 
+
+### 4.7 用户 12-18 体验反馈（第 0 步串行 + 第 1 批 6 个并行）
+
+> 确认结果和**文件归属表**见 `reviews/feedback-2026-12-18.md`，原文见 `reviews/feedback-2026-12-18/`。
+
+**第 0 步：先把用户本机已改好的三项补进 feat。** 这三项是演示身份移到右上角、审批暂存缓存、审批确认去掉附件和抄送。
+
+1. 在用户主工作区 `E:\HSE\用户项目文件\ant-design-pro-path-test` **只读**地执行 `git status` 和 `git diff`，找出这三项涉及的文件：`shell/DemoPanel.tsx`、`shared/workflow/approvalDraftCache.ts`、`useApprovalTask.ts`、`ApprovalModal.tsx`、`ApprovalConfirm.tsx`、`runtime/app/AppApprovalPage.tsx`，以及它们的测试。
+2. 导出补丁：`git diff -- <这些文件> > %TEMP%\user-fixes.patch`。新建的文件用 `git diff --no-index` 或直接复制过来。
+3. 在协调者工作区打上补丁，跑 `verify --full`，提交 `feat(lowcode): 合入用户本地已处理三项（演示身份右上角、审批暂存缓存、审批确认去附件抄送）`，推送到 feat。
+4. **不要动用户主工作区**：不提交、不 stash、不 reset。三项以外的其他改动，列出文件清单告诉用户，不要带进来。
+
+**第 0 步：FX15。** 补丁推送后再派发 FX15，合并、冒烟通过后才能进入第 1 批。
+
+**第 1 批：6 个任务并行。** 本批放宽同时启动数量的限制，6 个任务可以同时启动；如果机器吃不消，先启动 4 个，等有任务结束再补。
+
+- **合并**：worker 先做完先合，一次只合一个。每合一个都要：
+  1. 拉取最新的 feat；
+  2. 跑 `verify --full`；
+  3. 逐张看截图；
+  4. 冒烟；
+  5. 推送。
+- **顺序**：FX16 和 UX6 都做完时，先合 FX16（UX6 的单元格要用到 `ImageThumbs`）。
+- **冲突处理**：
+  - 后合的任务和 feat 有冲突时，打回给 worker：在它的分支上合并最新的 feat，解决冲突，重跑 verify 和截图，再交回来。协调者不要自己改代码解冲突。
+  - worker 报告里出现「越界改动」（改了归属表以外的文件），按 4.2 停下来，等 Claude 处理。
+
+| 波次 | 工作区 → 规格 → 报告 | 合并后冒烟 |
+|---|---|---|
+| FX-l | lowcode-FX15 → tasks/FX15-契约v3同步与迁移.md → reports/FX15.md | 刷新 v8 数据迁移到 v9；隐患台账用 APP 重走 W5，节点取值能带出；L4 终止后显示「已终止」；节点面板里没有「默认值」，也没有「隐藏选项」列 |
+| UX-e | lowcode-UX5 → tasks/UX5-控制台与菜单.md → reports/UX5.md | 停用 L1 后菜单隐藏，访问路由提示「该功能已停用」；先停用再删除测试台账；左侧菜单里没有「流程审批」 |
+| UX-f | lowcode-UX6 → tasks/UX6-列表配置与效果页列表.md → reports/UX6.md | 隐患台账和 L4 的列表拖到最右，没有被截断的列（看图）；筛选区方案 A 和已选条件的 Tag；删除显示为文字 |
+| UX-g | lowcode-UX7 → tasks/UX7-记录浮窗与纯台账详情.md → reports/UX7.md | L1 的新增、编辑、查看都是浮窗，没有流程信息；L4 的查看浮窗里有进度 |
+| UX-h | lowcode-UX8 → tasks/UX8-流程画布与进度细节.md → reports/UX8.md | package.json 只新增了 `diagram-js-minimap@4.1.0`；工具栏是竖向的；节点名称拖不动；鸟瞰图可用；开始节点的标签清晰；流转记录不出多余的滚动条 |
+| UX-i | lowcode-UX9 → tasks/UX9-APP走查修复.md → reports/UX9.md | 32 字的字段名不撑破卡片；FAB 不挡住其他元素；主色统一；页签显示 999+ 时可以滚动（看图） |
+| FX-m | lowcode-FX16 → tasks/FX16-字段规则配置界面.md → reports/FX16.md | 导入新的 fixture 后，W1 里没有「整改有效」，W5 里有；72 小时测试台账的选择器把超出范围的日期置灰并能拦截 |
+
+第 1 批全部合并后：
+1. 在 `progress.md` 写一行总结；
+2. 提醒用户把汇报转给 Claude 审查；
+3. 告诉用户：界面约定检查的基线由 Claude 更新，raw-color 违规数预计会下降。

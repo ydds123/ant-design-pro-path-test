@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v2.6，由 Claude 维护；v2.6 getUserSignature（FX14）；v2.5 WorkflowDocRow.pendingOperationKey、签字提交结构与校验照现有 APP、ApprovalForm 签字字段；v2.4v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v3.0，由 Claude 维护；v3.0 控制台功能类型/状态列与筛选、停用/启用/删除（12-18）；v2.6v2.6 getUserSignature（FX14）；v2.5 WorkflowDocRow.pendingOperationKey、签字提交结构与校验照现有 APP、ApprovalForm 签字字段；v2.4v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -76,6 +76,10 @@ export interface ConsoleQuery {
   name?: string;
   editable?: 'all' | 'editable' | 'readonly';
   terminals?: 'all' | 'web' | 'web+app';
+  /** v3.0 功能类型：ledger 台账；ledgerWorkflow 台账+审批流（按当前正式版，未发布按草稿的「是否涉及审批」） */
+  functionType?: 'all' | 'ledger' | 'ledgerWorkflow';
+  /** v3.0 状态 */
+  status?: 'all' | 'active' | 'disabled';
 }
 
 export interface ConsoleRow {
@@ -88,7 +92,10 @@ export interface ConsoleRow {
   terminalsLabel: 'Web' | 'Web＋APP' | '';
   currentVersionLabel: string; // V3 或 —
   updatedAtLabel: string; // yyyy-MM-dd HH:mm 或 —（2.5 日期时间到分钟）
-  ops: Array<'add' | 'edit' | 'versionNotes'>;
+  ops: Array<'add' | 'edit' | 'versionNotes' | 'enable' | 'disable' | 'delete'>;
+  /** v3.0 台账行才有，菜单目录行为 null */
+  functionType: 'ledger' | 'ledgerWorkflow' | null;
+  status: 'active' | 'disabled' | null;
   isDraftOnly: boolean;
   /** 已发布台账存在未发布的草稿改动（R3 起已用，v1.4.1 补入契约文本） */
   hasUnpublishedDraft?: boolean;
@@ -402,6 +409,10 @@ export interface LedgerService {
   // ---- 控制台【T02】----
   listConsoleTree(query: ConsoleQuery): Promise<ConsoleRow[]>;
   listPublishHistory(ledgerId: ID): Promise<PublishedVersion[]>;
+  /** v3.0 启用 / 停用：停用后运行端 Web、APP 菜单隐藏，直接访问路由提示「该功能已停用」；启用恢复 */
+  setLedgerStatus(input: { ledgerId: ID; status: 'active' | 'disabled' }): Promise<LedgerFunction>;
+  /** v3.0 删除：仅 disabled 可删，否则 CONFLICT「请先停用后再删除」；逻辑删除（写 deletedAt），注销已注册菜单 */
+  deleteLedger(ledgerId: ID): Promise<void>;
   /**
    * 控制台点击「新增」「编辑」「版本说明」前复核（3.1 页面异常）：
    * 菜单已移动 → NOT_FOUND，message「菜单位置已变更，请在最新菜单树中重新选择」；
