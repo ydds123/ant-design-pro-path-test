@@ -799,7 +799,7 @@ describe('FX13 签字步骤：返回确认与取消保留内容', () => {
     expect(screen.queryByText(/已签人员/)).toBeNull();
   });
 
-  it('取消签字步骤回到审批确认，已填的意见与附件保留', async () => {
+  it('取消签字步骤回到审批确认，已填的意见保留且不再显示附件与抄送', async () => {
     setSignatureLibrary({});
     const approval = approvalFixture({
       scope: 'any',
@@ -811,15 +811,9 @@ describe('FX13 签字步骤：返回确认与取消保留内容', () => {
       'approval-confirm-comment',
     ) as HTMLTextAreaElement;
     fireEvent.change(comment, { target: { value: '现场条件已确认' } });
-    const fileInput = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
-    fireEvent.change(fileInput, {
-      target: {
-        files: [new File(['x'], '检修方案.docx', { type: 'application/docx' })],
-      },
-    });
-    expect(await screen.findByText('检修方案.docx')).toBeTruthy();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByText('附件')).toBeNull();
+    expect(screen.queryByText('抄送')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: buttonName('确认') }));
     await waitFor(() => {
@@ -836,7 +830,9 @@ describe('FX13 签字步骤：返回确认与取消保留内容', () => {
         ) as HTMLTextAreaElement
       ).value,
     ).toBe('现场条件已确认');
-    expect(screen.getByText('检修方案.docx')).toBeTruthy();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByText('附件')).toBeNull();
+    expect(screen.queryByText('抄送')).toBeNull();
     expect(onCancel).not.toHaveBeenCalled();
   });
 });

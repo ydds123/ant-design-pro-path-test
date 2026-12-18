@@ -206,6 +206,20 @@ export default function ApprovalModal({
                 )}
               />
             ) : null}
+            {task.recoveredFromCache ? (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 12 }}
+                title="已恢复上次未暂存的填写内容"
+                description="检测到上次退出前缓存的表单内容，已自动恢复。点击「暂存」可保存到系统，或清除缓存后重新填写。"
+                action={
+                  <Button size="small" onClick={task.discardRecoveredDraft}>
+                    清除缓存
+                  </Button>
+                }
+              />
+            ) : null}
             {task.platformFailed ? (
               <Alert
                 type="warning"

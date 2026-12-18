@@ -34,6 +34,11 @@ import {
   validationCountText,
 } from '../formErrors';
 import { useServiceRequest } from '../useServiceRequest';
+import {
+  clearApprovalDraftCache,
+  readApprovalDraftCache,
+  writeApprovalDraftCache,
+} from './approvalDraftCache';
 
 export type ApprovalTaskAction = 'approve' | 'back' | 'terminate' | 'transfer';
 
@@ -129,20 +134,63 @@ export function useApprovalTask({
     {},
   );
   const [opDialog, setOpDialog] = useState<ApprovalOpDialog>(null);
+  const [recoveredFromCache, setRecoveredFromCache] = useState(false);
   const defaultsAppliedRef = useRef<ID | null>(null);
+  const valuesRef = useRef<FormValues>({});
+  const editSeqRef = useRef(0);
 
   useEffect(() => {
     if (!open) {
       setConfirmOpen(false);
       setOpDialog(null);
+      setRecoveredFromCache(false);
       defaultsAppliedRef.current = null;
       return;
     }
-    if (!approval) {
+    if (!approval || !permission) {
       return;
     }
-    setValues({ ...approval.record.values });
+    const baseValues: FormValues = { ...approval.record.values };
+    let nextValues: FormValues = baseValues;
+    let recovered = false;
+    const cached = readApprovalDraftCache({
+      taskId: approval.task.id,
+      terminal,
+      userId: currentUserId,
+    });
+    if (cached) {
+      const restored: FormValues = {};
+      let differs = false;
+      for (const fieldId of permission.editableFieldIds) {
+        if (!permission.form.fields[fieldId]) {
+          continue;
+        }
+        if (!Object.hasOwn(cached.values, fieldId)) {
+          continue;
+        }
+        const cachedValue = cached.values[fieldId];
+        restored[fieldId] = cachedValue;
+        if (
+          JSON.stringify(cachedValue) !== JSON.stringify(baseValues[fieldId])
+        ) {
+          differs = true;
+        }
+      }
+      if (differs) {
+        nextValues = { ...baseValues, ...restored };
+        recovered = true;
+      } else {
+        clearApprovalDraftCache({
+          taskId: approval.task.id,
+          terminal,
+          userId: currentUserId,
+        });
+      }
+    }
+    valuesRef.current = nextValues;
+    setValues(nextValues);
     setCurrentRecord(approval.record);
+    setRecoveredFromCache(recovered);
     setErrors({});
     setActionError(undefined);
     setPendingAction(null);
@@ -150,7 +198,7 @@ export function useApprovalTask({
     setApproveValues({});
     setOpDialog(null);
     defaultsAppliedRef.current = null;
-  }, [open, approval]);
+  }, [open, approval, permission, terminal, currentUserId]);
 
   const optionSources = sourcesReq.data ?? [];
   const users = usersReq.data ?? [];
@@ -245,25 +293,25 @@ export function useApprovalTask({
       businessNo: record.sys.businessNo,
     };
     defaultsAppliedRef.current = taskKey;
-    setValues((previous) =>
-      applyNodeDefaults({
-        form: approval.form,
-        values: previous,
-        assignments,
-        editableFieldIds: permission.editableFieldIds,
-        ctx: {
-          currentUser,
-          currentDept,
-          now,
-          users,
-          depts,
-          roles,
-          optionSources,
-          businessData: businessReq.data ?? EMPTY_BUSINESS_DATA,
-          sysValues,
-        },
-      }),
-    );
+    const nextDefaults = applyNodeDefaults<FormValues>({
+      form: approval.form,
+      values: valuesRef.current,
+      assignments,
+      editableFieldIds: permission.editableFieldIds,
+      ctx: {
+        currentUser,
+        currentDept,
+        now,
+        users,
+        depts,
+        roles,
+        optionSources,
+        businessData: businessReq.data ?? EMPTY_BUSINESS_DATA,
+        sysValues,
+      },
+    });
+    valuesRef.current = nextDefaults;
+    setValues(nextDefaults);
   }, [
     open,
     approval,
@@ -281,8 +329,44 @@ export function useApprovalTask({
     optionSources,
   ]);
 
+  const cacheDraftValues = (source: FormValues) => {
+    if (!approval || !permission) {
+      return;
+    }
+    const editableValues: Record<ID, FieldValue> = {};
+    for (const fieldId of permission.editableFieldIds) {
+      if (!permission.form.fields[fieldId]) {
+        continue;
+      }
+      editableValues[fieldId] = source[fieldId] ?? null;
+    }
+    writeApprovalDraftCache({
+      taskId: approval.task.id,
+      recordId: approval.record.id,
+      terminal,
+      userId: currentUserId,
+      values: editableValues,
+    });
+  };
+
+  const clearDraftCache = () => {
+    const id = approval?.task.id ?? taskId;
+    if (!id) {
+      return;
+    }
+    clearApprovalDraftCache({
+      taskId: id,
+      terminal,
+      userId: currentUserId,
+    });
+  };
+
   const handleChange = (fieldId: ID, value: FieldValue) => {
-    setValues((previous) => ({ ...previous, [fieldId]: value }));
+    const nextValues = { ...valuesRef.current, [fieldId]: value };
+    valuesRef.current = nextValues;
+    editSeqRef.current += 1;
+    setValues(nextValues);
+    cacheDraftValues(nextValues);
     setErrors((previous) => {
       if (!previous[fieldId]) {
         return previous;
@@ -310,10 +394,11 @@ export function useApprovalTask({
   const editableValuesOf = (
     form: NonNullable<typeof permission>['form'],
     editableIds: ID[],
+    source: FormValues = valuesRef.current,
   ) => {
     const picked: FormValues = {};
     for (const fieldId of editableIds) {
-      picked[fieldId] = values[fieldId] ?? null;
+      picked[fieldId] = source[fieldId] ?? null;
     }
     return normalizeFormValues(form, picked, 'edit');
   };
@@ -345,6 +430,10 @@ export function useApprovalTask({
       error.code === 'FORBIDDEN' ||
       error.code === 'NOT_FOUND'
     ) {
+      if (error.code !== 'CONFLICT') {
+        clearDraftCache();
+        setRecoveredFromCache(false);
+      }
       message.error(error.message);
       onRefresh?.();
       approvalReq.reload();
@@ -365,6 +454,7 @@ export function useApprovalTask({
       permission.form,
       permission.editableFieldIds,
     );
+    const editSeqAtStart = editSeqRef.current;
     setActionError(undefined);
     setPendingAction('draft');
     try {
@@ -375,7 +465,15 @@ export function useApprovalTask({
         values: normalized,
       });
       setCurrentRecord(saved);
-      setValues((previous) => ({ ...previous, ...normalized }));
+      if (editSeqRef.current === editSeqAtStart) {
+        valuesRef.current = { ...valuesRef.current, ...normalized };
+        setValues(valuesRef.current);
+        clearDraftCache();
+        setRecoveredFromCache(false);
+      } else {
+        // 保存期间又有新输入：保留最新输入并继续写入本地缓存。
+        cacheDraftValues(valuesRef.current);
+      }
       setErrors({});
       message.success('已暂存');
     } catch (failure) {
@@ -414,6 +512,8 @@ export function useApprovalTask({
   };
 
   const finishAction = (record: LedgerRecord, action: ApprovalTaskAction) => {
+    clearDraftCache();
+    setRecoveredFromCache(false);
     setOpDialog(null);
     setConfirmOpen(false);
     onDone?.(record, action);
@@ -448,6 +548,20 @@ export function useApprovalTask({
     onCancel();
   };
 
+  const discardRecoveredDraft = () => {
+    if (!approval || !permission) {
+      return;
+    }
+    clearDraftCache();
+    const baseValues = {
+      ...(currentRecord ?? approval.record).values,
+    };
+    valuesRef.current = baseValues;
+    setValues(baseValues);
+    setErrors({});
+    setRecoveredFromCache(false);
+  };
+
   const busy = pendingAction !== null;
 
   return {
@@ -461,6 +575,8 @@ export function useApprovalTask({
     values,
     errors,
     currentRecord,
+    recoveredFromCache,
+    discardRecoveredDraft,
     actionError,
     setActionError,
     pendingAction,

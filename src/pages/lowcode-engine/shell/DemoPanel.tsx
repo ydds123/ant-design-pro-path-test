@@ -10,13 +10,13 @@ import {
   Button,
   Divider,
   Drawer,
-  FloatButton,
   Form,
   Input,
   Select,
   Space,
   Switch,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd';
 import { type ChangeEvent, useRef, useState } from 'react';
@@ -33,6 +33,7 @@ import {
 import { nowStr } from '../engine/time';
 import type { FaultRule } from '../engine/types';
 import InfoTip from '../shared/InfoTip';
+import { clearAllApprovalDraftCaches } from '../shared/workflow/approvalDraftCache';
 
 const FAULT_MODES: Array<{ value: FaultRule['mode']; label: string }> = [
   { value: 'fail', label: '失败' },
@@ -74,7 +75,7 @@ export default function DemoPanel() {
   const [mode, setMode] = useState<FaultRule['mode']>('fail');
   const [text, setText] = useState('模拟失败');
   const [once, setOnce] = useState(true);
-  // 右下角身份标签可收起：默认显示（README D5），遮挡按钮时可隐藏（R2-C D-15）。
+  // 右上角身份标签可收起：默认显示（README D5），需要时可在演示控制里隐藏。
   const [showIdentity, setShowIdentity] = useState(true);
   const [backupAvailable, setBackupAvailable] = useState(
     () => readBackupText() !== null,
@@ -170,6 +171,7 @@ export default function DemoPanel() {
   const resetDemo = async () => {
     try {
       await ledgerService.demoReset();
+      clearAllApprovalDraftCaches();
       window.location.reload();
     } catch (failure) {
       message.error((failure as Error).message);
@@ -251,6 +253,7 @@ export default function DemoPanel() {
         onOk: () => {
           try {
             importStateText(text);
+            clearAllApprovalDraftCaches();
             window.location.reload();
           } catch (failure) {
             message.error((failure as Error).message);
@@ -276,33 +279,40 @@ export default function DemoPanel() {
       <div
         style={{
           position: 'fixed',
-          insetInlineEnd: 24,
-          insetBlockEnd: 24,
+          // 贴近右上角头像区域左侧：头像区宽约 136px + 右侧留白 16px + 间距 8px。
+          insetInlineEnd: 160,
+          insetBlockStart: 12,
           display: 'flex',
           alignItems: 'center',
-          gap: 12,
+          gap: 8,
+          height: 32,
           zIndex: 1000,
-          // 容器不吃点击：只有悬浮球可交互，身份标签纯展示（R2-C D-15）。
+          // 容器不吃点击：身份标签纯展示，演示控制按钮可交互。
           pointerEvents: 'none',
         }}
       >
         {showIdentity ? (
-          <Tag color="blue" style={{ pointerEvents: 'none' }}>
+          <Tag
+            color="blue"
+            style={{ marginInlineEnd: 0, pointerEvents: 'none' }}
+          >
             {identityText}
           </Tag>
         ) : null}
         <div style={{ pointerEvents: 'auto' }}>
-          <FloatButton
-            type="primary"
-            icon={<ExperimentOutlined />}
-            tooltip={identityText}
-            aria-label="演示控制"
-            onClick={() => {
-              setBackupAvailable(readBackupText() !== null);
-              setOpen(true);
-            }}
-            style={{ position: 'static', inset: 'auto' }}
-          />
+          <Tooltip title={identityText}>
+            <Button
+              type="text"
+              size="small"
+              icon={<ExperimentOutlined />}
+              aria-label="演示控制"
+              onClick={() => {
+                setBackupAvailable(readBackupText() !== null);
+                setOpen(true);
+              }}
+              style={{ width: 32, height: 32, paddingInline: 8 }}
+            />
+          </Tooltip>
         </div>
       </div>
       <Drawer
@@ -325,12 +335,12 @@ export default function DemoPanel() {
         </Form>
         <Form layout="vertical" component={false}>
           <Form.Item
-            label="在右下角显示当前演示身份"
+            label="在右上角显示当前演示身份"
             htmlFor="demo-show-identity"
           >
             <Switch
               id="demo-show-identity"
-              aria-label="在右下角显示当前演示身份"
+              aria-label="在右上角显示当前演示身份"
               checked={showIdentity}
               onChange={setShowIdentity}
             />

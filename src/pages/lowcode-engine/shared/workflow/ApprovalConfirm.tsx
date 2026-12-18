@@ -1,6 +1,6 @@
 import type { ModalProps } from 'antd';
-import { Alert, App, Button, Input, Modal, Select, theme } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { Alert, App, Button, Input, Modal, theme } from 'antd';
+import { useEffect, useState } from 'react';
 import {
   initialSignMethod,
   type SignRecognitionMethod,
@@ -13,15 +13,12 @@ import type {
   ValidationIssue,
 } from '../../engine/serviceContract';
 import type {
-  AttachmentValue,
   FieldValue,
   ID,
   LedgerRecord,
   SignMethod,
   Terminal,
 } from '../../engine/types';
-import { useServiceRequest } from '../useServiceRequest';
-import ApprovalAttachments from './ApprovalAttachments';
 import ApprovalSignStep from './sign/ApprovalSignStep';
 
 export interface ApprovalConfirmProps {
@@ -44,9 +41,9 @@ export interface ApprovalConfirmProps {
 
 /**
  * 审批确认弹窗（Web 与 APP 共用）：
- * 第一步：审批意见（预填默认意见，必填）+ 附件 + 抄送；
+ * 第一步：审批意见（预填默认意见，必填）；不展示附件上传与抄送人员选择；
  * 第二步（节点需要签字时）：签字步骤（模拟识别 → 结果卡确认 / 无签名先手写补录 → 单签自动提交、多签签字完毕提交）。
- * 签字步骤取消回到审批确认，已填的意见、附件、抄送保留。
+ * 签字步骤取消回到审批确认，已填的意见保留。
  */
 export default function ApprovalConfirm({
   open,
@@ -64,10 +61,6 @@ export default function ApprovalConfirm({
 }: ApprovalConfirmProps) {
   const { message } = App.useApp();
   const { token } = theme.useToken();
-  const usersReq = useServiceRequest(
-    () => (open ? ledgerService.listUsers() : Promise.resolve([])),
-    [open],
-  );
   const signRequired = approval.node.sign.required;
 
   const [step, setStep] = useState<'confirm' | 'sign'>('confirm');
@@ -78,8 +71,6 @@ export default function ApprovalConfirm({
   const [backConfirmOpen, setBackConfirmOpen] = useState(false);
   const [comment, setComment] = useState(approval.node.defaultComment ?? '');
   const [commentError, setCommentError] = useState<string>();
-  const [attachments, setAttachments] = useState<AttachmentValue[]>([]);
-  const [ccUserIds, setCcUserIds] = useState<ID[]>([]);
   const [actionError, setActionError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -93,21 +84,11 @@ export default function ApprovalConfirm({
     setBackConfirmOpen(false);
     setComment(approval.node.defaultComment ?? '');
     setCommentError(undefined);
-    setAttachments([]);
-    setCcUserIds([]);
     setActionError(undefined);
     setSubmitting(false);
     // 每次打开确认步骤时按当前节点重置
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, taskId, approval.node.id]);
-
-  const userOptions = useMemo(
-    () =>
-      (usersReq.data ?? [])
-        .filter((user) => user.enabled)
-        .map((user) => ({ value: user.id, label: user.name })),
-    [usersReq.data],
-  );
 
   const leaveSignStep = () => {
     setStep('confirm');
@@ -142,8 +123,8 @@ export default function ApprovalConfirm({
         baseRev,
         values,
         comment: comment.trim(),
-        attachments,
-        ccUserIds,
+        attachments: [],
+        ccUserIds: [],
         signatures,
       });
       message.success('审批成功');
@@ -340,66 +321,6 @@ export default function ApprovalConfirm({
                   }}
                 >
                   {commentError}
-                </div>
-              ) : null}
-            </div>
-
-            <div style={{ marginBottom: 12 }}>
-              <div
-                style={{ marginBottom: 4, lineHeight: '22px', fontSize: 13 }}
-              >
-                附件
-              </div>
-              <ApprovalAttachments
-                value={attachments}
-                onChange={setAttachments}
-                disabled={submitting}
-              />
-            </div>
-
-            <div style={{ marginBottom: 12 }}>
-              <label
-                htmlFor="approval-confirm-cc"
-                style={{
-                  display: 'block',
-                  marginBottom: 4,
-                  lineHeight: '22px',
-                  fontSize: 13,
-                  color: token.colorText,
-                }}
-              >
-                抄送
-              </label>
-              <Select<ID[]>
-                id="approval-confirm-cc"
-                mode="multiple"
-                allowClear
-                showSearch={{ optionFilterProp: 'label' }}
-                style={{ width: '100%' }}
-                placeholder="请选择抄送人员"
-                disabled={submitting}
-                loading={usersReq.loading}
-                options={userOptions}
-                value={ccUserIds}
-                onChange={(next) => setCcUserIds(next)}
-              />
-              {usersReq.error ? (
-                <div
-                  style={{
-                    marginTop: 4,
-                    fontSize: 13,
-                    color: token.colorError,
-                  }}
-                >
-                  人员数据加载失败，
-                  <Button
-                    type="link"
-                    size="small"
-                    style={{ padding: 0 }}
-                    onClick={usersReq.reload}
-                  >
-                    重新加载
-                  </Button>
                 </div>
               ) : null}
             </div>

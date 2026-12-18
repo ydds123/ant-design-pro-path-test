@@ -9,13 +9,19 @@ import { App } from 'antd';
 import React from 'react';
 import { ledgerService } from '../../../engine/service';
 import type { ApprovalForm } from '../../../engine/serviceContract';
+import { createMemoryStorage } from '../../../engine/storage';
 import type {
   ApprovalNode,
   LedgerRecord,
+  TextField,
   User,
   WorkflowInstance,
   WorkflowTask,
 } from '../../../engine/types';
+import {
+  __setApprovalDraftCacheStorageForTest,
+  clearAllApprovalDraftCaches,
+} from '../approvalDraftCache';
 
 let ApprovalModal: typeof import('../ApprovalModal').default;
 
@@ -186,6 +192,12 @@ function mockPlatform(approval: ApprovalForm, users: User[] = []) {
 
 beforeEach(() => {
   jest.restoreAllMocks();
+  __setApprovalDraftCacheStorageForTest(createMemoryStorage());
+  clearAllApprovalDraftCaches();
+});
+
+afterAll(() => {
+  __setApprovalDraftCacheStorageForTest(null);
 });
 
 describe('审批弹窗「更多」（Q04 验收 6.1.4）', () => {
@@ -352,5 +364,140 @@ describe('FX11 审批弹窗按钮排列与待生效目标', () => {
     expect(within(menu).queryByText('暂存')).toBeNull();
     expect(within(menu).queryByText('终止')).toBeNull();
     expect(within(menu).queryByText('转办')).toBeNull();
+  });
+});
+
+function approvalWithTextField(): ApprovalForm {
+  const nameField: TextField = {
+    id: 'fld-name',
+    type: 'text',
+    name: '隐患名称',
+    status: 'enabled',
+    pendingDelete: false,
+    removedFromCanvas: false,
+    required: false,
+    widthRatio: 50,
+    tipHtml: '',
+    createdAt: '2026-01-01 00:00:00',
+    binding: { kind: 'column', column: 'f_name', columnStatus: 'ready' },
+    maxLength: 32,
+    defaultValue: '',
+    unique: false,
+  };
+  const fixture = approvalFixture(operationsOf([]));
+  fixture.form = {
+    canvas: [
+      {
+        kind: 'group',
+        id: 'grp-1',
+        name: '基本信息',
+        fieldIds: ['fld-name'],
+      },
+    ],
+    fields: { 'fld-name': nameField },
+  };
+  fixture.node = {
+    ...fixture.node,
+    fieldPermissions: [
+      {
+        ref: { kind: 'field', fieldId: 'fld-name' },
+        visible: true,
+        editable: true,
+        required: false,
+      },
+    ],
+  };
+  return fixture;
+}
+
+describe('审批表单意外退出本地暂存', () => {
+  it('未点击暂存就关闭弹窗后，重新打开自动恢复并提示', async () => {
+    mockPlatform(approvalWithTextField());
+    const view = render(
+      <App>
+        <ApprovalModal
+          open
+          taskId="wft-1"
+          ledgerName="设备检修申请"
+          onCancel={jest.fn()}
+        />
+      </App>,
+    );
+    const input = (await screen.findByLabelText(
+      '隐患名称',
+    )) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '未暂存的隐患' } });
+    expect(input.value).toBe('未暂存的隐患');
+    view.unmount();
+
+    render(
+      <App>
+        <ApprovalModal
+          open
+          taskId="wft-1"
+          ledgerName="设备检修申请"
+          onCancel={jest.fn()}
+        />
+      </App>,
+    );
+    expect(await screen.findByText('已恢复上次未暂存的填写内容')).toBeTruthy();
+    expect(
+      ((await screen.findByLabelText('隐患名称')) as HTMLInputElement).value,
+    ).toBe('未暂存的隐患');
+
+    fireEvent.click(screen.getByRole('button', { name: '清除缓存' }));
+    await waitFor(() => {
+      expect(screen.queryByText('已恢复上次未暂存的填写内容')).toBeNull();
+    });
+    expect((screen.getByLabelText('隐患名称') as HTMLInputElement).value).toBe(
+      '',
+    );
+  });
+
+  it('点击暂存成功后清除缓存，下次打开不再恢复', async () => {
+    mockPlatform(approvalWithTextField());
+    const saveDraft = jest
+      .spyOn(ledgerService, 'saveTaskDraft')
+      .mockResolvedValue({
+        ...RECORD,
+        rev: 2,
+        values: { 'fld-name': '已暂存的隐患' },
+      });
+    const view = render(
+      <App>
+        <ApprovalModal
+          open
+          taskId="wft-1"
+          ledgerName="设备检修申请"
+          onCancel={jest.fn()}
+        />
+      </App>,
+    );
+    const input = (await screen.findByLabelText(
+      '隐患名称',
+    )) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '已暂存的隐患' } });
+    fireEvent.click(screen.getByRole('button', { name: /暂\s*存/ }));
+    await waitFor(() => {
+      expect(saveDraft).toHaveBeenCalledTimes(1);
+    });
+    await screen.findByText('已暂存');
+    view.unmount();
+
+    render(
+      <App>
+        <ApprovalModal
+          open
+          taskId="wft-1"
+          ledgerName="设备检修申请"
+          onCancel={jest.fn()}
+        />
+      </App>,
+    );
+    const reopened = (await screen.findByLabelText(
+      '隐患名称',
+    )) as HTMLInputElement;
+    expect(reopened.value).toBe('');
+    expect(screen.queryByText('已恢复上次未暂存的填写内容')).toBeNull();
   });
 });

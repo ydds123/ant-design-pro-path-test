@@ -159,7 +159,7 @@ beforeEach(() => {
 });
 
 describe('审批确认弹窗（Q04 验收 6.1.3）', () => {
-  it('附件选择 png 被拒绝并提示', async () => {
+  it('不再显示附件与抄送，确认时附件和抄送传空数组', async () => {
     const approveSpy = jest
       .spyOn(ledgerService, 'approveTask')
       .mockResolvedValue(RECORD);
@@ -177,20 +177,21 @@ describe('审批确认弹窗（Q04 验收 6.1.3）', () => {
       </App>,
     );
 
-    const input = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
-    expect(input).toBeTruthy();
-    fireEvent.change(input, {
-      target: {
-        files: [new File(['x'], 'photo.png', { type: 'image/png' })],
-      },
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(screen.queryByText('附件')).toBeNull();
+    expect(screen.queryByText('抄送')).toBeNull();
+    expect(screen.queryByPlaceholderText('请选择抄送人员')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: buttonName('确认') }));
+    await waitFor(() => {
+      expect(approveSpy).toHaveBeenCalledTimes(1);
     });
-    expect(
-      (await screen.findAllByText('不支持该文件格式，请选择支持的文件')).length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByText('photo.png')).toBeNull();
-    expect(approveSpy).not.toHaveBeenCalled();
+    expect(approveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [],
+        ccUserIds: [],
+      }),
+    );
   });
 
   it('节点需要签字时点击确认先进入签字步骤，未签不调用审批接口', async () => {
