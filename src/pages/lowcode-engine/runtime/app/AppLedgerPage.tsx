@@ -13,6 +13,7 @@ import {
   Spin,
   Tag,
   Tooltip,
+  theme,
 } from 'antd';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -27,11 +28,22 @@ import {
 } from '../../engine/rules/fieldDisplay';
 import { fieldName, refKey } from '../../engine/rules/listColumns';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
+import { buildWorkflowCardModel } from '../../engine/rules/workflowCard';
+import {
+  buildWorkflowLedgerQuery,
+  EMPTY_WORKFLOW_FLOW_FILTERS,
+  hasWorkflowFlowFilters,
+  type WorkflowFlowFilters,
+} from '../../engine/rules/workflowLedgerQuery';
 import { ledgerService } from '../../engine/service';
 import type {
   FilterValue,
   RecordQuery,
+  RuntimeMeta,
   ServiceError,
+  WorkflowDocPage,
+  WorkflowDocRow,
+  WorkflowDocTab,
 } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
 import type {
@@ -44,9 +56,13 @@ import { DASH } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { batchSelectBlockReason } from '../../shared/workflow/operations';
 import StatusTag from '../../shared/workflow/StatusTag';
+import { EMPTY_TAB_COUNTS } from '../../shared/workflowList/tabs';
+import WorkflowDocCard from '../../shared/workflowList/WorkflowDocCard';
+import WorkflowTabs from '../../shared/workflowList/WorkflowTabs';
 import AppBatchPanel from './AppBatchPanel';
 import AppFilterDrawer, { type AppFilterEntry } from './AppFilterDrawer';
 import AppRecordForm, { type AppRecordFormMode } from './AppRecordForm';
+import AppWorkflowFilterDrawer from './AppWorkflowFilterDrawer';
 import {
   appCardRecordOps,
   buildAppFilterEntries,
@@ -67,6 +83,10 @@ const FIRST_FAIL_TEXT = '卡片加载失败，请重试';
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
 const EMPTY_TODO = '暂无待我审批的记录';
+const APPROVAL_LOADING_TEXT = '正在加载列表…';
+const APPROVAL_FAIL_TEXT = '列表加载失败，请重新加载';
+const APPROVAL_EMPTY_FILTERED =
+  '未找到符合条件的单据，可调整筛选条件或重置后重试';
 const NO_MORE_TEXT = '没有更多了';
 const APPEND_FAIL_TEXT = '加载更多失败，请重试';
 
@@ -96,16 +116,88 @@ function columnText(
 export default function AppLedgerPage() {
   const { code = '' } = useParams<{ code: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
-  const { message, modal } = App.useApp();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
-  const createFlag = new URLSearchParams(location.search).get('create') === '1';
-  const createHandled = useRef(false);
-
   const metaReq = useServiceRequest(
     () => ledgerService.getRuntimeMeta(code, 'app'),
     [code, currentUserId],
   );
+
+  if (metaReq.error) {
+    return (
+      <PageContainer title="APP 模拟器">
+        <PhoneFrame title="台账" onBack={() => navigate('/lowcode-engine/app')}>
+          <Result
+            status="warning"
+            title={metaReq.error.message}
+            extra={
+              <Button
+                style={TEXT_BUTTON_STYLE}
+                onClick={() => navigate('/lowcode-engine/app')}
+              >
+                返回
+              </Button>
+            }
+          />
+        </PhoneFrame>
+      </PageContainer>
+    );
+  }
+
+  if (!metaReq.data) {
+    return (
+      <PageContainer title="APP 模拟器">
+        <PhoneFrame title="台账" onBack={() => navigate('/lowcode-engine/app')}>
+          <div
+            style={{
+              padding: '64px 0',
+              textAlign: 'center',
+              color: 'rgba(0,0,0,0.45)',
+            }}
+          >
+            <Spin />
+            <div style={{ marginTop: 12 }}>{LOADING_TEXT}</div>
+          </div>
+        </PhoneFrame>
+      </PageContainer>
+    );
+  }
+
+  if (isApprovalInvolved(metaReq.data.version.snapshot)) {
+    return (
+      <AppApprovalLedgerPage
+        code={code}
+        meta={metaReq.data}
+        onMetaReload={metaReq.reload}
+      />
+    );
+  }
+
+  return (
+    <AppRegularLedgerPage
+      code={code}
+      meta={metaReq.data}
+      onMetaReload={metaReq.reload}
+    />
+  );
+}
+
+function AppRegularLedgerPage({
+  code,
+  meta,
+  onMetaReload,
+}: {
+  code: string;
+  meta: RuntimeMeta;
+  onMetaReload: () => void;
+}) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { message, modal } = App.useApp();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const workflowInstances = useDemoState((state) => state.workflowInstances);
+  const createFlag = new URLSearchParams(location.search).get('create') === '1';
+  const createHandled = useRef(false);
+
   const sourcesReq = useServiceRequest(
     () => ledgerService.listOptionSources(),
     [],
@@ -113,8 +205,7 @@ export default function AppLedgerPage() {
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
 
-  const meta = metaReq.data;
-  const snapshot = meta?.version.snapshot;
+  const snapshot = meta.version.snapshot;
   const optionSources = sourcesReq.data ?? [];
   const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
 
@@ -403,7 +494,7 @@ export default function AppLedgerPage() {
           }
           if (error.code === 'FORBIDDEN') {
             message.error('当前无权执行此操作，请返回并刷新列表');
-            metaReq.reload();
+            onMetaReload();
             refresh();
             return;
           }
@@ -424,46 +515,6 @@ export default function AppLedgerPage() {
     loadMore();
   };
 
-  if (metaReq.error) {
-    return (
-      <PageContainer title="APP 模拟器">
-        <PhoneFrame title="台账" onBack={() => navigate('/lowcode-engine/app')}>
-          <Result
-            status="warning"
-            title={metaReq.error.message}
-            extra={
-              <Button
-                style={TEXT_BUTTON_STYLE}
-                onClick={() => navigate('/lowcode-engine/app')}
-              >
-                返回
-              </Button>
-            }
-          />
-        </PhoneFrame>
-      </PageContainer>
-    );
-  }
-
-  if (!meta || !snapshot) {
-    return (
-      <PageContainer title="APP 模拟器">
-        <PhoneFrame title="台账" onBack={() => navigate('/lowcode-engine/app')}>
-          <div
-            style={{
-              padding: '64px 0',
-              textAlign: 'center',
-              color: 'rgba(0,0,0,0.45)',
-            }}
-          >
-            <Spin />
-            <div style={{ marginTop: 12 }}>{LOADING_TEXT}</div>
-          </div>
-        </PhoneFrame>
-      </PageContainer>
-    );
-  }
-
   const emptyText =
     effectiveTodoOnly &&
     category === 'all' &&
@@ -472,8 +523,14 @@ export default function AppLedgerPage() {
       : category === 'all' && Object.keys(appliedFilters).length === 0
         ? EMPTY_ALL
         : EMPTY_FILTERED;
+  const opsStatusOf = (record: LedgerRecord): string | null =>
+    approvalInvolved
+      ? (workflowInstances.find(
+          (instance) => instance.id === record.sys.workflowInstanceId,
+        )?.status ?? null)
+      : record.sys.status;
   const selectableIds = rows
-    .filter((row) => batchSelectBlockReason(row.sys.status) === null)
+    .filter((row) => batchSelectBlockReason(opsStatusOf(row)) === null)
     .map((row) => row.id);
   const batchBar = batchMode ? (
     <div
@@ -515,13 +572,14 @@ export default function AppLedgerPage() {
         const titleText = titleColumn
           ? columnText(record, titleColumn.ref, snapshot.form, displayCtx)
           : DASH;
+        const opsStatus = opsStatusOf(record);
         const rowOps = appCardRecordOps({
           involveApproval: approvalInvolved,
-          status: record.sys.status,
+          status: opsStatus,
           allowedOps,
           configuredRowOps,
         });
-        const batchBlockedReason = batchSelectBlockReason(record.sys.status);
+        const batchBlockedReason = batchSelectBlockReason(opsStatus);
         const menuItems: Array<{
           key: string;
           label: string;
@@ -867,7 +925,7 @@ export default function AppLedgerPage() {
                 refresh();
               }}
               onRefresh={() => {
-                metaReq.reload();
+                onMetaReload();
                 refresh();
               }}
             />
@@ -941,6 +999,470 @@ export default function AppLedgerPage() {
           clearSelection();
         }}
         onClose={() => setFilterOpen(false)}
+      />
+    </PageContainer>
+  );
+}
+
+/**
+ * 涉及审批的 APP 台账页（契约 v2.4）：
+ * 顶部带数量页签（默认我的待办、可横向滚动）、右上「筛选」合并台账筛选项与流程筛选三项；
+ * 卡片标题取台账配置的卡片标题，右上当前节点（蓝）+ 流程状态（状态色），下面是配置的卡片字段；
+ * 点击卡片进详情（详情底部操作按 ops 显示）；右下角悬浮「+」按新增权限显示。
+ */
+function AppApprovalLedgerPage({
+  code,
+  meta,
+  onMetaReload,
+}: {
+  code: string;
+  meta: RuntimeMeta;
+  onMetaReload: () => void;
+}) {
+  const navigate = useNavigate();
+  const { token } = theme.useToken();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const snapshot = meta.version.snapshot;
+
+  const sourcesReq = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
+  const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
+  const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
+
+  const [activeTab, setActiveTab] = useState<WorkflowDocTab>('todo');
+  const [flowFilters, setFlowFilters] = useState<WorkflowFlowFilters>(
+    EMPTY_WORKFLOW_FLOW_FILTERS,
+  );
+  const [category, setCategory] = useState('all');
+  const [ledgerFilters, setLedgerFilters] = useState<
+    Record<string, FilterValue>
+  >({});
+  const [rows, setRows] = useState<WorkflowDocRow[]>([]);
+  const [tabCounts, setTabCounts] =
+    useState<WorkflowDocPage['tabCounts']>(EMPTY_TAB_COUNTS);
+  const [total, setTotal] = useState(0);
+  const [loadedPage, setLoadedPage] = useState(0);
+  const [firstLoading, setFirstLoading] = useState(true);
+  const [firstError, setFirstError] = useState<ServiceError>();
+  const [appendLoading, setAppendLoading] = useState(false);
+  const [appendError, setAppendError] = useState<ServiceError>();
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [formOverlay, setFormOverlay] = useState<FormOverlay | null>(null);
+  const requestSeq = useRef(0);
+  const appendBusy = useRef(false);
+
+  const optionSources = sourcesReq.data ?? [];
+  const displayCtx: DisplayCtx = useMemo(
+    () => ({
+      users: usersReq.data ?? [],
+      depts: deptsReq.data ?? [],
+      currentVersion: meta.ledger.currentVersion,
+      optionSources: sourcesReq.data,
+      statusSourceId: snapshot.workflow.statusSourceId,
+    }),
+    [
+      usersReq.data,
+      deptsReq.data,
+      meta.ledger.currentVersion,
+      snapshot.workflow.statusSourceId,
+      sourcesReq.data,
+    ],
+  );
+  const filterEntries = useMemo(
+    () => buildAppFilterEntries(snapshot),
+    [snapshot],
+  );
+  const resolved = useMemo(
+    () => resolveCategoryNodes(snapshot, optionSources),
+    [snapshot, optionSources],
+  );
+  const sort = useMemo(
+    () => ({
+      refKey: refKey(snapshot.list.defaultSort.ref),
+      order: snapshot.list.defaultSort.order,
+    }),
+    [snapshot],
+  );
+  const ledgerFiltersKey = JSON.stringify(ledgerFilters);
+  const flowKey = JSON.stringify(flowFilters);
+
+  useEffect(() => {
+    const seq = requestSeq.current + 1;
+    requestSeq.current = seq;
+    appendBusy.current = false;
+    setFirstLoading(true);
+    setFirstError(undefined);
+    setAppendLoading(false);
+    setAppendError(undefined);
+    setRows([]);
+    setTotal(0);
+    setLoadedPage(0);
+    setTabCounts(EMPTY_TAB_COUNTS);
+    ledgerService
+      .listWorkflowDocs(
+        buildWorkflowLedgerQuery({
+          tab: activeTab,
+          terminal: 'app',
+          ledgerId: meta.ledger.id,
+          category,
+          filters: ledgerFilters,
+          sort,
+          flowFilters,
+          page: 1,
+          pageSize: APP_BATCH_SIZE,
+        }),
+      )
+      .then(
+        (page) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          setRows(page.rows);
+          setTotal(page.total);
+          setTabCounts(page.tabCounts);
+          setLoadedPage(1);
+          setFirstLoading(false);
+        },
+        (failure: ServiceError) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          setFirstError(failure);
+          setFirstLoading(false);
+        },
+      );
+  }, [
+    activeTab,
+    meta.ledger.id,
+    category,
+    ledgerFiltersKey,
+    flowKey,
+    sort.refKey,
+    sort.order,
+    refreshTick,
+    currentUserId,
+  ]);
+
+  const hasMore = rows.length < total;
+
+  const loadMore = useCallback(() => {
+    if (appendBusy.current || firstLoading || !hasMore) {
+      return;
+    }
+    const nextPage = loadedPage + 1;
+    const seq = requestSeq.current;
+    appendBusy.current = true;
+    setAppendLoading(true);
+    setAppendError(undefined);
+    ledgerService
+      .listWorkflowDocs(
+        buildWorkflowLedgerQuery({
+          tab: activeTab,
+          terminal: 'app',
+          ledgerId: meta.ledger.id,
+          category,
+          filters: ledgerFilters,
+          sort,
+          flowFilters,
+          page: nextPage,
+          pageSize: APP_BATCH_SIZE,
+        }),
+      )
+      .then(
+        (page) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          appendBusy.current = false;
+          setRows((previous) => [...previous, ...page.rows]);
+          setTotal(page.total);
+          setTabCounts(page.tabCounts);
+          setLoadedPage(nextPage);
+          setAppendLoading(false);
+        },
+        (failure: ServiceError) => {
+          if (requestSeq.current !== seq) {
+            return;
+          }
+          appendBusy.current = false;
+          setAppendError(failure);
+          setAppendLoading(false);
+        },
+      );
+  }, [
+    activeTab,
+    meta.ledger.id,
+    category,
+    ledgerFiltersKey,
+    flowKey,
+    sort.refKey,
+    sort.order,
+    firstLoading,
+    hasMore,
+    loadedPage,
+  ]);
+
+  const refresh = () => setRefreshTick((value) => value + 1);
+
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    const element = event.currentTarget;
+    if (element.scrollHeight - element.scrollTop - element.clientHeight > 64) {
+      return;
+    }
+    if (!hasMore || appendError || appendLoading || firstLoading) {
+      return;
+    }
+    loadMore();
+  };
+
+  const handleTabChange = (next: WorkflowDocTab) => {
+    if (next === activeTab) {
+      return;
+    }
+    setActiveTab(next);
+  };
+
+  const openCard = (row: WorkflowDocRow) => {
+    navigate(`/lowcode-engine/app/ledger/${code}/record/${row.recordId}`);
+  };
+
+  const cards = useMemo(
+    () =>
+      rows.map((row) => ({
+        row,
+        model: buildWorkflowCardModel({
+          row,
+          snapshot,
+          record: row.record ?? null,
+          ctx: displayCtx,
+        }),
+      })),
+    [rows, snapshot, displayCtx],
+  );
+
+  const canAdd = meta.allowedOps.includes('add');
+  const hasActiveFilters =
+    category !== 'all' ||
+    hasWorkflowFlowFilters(flowFilters) ||
+    Object.keys(ledgerFilters).length > 0;
+  const emptyText = hasActiveFilters
+    ? APPROVAL_EMPTY_FILTERED
+    : activeTab === 'todo'
+      ? '暂无待办任务'
+      : activeTab === 'done'
+        ? '暂无已办任务'
+        : '当前页签暂无单据';
+
+  const body = firstLoading ? (
+    <div style={{ padding: '32px 0', textAlign: 'center' }}>
+      <Spin />
+      <div
+        style={{
+          marginTop: 12,
+          fontSize: 13,
+          color: token.colorTextTertiary,
+        }}
+      >
+        {APPROVAL_LOADING_TEXT}
+      </div>
+    </div>
+  ) : firstError ? (
+    <div style={{ padding: '32px 0', textAlign: 'center' }}>
+      <div
+        style={{
+          color: token.colorError,
+          fontSize: 13,
+          marginBottom: 12,
+        }}
+      >
+        {APPROVAL_FAIL_TEXT}
+      </div>
+      <Button style={TEXT_BUTTON_STYLE} onClick={refresh}>
+        重新加载
+      </Button>
+    </div>
+  ) : cards.length === 0 ? (
+    <Empty description={emptyText} style={{ padding: '32px 0' }} />
+  ) : (
+    <div
+      style={{
+        padding: '12px 12px 16px',
+        paddingBottom: canAdd ? 88 : 16,
+      }}
+    >
+      {cards.map(({ row, model }) => (
+        <WorkflowDocCard
+          key={`${row.ledgerId}:${row.recordId}`}
+          model={model}
+          currentNodeName={row.currentNodeName}
+          status={row.status}
+          pendingOperationKey={row.pendingOperationKey}
+          onOpen={() => openCard(row)}
+          ariaVerb="查看"
+        />
+      ))}
+      {appendError ? (
+        <div style={{ textAlign: 'center', padding: '8px 0' }}>
+          <Button
+            type="link"
+            style={TEXT_BUTTON_STYLE}
+            onClick={() => {
+              setAppendError(undefined);
+              loadMore();
+            }}
+          >
+            {APPEND_FAIL_TEXT}
+          </Button>
+        </div>
+      ) : hasMore ? (
+        <div style={{ textAlign: 'center', padding: '12px 0' }}>
+          <Button
+            loading={appendLoading}
+            style={TEXT_BUTTON_STYLE}
+            onClick={loadMore}
+          >
+            {appendLoading ? '加载中…' : '加载更多'}
+          </Button>
+        </div>
+      ) : (
+        <div
+          style={{
+            textAlign: 'center',
+            padding: '12px 0',
+            color: token.colorTextQuaternary,
+            fontSize: 12,
+          }}
+        >
+          {NO_MORE_TEXT}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <PageContainer title="APP 模拟器">
+      <PhoneFrame
+        title={snapshot.menu.name}
+        onBack={() => navigate('/lowcode-engine/app')}
+        onContentScroll={handleScroll}
+        extra={
+          <Button
+            type="text"
+            icon={<FilterOutlined />}
+            style={{
+              ...TEXT_BUTTON_STYLE,
+              paddingInline: 12,
+              borderRadius: 18,
+              color: token.colorPrimary,
+              background: token.colorBgContainer,
+            }}
+            onClick={() => setFilterOpen(true)}
+          >
+            筛选
+          </Button>
+        }
+        overlay={
+          <>
+            {canAdd && !firstLoading && !firstError ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  zIndex: 5,
+                  pointerEvents: 'none',
+                }}
+              >
+                <Tooltip title="新增">
+                  <Button
+                    type="primary"
+                    shape="circle"
+                    icon={<PlusOutlined />}
+                    aria-label="新增"
+                    style={{
+                      position: 'absolute',
+                      right: 16,
+                      bottom: 16,
+                      width: 48,
+                      height: 48,
+                      pointerEvents: 'auto',
+                      boxShadow: token.boxShadowSecondary,
+                    }}
+                    onClick={() =>
+                      setFormOverlay({ mode: 'create', record: null })
+                    }
+                  />
+                </Tooltip>
+              </div>
+            ) : null}
+            {formOverlay ? (
+              <AppRecordForm
+                key={`${formOverlay.mode}:${formOverlay.record?.id ?? 'new'}`}
+                mode={formOverlay.mode}
+                ledgerCode={code}
+                record={formOverlay.record}
+                meta={meta}
+                optionSources={optionSources}
+                displayCtx={displayCtx}
+                onClose={() => setFormOverlay(null)}
+                onSaved={() => {
+                  setFormOverlay(null);
+                  refresh();
+                }}
+                onRefresh={() => {
+                  onMetaReload();
+                  refresh();
+                }}
+              />
+            ) : null}
+          </>
+        }
+      >
+        <WorkflowTabs
+          activeKey={activeTab}
+          tabCounts={tabCounts}
+          onChange={handleTabChange}
+          variant="app"
+        />
+        {body}
+      </PhoneFrame>
+      <AppWorkflowFilterDrawer
+        open={filterOpen}
+        value={{
+          keyword: flowFilters.keyword ?? '',
+          initiatorId: flowFilters.initiatorId,
+          nodeName: flowFilters.nodeName,
+          statusOptionIds: flowFilters.statusOptionIds,
+        }}
+        onApply={(next) => {
+          setFlowFilters({
+            keyword: next.keyword,
+            initiatorId: next.initiatorId,
+            nodeName: next.nodeName,
+            statusOptionIds: next.statusOptionIds,
+          });
+          setFilterOpen(false);
+        }}
+        onClose={() => setFilterOpen(false)}
+        ledgerId={meta.ledger.id}
+        hideNode={snapshot.list.filters.some(
+          (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
+        )}
+        hideStatus={snapshot.list.filters.some(
+          (ref) => ref.kind === 'system' && ref.key === 'status',
+        )}
+        ledger={{
+          form: snapshot.form,
+          entries: filterEntries,
+          resolved,
+          value: { category, filters: ledgerFilters },
+          onApply: (next) => {
+            setCategory(next.category);
+            setLedgerFilters(next.filters);
+          },
+        }}
       />
     </PageContainer>
   );

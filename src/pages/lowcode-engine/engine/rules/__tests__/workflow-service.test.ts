@@ -57,6 +57,7 @@ describe('submitRecord 提交审批（契约 v2.0）', () => {
     expect(instance).toMatchObject({
       status: 'running',
       currentNodeId: 'wf-l4-dept',
+      pendingOperation: null,
       startedBy: 'u-zhangsan',
     });
     const task = getState().workflowTasks.find(
@@ -156,7 +157,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     const before = recordOf('10031');
     const signature = {
       userId: 'u-lisi',
-      image: 'data:image/png;base64,AAAA',
+      method: 'handwrite' as const,
     };
     const saved = await ledgerService.approveTask({
       taskId: 'wft-l4-04-equip',
@@ -181,7 +182,15 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
         item.action === 'approve' &&
         item.nodeId === 'wf-l4-equip',
     );
-    expect(approveAction?.signatures).toEqual([signature]);
+    expect(approveAction?.signatures).toEqual([
+      {
+        userId: 'u-lisi',
+        signerName: '李四',
+        image: getState().platform.userSignatures['u-lisi'],
+        signedAt: expect.any(String),
+        method: 'handwrite',
+      },
+    ]);
     const ccAction = getState().workflowActions.find(
       (item) => item.instanceId === 'wfi-l4-04' && item.action === 'cc',
     );
@@ -292,7 +301,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     expect(newTask?.openToAll).toBe(false);
   });
 
-  it('节点关闭退回时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
+  it('节点关闭退回时返回 FORBIDDEN「当前节点未开放该操作」', async () => {
     updateState((draft) => {
       const ledger = draft.ledgers.find((item) => item.id === 'L4');
       const version = ledger?.versions.find(
@@ -302,7 +311,9 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
         (item) => item.id === 'wf-l4-equip',
       );
       if (node?.kind === 'approval') {
-        node.operations.back = false;
+        node.operations = node.operations.filter(
+          (operation) => operation.key !== 'back',
+        );
       }
     });
     switchUser('u-lisi');
@@ -316,7 +327,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
       }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: '当前节点不允许该操作',
+      message: '当前节点未开放该操作',
     });
   });
 
@@ -403,7 +414,7 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
     expect(detail.records).toEqual([]);
   });
 
-  it('getApprovalForm 返回节点、退回目标与签字候选人', async () => {
+  it('getApprovalForm 返回节点、退回目标与签字范围（不限签字为空）', async () => {
     switchUser('u-lisi');
     const form = await ledgerService.getApprovalForm('wft-l4-04-equip');
     expect(form.node.id).toBe('wf-l4-equip');
@@ -412,7 +423,16 @@ describe('getWorkflowDetail / getApprovalForm（契约 v2.0）', () => {
       'wf-l4-start',
       'wf-l4-dept',
     ]);
-    expect(form.signers).toEqual([{ userId: 'u-lisi', name: '李四' }]);
+    expect(form.signers).toEqual([]);
+    expect(form.operations).toEqual(form.node.operations);
+    expect(form.operations.map((operation) => operation.key)).toEqual([
+      'approve',
+      'draft',
+      'back',
+      'terminate',
+    ]);
+    expect(form.defaultBackTargetId).toBe('wf-l4-dept');
+    expect(form.pendingOperation).toBeNull();
     // openToAll 任务任何启用用户都可查看
     switchUser('u-zhaoliu');
     const openForm = await ledgerService.getApprovalForm('wft-l4-02-dept');

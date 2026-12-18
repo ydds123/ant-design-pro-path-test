@@ -32,7 +32,9 @@ function downgradeSnapshot(snapshot: ConfigSnapshot): void {
         mode: node.mode,
         ratio: node.ratio,
         fieldPermissions: node.fieldPermissions,
-        allowBack: node.operations.back,
+        allowBack: node.operations.some(
+          (operation) => operation.key === 'back',
+        ),
       };
     }
     if (node.kind === 'cc') {
@@ -175,7 +177,7 @@ function migrated(): DemoState {
 describe('v4 → v5 迁移（Q01 验收 1）', () => {
   it('平台补岗位、用户岗位与状态字典', () => {
     const state = migrated();
-    expect(state.schemaVersion).toBe(5);
+    expect(state.schemaVersion).toBe(8);
     expect(state.platform.posts.map((item) => item.name)).toEqual([
       '部门负责人',
       '安全主管',
@@ -261,11 +263,34 @@ describe('v4 → v5 迁移（Q01 验收 1）', () => {
     if (dept?.kind === 'approval') {
       expect(dept.defaultComment).toBe('');
       expect(dept.statusOptionId).toBe('oi-wf-processing');
-      expect(dept.operations).toEqual({
-        back: true,
-        terminate: true,
-        transfer: false,
-      });
+      expect(dept.operations).toEqual([
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'terminate',
+          label: '终止',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ]);
+      expect(dept.operationsConfigured).toBe(true);
+      expect(dept.fieldPermissionsConfigured).toBe(true);
       expect(dept.assignee.posts).toEqual({
         source: 'fixed',
         ids: ['post-dept-leader'],
@@ -284,13 +309,14 @@ describe('v4 → v5 迁移（Q01 验收 1）', () => {
       });
       expect(dept.sign).toEqual({
         required: false,
-        sameAsApprover: true,
+        scope: 'any',
         signers: {
           users: { source: 'none' },
           depts: { source: 'none' },
           posts: { source: 'none' },
           roles: { source: 'none' },
         },
+        multiple: false,
       });
       expect(dept.mode).toBe('any');
       expect(dept.ratio).toBeNull();

@@ -3,12 +3,11 @@ import AssigneeRulesEditor from './AssigneeRulesEditor';
 import {
   CommittedInput,
   FormField,
-  IssueBanner,
   PanelSection,
   type PatchWorkflow,
   updateWorkflowNode,
 } from './NodePanelParts';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
 
 /** 抄送节点面板：节点名称 + 抄送人员（同审批人员四行配置）。 */
 export default function CcNodePanel({
@@ -17,18 +16,15 @@ export default function CcNodePanel({
   platform,
   patchWorkflow,
   renameNode,
-  issueMessage,
 }: {
   node: CcNode;
   form: FormConfig;
   platform: WorkflowPlatformData;
   patchWorkflow: PatchWorkflow;
   renameNode: (name: string) => void;
-  issueMessage?: string;
 }) {
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="节点名称" required>
           <CommittedInput

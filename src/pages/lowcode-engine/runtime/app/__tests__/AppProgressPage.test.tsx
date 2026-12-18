@@ -41,9 +41,48 @@ function approvalNode(id: string, name: string): ApprovalNode {
     defaultComment: '',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
-    operations: { back: true, terminate: true, transfer: true },
+    fieldDefaults: [],
+    operations: [
+      {
+        key: 'approve',
+        label: '审批',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'draft',
+        label: '暂存',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'back',
+        label: '退回',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'transfer',
+        label: '转办',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+    ],
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: EMPTY_SPEC,
-    sign: { required: false, sameAsApprover: true, signers: EMPTY_SPEC },
+    sign: {
+      required: false,
+      scope: 'any',
+      signers: EMPTY_SPEC,
+      multiple: false,
+    },
     mode: 'any',
     ratio: null,
   };
@@ -77,6 +116,7 @@ const START_NODE: WorkflowNode = {
   position: { x: 0, y: 0 },
   statusOptionId: 'oi-wf-draft',
   fieldPermissions: [],
+  fieldDefaults: [],
 };
 const DEPT_NODE = approvalNode('wf-dept', '部门负责人审批');
 const EQUIP_NODE = approvalNode('wf-equip', '设备部审批');
@@ -137,6 +177,7 @@ function detailFixture(): WorkflowDetail {
       definitionVersion: 1,
       status: 'running',
       currentNodeId: 'wf-dept',
+      pendingOperation: null,
       startedBy: 'u-zhangsan',
       startedAt: '2026-12-15 09:25:00',
       endedAt: null,
@@ -193,7 +234,7 @@ beforeEach(() => {
 });
 
 describe('APP 审批进度（Q05 验收 5.1.3）', () => {
-  it('时间线渲染已完成/办理中/待办理/未经过四种状态；openToAll 显示所有人可办理', async () => {
+  it('步骤条只列实际走过的节点与当前节点，不列未到达的待办理/未经过节点', async () => {
     jest
       .spyOn(ledgerService, 'getWorkflowDetail')
       .mockResolvedValue(detailFixture());
@@ -202,20 +243,34 @@ describe('APP 审批进度（Q05 验收 5.1.3）', () => {
 
     expect(await screen.findByText('1. 申请阶段')).toBeTruthy();
     expect(screen.getByText('2. 部门负责人审批')).toBeTruthy();
-    expect(screen.getByText('3. 设备部审批')).toBeTruthy();
+    expect(screen.queryByText('3. 设备部审批')).toBeNull();
     // 条件节点不单独成卡
     expect(screen.queryByText(/是否重大检修/)).toBeNull();
-    expect(screen.getByText('已完成')).toBeTruthy();
-    expect(screen.getByText('办理中')).toBeTruthy();
-    expect(screen.getByText('待办理')).toBeTruthy();
-    expect(screen.getByText('所有人可办理')).toBeTruthy();
+    expect(screen.getAllByText('已完成').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('办理中').length).toBeGreaterThan(0);
+    expect(screen.queryByText('待办理')).toBeNull();
+    expect(screen.queryByText('未经过')).toBeNull();
     expect(screen.getByText('任意一人通过')).toBeTruthy();
-    expect(screen.getByText('按比例 60%')).toBeTruthy();
     expect(screen.getByText('节点耗时：0秒')).toBeTruthy();
     expect(screen.getByText('已耗时：1小时41分')).toBeTruthy();
+    expect(screen.getByText('查看完整流程')).toBeTruthy();
   });
 
-  it('审批进度 - 未经过：条件分支没走到的审批节点显示未经过', async () => {
+  it('当前节点四维度未配置（openToAll）时显示所有人可办理', async () => {
+    const detail = detailFixture();
+    detail.nodes = detail.nodes.map((item) =>
+      item.node.id === DEPT_NODE.id
+        ? { ...item, openToAll: true, candidateCount: null }
+        : item,
+    );
+    jest.spyOn(ledgerService, 'getWorkflowDetail').mockResolvedValue(detail);
+
+    renderPage();
+
+    expect(await screen.findByText('所有人可办理')).toBeTruthy();
+  });
+
+  it('未到达与未经过的节点不出现在步骤条中', async () => {
     const detail = detailFixture();
     detail.nodes = detail.nodes.map((item) =>
       item.node.id === EQUIP_NODE.id
@@ -226,7 +281,9 @@ describe('APP 审批进度（Q05 验收 5.1.3）', () => {
 
     renderPage();
 
-    expect(await screen.findByText('未经过')).toBeTruthy();
+    expect(await screen.findByText('2. 部门负责人审批')).toBeTruthy();
+    expect(screen.queryByText(/设备部审批/)).toBeNull();
+    expect(screen.queryByText('未经过')).toBeNull();
   });
 
   it('流转记录页签展示卡片字段，办理中/待办理的时间按规则显示「-」', async () => {
@@ -316,5 +373,64 @@ describe('APP 审批进度（Q05 验收 5.1.3）', () => {
     expect(screen.getAllByText('赵六')).toHaveLength(1);
     expect(screen.getByText('孙八')).toBeTruthy();
     expect(screen.getByText('设备管理部 · 设备主管')).toBeTruthy();
+  });
+
+  it('多签节点与流转记录逐人显示姓名、签字时间与签名图，点签名图放大', async () => {
+    const detail = detailFixture();
+    const signatures = [
+      {
+        userId: 'u-sunqi',
+        signerName: '孙七',
+        image: 'data:image/png;base64,QQ',
+        signedAt: '2026-12-17 10:00:00',
+        method: 'face' as const,
+      },
+      {
+        userId: 'u-wangwu',
+        signerName: '王五',
+        image: 'data:image/png;base64,WW',
+        signedAt: '2026-12-17 10:01:00',
+        method: 'nfc' as const,
+      },
+    ];
+    detail.records = detail.records.map((row) =>
+      row.seq === 2
+        ? {
+            ...row,
+            state: 'done' as const,
+            actionLabel: '同意',
+            comment: '同意实施',
+            completedAt: '2026-12-17 10:05:00',
+            signatures,
+          }
+        : row,
+    );
+    jest.spyOn(ledgerService, 'getWorkflowDetail').mockResolvedValue(detail);
+
+    renderPage();
+
+    expect(await screen.findByText('2. 部门负责人审批')).toBeTruthy();
+    expect(screen.getAllByText('孙七').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('王五').length).toBeGreaterThan(0);
+    expect(screen.getByText('2026-12-17 10:00:00')).toBeTruthy();
+    expect(screen.getByText('2026-12-17 10:01:00')).toBeTruthy();
+    expect(
+      screen.getAllByRole('img', { name: '孙七签字' }).length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole('button', { name: '查看孙七签字' }));
+    expect(
+      await screen.findByRole('dialog', { name: '签字预览' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '关闭签字预览' }));
+
+    fireEvent.click(screen.getByRole('tab', { name: '流转记录' }));
+    expect(await screen.findByText('2. 部门负责人审批')).toBeTruthy();
+    expect(screen.getAllByText('孙七').length).toBeGreaterThan(0);
+    expect(screen.getByText('2026-12-17 10:00:00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '查看王五签字' }));
+    expect(
+      await screen.findByRole('dialog', { name: '签字预览' }),
+    ).toBeTruthy();
   });
 });

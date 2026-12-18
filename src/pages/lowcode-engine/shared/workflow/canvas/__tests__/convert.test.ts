@@ -30,6 +30,7 @@ function sampleConfig(): WorkflowConfig {
     position: { x: 80, y: 200 },
     statusOptionId: 'oi-wf-draft',
     fieldPermissions: [],
+    fieldDefaults: [],
   };
   const approval: ApprovalNode = {
     id: 'n-approval',
@@ -39,7 +40,35 @@ function sampleConfig(): WorkflowConfig {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    operations: { back: true, terminate: true, transfer: false },
+    fieldDefaults: [],
+    operations: [
+      {
+        key: 'approve',
+        label: '审批',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'draft',
+        label: '暂存',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'back',
+        label: '退回',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+    ],
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: {
       users: { source: 'fixed', ids: ['u-1'] },
       depts: { source: 'none' },
@@ -48,13 +77,14 @@ function sampleConfig(): WorkflowConfig {
     },
     sign: {
       required: true,
-      sameAsApprover: true,
+      scope: 'any',
       signers: {
         users: { source: 'none' },
         depts: { source: 'none' },
         posts: { source: 'none' },
         roles: { source: 'none' },
       },
+      multiple: false,
     },
     mode: 'ratio',
     ratio: 60,
@@ -270,10 +300,32 @@ describe('流程画布双向转换（Q02 验收 8.1.1）', () => {
       (node): node is ApprovalNode => node.kind === 'approval',
     );
     expect(approval?.mode).toBe('any');
-    expect(approval?.operations).toEqual({
-      back: true,
-      terminate: true,
-      transfer: false,
+    expect(approval?.operations).toEqual([
+      {
+        key: 'approve',
+        label: '审批',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'draft',
+        label: '暂存',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+    ]);
+    expect(approval?.operationsConfigured).toBe(false);
+    expect(approval?.fieldPermissionsConfigured).toBe(false);
+    expect(approval?.sign).toEqual({
+      required: false,
+      scope: 'any',
+      signers: {
+        users: { source: 'none' },
+        depts: { source: 'none' },
+        posts: { source: 'none' },
+        roles: { source: 'none' },
+      },
+      multiple: false,
     });
     expect(created.edges).toHaveLength(6);
     expect(created.edges.every((edge) => edge.condition === null)).toBe(true);

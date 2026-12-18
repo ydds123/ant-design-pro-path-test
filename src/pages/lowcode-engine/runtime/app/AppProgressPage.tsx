@@ -1,9 +1,11 @@
 import {
+  ApartmentOutlined,
   CheckCircleFilled,
   CheckSquareOutlined,
   ClockCircleFilled,
   ClockCircleOutlined,
   CloseOutlined,
+  CompressOutlined,
   MessageOutlined,
   ProfileOutlined,
   TeamOutlined,
@@ -20,34 +22,47 @@ import {
   Spin,
   Tabs,
   Tag,
+  Tooltip,
   theme,
 } from 'antd';
 import type { ReactNode } from 'react';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { layoutWorkflowForNarrowView } from '../../engine/rules/workflowLayout';
 import { ledgerService } from '../../engine/service';
 import type { FlowRecordRow, ProgressNode } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
+import type { FormConfig, WorkflowConfig } from '../../engine/types';
 import { DASH, fmtDateTimeSec } from '../../shared/format';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { formatBytes } from '../../shared/workflow/approvalAttachmentRules';
+import type { FlowCanvasHandle } from '../../shared/workflow/canvas/FlowCanvas';
 import {
+  appProgressSteps,
   flowArrivedAtText,
   flowCommentText,
   flowCompletedAtText,
   flowDurationText,
+  progressViewMarks,
 } from '../../shared/workflow/progress';
 import AppNodeCandidatesSheet from './AppNodeCandidatesSheet';
 import {
   APP_NODE_STATE_LABELS,
   appNodeModeLabel,
-  nodeSignaturesOf,
   signatureKeyOf,
 } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
 import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
 
+const FlowCanvas = lazy(
+  () => import('../../shared/workflow/canvas/FlowCanvas'),
+);
+
 type ProgressTab = 'nodes' | 'records';
 type NodeStateKey = ProgressNode['state'];
+
+function dummyCreateNode(): never {
+  throw new Error('只读画布不创建节点');
+}
 
 function nodeStateStyle(state: NodeStateKey, token: GlobalToken) {
   const base = {
@@ -219,18 +234,64 @@ export default function AppProgressPage() {
   const [activeTab, setActiveTab] = useState<ProgressTab>('nodes');
   const [candidateNode, setCandidateNode] = useState<ProgressNode | null>(null);
   const [zoomImage, setZoomImage] = useState<string | null>(null);
+  const [flowOpen, setFlowOpen] = useState(false);
+  const [flowWorkflow, setFlowWorkflow] = useState<WorkflowConfig | null>(null);
+  const flowCanvasRef = useRef<FlowCanvasHandle>(null);
 
-  const detailReq = useServiceRequest(
-    () => ledgerService.getWorkflowDetail(ledgerId, recordId, 'app'),
-    [ledgerId, recordId, currentUserId],
+  const detailReq = useServiceRequest(async () => {
+    const detail = await ledgerService.getWorkflowDetail(
+      ledgerId,
+      recordId,
+      'app',
+    );
+    let form: FormConfig | null = null;
+    try {
+      const view = await ledgerService.getWorkflowRecordView(
+        ledgerId,
+        recordId,
+        'app',
+      );
+      form = view.form;
+    } catch {
+      // 只读流程图的条件标签缺少表单时退化为字段 id，不影响审批进度展示。
+      form = null;
+    }
+    return { detail, form };
+  }, [ledgerId, recordId, currentUserId]);
+  const detail = detailReq.data?.detail;
+  const flowForm = detailReq.data?.form ?? null;
+
+  // 打开完整流程时才计算窄屏排版（只读展示，不改流程定义/契约）。
+  useEffect(() => {
+    if (!flowOpen || !detail) {
+      setFlowWorkflow(null);
+      return;
+    }
+    let cancelled = false;
+    setFlowWorkflow(null);
+    void layoutWorkflowForNarrowView(detail.definition, flowForm)
+      .then((laidOut) => {
+        if (!cancelled) {
+          setFlowWorkflow(laidOut);
+        }
+      })
+      .catch((error) => {
+        console.error('[app-progress] 窄屏排版失败', error);
+        if (!cancelled) {
+          setFlowWorkflow(detail.definition);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [flowOpen, detail, flowForm]);
+
+  const steps = useMemo(
+    () => (detail ? appProgressSteps(detail) : []),
+    [detail],
   );
-  const detail = detailReq.data;
-
-  const timelineNodes = useMemo(
-    () =>
-      (detail?.nodes ?? []).filter(
-        (item) => item.node.kind === 'start' || item.node.kind === 'approval',
-      ),
+  const marks = useMemo(
+    () => (detail ? progressViewMarks(detail) : null),
     [detail],
   );
 
@@ -242,7 +303,73 @@ export default function AppProgressPage() {
     }
   };
 
-  const overlay = zoomImage ? (
+  const renderSignatureRows = (
+    signatures: FlowRecordRow['signatures'],
+    showTime: boolean,
+  ) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {signatures.map((signature) => (
+        <div
+          key={`${signatureKeyOf(signature.userId, signature.image)}-${signature.signedAt}`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: 13,
+                color: token.colorText,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {signature.signerName}
+            </div>
+            {showTime ? (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: token.colorTextTertiary,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                {fmtDateTimeSec(signature.signedAt)}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            aria-label={`查看${signature.signerName}签字`}
+            onClick={() => setZoomImage(signature.image)}
+            style={{
+              padding: 0,
+              border: `1px solid ${token.colorBorderSecondary}`,
+              borderRadius: 4,
+              background: token.colorBgContainer,
+              cursor: 'pointer',
+              lineHeight: 0,
+              flex: '0 0 auto',
+            }}
+          >
+            <img
+              src={signature.image}
+              alt={`${signature.signerName}签字`}
+              style={{
+                display: 'block',
+                height: 40,
+                maxWidth: 120,
+                objectFit: 'contain',
+              }}
+            />
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+
+  const signatureOverlay = zoomImage ? (
     <div
       role="dialog"
       aria-label="签字预览"
@@ -288,6 +415,106 @@ export default function AppProgressPage() {
     </div>
   ) : undefined;
 
+  const flowOverlay =
+    flowOpen && detail ? (
+      <div
+        role="dialog"
+        aria-label="完整流程"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 60,
+          display: 'flex',
+          flexDirection: 'column',
+          background: token.colorBgContainer,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            height: 48,
+            flex: '0 0 48px',
+            padding: '0 4px',
+            borderBottom: `1px solid ${token.colorSplit}`,
+          }}
+        >
+          <Button
+            type="text"
+            aria-label="关闭完整流程"
+            icon={<CloseOutlined />}
+            style={{ ...ICON_BUTTON_STYLE, color: token.colorText }}
+            onClick={() => setFlowOpen(false)}
+          />
+          <span
+            style={{
+              flex: 1,
+              minWidth: 0,
+              textAlign: 'center',
+              fontSize: 15,
+              fontWeight: 600,
+              color: token.colorText,
+            }}
+          >
+            完整流程
+          </span>
+          <Tooltip title="适应">
+            <Button
+              type="text"
+              aria-label="适应"
+              icon={<CompressOutlined />}
+              style={{
+                ...ICON_BUTTON_STYLE,
+                color: token.colorTextSecondary,
+              }}
+              onClick={() => flowCanvasRef.current?.fitViewportWidth()}
+            />
+          </Tooltip>
+        </div>
+        <div
+          style={{
+            padding: '4px 8px',
+            textAlign: 'center',
+            fontSize: 12,
+            color: token.colorTextTertiary,
+          }}
+        >
+          双指缩放，拖动查看
+        </div>
+        <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+          <Suspense
+            fallback={
+              <div style={{ padding: 32, textAlign: 'center' }}>
+                <Spin />
+              </div>
+            }
+          >
+            {flowWorkflow ? (
+              <FlowCanvas
+                ref={flowCanvasRef}
+                mode="view"
+                fitWidth
+                workflow={flowWorkflow}
+                form={flowForm}
+                nodeStates={marks?.nodeStates}
+                traversedEdgeIds={marks?.traversedEdgeIds}
+                dimmedNodeIds={marks?.dimmedNodeIds}
+                dimmedEdgeIds={marks?.dimmedEdgeIds}
+                createNode={dummyCreateNode}
+              />
+            ) : (
+              <div style={{ padding: 32, textAlign: 'center' }}>
+                <Spin />
+              </div>
+            )}
+          </Suspense>
+        </div>
+      </div>
+    ) : undefined;
+
+  const overlay = flowOverlay ?? signatureOverlay;
+
   const nodesPanel = detailReq.error ? (
     <Alert
       type="error"
@@ -313,20 +540,39 @@ export default function AppProgressPage() {
         正在加载审批进度…
       </div>
     </div>
-  ) : timelineNodes.length === 0 ? (
-    <Empty description="暂无流程节点" style={{ padding: '32px 0' }} />
   ) : (
     <div style={{ padding: '12px 12px 16px' }}>
-      {timelineNodes.map((item, index) => {
-        const style = nodeStateStyle(item.state, token);
-        const signatures = nodeSignaturesOf(detail.records, item.node.name);
-        const last = index === timelineNodes.length - 1;
+      {steps.length === 0 ? (
+        <Empty description="暂无流程节点" style={{ padding: '32px 0' }} />
+      ) : null}
+      {steps.map((step, index) => {
+        const mappedState: NodeStateKey =
+          step.state === 'ended' ? 'done' : step.state;
+        const terminatedEnd =
+          step.state === 'ended' && step.resultText === '流程终止';
+        const style = terminatedEnd
+          ? {
+              tagBackground: token.colorErrorBg,
+              tagBorder: token.colorErrorBorder,
+              tagColor: token.colorErrorText,
+              cardBackground: token.colorBgContainer,
+              cardBorder: `1px solid ${token.colorErrorBorder}`,
+            }
+          : nodeStateStyle(mappedState, token);
+        const progressNode = step.nodeId
+          ? detail.nodes.find((item) => item.node.id === step.nodeId)
+          : undefined;
         const showProgressRows =
-          item.node.kind === 'approval' &&
-          (item.state === 'pending' || item.state === 'active');
+          step.nodeKind === 'approval' && step.state === 'active';
+        const endedTime = step.completedAt ?? step.arrivedAt;
+        const last = index === steps.length - 1;
+        const tagLabel =
+          step.state === 'ended'
+            ? (step.resultText ?? '已结束')
+            : APP_NODE_STATE_LABELS[mappedState];
         return (
           <div
-            key={item.node.id}
+            key={step.key}
             style={{ display: 'flex', alignItems: 'stretch', gap: 8 }}
           >
             <div
@@ -349,7 +595,7 @@ export default function AppProgressPage() {
                   height: 20,
                 }}
               >
-                {stateIcon(item.state, token)}
+                {stateIcon(mappedState, token)}
               </span>
               {!last ? (
                 <span
@@ -360,7 +606,7 @@ export default function AppProgressPage() {
                     left: 9,
                     width: 2,
                     background:
-                      item.state === 'done'
+                      step.state !== 'active'
                         ? token.colorSuccessBorder
                         : token.colorBorderSecondary,
                   }}
@@ -399,7 +645,7 @@ export default function AppProgressPage() {
                     wordBreak: 'break-word',
                   }}
                 >
-                  {`${index + 1}. ${item.node.name}`}
+                  {`${index + 1}. ${step.nodeName}`}
                 </div>
                 <span
                   style={{
@@ -417,24 +663,34 @@ export default function AppProgressPage() {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  {stateTagIcon(item.state)}
-                  {APP_NODE_STATE_LABELS[item.state]}
+                  {stateTagIcon(mappedState)}
+                  {tagLabel}
                 </span>
               </div>
 
-              <InfoLine icon={<UserOutlined />} label="办理人">
-                {item.handlerNames.length > 0
-                  ? item.handlerNames.join('、')
-                  : DASH}
-              </InfoLine>
-              <InfoLine icon={<CheckSquareOutlined />} label="办理动作">
-                {item.actionLabel || DASH}
-              </InfoLine>
-              <InfoLine icon={<MessageOutlined />} label="办理意见">
-                {item.comment || DASH}
-              </InfoLine>
+              {step.state === 'ended' ? (
+                <InfoLine icon={<CheckSquareOutlined />} label="结果">
+                  {step.resultText || DASH}
+                </InfoLine>
+              ) : (
+                <>
+                  <InfoLine icon={<UserOutlined />} label="办理人">
+                    {step.handlerNames.length > 0
+                      ? step.handlerNames.join('、')
+                      : DASH}
+                  </InfoLine>
+                  <InfoLine icon={<CheckSquareOutlined />} label="办理动作">
+                    {step.actionLabels.length > 0
+                      ? step.actionLabels.join('、')
+                      : DASH}
+                  </InfoLine>
+                  <InfoLine icon={<MessageOutlined />} label="办理意见">
+                    {step.comments.length > 0 ? step.comments.join('；') : DASH}
+                  </InfoLine>
+                </>
+              )}
 
-              {item.state === 'done' ? (
+              {step.state === 'done' ? (
                 <div
                   style={{
                     display: 'flex',
@@ -459,18 +715,18 @@ export default function AppProgressPage() {
                     }}
                   >
                     <ClockCircleOutlined />
-                    {`节点耗时：${item.durationText ?? DASH}`}
+                    {`节点耗时：${step.durationText ?? DASH}`}
                   </span>
                   <span>
                     {`${
-                      item.arrivedAt ? fmtDateTimeSec(item.arrivedAt) : DASH
+                      step.arrivedAt ? fmtDateTimeSec(step.arrivedAt) : DASH
                     } → ${
-                      item.completedAt ? fmtDateTimeSec(item.completedAt) : DASH
+                      step.completedAt ? fmtDateTimeSec(step.completedAt) : DASH
                     }`}
                   </span>
                 </div>
               ) : null}
-              {item.state === 'active' ? (
+              {step.state === 'active' ? (
                 <div
                   style={{
                     display: 'flex',
@@ -496,10 +752,25 @@ export default function AppProgressPage() {
                   >
                     <ClockCircleOutlined />
                     {`开始时间：${
-                      item.arrivedAt ? fmtDateTimeSec(item.arrivedAt) : DASH
+                      step.arrivedAt ? fmtDateTimeSec(step.arrivedAt) : DASH
                     }`}
                   </span>
-                  <span>{`已耗时：${item.durationText ?? DASH}`}</span>
+                  <span>{`已耗时：${step.durationText ?? DASH}`}</span>
+                </div>
+              ) : null}
+              {step.state === 'ended' ? (
+                <div
+                  style={{
+                    marginTop: 8,
+                    paddingTop: 8,
+                    borderTop: `1px dashed ${token.colorSplit}`,
+                    fontSize: 12,
+                    lineHeight: '18px',
+                    color: token.colorTextTertiary,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {`结束时间：${endedTime ? fmtDateTimeSec(endedTime) : DASH}`}
                 </div>
               ) : null}
 
@@ -523,7 +794,7 @@ export default function AppProgressPage() {
                   >
                     <TeamOutlined style={{ color: token.colorTextTertiary }} />
                     <span style={{ flex: 1 }}>可参与审批人员</span>
-                    {item.openToAll ? (
+                    {step.openToAll ? (
                       <span style={{ color: token.colorTextTertiary }}>
                         所有人可办理
                       </span>
@@ -535,9 +806,13 @@ export default function AppProgressPage() {
                           paddingInline: 0,
                           color: token.colorLink,
                         }}
-                        onClick={() => setCandidateNode(item)}
+                        onClick={() => {
+                          if (progressNode) {
+                            setCandidateNode(progressNode);
+                          }
+                        }}
                       >
-                        {`${item.candidateCount ?? 0} 人 >`}
+                        {`${step.candidateCount ?? 0} 人 >`}
                       </Button>
                     )}
                   </div>
@@ -556,62 +831,57 @@ export default function AppProgressPage() {
                     />
                     <span style={{ flex: 1 }}>审批方式</span>
                     <span style={{ color: token.colorText }}>
-                      {appNodeModeLabel(item.modeLabel)}
+                      {appNodeModeLabel(step.modeLabel)}
                     </span>
                   </div>
                 </div>
               ) : null}
 
-              {signatures.length > 0 ? (
+              {step.signatures.length > 0 ? (
                 <div
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
                     marginTop: 8,
                     paddingTop: 8,
                     borderTop: `1px dashed ${token.colorSplit}`,
                   }}
                 >
-                  <span
-                    style={{ fontSize: 12, color: token.colorTextTertiary }}
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: token.colorTextTertiary,
+                      marginBottom: 4,
+                    }}
                   >
                     签字
-                  </span>
-                  {signatures.map((signature) => (
-                    <button
-                      key={signatureKeyOf(signature.userId, signature.image)}
-                      type="button"
-                      aria-label="查看签字"
-                      onClick={() => setZoomImage(signature.image)}
-                      style={{
-                        padding: 0,
-                        border: `1px solid ${token.colorBorderSecondary}`,
-                        borderRadius: 4,
-                        background: token.colorBgContainer,
-                        cursor: 'pointer',
-                        lineHeight: 0,
-                      }}
-                    >
-                      <img
-                        src={signature.image}
-                        alt="签字缩略图"
-                        style={{
-                          display: 'block',
-                          height: 40,
-                          maxWidth: 120,
-                          objectFit: 'contain',
-                        }}
-                      />
-                    </button>
-                  ))}
+                  </div>
+                  {renderSignatureRows(
+                    step.signatures,
+                    step.signatures.length > 1,
+                  )}
                 </div>
               ) : null}
             </Card>
           </div>
         );
       })}
+      {steps.length > 0 ? (
+        <div
+          style={{ display: 'flex', justifyContent: 'center', marginTop: 4 }}
+        >
+          <Button
+            type="link"
+            icon={<ApartmentOutlined />}
+            style={{
+              ...TEXT_BUTTON_STYLE,
+              paddingInline: 8,
+              color: token.colorLink,
+            }}
+            onClick={() => setFlowOpen(true)}
+          >
+            查看完整流程
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 
@@ -744,45 +1014,21 @@ export default function AppProgressPage() {
           {row.signatures.length > 0 ? (
             <div
               style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                flexWrap: 'wrap',
                 marginTop: 8,
                 paddingTop: 8,
                 borderTop: `1px dashed ${token.colorSplit}`,
               }}
             >
-              <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
+              <div
+                style={{
+                  fontSize: 12,
+                  color: token.colorTextTertiary,
+                  marginBottom: 4,
+                }}
+              >
                 签字
-              </span>
-              {row.signatures.map((signature) => (
-                <button
-                  key={signatureKeyOf(signature.userId, signature.image)}
-                  type="button"
-                  aria-label="查看签字"
-                  onClick={() => setZoomImage(signature.image)}
-                  style={{
-                    padding: 0,
-                    border: `1px solid ${token.colorBorderSecondary}`,
-                    borderRadius: 4,
-                    background: token.colorBgContainer,
-                    cursor: 'pointer',
-                    lineHeight: 0,
-                  }}
-                >
-                  <img
-                    src={signature.image}
-                    alt="签字缩略图"
-                    style={{
-                      display: 'block',
-                      height: 40,
-                      maxWidth: 120,
-                      objectFit: 'contain',
-                    }}
-                  />
-                </button>
-              ))}
+              </div>
+              {renderSignatureRows(row.signatures, true)}
             </div>
           ) : null}
         </Card>

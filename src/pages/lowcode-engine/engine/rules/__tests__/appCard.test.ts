@@ -41,6 +41,7 @@ function formOf(fields: FormConfig['fields'], fieldIds: string[]): FormConfig {
 function listOf(columns: ListColumn[]): ListConfig {
   return {
     columns,
+    filters: [],
     pageSize: 50,
     fixFirstColumn: true,
     defaultSort: {
@@ -77,25 +78,21 @@ function l1List(): ListConfig {
     {
       ref: { kind: 'field', fieldId: 'fld-name' },
       width: 160,
-      filterable: true,
       appStyle: 'title',
     },
     {
       ref: { kind: 'field', fieldId: 'fld-area' },
       width: 160,
-      filterable: true,
       appStyle: 'subtitle',
     },
     {
       ref: { kind: 'system', key: 'version' },
       width: 160,
-      filterable: false,
       appStyle: 'subtitle',
     },
     {
       ref: { kind: 'field', fieldId: 'fld-start' },
       width: 160,
-      filterable: true,
       appStyle: 'hidden',
     },
   ]);

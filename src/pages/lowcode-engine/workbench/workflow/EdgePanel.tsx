@@ -3,12 +3,7 @@ import type {
   WorkflowConfig,
   WorkflowEdge,
 } from '../../engine/types';
-import {
-  ConfigRow,
-  FormField,
-  IssueBanner,
-  PanelSection,
-} from './NodePanelParts';
+import { ConfigRow, FormField, PanelSection } from './NodePanelParts';
 import { conditionSummary } from './ops';
 
 /** 选中连线时的右侧面板：来源 / 目标 + 逻辑流程入口。 */
@@ -17,13 +12,11 @@ export default function EdgePanel({
   workflow,
   form,
   onOpenCondition,
-  issueMessage,
 }: {
   edge: WorkflowEdge;
   workflow: WorkflowConfig;
   form: FormConfig;
   onOpenCondition: () => void;
-  issueMessage?: string;
 }) {
   const source = workflow.nodes.find((node) => node.id === edge.sourceId);
   const target = workflow.nodes.find((node) => node.id === edge.targetId);
@@ -33,7 +26,6 @@ export default function EdgePanel({
 
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="来源节点">
           <div className="lc-wf-readonly">

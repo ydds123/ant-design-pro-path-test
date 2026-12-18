@@ -9,6 +9,7 @@ describe('审批进度展示常量（契约 v2.0）', () => {
   it('流转动作包含转办，且各动作为中文标签', () => {
     expect(WORKFLOW_ACTION_LABELS).toEqual({
       submit: '提交',
+      request: '申请',
       approve: '同意',
       back: '退回',
       withdraw: '撤回',

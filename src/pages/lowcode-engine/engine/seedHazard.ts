@@ -624,19 +624,22 @@ function buildOpinionField(): SelectField {
     pushConditional(immediate, [
       {
         targetFieldId: F.confirmTime,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: F.deadline,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: F.finishDate,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
       {
         targetFieldId: F.acceptTime,
-        sourceRef: { kind: 'field', fieldId: F.confirmTime },
+        source: {
+          kind: 'field',
+          ref: { kind: 'field', fieldId: F.confirmTime },
+        },
       },
     ]);
   }
@@ -644,7 +647,7 @@ function buildOpinionField(): SelectField {
     pushConditional(specified, [
       {
         targetFieldId: F.confirmTime,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
     ]);
   }
@@ -652,7 +655,7 @@ function buildOpinionField(): SelectField {
     pushConditional(notHazard, [
       {
         targetFieldId: F.confirmTime,
-        sourceRef: { kind: 'system', key: 'createTime' },
+        source: { kind: 'field', ref: { kind: 'system', key: 'createTime' } },
       },
     ]);
   }
@@ -903,45 +906,45 @@ export function buildHazardSeedSnapshot(): ConfigSnapshot {
         {
           ref: { kind: 'field', fieldId: F.name },
           width: 200,
-          filterable: true,
           appStyle: 'title',
         },
         {
           ref: { kind: 'field', fieldId: F.type },
           width: 160,
-          filterable: true,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'field', fieldId: F.level },
           width: 120,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'field', fieldId: F.status },
           width: 120,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'field', fieldId: F.dept },
           width: 140,
-          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'field', fieldId: F.deadline },
           width: 180,
-          filterable: false,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'updateTime' },
           width: 180,
-          filterable: false,
           appStyle: 'hidden',
         },
+      ],
+      filters: [
+        { kind: 'field', fieldId: F.name },
+        { kind: 'field', fieldId: F.type },
+        { kind: 'field', fieldId: F.level },
+        { kind: 'field', fieldId: F.status },
+        { kind: 'field', fieldId: F.dept },
       ],
       pageSize: 50,
       fixFirstColumn: true,

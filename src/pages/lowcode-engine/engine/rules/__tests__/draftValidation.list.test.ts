@@ -34,7 +34,6 @@ function columnOf(fieldId: string): ListColumn {
   return {
     ref: { kind: 'field', fieldId },
     width: 160,
-    filterable: false,
     appStyle: 'hidden',
   };
 }

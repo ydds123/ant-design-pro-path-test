@@ -91,8 +91,9 @@ function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
           return true;
         }
         if (
-          assignment.sourceRef.kind === 'field' &&
-          assignment.sourceRef.fieldId === fieldId
+          assignment.source.kind === 'field' &&
+          assignment.source.ref.kind === 'field' &&
+          assignment.source.ref.fieldId === fieldId
         ) {
           return true;
         }
@@ -156,6 +157,17 @@ function workflowReferencesField(
         return true;
       }
       if (
+        node.fieldDefaults.some(
+          (assignment) =>
+            assignment.targetFieldId === fieldId ||
+            (assignment.source.kind === 'field' &&
+              assignment.source.ref.kind === 'field' &&
+              assignment.source.ref.fieldId === fieldId),
+        )
+      ) {
+        return true;
+      }
+      if (
         node.kind === 'approval' &&
         (specUsesField(node.assignee, fieldId) ||
           specUsesField(node.sign.signers, fieldId))
@@ -187,7 +199,11 @@ export function pendingDeleteImpacts(
   if (columns.length > 0) {
     impacts.push('列表');
   }
-  if (columns.some((column) => column.filterable)) {
+  if (
+    snapshot.list.filters.some(
+      (ref) => ref.kind === 'field' && ref.fieldId === fieldId,
+    )
+  ) {
     impacts.push('筛选');
   }
   if (

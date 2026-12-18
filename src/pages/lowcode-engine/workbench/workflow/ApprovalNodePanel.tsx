@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { estimateApprovers } from '../../engine/rules/workflowAssignees';
 import type {
   ApprovalNode,
+  AssigneeSpec,
   FormConfig,
   WorkflowConfig,
 } from '../../engine/types';
@@ -13,7 +14,6 @@ import {
   CommittedInput,
   ConfigRow,
   FormField,
-  IssueBanner,
   OperationConfigIcon,
   PanelSection,
   type PatchWorkflow,
@@ -27,7 +27,16 @@ import {
   permissionSummary,
   statusOptionsOf,
 } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
+
+function emptySignerSpec(): AssigneeSpec {
+  return {
+    users: { source: 'none' },
+    depts: { source: 'none' },
+    posts: { source: 'none' },
+    roles: { source: 'none' },
+  };
+}
 
 export default function ApprovalNodePanel({
   node,
@@ -38,7 +47,7 @@ export default function ApprovalNodePanel({
   renameNode,
   onOpenPermissions,
   onOpenOperations,
-  issueMessage,
+  onOpenDefaults,
 }: {
   node: ApprovalNode;
   workflow: WorkflowConfig;
@@ -48,18 +57,16 @@ export default function ApprovalNodePanel({
   renameNode: (name: string) => void;
   onOpenPermissions: () => void;
   onOpenOperations: () => void;
-  issueMessage?: string;
+  onOpenDefaults: () => void;
 }) {
   const [estimateLoading, setEstimateLoading] = useState(false);
   const statusOptions = statusOptionsOf(
     platform.optionSources,
     workflow.statusSourceId,
   );
-  const formConfigured = node.fieldPermissions.some((perm) => perm.visible);
-  const operationsConfigured =
-    node.operations.back ||
-    node.operations.terminate ||
-    node.operations.transfer;
+  const formConfigured = node.fieldPermissionsConfigured;
+  const defaultCount = node.fieldDefaults?.length ?? 0;
+  const operationsConfigured = node.operationsConfigured;
   const estimate = estimateApprovers(node, {
     users: platform.users,
     posts: platform.posts,
@@ -83,7 +90,6 @@ export default function ApprovalNodePanel({
 
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="节点名称" required>
           <CommittedInput
@@ -129,14 +135,27 @@ export default function ApprovalNodePanel({
       >
         <ConfigRow
           label="配置"
-          status={formConfigured ? '已配置' : '未配置'}
+          status={formConfigured ? '已配置' : '待配置'}
           icon={<SettingsIcon />}
           onClick={onOpenPermissions}
-          ariaLabel={`配置表单内容：${formConfigured ? '已配置' : '未配置'}`}
+          ariaLabel={`配置表单内容：${formConfigured ? '已配置' : '待配置'}`}
         />
         <div className="lc-wf-hint" style={{ marginTop: 8 }}>
           {permissionSummary(node.fieldPermissions)}
         </div>
+      </PanelSection>
+
+      <PanelSection
+        title="默认值"
+        info="办理人打开审批表单时，给本节点可编辑且为空的字段预填值；用户可以修改"
+      >
+        <ConfigRow
+          label="配置"
+          status={defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}
+          icon={<SettingsIcon />}
+          onClick={onOpenDefaults}
+          ariaLabel={`配置默认值：${defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}`}
+        />
       </PanelSection>
 
       <PanelSection
@@ -169,43 +188,62 @@ export default function ApprovalNodePanel({
         />
       </PanelSection>
 
-      <PanelSection title="签字人员" info="控制当前节点是否需要签字">
-        <div className="lc-wf-inline-switch-row">
-          <span>需要签字</span>
-          <Switch
-            aria-label="需要签字"
-            checked={node.sign.required}
-            onChange={(checked) =>
-              updateNode((target) => {
-                target.sign.required = checked;
-              })
-            }
-          />
-        </div>
+      <PanelSection
+        title="签字人员"
+        info="控制当前节点是否需要签字"
+        extra={
+          <span className="lc-wf-sign-toggle">
+            需要签字
+            <Switch
+              size="small"
+              aria-label="需要签字"
+              checked={node.sign.required}
+              onChange={(checked) => {
+                updateNode((target) => {
+                  target.sign = checked
+                    ? {
+                        ...target.sign,
+                        required: true,
+                      }
+                    : {
+                        required: false,
+                        scope: 'any',
+                        signers: emptySignerSpec(),
+                        multiple: false,
+                      };
+                });
+              }}
+            />
+          </span>
+        }
+      >
         {node.sign.required ? (
           <>
-            <div className="lc-wf-inline-switch-row">
-              <span>和审批人员一致</span>
-              <Switch
-                aria-label="和审批人员一致"
-                checked={node.sign.sameAsApprover}
-                onChange={(checked) =>
+            <div className="lc-wf-sign-row">
+              <span className="lc-wf-sign-label">
+                签字方式
+                <InfoTip
+                  label="签字方式"
+                  title="不限签字：不限制签字人；指定签字：签字人须在范围内。"
+                  fontSize={12}
+                />
+              </span>
+              <Radio.Group
+                value={node.sign.scope}
+                onChange={(event) => {
+                  const scope = event.target
+                    .value as ApprovalNode['sign']['scope'];
                   updateNode((target) => {
-                    target.sign.sameAsApprover = checked;
-                    if (checked) {
-                      target.sign.signers = {
-                        users: { source: 'none' },
-                        depts: { source: 'none' },
-                        posts: { source: 'none' },
-                        roles: { source: 'none' },
-                      };
-                    }
-                  })
-                }
-              />
+                    target.sign.scope = scope;
+                  });
+                }}
+              >
+                <Radio value="any">不限签字</Radio>
+                <Radio value="designated">指定签字</Radio>
+              </Radio.Group>
             </div>
-            {!node.sign.sameAsApprover ? (
-              <div style={{ marginTop: 8 }}>
+            {node.sign.scope === 'designated' ? (
+              <div style={{ marginBottom: 12 }}>
                 <AssigneeRulesEditor
                   spec={node.sign.signers}
                   onChange={(next) =>
@@ -219,6 +257,27 @@ export default function ApprovalNodePanel({
                 />
               </div>
             ) : null}
+            <div className="lc-wf-sign-row">
+              <span className="lc-wf-sign-label">
+                单签/多签
+                <InfoTip
+                  label="单签/多签"
+                  title="单签：一人签字；多签：同一台设备轮流签，至少 1 人，最多 10 人。"
+                  fontSize={12}
+                />
+              </span>
+              <Radio.Group
+                value={node.sign.multiple ? 'multiple' : 'single'}
+                onChange={(event) => {
+                  updateNode((target) => {
+                    target.sign.multiple = event.target.value === 'multiple';
+                  });
+                }}
+              >
+                <Radio value="single">单签</Radio>
+                <Radio value="multiple">多签</Radio>
+              </Radio.Group>
+            </div>
           </>
         ) : null}
       </PanelSection>

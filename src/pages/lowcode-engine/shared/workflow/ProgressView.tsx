@@ -19,12 +19,12 @@ import {
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type { ProgressNode } from '../../engine/serviceContract';
-import type { ID, Terminal } from '../../engine/types';
+import type { FormConfig, ID, Terminal } from '../../engine/types';
 import { DASH, fmtDateTimeSec } from '../format';
 import { useServiceRequest } from '../useServiceRequest';
 import type { FlowCanvasHandle } from './canvas/FlowCanvas';
-import type { FlowNodeState } from './canvas/types';
 import FlowRecordTable from './FlowRecordTable';
+import { progressViewMarks } from './progress';
 import { NODE_PROGRESS_LABELS } from './timeline';
 
 // bpmn-js 体积较大且仅浏览器需要，按需加载画布（Jest 下也可只测试其它部分）
@@ -90,13 +90,29 @@ export default function ProgressView({
   getContainer,
 }: ProgressViewProps) {
   const { token } = theme.useToken();
-  const detailReq = useServiceRequest(
-    () =>
-      open && ledgerId && recordId
-        ? ledgerService.getWorkflowDetail(ledgerId, recordId, terminal)
-        : Promise.resolve(null),
-    [open, ledgerId, recordId, terminal, refreshKey],
-  );
+  const detailReq = useServiceRequest(async () => {
+    if (!(open && ledgerId && recordId)) {
+      return null;
+    }
+    const detail = await ledgerService.getWorkflowDetail(
+      ledgerId,
+      recordId,
+      terminal,
+    );
+    let form: FormConfig | null = null;
+    try {
+      const view = await ledgerService.getWorkflowRecordView(
+        ledgerId,
+        recordId,
+        terminal,
+      );
+      form = view.form;
+    } catch {
+      // 只读流程图的条件标签缺少表单时退化为字段 id，不影响审批进度展示。
+      form = null;
+    }
+    return { detail, form };
+  }, [open, ledgerId, recordId, terminal, refreshKey]);
   const [activeTab, setActiveTab] = useState('nodes');
   const [hoveredNodeId, setHoveredNodeId] = useState<ID | null>(null);
   const canvasRef = useRef<FlowCanvasHandle>(null);
@@ -113,19 +129,10 @@ export default function ProgressView({
     }
   }, [open, ledgerId, recordId]);
 
-  const detail = detailReq.data ?? undefined;
-  const nodeStates = useMemo(() => {
-    const result: Record<ID, FlowNodeState> = {};
-    for (const item of detail?.nodes ?? []) {
-      result[item.node.id] = item.state;
-    }
-    return result;
-  }, [detail]);
-  const traversedEdgeIds = useMemo(
-    () =>
-      (detail?.edges ?? [])
-        .filter((edge) => edge.traversed)
-        .map((edge) => edge.id),
+  const detail = detailReq.data?.detail ?? undefined;
+  const form = detailReq.data?.form ?? null;
+  const marks = useMemo(
+    () => (detail ? progressViewMarks(detail) : null),
     [detail],
   );
   const hoveredNode = useMemo(
@@ -218,7 +225,14 @@ export default function ProgressView({
             </Tag>
           </li>
           <li>
-            <Tag color="warning" style={{ marginInlineEnd: 0 }}>
+            <Tag
+              style={{
+                marginInlineEnd: 0,
+                color: token.colorPrimary,
+                background: token.colorPrimaryBg,
+                borderColor: token.colorPrimaryBorder,
+              }}
+            >
               {NODE_PROGRESS_LABELS.active}
             </Tag>
           </li>
@@ -274,8 +288,11 @@ export default function ProgressView({
               ref={canvasRef}
               mode="view"
               workflow={detail.definition}
-              nodeStates={nodeStates}
-              traversedEdgeIds={traversedEdgeIds}
+              form={form}
+              nodeStates={marks?.nodeStates}
+              traversedEdgeIds={marks?.traversedEdgeIds}
+              dimmedNodeIds={marks?.dimmedNodeIds}
+              dimmedEdgeIds={marks?.dimmedEdgeIds}
               createNode={dummyCreateNode}
               onNodeHover={(nodeId) => setHoveredNodeId(nodeId)}
             />
@@ -303,12 +320,22 @@ export default function ProgressView({
             <div style={{ fontWeight: 600, marginBottom: 2 }}>
               {hoveredNode.node.name}
               <Tag
-                style={{ marginInlineStart: 6, marginInlineEnd: 0 }}
+                style={{
+                  marginInlineStart: 6,
+                  marginInlineEnd: 0,
+                  ...(hoveredNode.state === 'active'
+                    ? {
+                        color: token.colorPrimary,
+                        background: token.colorPrimaryBg,
+                        borderColor: token.colorPrimaryBorder,
+                      }
+                    : {}),
+                }}
                 color={
                   hoveredNode.state === 'done'
                     ? 'success'
                     : hoveredNode.state === 'active'
-                      ? 'warning'
+                      ? undefined
                       : 'default'
                 }
               >

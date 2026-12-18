@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { App } from 'antd';
 import React from 'react';
 import type { ConfigSnapshot, TextField } from '../../../../engine/types';
@@ -82,20 +82,16 @@ function renderField(
   );
 }
 
-describe('表单字段「必填」随是否涉及审批置灰（Q02 规格第 6 节）', () => {
-  it('涉及审批时：必填开关禁用，显示提示与「去流程配置」链接，原值保留', () => {
+describe('表单字段「必填」随是否涉及审批隐藏（用户 2026-12-17 确认）', () => {
+  it('涉及审批时：不显示必填开关、提示与「去流程配置」链接', () => {
     const gotoTab = jest.fn();
     renderField(true, gotoTab);
-    const requiredSwitch = screen.getByRole('switch', {
-      name: '必填',
-    }) as HTMLButtonElement;
-    expect(requiredSwitch.disabled).toBe(true);
-    expect(requiredSwitch.getAttribute('aria-checked')).toBe('true');
+    expect(screen.queryByRole('switch', { name: '必填' })).toBeNull();
     expect(
-      screen.getByText('由流程配置：开始节点和各审批节点的表单内容'),
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '去流程配置' }));
-    expect(gotoTab).toHaveBeenCalledWith('workflow');
+      screen.queryByText('由流程配置：开始节点和各审批节点的表单内容'),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: '去流程配置' })).toBeNull();
+    expect(gotoTab).not.toHaveBeenCalled();
   });
 
   it('不涉及审批时：必填开关可用，不显示流程配置提示', () => {

@@ -50,6 +50,7 @@ function instance(
     definitionVersion: 1,
     status: 'running',
     currentNodeId: 'node-a',
+    pendingOperation: null,
     startedBy,
     startedAt: '2026-12-15 09:00:00',
     endedAt: null,
@@ -311,13 +312,15 @@ describe('流程参与人服务规则（FX7 验收 2、3）', () => {
       page: 1,
       pageSize: 50,
     });
-    // 10030：当前待办办理人是赵六（转办接收人）；10033、10035：抄送赵六。
+    // 10030：当前待办办理人是赵六（转办接收人）；10033、10035：抄送赵六；
+    // 10039：FX14 演示记录，停在「终止审批」，办理人是赵六。
     expect(all.rows.map((row) => row.recordId).sort()).toEqual([
       '10030',
       '10033',
       '10035',
+      '10039',
     ]);
-    expect(all.tabCounts.all).toBe(3);
+    expect(all.tabCounts.all).toBe(4);
     // openToAll 的任务不把所有启用用户算作参与人。
     expect(all.rows.some((row) => row.recordId === '10029')).toBe(false);
 
@@ -478,7 +481,7 @@ describe('FX7 审批不可编辑字段静默忽略（验收 6）', () => {
       comment: '同意实施',
       attachments: [],
       ccUserIds: [],
-      signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+      signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
     });
     expect(approved.values[DEVICE]).toBe(deviceBefore);
     expect(approved.values[REMARK]).toBe('同意实施');

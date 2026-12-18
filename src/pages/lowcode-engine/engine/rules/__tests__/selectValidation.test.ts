@@ -202,7 +202,10 @@ describe('选择器发布提醒（契约 v1.2 第 5 节）', () => {
           assignments: [
             {
               targetFieldId: 'fld-target',
-              sourceRef: { kind: 'field', fieldId: 'fld-source' },
+              source: {
+                kind: 'field',
+                ref: { kind: 'field', fieldId: 'fld-source' },
+              },
             },
           ],
         },

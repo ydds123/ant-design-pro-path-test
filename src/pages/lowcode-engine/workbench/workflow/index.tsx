@@ -1,11 +1,14 @@
-import { Button, Result, Skeleton, theme } from 'antd';
+import { App, Button, Result, Skeleton, theme } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
   defaultWorkflow,
   isApprovalInvolved,
 } from '../../engine/rules/workflow';
-import { autoLayout } from '../../engine/rules/workflowLayout';
+import {
+  allNodesUnpositioned,
+  autoLayoutWorkflow,
+} from '../../engine/rules/workflowLayout';
 import { validateWorkflowGraph } from '../../engine/rules/workflowValidate';
 import { ledgerService } from '../../engine/service';
 import type { ValidationIssue } from '../../engine/serviceContract';
@@ -19,24 +22,24 @@ import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
 import EdgeConditionModal from './EdgeConditionModal';
 import FieldPermissionModal from './FieldPermissionModal';
+import NodeDefaultsModal from './NodeDefaultsModal';
 import NodeLibrary from './NodeLibrary';
 import NodeOperationsModal from './NodeOperationsModal';
 import NodePropertyPanel from './NodePropertyPanel';
 import {
   createWorkflowIdGen,
   resolveIssueTarget,
+  WORKFLOW_LAYOUT_EVENT,
   WORKFLOW_LOCATE_EVENT,
+  workflowIssueLocationLabel,
 } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
-import WorkflowCanvas from './WorkflowCanvas';
+import type { WorkflowPlatformData } from './platform';
+import WorkflowCanvas, { type CanvasHistoryState } from './WorkflowCanvas';
 import './workflow.css';
-
-/** 右栏固定宽度（附图三栏布局：左组件库 240、中画布自适应、右配置面板 400）。 */
-const LEFT_WIDTH = 240;
-const RIGHT_WIDTH = 400;
 
 export default function WorkflowTab() {
   const { token } = theme.useToken();
+  const { message, notification } = App.useApp();
   const { snapshot, updateSnapshot, issues, gotoTab } = useWorkbench();
   const workflow = snapshot.workflow;
   const form = snapshot.form;
@@ -70,12 +73,15 @@ export default function WorkflowTab() {
   );
   const [permissionNodeId, setPermissionNodeId] = useState<ID | null>(null);
   const [operationsNodeId, setOperationsNodeId] = useState<ID | null>(null);
+  const [defaultsNodeId, setDefaultsNodeId] = useState<ID | null>(null);
   const [conditionEdgeId, setConditionEdgeId] = useState<ID | null>(null);
-  const [history, setHistory] = useState({
+  const [history, setHistory] = useState<CanvasHistoryState>({
     canUndo: false,
     canRedo: false,
     zoom: 1,
   });
+  const [layouting, setLayouting] = useState(false);
+  const layoutingRef = useRef(false);
 
   const workflowRef = useRef(workflow);
   workflowRef.current = workflow;
@@ -126,6 +132,67 @@ export default function WorkflowTab() {
     },
     [applyWorkflow],
   );
+
+  const runLayout = useCallback(async () => {
+    if (layoutingRef.current) {
+      return;
+    }
+    layoutingRef.current = true;
+    setLayouting(true);
+    try {
+      const laidOut = await autoLayoutWorkflow(
+        workflowRef.current,
+        formRef.current,
+      );
+      const canvas = canvasRef.current;
+      if (canvas) {
+        canvas.applyLayout(laidOut);
+      } else {
+        applyWorkflow(laidOut);
+      }
+    } catch (error) {
+      console.error('[workflow-layout] 一键整理失败', error);
+      message.error('一键整理失败，请重试');
+    } finally {
+      layoutingRef.current = false;
+      setLayouting(false);
+    }
+  }, [applyWorkflow, message]);
+
+  // 发布问题清单 / 发布确认框里的「一键整理」：切到流程页签后执行整理。
+  useEffect(() => {
+    const onLayout = () => {
+      void runLayout();
+    };
+    window.addEventListener(WORKFLOW_LAYOUT_EVENT, onLayout);
+    return () => {
+      window.removeEventListener(WORKFLOW_LAYOUT_EVENT, onLayout);
+    };
+  }, [runLayout]);
+
+  // 首次进入流程设计器：种子数据或旧迁移里所有节点都没有位置时自动整理一次。
+  const initialLayoutRef = useRef(false);
+  useEffect(() => {
+    if (
+      initialLayoutRef.current ||
+      !involved ||
+      !platformRequest.data ||
+      workflow.nodes.length === 0
+    ) {
+      return;
+    }
+    initialLayoutRef.current = true;
+    if (!allNodesUnpositioned(workflow)) {
+      return;
+    }
+    void autoLayoutWorkflow(workflowRef.current, formRef.current)
+      .then((laidOut) => {
+        applyWorkflow(laidOut);
+      })
+      .catch((error) => {
+        console.error('[workflow-layout] 首次自动整理失败', error);
+      });
+  }, [involved, platformRequest.data, workflow, applyWorkflow]);
 
   const renameNode = useCallback(
     (nodeId: ID, name: string) => {
@@ -213,6 +280,63 @@ export default function WorkflowTab() {
     canvasRef.current?.locate(location);
   }, []);
 
+  // 实时校验问题同样走 antd 原生通知层；保存/发布失败由 PublishIssues 通知统一展示。
+  useEffect(() => {
+    const key = 'lowcode-workflow-issues';
+    if (
+      liveIssues.length === 0 ||
+      issues.length > 0 ||
+      contextWorkflowIssues.length > 0
+    ) {
+      notification.destroy(key);
+      return;
+    }
+    notification.open({
+      key,
+      type: 'error',
+      title: `流程配置校验未通过（${liveIssues.length} 项）`,
+      duration: 0,
+      placement: 'top',
+      style: { marginTop: 88 },
+      description: (
+        <div className="lc-wf-issue-list">
+          {liveIssues.map((issue) => (
+            <div
+              key={`${issue.target}|${issue.message}`}
+              className="lc-wf-issue-row"
+            >
+              <span className="lc-wf-issue-text">
+                {workflowIssueLocationLabel(issue, workflow)}：{issue.message}
+              </span>
+              <Button
+                type="link"
+                size="small"
+                style={{ padding: 0, height: 'auto', flex: 'none' }}
+                onClick={() => locateTarget(issue.target)}
+              >
+                定位
+              </Button>
+            </div>
+          ))}
+        </div>
+      ),
+    });
+  }, [
+    liveIssues,
+    issues.length,
+    contextWorkflowIssues.length,
+    workflow,
+    locateTarget,
+    notification,
+  ]);
+
+  useEffect(
+    () => () => {
+      notification.destroy('lowcode-workflow-issues');
+    },
+    [notification],
+  );
+
   // 问题清单点「定位」：选中目标节点 / 连线或显示流程设置。
   useEffect(() => {
     const onLocate = (event: Event) => {
@@ -232,16 +356,6 @@ export default function WorkflowTab() {
       locateTarget(first.target);
     }
   }, [contextWorkflowIssues, locateTarget]);
-
-  const handleLayout = useCallback(() => {
-    const laidOut = autoLayout(workflowRef.current);
-    laidOut.edges = laidOut.edges.map((edge) => {
-      const copy = { ...edge };
-      delete copy.waypoints;
-      return copy;
-    });
-    applyWorkflow(laidOut);
-  }, [applyWorkflow]);
 
   if (!involved) {
     return (
@@ -291,6 +405,9 @@ export default function WorkflowTab() {
   const operationsNode = operationsNodeId
     ? workflow.nodes.find((node) => node.id === operationsNodeId)
     : undefined;
+  const defaultsNode = defaultsNodeId
+    ? workflow.nodes.find((node) => node.id === defaultsNodeId)
+    : undefined;
   const conditionEdge = conditionEdgeId
     ? workflow.edges.find((edge) => edge.id === conditionEdgeId)
     : undefined;
@@ -302,19 +419,6 @@ export default function WorkflowTab() {
       style={{ height: fill.height, ...workflowCssVars(token) }}
     >
       <div className="lc-wf-main">
-        <section
-          aria-label="流程组件库"
-          className="lc-wf-left"
-          style={{ width: LEFT_WIDTH, flex: `0 0 ${LEFT_WIDTH}px` }}
-        >
-          <NodeLibrary
-            hasStart={workflow.nodes.some((node) => node.kind === 'start')}
-            onCreate={(kind, event) => {
-              canvasRef.current?.startCreate(kind, event);
-            }}
-          />
-        </section>
-
         <section aria-label="流程画布" className="lc-wf-center">
           <WorkflowCanvas
             workflow={workflow}
@@ -322,32 +426,37 @@ export default function WorkflowTab() {
             selectedTarget={selectedTarget}
             nodeErrors={nodeErrors}
             edgeErrors={edgeErrors}
-            liveIssues={liveIssues}
             history={history}
+            layouting={layouting}
             canvasRef={canvasRef}
             onChange={applyWorkflow}
             onSelectionChange={setSelectedTarget}
             onHistoryChange={setHistory}
-            onLocate={locateTarget}
-            onLayout={handleLayout}
+            onLayout={() => {
+              void runLayout();
+            }}
           />
+          <section aria-label="流程组件库" className="lc-wf-left">
+            <NodeLibrary
+              hasStart={workflow.nodes.some((node) => node.kind === 'start')}
+              onCreate={(kind, event) => {
+                canvasRef.current?.startCreate(kind, event);
+              }}
+            />
+          </section>
         </section>
 
-        <section
-          aria-label="流程节点配置"
-          className="lc-wf-right"
-          style={{ width: RIGHT_WIDTH, flex: `0 0 ${RIGHT_WIDTH}px` }}
-        >
+        <section aria-label="流程节点配置" className="lc-wf-right">
           <NodePropertyPanel
             workflow={workflow}
             form={form}
             platform={platform}
             selectedTarget={selectedTarget}
-            issues={liveIssues}
             patchWorkflow={patchWorkflow}
             renameNode={renameNode}
             onOpenPermissions={(nodeId) => setPermissionNodeId(nodeId)}
             onOpenOperations={(nodeId) => setOperationsNodeId(nodeId)}
+            onOpenDefaults={(nodeId) => setDefaultsNodeId(nodeId)}
             onOpenCondition={(edgeId) => {
               setConditionEdgeId(edgeId);
             }}
@@ -364,6 +473,7 @@ export default function WorkflowTab() {
           nodeName={permissionNode.name}
           permissions={permissionNode.fieldPermissions}
           categoryFieldId={snapshot.list.category?.fieldId ?? null}
+          selectCtx={platform}
           onCancel={() => setPermissionNodeId(null)}
           onChange={(permissions) => {
             patchWorkflow((draft) => {
@@ -378,6 +488,41 @@ export default function WorkflowTab() {
               }
             });
           }}
+          onConfirm={() => {
+            patchWorkflow((draft) => {
+              const target = draft.nodes.find(
+                (node) => node.id === permissionNodeId,
+              );
+              if (target && target.kind === 'approval') {
+                target.fieldPermissionsConfigured = true;
+              }
+            });
+          }}
+        />
+      ) : null}
+
+      {defaultsNode &&
+      (defaultsNode.kind === 'approval' || defaultsNode.kind === 'start') ? (
+        <NodeDefaultsModal
+          open
+          node={defaultsNode}
+          form={form}
+          platform={platform}
+          onCancel={() => setDefaultsNodeId(null)}
+          onSave={(assignments) => {
+            patchWorkflow((draft) => {
+              const target = draft.nodes.find(
+                (node) => node.id === defaultsNode.id,
+              );
+              if (
+                target &&
+                (target.kind === 'approval' || target.kind === 'start')
+              ) {
+                target.fieldDefaults = assignments;
+              }
+            });
+            setDefaultsNodeId(null);
+          }}
         />
       ) : null}
 
@@ -385,6 +530,8 @@ export default function WorkflowTab() {
         <NodeOperationsModal
           open
           nodeName={operationsNode.name}
+          nodeId={operationsNode.id}
+          workflow={workflow}
           operations={operationsNode.operations}
           onCancel={() => setOperationsNodeId(null)}
           onSave={(operations) => {
@@ -394,6 +541,7 @@ export default function WorkflowTab() {
               );
               if (target && target.kind === 'approval') {
                 target.operations = operations;
+                target.operationsConfigured = true;
               }
             });
             setOperationsNodeId(null);

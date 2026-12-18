@@ -35,7 +35,7 @@
 }
 
 .lc-wf-canvas .djs-connection .djs-visual path {
-  stroke: var(--lc-wf-canvas-line);
+  stroke: var(--lc-wf-color-text-secondary);
   stroke-width: 1.6px;
 }
 
@@ -106,6 +106,10 @@
 }
 
 /* 只读流程节点图：节点状态着色（附图 web-04） */
+.lc-wf-canvas-view {
+  touch-action: none;
+}
+
 .lc-wf-canvas-view .djs-element {
   cursor: default;
 }
@@ -122,24 +126,25 @@
   stroke: var(--lc-wf-color-success) !important;
 }
 
+/* 当前节点：主色高亮外框 + 淡色外发光（不做动画闪烁） */
 .lc-wf-canvas .lc-state-active .djs-visual > :first-child {
-  stroke: var(--lc-wf-color-warning) !important;
-  fill: var(--lc-wf-color-warning-bg) !important;
-  stroke-width: 2px !important;
+  stroke: var(--lc-wf-color-primary) !important;
+  fill: var(--lc-wf-color-primary-bg) !important;
+  stroke-width: 2.5px !important;
 }
 
 .lc-wf-canvas .lc-state-active .djs-visual path,
 .lc-wf-canvas .lc-state-active .djs-visual circle {
-  stroke: var(--lc-wf-color-warning) !important;
+  stroke: var(--lc-wf-color-primary) !important;
+}
+
+.lc-wf-canvas .lc-state-active .djs-visual {
+  filter: drop-shadow(0 0 6px var(--lc-wf-color-primary-border));
 }
 
 .lc-wf-canvas .lc-state-pending .djs-visual > :first-child {
   stroke: var(--lc-wf-color-border) !important;
   fill: var(--lc-wf-color-fill-alter) !important;
-}
-
-.lc-wf-canvas .lc-state-skipped {
-  opacity: 0.78;
 }
 
 .lc-wf-canvas .lc-state-skipped .djs-visual > :first-child {
@@ -151,6 +156,11 @@
 .lc-wf-canvas .lc-state-skipped .djs-visual path,
 .lc-wf-canvas .lc-state-skipped .djs-visual circle {
   stroke: var(--lc-wf-color-border) !important;
+}
+
+.lc-wf-canvas .lc-node-dimmed,
+.lc-wf-canvas .lc-edge-dimmed {
+  opacity: 0.35;
 }
 
 .lc-wf-canvas .lc-edge-traversed .djs-visual path {

@@ -9,6 +9,12 @@ import {
   visibleFormLayout,
 } from '../../engine/rules/formValues';
 import {
+  applyNodeDefaults,
+  hiddenOptionIdsForNode,
+  nodeEditableFieldIds,
+  startNodeOf,
+} from '../../engine/rules/nodeDefaults';
+import {
   emptyBusinessData,
   type SelectSourceCtx,
 } from '../../engine/rules/selectSource';
@@ -16,6 +22,7 @@ import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
+import { nowStr } from '../../engine/time';
 import type {
   FieldValue,
   FormConfig,
@@ -124,6 +131,68 @@ export default function RecordFormDrawer({
   // 业务数据异步到达时才补齐默认值，用户已输入时不覆盖。
   const dirtyRef = useRef(false);
 
+  /** 新增表单初始值：字段默认值 + 开始节点默认值（只填可编辑且为空的字段）。 */
+  const buildCreateValues = (
+    targetSnapshot: RuntimeMeta['version']['snapshot'],
+    sourceCtx: SelectSourceCtx,
+  ): FormValues => {
+    const targetForm = targetSnapshot.form;
+    const base = initialValues(targetForm, optionSources, sourceCtx);
+    const startNode = startNodeOf(targetSnapshot.workflow.nodes);
+    if (!startNode || (startNode.fieldDefaults?.length ?? 0) === 0) {
+      return base;
+    }
+    const now = nowStr();
+    const currentUser =
+      displayCtx.users.find((user) => user.id === currentUserId) ?? null;
+    const currentDept = currentUser
+      ? (displayCtx.depts.find((dept) => dept.id === currentUser.deptId) ??
+        null)
+      : null;
+    const userNames = new Map(
+      displayCtx.users.map((user) => [user.id, user.name]),
+    );
+    const deptNames = new Map(
+      displayCtx.depts.map((dept) => [dept.id, dept.name]),
+    );
+    return applyNodeDefaults({
+      form: targetForm,
+      values: base,
+      assignments: startNode.fieldDefaults,
+      editableFieldIds: nodeEditableFieldIds(
+        targetForm,
+        startNode.fieldPermissions,
+      ),
+      ctx: {
+        currentUser,
+        currentDept,
+        now,
+        users: displayCtx.users,
+        depts: displayCtx.depts,
+        roles: sourceCtx.roles,
+        optionSources: sourceCtx.optionSources,
+        businessData: sourceCtx.businessData,
+        sysValues: currentUser
+          ? {
+              createBy: currentUser.name,
+              updateBy: currentUser.name,
+              createDept: currentDept?.name ?? null,
+              updateDept: currentDept?.name ?? null,
+              createTime: now,
+              updateTime: now,
+              businessNo: null,
+            }
+          : {
+              createBy: userNames.get(currentUserId) ?? null,
+              createDept: currentDept ? deptNames.get(currentDept.id) : null,
+              createTime: now,
+              updateTime: now,
+              businessNo: null,
+            },
+      },
+    });
+  };
+
   useEffect(() => {
     if (!open) {
       return;
@@ -135,7 +204,7 @@ export default function RecordFormDrawer({
     setConfigUpdated(false);
     const next = record
       ? { ...record.values }
-      : initialValues(meta.version.snapshot.form, optionSources, selectCtx);
+      : buildCreateValues(meta.version.snapshot, selectCtx);
     setValues(next);
     setBaseline(JSON.stringify(next));
     // 只在打开抽屉或切换记录时重置；发布新版后保留用户已填的值。
@@ -146,19 +215,19 @@ export default function RecordFormDrawer({
     if (!open || record || dirtyRef.current) {
       return;
     }
-    const next = initialValues(
-      runtime.version.snapshot.form,
-      optionSources,
-      selectCtx,
-    );
+    const next = buildCreateValues(runtime.version.snapshot, selectCtx);
     setValues(next);
     setBaseline(JSON.stringify(next));
-  }, [businessRequest.data, rolesRequest.data]);
+  }, [businessRequest.data, rolesRequest.data, currentUserId]);
 
   const snapshot = runtime.version.snapshot;
   const form = snapshot.form;
   const menuName = snapshot.menu.name;
   const approvalInvolved = isApprovalInvolved(snapshot);
+  const startNode = startNodeOf(snapshot.workflow.nodes);
+  const hiddenOptionIds = startNode
+    ? hiddenOptionIdsForNode(form, startNode.fieldPermissions)
+    : {};
   const dirty = JSON.stringify(values) !== baseline;
   dirtyRef.current = dirty;
 
@@ -405,6 +474,8 @@ export default function RecordFormDrawer({
           optionSources={optionSources}
           selectCtx={selectCtx}
           ctx={displayCtx}
+          currentUserId={currentUserId}
+          hiddenOptionIds={hiddenOptionIds}
         />
       </div>
     </Drawer>

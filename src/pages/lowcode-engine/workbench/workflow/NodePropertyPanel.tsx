@@ -1,7 +1,6 @@
 import { Card } from 'antd';
 import type { ReactNode } from 'react';
 import { useEffect, useRef } from 'react';
-import type { ValidationIssue } from '../../engine/serviceContract';
 import type { FormConfig, WorkflowConfig } from '../../engine/types';
 import type { CanvasSelection } from '../../shared/workflow/canvas/types';
 import ApprovalNodePanel from './ApprovalNodePanel';
@@ -10,10 +9,7 @@ import ConditionNodePanel from './ConditionNodePanel';
 import EdgePanel from './EdgePanel';
 import EndNodePanel from './EndNodePanel';
 import type { PatchWorkflow } from './NodePanelParts';
-import { resolveIssueTarget } from './ops';
-import ProcessSettingsPanel, {
-  type WorkflowPlatformData,
-} from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
 import StartNodePanel from './StartNodePanel';
 
 export interface NodePropertyPanelProps {
@@ -21,62 +17,25 @@ export interface NodePropertyPanelProps {
   form: FormConfig;
   platform: WorkflowPlatformData;
   selectedTarget: CanvasSelection | null;
-  issues: ValidationIssue[];
   patchWorkflow: PatchWorkflow;
   renameNode: (nodeId: string, name: string) => void;
   onOpenPermissions: (nodeId: string) => void;
   onOpenOperations: (nodeId: string) => void;
+  onOpenDefaults: (nodeId: string) => void;
   onOpenCondition: (edgeId: string) => void;
 }
 
-function issueMessageFor(
-  issues: ValidationIssue[],
-  workflow: WorkflowConfig,
-  target: CanvasSelection | null,
-): string | undefined {
-  if (!target) {
-    return undefined;
-  }
-  for (const issue of issues) {
-    const location = resolveIssueTarget(issue.target, workflow);
-    if (
-      location &&
-      location.kind === target.kind &&
-      location.id === target.id
-    ) {
-      return issue.message;
-    }
-  }
-  return undefined;
-}
-
-function processIssueMessages(
-  issues: ValidationIssue[],
-  workflow: WorkflowConfig,
-): string[] {
-  const messages: string[] = [];
-  for (const issue of issues) {
-    if (resolveIssueTarget(issue.target, workflow) !== null) {
-      continue;
-    }
-    if (!messages.includes(issue.message)) {
-      messages.push(issue.message);
-    }
-  }
-  return messages;
-}
-
-/** 右栏「流程节点配置」：按画布选中对象切换节点 / 连线 / 流程设置面板。 */
+/** 浮层「流程节点配置」：按画布选中对象显示对应节点 / 连线面板。 */
 export default function NodePropertyPanel({
   workflow,
   form,
   platform,
   selectedTarget,
-  issues,
   patchWorkflow,
   renameNode,
   onOpenPermissions,
   onOpenOperations,
+  onOpenDefaults,
   onOpenCondition,
 }: NodePropertyPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -95,19 +54,19 @@ export default function NodePropertyPanel({
       ? workflow.edges.find((item) => item.id === selectedTarget.id)
       : undefined;
 
-  let content: ReactNode;
+  let content: ReactNode = (
+    <div className="lc-wf-panel-empty">点击画布中的节点或连线进行配置</div>
+  );
   if (selectedTarget?.kind === 'edge' && edge) {
     content = (
       <EdgePanel
         edge={edge}
         workflow={workflow}
         form={form}
-        issueMessage={issueMessageFor(issues, workflow, selectedTarget)}
         onOpenCondition={() => onOpenCondition(edge.id)}
       />
     );
   } else if (node) {
-    const issueMessage = issueMessageFor(issues, workflow, selectedTarget);
     const rename = (name: string) => renameNode(node.id, name);
     switch (node.kind) {
       case 'start':
@@ -118,34 +77,29 @@ export default function NodePropertyPanel({
             platform={platform}
             patchWorkflow={patchWorkflow}
             renameNode={rename}
-            issueMessage={issueMessage}
             onOpenPermissions={() => onOpenPermissions(node.id)}
+            onOpenDefaults={() => onOpenDefaults(node.id)}
           />
         );
         break;
       case 'approval':
         content = (
           <ApprovalNodePanel
+            key={node.id}
             node={node}
             workflow={workflow}
             form={form}
             platform={platform}
             patchWorkflow={patchWorkflow}
             renameNode={rename}
-            issueMessage={issueMessage}
             onOpenPermissions={() => onOpenPermissions(node.id)}
             onOpenOperations={() => onOpenOperations(node.id)}
+            onOpenDefaults={() => onOpenDefaults(node.id)}
           />
         );
         break;
       case 'condition':
-        content = (
-          <ConditionNodePanel
-            node={node}
-            renameNode={rename}
-            issueMessage={issueMessage}
-          />
-        );
+        content = <ConditionNodePanel node={node} renameNode={rename} />;
         break;
       case 'cc':
         content = (
@@ -155,7 +109,6 @@ export default function NodePropertyPanel({
             platform={platform}
             patchWorkflow={patchWorkflow}
             renameNode={rename}
-            issueMessage={issueMessage}
           />
         );
         break;
@@ -167,21 +120,10 @@ export default function NodePropertyPanel({
             platform={platform}
             patchWorkflow={patchWorkflow}
             renameNode={rename}
-            issueMessage={issueMessage}
           />
         );
         break;
     }
-  } else {
-    content = (
-      <ProcessSettingsPanel
-        workflow={workflow}
-        form={form}
-        platform={platform}
-        patchWorkflow={patchWorkflow}
-        issues={processIssueMessages(issues, workflow)}
-      />
-    );
   }
 
   return (

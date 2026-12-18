@@ -12,6 +12,7 @@ import type {
   FieldRef,
   FormConfig,
   ID,
+  NodeFieldPermission,
   OptionSource,
   Post,
   Role,
@@ -19,6 +20,16 @@ import type {
   WorkflowConfig,
   WorkflowNode,
 } from '../types';
+import { isFieldEditableInNode } from './nodeDefaults';
+import { emptySelectSourceCtx, selectCandidates } from './selectSource';
+import { checkValueAssignment } from './valueSource';
+import {
+  EFFECT_AFTER_OPERATION_KEYS,
+  effectTargets,
+  NODE_OPERATION_NAMES,
+  nextLevelNodes,
+  normalOutgoingEdges,
+} from './workflowOperations';
 
 export const WORKFLOW_CONDITION_MAX = 10;
 
@@ -87,6 +98,10 @@ function findCycleNode(config: WorkflowConfig): ID | null {
     adjacency.set(node.id, []);
   }
   for (const edge of config.edges) {
+    if (edge.sourceId === edge.targetId) {
+      // 自环由单独的发布校验文案提示，不再重复报「流程存在循环」。
+      continue;
+    }
     adjacency.get(edge.sourceId)?.push(edge.targetId);
   }
   const state = new Map<ID, number>();
@@ -225,6 +240,18 @@ function checkDocumentFields(
   return issues;
 }
 
+function hasAssigneeSelection(spec: AssigneeSpec): boolean {
+  return [spec.users, spec.depts, spec.posts, spec.roles].some((dimension) => {
+    if (dimension.source === 'fixed') {
+      return dimension.ids.length > 0;
+    }
+    if (dimension.source === 'formField') {
+      return dimension.fieldIds.some((id) => id.trim().length > 0);
+    }
+    return false;
+  });
+}
+
 function checkAssigneeSpec(
   target: ID,
   nodeName: string,
@@ -320,15 +347,186 @@ function checkAssigneeSpec(
   return issues;
 }
 
+function checkNodeOperations(
+  node: Extract<WorkflowNode, { kind: 'approval' }>,
+  config: WorkflowConfig,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const nodeName = node.name || '审批节点';
+  if (!node.operations.some((operation) => operation.key === 'approve')) {
+    issues.push(
+      issue(node.id, `节点「${nodeName}」没有「审批」操作，流程无法继续`),
+    );
+  }
+  const primaryCount = node.operations.filter(
+    (operation) => operation.category === 'primary',
+  ).length;
+  if (primaryCount > 2) {
+    issues.push(issue(node.id, `节点「${nodeName}」最多只能有 2 个主要操作`));
+  }
+  const nextLevel = nextLevelNodes(config, node.id);
+  const nextLevelIds = new Set(nextLevel.map((item) => item.id));
+  const nodeById = new Map<ID, WorkflowNode>(
+    config.nodes.map((item) => [item.id, item]),
+  );
+  for (const operation of node.operations) {
+    const operationName = NODE_OPERATION_NAMES[operation.key];
+    const label = operation.label.trim();
+    if (label.length === 0 || label.length > 6) {
+      issues.push(
+        issue(
+          node.id,
+          `节点「${nodeName}」的「${operationName}」按钮文案需为 1–6 个字`,
+        ),
+      );
+    }
+    if (operation.effectAfterNodeId === null) {
+      continue;
+    }
+    const target = nodeById.get(operation.effectAfterNodeId);
+    if (
+      !EFFECT_AFTER_OPERATION_KEYS.has(operation.key) ||
+      !nextLevelIds.has(operation.effectAfterNodeId) ||
+      !target
+    ) {
+      issues.push(
+        issue(
+          node.id,
+          `节点「${nodeName}」的「${operationName}」审批后生效只能选择当前节点的下一级节点`,
+        ),
+      );
+      continue;
+    }
+    if (target.kind === 'condition') {
+      const invalidBranch = config.edges.some((edge) => {
+        if (edge.sourceId !== target.id) {
+          return false;
+        }
+        const destination = nodeById.get(edge.targetId);
+        return !destination || destination.kind !== 'approval';
+      });
+      if (invalidBranch) {
+        issues.push(
+          issue(
+            node.id,
+            `节点「${nodeName}」的「${operationName}」审批后生效目标「${target.name}」的分支必须都指向审批节点`,
+          ),
+        );
+      }
+    }
+  }
+  if (
+    effectTargets(node).size > 0 &&
+    normalOutgoingEdges(config, node.id).length === 0
+  ) {
+    issues.push(
+      issue(
+        node.id,
+        '流程配置异常，当前节点的下一级节点中至少有一个不能被配置成审批后生效节点',
+      ),
+    );
+  }
+  return issues;
+}
+
+function hiddenOptionMessages(
+  node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
+  permission: NodeFieldPermission,
+  form: FormConfig,
+  platform: WorkflowPlatform,
+): string[] {
+  const hidden = permission.hiddenOptionIds;
+  if (
+    !hidden ||
+    hidden.length === 0 ||
+    permission.visible !== true ||
+    permission.editable !== true
+  ) {
+    return [];
+  }
+  const { field } = fieldRefFieldId(permission.ref, form);
+  if (!field || field.type !== 'select') {
+    return [];
+  }
+  if (field.sourceType !== 'custom' && field.sourceType !== 'dict') {
+    return [];
+  }
+  const rawIds =
+    field.sourceType === 'custom'
+      ? new Set(field.customOptions.map((option) => option.id))
+      : new Set(
+          (platform.optionSources ?? [])
+            .find((source) => source.id === field.sourceId)
+            ?.items.map((option) => option.id) ?? [],
+        );
+  const messages: string[] = [];
+  if (hidden.some((id) => !rawIds.has(id))) {
+    messages.push(`${node.name}的隐藏选项引用了不存在的选项`);
+  }
+  const enabledItems = selectCandidates(
+    field,
+    emptySelectSourceCtx(platform.optionSources ?? []),
+  ).items;
+  if (
+    enabledItems.length > 0 &&
+    enabledItems.every((item) => hidden.includes(item.id))
+  ) {
+    messages.push(`${node.name}不能隐藏全部选项，至少保留一个可选选项`);
+  }
+  return messages;
+}
+
 function checkFieldPermissions(
   node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
   form: FormConfig,
+  platform: WorkflowPlatform,
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   for (const permission of node.fieldPermissions) {
     if (!refAvailable(permission.ref, form)) {
       issues.push(
         issue(node.id, `${node.name}的字段权限引用了不存在或已停用的字段`),
+      );
+      continue;
+    }
+    for (const message of hiddenOptionMessages(
+      node,
+      permission,
+      form,
+      platform,
+    )) {
+      issues.push(issue(node.id, message));
+    }
+  }
+  return issues;
+}
+
+function checkFieldDefaults(
+  node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
+  form: FormConfig,
+  platform: WorkflowPlatform,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const assignments = Array.isArray(node.fieldDefaults)
+    ? node.fieldDefaults
+    : [];
+  for (const assignment of assignments) {
+    for (const message of checkValueAssignment(assignment, form, platform)) {
+      issues.push(issue(node.id, `${node.name}的默认值：${message}`));
+    }
+    const target = form.fields[assignment.targetFieldId];
+    if (
+      target &&
+      target.status === 'enabled' &&
+      !target.pendingDelete &&
+      !target.removedFromCanvas &&
+      !isFieldEditableInNode(form, node.fieldPermissions, target.id)
+    ) {
+      issues.push(
+        issue(
+          node.id,
+          `${node.name}的默认值目标字段「${target.name}」在本节点不可编辑`,
+        ),
       );
     }
   }
@@ -347,10 +545,23 @@ export function validateWorkflowGraph(
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const nodeIds = new Set(config.nodes.map((node) => node.id));
+  const nodeById = new Map<ID, WorkflowNode>(
+    config.nodes.map((node) => [node.id, node]),
+  );
 
   for (const edge of config.edges) {
     if (!nodeIds.has(edge.sourceId) || !nodeIds.has(edge.targetId)) {
       issues.push(issue(edge.id, '连线指向的节点已不存在'));
+    }
+    if (edge.sourceId === edge.targetId) {
+      const node = nodeById.get(edge.sourceId);
+      const nodeName = node?.name || edge.sourceId;
+      issues.push(
+        issue(
+          edge.sourceId,
+          `节点「${nodeName}」不能连回自己；退回请用节点操作配置里的「退回」`,
+        ),
+      );
     }
     if (
       edge.condition &&
@@ -382,9 +593,24 @@ export function validateWorkflowGraph(
     );
   }
 
+  const effectTargetIds = new Set<ID>();
+  for (const node of config.nodes) {
+    if (node.kind === 'approval') {
+      for (const targetId of effectTargets(node)) {
+        effectTargetIds.add(targetId);
+      }
+    }
+  }
+  const isEffectOnlyTargetApproval = (node: WorkflowNode): boolean =>
+    node.kind === 'approval' && effectTargetIds.has(node.id);
+
   for (const node of config.nodes) {
     const outgoing = outgoingByNode.get(node.id) ?? [];
-    if (node.kind !== 'end' && outgoing.length === 0) {
+    if (
+      node.kind !== 'end' &&
+      outgoing.length === 0 &&
+      !isEffectOnlyTargetApproval(node)
+    ) {
       issues.push(issue(node.id, `${node.name}没有后续节点`));
     }
     if (node.kind === 'condition') {
@@ -420,6 +646,9 @@ export function validateWorkflowGraph(
       if (isIsolatedTerminatedEnd(node, config)) {
         continue;
       }
+      if (isEffectOnlyTargetApproval(node)) {
+        continue;
+      }
       issues.push(issue(node.id, `${node.name}无法从开始节点到达`));
     }
   }
@@ -453,21 +682,39 @@ export function validateWorkflowGraph(
           issues.push(issue(node.id, '通过比例须为 1–100'));
         }
       }
-      issues.push(...checkFieldPermissions(node, form));
+      issues.push(...checkFieldPermissions(node, form, platform));
+      issues.push(...checkFieldDefaults(node, form, platform));
+      issues.push(...checkNodeOperations(node, config));
       issues.push(
         ...checkAssigneeSpec(node.id, node.name, node.assignee, form, platform),
       );
-      issues.push(
-        ...checkAssigneeSpec(
-          node.id,
-          `${node.name}的签字人员`,
-          node.sign.signers,
-          form,
-          platform,
-        ),
-      );
+      if (!hasAssigneeSelection(node.assignee)) {
+        issues.push(
+          issue(node.id, `节点「${node.name || '审批节点'}」请配置审批人员`),
+        );
+      }
+      if (node.sign.required && node.sign.scope === 'designated') {
+        if (!hasAssigneeSelection(node.sign.signers)) {
+          issues.push(
+            issue(
+              node.id,
+              `节点「${node.name || '审批节点'}」为需要签字的节点，请指定签字人员`,
+            ),
+          );
+        }
+        issues.push(
+          ...checkAssigneeSpec(
+            node.id,
+            `${node.name}的签字人员`,
+            node.sign.signers,
+            form,
+            platform,
+          ),
+        );
+      }
     } else if (node.kind === 'start') {
-      issues.push(...checkFieldPermissions(node, form));
+      issues.push(...checkFieldPermissions(node, form, platform));
+      issues.push(...checkFieldDefaults(node, form, platform));
     } else if (node.kind === 'cc') {
       issues.push(
         ...checkAssigneeSpec(

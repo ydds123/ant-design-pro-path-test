@@ -38,7 +38,7 @@ import {
 } from '../../shared/workflow/operations';
 import type { StatusTagInfo } from '../../shared/workflow/status';
 
-/** APP 筛选抽屉的字段条件（按正式列表列序，只保留有筛选控件的列）。 */
+/** APP 筛选抽屉的字段条件（按列表配置筛选项顺序，只保留有筛选控件的项）。 */
 export interface AppFilterEntryModel {
   key: string;
   spec: FilterSpec;
@@ -47,11 +47,10 @@ export interface AppFilterEntryModel {
 export function buildAppFilterEntries(
   snapshot: ConfigSnapshot,
 ): AppFilterEntryModel[] {
-  return snapshot.list.columns
-    .filter((column) => column.filterable)
-    .map((column) => ({
-      key: refKey(column.ref),
-      spec: filterSpecOf(column.ref, snapshot.form),
+  return snapshot.list.filters
+    .map((ref) => ({
+      key: refKey(ref),
+      spec: filterSpecOf(ref, snapshot.form),
     }))
     .filter((entry) => entry.spec.kind !== 'none');
 }

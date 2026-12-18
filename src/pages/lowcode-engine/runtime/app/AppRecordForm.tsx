@@ -10,6 +10,12 @@ import {
   visibleFormLayout,
 } from '../../engine/rules/formValues';
 import {
+  applyNodeDefaults,
+  hiddenOptionIdsForNode,
+  nodeEditableFieldIds,
+  startNodeOf,
+} from '../../engine/rules/nodeDefaults';
+import {
   emptyBusinessData,
   type SelectSourceCtx,
 } from '../../engine/rules/selectSource';
@@ -17,6 +23,7 @@ import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
+import { nowStr } from '../../engine/time';
 import type {
   FieldValue,
   FormConfig,
@@ -109,9 +116,58 @@ export default function AppRecordForm({
     depts: displayCtx.depts,
     roles: rolesRequest.data ?? [],
   };
+  /** 新增表单初始值：字段默认值 + 开始节点默认值（只填可编辑且为空的字段）。 */
+  const buildCreateValues = (
+    targetSnapshot: RuntimeMeta['version']['snapshot'],
+    sourceCtx: SelectSourceCtx,
+  ): FormValues => {
+    const targetForm = targetSnapshot.form;
+    const base = initialValues(targetForm, optionSources, sourceCtx);
+    const startNode = startNodeOf(targetSnapshot.workflow.nodes);
+    if (!startNode || (startNode.fieldDefaults?.length ?? 0) === 0) {
+      return base;
+    }
+    const now = nowStr();
+    const currentUser =
+      displayCtx.users.find((user) => user.id === currentUserId) ?? null;
+    const currentDept = currentUser
+      ? (displayCtx.depts.find((dept) => dept.id === currentUser.deptId) ??
+        null)
+      : null;
+    return applyNodeDefaults({
+      form: targetForm,
+      values: base,
+      assignments: startNode.fieldDefaults,
+      editableFieldIds: nodeEditableFieldIds(
+        targetForm,
+        startNode.fieldPermissions,
+      ),
+      ctx: {
+        currentUser,
+        currentDept,
+        now,
+        users: displayCtx.users,
+        depts: displayCtx.depts,
+        roles: sourceCtx.roles,
+        optionSources: sourceCtx.optionSources,
+        businessData: sourceCtx.businessData,
+        sysValues: currentUser
+          ? {
+              createBy: currentUser.name,
+              updateBy: currentUser.name,
+              createDept: currentDept?.name ?? null,
+              updateDept: currentDept?.name ?? null,
+              createTime: now,
+              updateTime: now,
+              businessNo: null,
+            }
+          : undefined,
+      },
+    });
+  };
   const initial = record
     ? { ...record.values }
-    : initialValues(meta.version.snapshot.form, optionSources, selectCtx);
+    : buildCreateValues(meta.version.snapshot, selectCtx);
   const [runtime, setRuntime] = useState<RuntimeMeta>(meta);
   const [persistedRecord, setPersistedRecord] = useState<LedgerRecord | null>(
     record,
@@ -129,17 +185,17 @@ export default function AppRecordForm({
     if (record || dirtyRef.current) {
       return;
     }
-    const next = initialValues(
-      runtime.version.snapshot.form,
-      optionSources,
-      selectCtx,
-    );
+    const next = buildCreateValues(runtime.version.snapshot, selectCtx);
     setValues(next);
     setInitialJson(JSON.stringify(next));
-  }, [businessRequest.data, rolesRequest.data]);
+  }, [businessRequest.data, rolesRequest.data, currentUserId]);
 
   const snapshot = runtime.version.snapshot;
   const form = snapshot.form;
+  const startNode = startNodeOf(snapshot.workflow.nodes);
+  const hiddenOptionIds = startNode
+    ? hiddenOptionIdsForNode(form, startNode.fieldPermissions)
+    : {};
   const dirty = JSON.stringify(values) !== initialJson;
   dirtyRef.current = dirty;
 
@@ -402,6 +458,8 @@ export default function AppRecordForm({
           ctx={displayCtx}
           layout="app"
           terminal="app"
+          currentUserId={currentUserId}
+          hiddenOptionIds={hiddenOptionIds}
         />
       </div>
       {approvalInvolved ? (

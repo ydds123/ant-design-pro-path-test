@@ -6,6 +6,7 @@ import {
 } from '../../../engine/constants';
 import { createCustomOptionId } from '../../../engine/rules/fieldFactory';
 import { validateFieldForPublish } from '../../../engine/rules/fieldProps';
+import { removeWorkflowHiddenOptionRefs } from '../../../engine/rules/fieldRefCleanup';
 import {
   canHaveDefault,
   canHaveRules,
@@ -94,7 +95,7 @@ export default function SelectProps({
   conditionalSlot,
 }: SelectPropsProps) {
   const { modal } = App.useApp();
-  const { ledger } = useWorkbench();
+  const { ledger, updateSnapshot } = useWorkbench();
   const [dictOpen, setDictOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
@@ -508,7 +509,17 @@ export default function SelectProps({
         onCancel={() => setCustomOpen(false)}
         onSave={(options) => {
           setCustomOpen(false);
-          update((target) => {
+          updateSnapshot((draft) => {
+            const target = draft.form.fields[field.id];
+            if (!target || target.type !== 'select') {
+              return;
+            }
+            const nextIds = new Set(options.map((option) => option.id));
+            const removedIds = new Set(
+              target.customOptions
+                .map((option) => option.id)
+                .filter((id) => !nextIds.has(id)),
+            );
             target.customOptions = options;
             const validIds = new Set(
               options.filter((option) => option.enabled).map((o) => o.id),
@@ -521,6 +532,11 @@ export default function SelectProps({
             );
             target.logicRules = target.logicRules.filter((rule) =>
               rule.triggerOptionIds.every((id) => validIds.has(id)),
+            );
+            removeWorkflowHiddenOptionRefs(
+              draft.workflow,
+              field.id,
+              removedIds,
             );
           });
         }}

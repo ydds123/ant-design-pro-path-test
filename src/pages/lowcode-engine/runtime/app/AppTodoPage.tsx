@@ -1,22 +1,13 @@
 import { CloseOutlined, FilterOutlined, PlusOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate } from '@umijs/max';
-import {
-  Alert,
-  Button,
-  Card,
-  Drawer,
-  Empty,
-  Spin,
-  Tabs,
-  Tooltip,
-  theme,
-} from 'antd';
+import { Alert, Button, Drawer, Empty, Spin, Tooltip, theme } from 'antd';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_BATCH_SIZE } from '../../engine/constants';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { isColumnSourceValid } from '../../engine/rules/listColumns';
+import { buildWorkflowCardModel } from '../../engine/rules/workflowCard';
 import { ledgerService } from '../../engine/service';
 import type {
   RuntimeMeta,
@@ -28,15 +19,14 @@ import type {
 import { useDemoState } from '../../engine/store';
 import type { ConfigSnapshot, LedgerRecord } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
-import StatusTag from '../../shared/workflow/StatusTag';
+import WorkflowDocCard from '../../shared/workflowList/WorkflowDocCard';
+import WorkflowTabs from '../../shared/workflowList/WorkflowTabs';
 import AppWorkflowFilterDrawer from './AppWorkflowFilterDrawer';
 import {
-  APP_WORKFLOW_TABS,
   type AppWorkflowFilters,
   buildAppWorkflowDocQuery,
   EMPTY_APP_WORKFLOW_FILTERS,
   normalizeWorkflowTab,
-  workflowCardFields,
 } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
 import { getPhoneContainer } from './phoneContainer';
@@ -63,10 +53,6 @@ const EMPTY_TAB_COUNTS: WorkflowDocPage['tabCounts'] = {
 
 function rowKeyOf(row: WorkflowDocRow): string {
   return `${row.ledgerId}:${row.recordId}`;
-}
-
-function formatCount(count: number): string {
-  return count > 999 ? '999+' : String(count);
 }
 
 /**
@@ -353,37 +339,15 @@ export default function AppTodoPage() {
   const cards = useMemo(() => {
     return rows.map((row) => {
       const extra = extras[rowKeyOf(row)];
-      const fields = workflowCardFields({
+      const model = buildWorkflowCardModel({
         row,
         snapshot: extra?.snapshot ?? null,
         record: extra?.record ?? null,
         ctx: displayCtxOf(extra),
       });
-      return { row, fields };
+      return { row, model };
     });
   }, [rows, extras, optionSources, users, depts]);
-
-  const nodeTag = (name: string) => (
-    <span
-      title={name}
-      style={{
-        display: 'inline-block',
-        maxWidth: 140,
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-        padding: '0 8px',
-        fontSize: 13,
-        lineHeight: '22px',
-        color: token.colorPrimary,
-        background: token.colorPrimaryBg,
-        borderRadius: 6,
-        verticalAlign: 'middle',
-      }}
-    >
-      {name}
-    </span>
-  );
 
   const body = firstLoading ? (
     <div style={{ padding: '32px 0', textAlign: 'center' }}>
@@ -422,114 +386,18 @@ export default function AppTodoPage() {
     />
   ) : (
     <div style={{ padding: '12px 12px 64px' }}>
-      {cards.map(({ row, fields }) => {
+      {cards.map(({ row, model }) => {
         const canApprove = row.ops.includes('approve') && Boolean(row.taskId);
         return (
-          <Card
+          <WorkflowDocCard
             key={rowKeyOf(row)}
-            size="small"
-            style={{
-              marginBottom: 12,
-              borderRadius: 8,
-              border: 'none',
-              boxShadow: token.boxShadowTertiary,
-            }}
-            styles={{ body: { padding: 0 } }}
-          >
-            <button
-              type="button"
-              aria-label={`${canApprove ? '审批' : '查看'} ${row.title}`}
-              title={row.title}
-              onClick={() => openCard(row)}
-              style={{
-                display: 'block',
-                width: '100%',
-                padding: 12,
-                border: 'none',
-                background: 'transparent',
-                font: 'inherit',
-                color: 'inherit',
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: 8,
-                }}
-              >
-                <div
-                  style={{
-                    flex: 1,
-                    minWidth: 0,
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical',
-                    overflow: 'hidden',
-                    fontSize: 16,
-                    fontWeight: 600,
-                    lineHeight: '22px',
-                    color: token.colorText,
-                    wordBreak: 'break-word',
-                  }}
-                >
-                  {row.title}
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    gap: 4,
-                    flexShrink: 0,
-                    flexWrap: 'wrap',
-                    maxWidth: '55%',
-                  }}
-                >
-                  {row.currentNodeName ? nodeTag(row.currentNodeName) : null}
-                  <StatusTag
-                    status={row.status?.optionId}
-                    info={
-                      row.status
-                        ? { label: row.status.label, color: row.status.color }
-                        : null
-                    }
-                  />
-                </div>
-              </div>
-              {fields.map((field) => (
-                <div
-                  key={field.key}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: 4,
-                    marginTop: 8,
-                    fontSize: 13,
-                    lineHeight: '20px',
-                    color: token.colorTextSecondary,
-                  }}
-                >
-                  <span style={{ flex: '0 0 auto' }}>{`${field.label}：`}</span>
-                  {field.status ? (
-                    <StatusTag
-                      status={row.status?.optionId}
-                      info={field.status}
-                    />
-                  ) : (
-                    <span
-                      title={field.value}
-                      style={{ minWidth: 0, overflowWrap: 'anywhere' }}
-                    >
-                      {field.value}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </button>
-          </Card>
+            model={model}
+            currentNodeName={row.currentNodeName}
+            status={row.status}
+            pendingOperationKey={row.pendingOperationKey}
+            onOpen={() => openCard(row)}
+            ariaVerb={canApprove ? '审批' : '查看'}
+          />
         );
       })}
       {appendError ? (
@@ -628,60 +496,11 @@ export default function AppTodoPage() {
           ) : undefined
         }
       >
-        <Tabs
-          className="lc-app-workflow-tabs"
+        <WorkflowTabs
           activeKey={activeTab}
-          onChange={(key) => handleTabChange(key as WorkflowDocTab)}
-          tabBarGutter={0}
-          tabBarStyle={{
-            margin: 0,
-            padding: '0 4px',
-            position: 'sticky',
-            top: 0,
-            zIndex: 3,
-            background: token.colorBgContainer,
-          }}
-          items={APP_WORKFLOW_TABS.map((tab) => {
-            const active = tab.key === activeTab;
-            const count = tabCounts[tab.key] ?? 0;
-            return {
-              key: tab.key,
-              label: (
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 2,
-                    fontSize: 13,
-                    fontWeight: active ? 600 : 400,
-                  }}
-                >
-                  {tab.label}
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      minWidth: 14,
-                      height: 16,
-                      lineHeight: '16px',
-                      padding: '0 3px',
-                      borderRadius: 8,
-                      fontSize: 12,
-                      textAlign: 'center',
-                      fontVariantNumeric: 'tabular-nums',
-                      color: active
-                        ? token.colorTextLightSolid
-                        : token.colorTextSecondary,
-                      background: active
-                        ? token.colorPrimary
-                        : token.colorFillTertiary,
-                    }}
-                  >
-                    {formatCount(count)}
-                  </span>
-                </span>
-              ),
-            };
-          })}
+          tabCounts={tabCounts}
+          onChange={handleTabChange}
+          variant="app"
         />
         {body}
       </PhoneFrame>

@@ -1,23 +1,26 @@
 import {
   ApartmentOutlined,
-  FullscreenOutlined,
+  BorderOutlined,
   RedoOutlined,
   UndoOutlined,
-  ZoomInOutlined,
-  ZoomOutOutlined,
 } from '@ant-design/icons';
 import { Button, Card, Tooltip } from 'antd';
 import type { RefObject } from 'react';
 import { useCallback } from 'react';
-import type { ValidationIssue } from '../../engine/serviceContract';
 import type { FormConfig, ID, WorkflowConfig } from '../../engine/types';
 import type { NodeFactoryContext } from '../../shared/workflow/canvas/convert';
 import FlowCanvas, {
   type FlowCanvasHandle,
 } from '../../shared/workflow/canvas/FlowCanvas';
 import type { CanvasSelection } from '../../shared/workflow/canvas/types';
-import { createDefaultNode, workflowIssueLocationLabel } from './ops';
+import { createDefaultNode } from './ops';
 import './workflow.css';
+
+export interface CanvasHistoryState {
+  canUndo: boolean;
+  canRedo: boolean;
+  zoom: number;
+}
 
 export interface WorkflowCanvasProps {
   workflow: WorkflowConfig;
@@ -25,34 +28,28 @@ export interface WorkflowCanvasProps {
   selectedTarget: CanvasSelection | null;
   nodeErrors: ReadonlySet<ID>;
   edgeErrors: ReadonlySet<ID>;
-  liveIssues: ValidationIssue[];
-  history: { canUndo: boolean; canRedo: boolean; zoom: number };
+  history: CanvasHistoryState;
+  layouting: boolean;
   canvasRef: RefObject<FlowCanvasHandle | null>;
   onChange: (next: WorkflowConfig) => void;
   onSelectionChange: (selection: CanvasSelection | null) => void;
-  onHistoryChange: (state: {
-    canUndo: boolean;
-    canRedo: boolean;
-    zoom: number;
-  }) => void;
-  onLocate: (target: string) => void;
+  onHistoryChange: (state: CanvasHistoryState) => void;
   onLayout: () => void;
 }
 
-/** 中栏：工具栏（自适应、放大、缩小、撤销、重做、整理布局）+ bpmn-js 画布 + 问题清单。 */
+/** 中栏：画布工具栏（一键整理 / 撤销 / 重做）+ bpmn-js 画布。 */
 export default function WorkflowCanvas({
   workflow,
   form,
   selectedTarget,
   nodeErrors,
   edgeErrors,
-  liveIssues,
   history,
+  layouting,
   canvasRef,
   onChange,
   onSelectionChange,
   onHistoryChange,
-  onLocate,
   onLayout,
 }: WorkflowCanvasProps) {
   const createNode = useCallback(
@@ -75,106 +72,59 @@ export default function WorkflowCanvas({
       }}
       style={{ height: '100%' }}
     >
-      <div
-        className="lc-wf-canvas-toolbar"
-        role="toolbar"
-        aria-label="流程画布工具栏"
-      >
-        <Tooltip title="自适应屏幕">
-          <Button
-            type="text"
-            size="small"
-            aria-label="自适应屏幕"
-            icon={<FullscreenOutlined />}
-            onClick={() => canvasRef.current?.fitViewport()}
-          />
-        </Tooltip>
-        <Tooltip title="放大">
-          <Button
-            type="text"
-            size="small"
-            aria-label="放大"
-            icon={<ZoomInOutlined />}
-            onClick={() => canvasRef.current?.zoomIn()}
-          />
-        </Tooltip>
-        <Tooltip title="缩小">
-          <Button
-            type="text"
-            size="small"
-            aria-label="缩小"
-            icon={<ZoomOutOutlined />}
-            onClick={() => canvasRef.current?.zoomOut()}
-          />
-        </Tooltip>
-        <span className="lc-wf-zoom-text" title="当前缩放比例">
-          {Math.round(history.zoom * 100)}%
-        </span>
-        <span className="lc-wf-toolbar-divider" />
-        <Tooltip title="撤销">
-          <Button
-            type="text"
-            size="small"
-            aria-label="撤销"
-            disabled={!history.canUndo}
-            icon={<UndoOutlined />}
-            onClick={() => canvasRef.current?.undo()}
-          />
-        </Tooltip>
-        <Tooltip title="重做">
-          <Button
-            type="text"
-            size="small"
-            aria-label="重做"
-            disabled={!history.canRedo}
-            icon={<RedoOutlined />}
-            onClick={() => canvasRef.current?.redo()}
-          />
-        </Tooltip>
-        <span className="lc-wf-toolbar-divider" />
-        <Button
-          size="small"
-          className="lc-wf-toolbar-layout"
-          icon={<ApartmentOutlined />}
-          onClick={onLayout}
-        >
-          整理布局
-        </Button>
-      </div>
-
-      {liveIssues.length > 0 ? (
-        <div className="lc-wf-issues" role="alert">
-          <div className="lc-wf-issues-title">
-            流程配置校验未通过（{liveIssues.length} 项）
-          </div>
-          <div className="lc-wf-issues-list">
-            {liveIssues.map((issue) => (
-              <div
-                key={`${issue.target}|${issue.message}`}
-                className="lc-wf-issue-row"
-              >
-                <span className="lc-wf-issue-text">
-                  {workflowIssueLocationLabel(issue, workflow)}：{issue.message}
-                </span>
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ padding: 0, height: 'auto', flex: 'none' }}
-                  onClick={() => onLocate(issue.target)}
-                >
-                  定位
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
-
       <div className="lc-wf-canvas-stage">
+        <div
+          className="lc-wf-canvas-toolbar"
+          role="toolbar"
+          aria-label="流程画布工具栏"
+        >
+          <Tooltip title="框选多个节点">
+            <Button
+              type="text"
+              size="small"
+              aria-label="框选多个节点"
+              icon={<BorderOutlined />}
+              onClick={() => canvasRef.current?.toggleLasso()}
+            />
+          </Tooltip>
+          <span className="lc-wf-toolbar-divider" />
+          <Tooltip title="一键整理">
+            <Button
+              type="text"
+              size="small"
+              aria-label="一键整理"
+              loading={layouting}
+              icon={<ApartmentOutlined />}
+              onClick={onLayout}
+            />
+          </Tooltip>
+          <span className="lc-wf-toolbar-divider" />
+          <Tooltip title="撤销">
+            <Button
+              type="text"
+              size="small"
+              aria-label="撤销"
+              disabled={!history.canUndo}
+              icon={<UndoOutlined />}
+              onClick={() => canvasRef.current?.undo()}
+            />
+          </Tooltip>
+          <Tooltip title="重做">
+            <Button
+              type="text"
+              size="small"
+              aria-label="重做"
+              disabled={!history.canRedo}
+              icon={<RedoOutlined />}
+              onClick={() => canvasRef.current?.redo()}
+            />
+          </Tooltip>
+        </div>
         <FlowCanvas
           ref={canvasRef}
           mode="edit"
           workflow={workflow}
+          form={form}
           selectedTarget={selectedTarget}
           nodeErrors={nodeErrors}
           edgeErrors={edgeErrors}

@@ -153,9 +153,9 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
       '创建时间',
       '最近编辑时间',
       '业务编号',
-      '状态',
-      '当前任务节点名称',
-      '当前任务节点办理人',
+      '流程状态',
+      '当前节点',
+      '当前办理人',
       '数据版本',
     ]);
     expect(system.every((candidate) => candidate.state === 'available')).toBe(
@@ -198,19 +198,19 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
     ).toBe(false);
   });
 
-  it('2. 富文本、地图标点、自定义表格、单据编号、待删除字段都不在表单组；停用与未建列各有状态', () => {
+  it('2. 富文本、地图标点、自定义表格、待删除字段都不在表单组；单据编号可作为列；停用与未建列各有状态', () => {
     const form = extendedForm();
     const candidates = listCandidates(form);
     const formGroup = candidates.filter(
       (candidate) => candidate.group.kind === 'form',
     );
     const names = formGroup.map((candidate) => candidate.name);
-    expect(names).toEqual(['正常文本', '停用字段', '未建列字段']);
+    expect(names).toEqual(['正常文本', '单据编号', '停用字段', '未建列字段']);
     expect(names).not.toContain('富文本说明');
     expect(names).not.toContain('位置标点');
     expect(names).not.toContain('明细表格');
-    expect(names).not.toContain('单据编号');
     expect(names).not.toContain('待删除字段');
+    expect(names).toContain('单据编号');
 
     const stateOf = (name: string) =>
       formGroup.find((candidate) => candidate.name === name)?.state;
@@ -243,10 +243,10 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
     const list = l1Snapshot().list;
     list.columns = list.columns.slice(0, 5).map((column, index) => {
       if (index === 0) {
-        return { ...column, width: 240, filterable: true };
+        return { ...column, width: 240 };
       }
       if (index === 1) {
-        return { ...column, filterable: false };
+        return { ...column, appStyle: 'hidden' as const };
       }
       return column;
     });
@@ -264,13 +264,11 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
       `f:${L1_NOTE}`,
       'sys:version',
     ]);
-    // 保留的列：列宽与筛选设置不变。
+    // 保留的列：列宽与 APP 样式不变。
     expect(next.columns[0].width).toBe(240);
-    expect(next.columns[0].filterable).toBe(true);
-    expect(next.columns[1].filterable).toBe(false);
-    // 新增的列：宽 160、不筛选、APP 不展示。
+    expect(next.columns[1].appStyle).toBe('hidden');
+    // 新增的列：宽 160、APP 不展示。
     expect(next.columns[2].width).toBe(160);
-    expect(next.columns[2].filterable).toBe(false);
     expect(next.columns[2].appStyle).toBe('hidden');
     // 「版本」新增时默认为副标题。
     expect(next.columns[3].appStyle).toBe('subtitle');
@@ -385,7 +383,6 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
     const listedDate = (fieldId: string) => ({
       ref: { kind: 'field' as const, fieldId },
       width: 160,
-      filterable: false,
       appStyle: 'hidden' as const,
     });
     snapshot.list.columns = [

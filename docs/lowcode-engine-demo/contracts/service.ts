@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v2.1，由 Claude 维护；v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v2.6，由 Claude 维护；v2.6 getUserSignature（FX14）；v2.5 WorkflowDocRow.pendingOperationKey、签字提交结构与校验照现有 APP、ApprovalForm 签字字段；v2.4v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -8,35 +8,37 @@
  *   占位抛 ServiceError('NOT_IMPLEMENTED')。
  */
 import type {
-  ApprovalNode,
-  AttachmentValue,
-  BusinessSourceType,
   ConfigSnapshot,
   DateTimeStr,
-  Dept,
   DetailRow,
-  FaultRule,
   FieldValue,
-  FormConfig,
-  IconOption,
   ID,
+  IconOption,
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
-  OptionItem,
   OptionSource,
+  OptionItem,
+  BusinessSourceType,
   PlatformMenu,
-  Post,
   PublishedVersion,
   Role,
   Terminal,
   User,
+  Dept,
+  FaultRule,
+  AttachmentValue,
+  FormConfig,
   WorkflowAction,
+  SignMethod,
   WorkflowConfig,
   WorkflowEdge,
   WorkflowInstance,
   WorkflowNode,
   WorkflowTask,
+  ApprovalNode,
+  NodeOperation,
+  Post,
 } from './types';
 
 export type ServiceErrorCode =
@@ -223,18 +225,21 @@ export interface WorkflowDocQuery {
   initiatorIds?: ID[];
   nodeNames?: string[];
   statusOptionIds?: ID[];
+  /**
+   * v2.4 台账内审批列表（涉及审批的台账，其列表页换成页签式审批列表）：只看这个台账。
+   * 不传 = 跨台账集中页（行为不变）。
+   */
+  ledgerId?: ID;
+  /** v2.4 仅 ledgerId 有值时生效：台账配置的筛选项与分类树，语义同 RecordQuery.filters / category（category 不传视为 'all'） */
+  filters?: Record<string, FilterValue>;
+  category?: string;
+  /** v2.4 仅 ledgerId 有值时生效：排序同 RecordQuery.sort；不传按 updatedAt 倒序（集中页的默认） */
+  sort?: { refKey: string; order: 'desc' | 'asc' };
   page: number;
   pageSize: number;
 }
 
-export type WorkflowDocOp =
-  | 'view'
-  | 'edit'
-  | 'submit'
-  | 'approve'
-  | 'progress'
-  | 'withdraw'
-  | 'delete';
+export type WorkflowDocOp = 'view' | 'edit' | 'submit' | 'approve' | 'progress' | 'withdraw' | 'delete';
 
 export interface WorkflowDocRow {
   ledgerId: ID;
@@ -256,16 +261,16 @@ export interface WorkflowDocRow {
   /** 所属部门/区域：deptFieldId 的显示值，为空时用发起人部门 */
   deptName: string;
   currentNodeName: string | null;
-  status: {
-    optionId: ID;
-    label: string;
-    color: NonNullable<OptionItem['color']>;
-  } | null;
+  status: { optionId: ID; label: string; color: NonNullable<OptionItem['color']> } | null;
   /** 最近一次提交时间；未提交为 null */
   startedAt: DateTimeStr | null;
   updatedAt: DateTimeStr;
   /** 按实例阶段、当前用户身份和按钮权限算好的可用操作 */
   ops: WorkflowDocOp[];
+  /** v2.4 仅 query.ledgerId 有值时返回：该行的完整记录，用来渲染台账配置的业务列和 APP 卡片字段 */
+  record?: LedgerRecord;
+  /** v2.5 有待生效操作时为其类型（列表、详情、APP 卡片显示「申请终止中」「申请转办中」），否则 null */
+  pendingOperationKey: 'terminate' | 'transfer' | null;
 }
 
 export interface WorkflowDocPage {
@@ -313,7 +318,8 @@ export interface FlowRecordRow {
   completedAt: DateTimeStr | null;
   durationText: string | null;
   attachments: AttachmentValue[];
-  signatures: Array<{ userId: ID; image: string }>;
+  /** v2.5 逐笔：签字人、签名图、签字时间、方式 */
+  signatures: WorkflowAction['signatures'];
 }
 
 export interface WorkflowDetail {
@@ -330,12 +336,7 @@ export interface WorkflowDetail {
 export interface NodeCandidatePage {
   total: number;
   openToAll: boolean;
-  rows: Array<{
-    userId: ID;
-    name: string;
-    deptName: string;
-    postNames: string[];
-  }>;
+  rows: Array<{ userId: ID; name: string; deptName: string; postNames: string[] }>;
 }
 
 export interface ApprovalForm {
@@ -347,8 +348,19 @@ export interface ApprovalForm {
   node: ApprovalNode;
   /** 可退回的目标：start 与本实例已完成的审批节点 */
   backTargets: Array<{ nodeId: ID; nodeName: string }>;
-  /** 本人在本节点需签字时的签字人候选；sameAsApprover 时只有本人 */
+  /**
+   * v2.5 签字范围（照现有 targetSigners）：不限签字时为空数组（识别到任何人都可以签）；指定签字时为范围内解析出的人。
+   * 现有 APP 在识别页显示这份名单（超过 10 人显示前 10 个，可展开全部）。
+   */
   signers: Array<{ userId: ID; name: string }>;
+  /** v2.5 全局识别方式（platform.signatureMethod），签字页据此显示「人员识别 / NFC识别人员 / 账户密码识别」 */
+  signatureMethod: 'face' | 'nfc' | 'password' | 'mixed';
+  /** v2.3 本节点可用的操作（按配置顺序；已按待生效操作等状态过滤） */
+  operations: NodeOperation[];
+  /** v2.3 退回目标默认值：上一节点（把任务送到本节点的那个节点）；没有则为 start */
+  defaultBackTargetId: ID;
+  /** v2.3 本任务是审批后生效的审批：显示「XX 申请终止/转办，原因：…」，同意即生效，退回即作废 */
+  pendingOperation: WorkflowInstance['pendingOperation'];
 }
 
 export interface LedgerService {
@@ -396,10 +408,7 @@ export interface LedgerService {
    * 菜单已删除 → NOT_FOUND，message「该菜单已删除，请重新选择上级或台账」；
    * 权限变化 → FORBIDDEN，message「当前无权执行此操作，请核对角色授权」。
    */
-  checkConsoleOp(input: {
-    rowKey: string;
-    op: 'create' | 'add' | 'edit' | 'versionNotes';
-  }): Promise<void>;
+  checkConsoleOp(input: { rowKey: string; op: 'create' | 'add' | 'edit' | 'versionNotes' }): Promise<void>;
 
   // ---- 工作台与草稿【T03；表单/列表的局部保存复用】----
   openWorkbench(params: OpenWorkbenchParams): Promise<WorkbenchData>;
@@ -412,21 +421,12 @@ export interface LedgerService {
 
   // ---- 发布【T09】----
   preparePublish(ledgerId: ID): Promise<PublishPreview>;
-  publish(input: {
-    ledgerId: ID;
-    baseDraftRev: number;
-    note: string;
-  }): Promise<PublishedVersion>;
+  publish(input: { ledgerId: ID; baseDraftRev: number; note: string }): Promise<PublishedVersion>;
 
   // ---- 运行端主记录【T10】----
   getRuntimeMeta(ledgerCode: string, terminal: Terminal): Promise<RuntimeMeta>;
   queryRecords(query: RecordQuery): Promise<RecordPage>;
-  getCategoryCounts(
-    query: Omit<
-      RecordQuery,
-      'page' | 'pageSize' | 'sort' | 'category' | 'filters'
-    >,
-  ): Promise<CategoryCount[]>;
+  getCategoryCounts(query: Omit<RecordQuery, 'page' | 'pageSize' | 'sort' | 'category' | 'filters'>): Promise<CategoryCount[]>;
   getRecord(ledgerId: ID, recordId: ID): Promise<LedgerRecord>;
   saveRecord(input: SaveRecordInput): Promise<LedgerRecord>;
   deleteRecord(ledgerId: ID, recordId: ID): Promise<void>;
@@ -441,11 +441,7 @@ export interface LedgerService {
 
   // ---- 自定义表格明细【T15】----
   listDetailRows(recordId: ID, fieldId: ID): Promise<DetailRow[]>;
-  saveDetailRows(input: {
-    recordId: ID;
-    fieldId: ID;
-    rows: DetailRow[];
-  }): Promise<DetailRow[]>;
+  saveDetailRows(input: { recordId: ID; fieldId: ID; rows: DetailRow[] }): Promise<DetailRow[]>;
   batchUpdateDetailRows(input: {
     recordId: ID;
     fieldId: ID;
@@ -456,19 +452,15 @@ export interface LedgerService {
 
   // ---- 流程与审批（v2.0）----
   /** 提交审批：只有创建人；记录当前没有进行中的实例。按开始节点的表单内容校验必填 */
-  submitRecord(input: {
-    ledgerId: ID;
-    recordId: ID;
-    terminal: Terminal;
-  }): Promise<LedgerRecord>;
+  submitRecord(input: { ledgerId: ID; recordId: ID; terminal: Terminal }): Promise<LedgerRecord>;
   /** 审批弹窗「暂存」：只写当前节点可编辑字段，不校验必填、不流转，rev+1 */
-  saveTaskDraft(input: {
-    taskId: ID;
-    terminal: Terminal;
-    baseRev: number;
-    values: Record<ID, FieldValue>;
-  }): Promise<LedgerRecord>;
-  /** 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验必填；需签字时 signatures 必填 */
+  saveTaskDraft(input: { taskId: ID; terminal: Terminal; baseRev: number; values: Record<ID, FieldValue> }): Promise<LedgerRecord>;
+  /**
+   * 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验必填。
+   * v2.5 需签字时：单签恰好 1 笔；多签 1–10 笔且 userId 不重复；指定签字时每笔 userId 须在范围内；
+   * 每笔 userId 须有电子签名（platform.userSignatures），image 由服务端按签名库填入，signedAt 为提交时间。
+   * 单签时（现有 APP：单条签字记录覆盖办理人）流转记录的 operator 仍为当前登录人，签字人记在 signatures 里。
+   */
   approveTask(input: {
     taskId: ID;
     terminal: Terminal;
@@ -477,76 +469,42 @@ export interface LedgerService {
     comment: string;
     attachments: AttachmentValue[];
     ccUserIds: ID[];
-    signatures: Array<{ userId: ID; image: string }>;
+    /** v2.5 只传签字人与识别方式，签名图和时间由服务端填 */
+    signatures: Array<{ userId: ID; method: SignMethod }>;
   }): Promise<LedgerRecord>;
+  /** v2.5 补录电子签名（现有「还没有签名,去添加?」→ 手写签名页「保存」）：写入 platform.userSignatures[userId]，已有则覆盖 */
+  saveUserSignature(input: { userId: ID; image: string }): Promise<void>;
+  /** v2.6 读取电子签名（签字步骤判断「还没有签名,去添加?」用），没有返回 null；签字组件不再直接读 platform 状态 */
+  getUserSignature(userId: ID): Promise<string | null>;
+  /** v2.3：以下三个动作的 comment 即「原因」，必填（trim 后非空）；节点 operations 里要有对应项。
+   * terminate、transfer 的操作项设了 effectAfterNodeId 时不立即生效，改为记一条 request 并流转到目标节点（见 NodeOperation）。 */
   /** 退回：节点 operations.back 为真；targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */
-  backTask(input: {
-    taskId: ID;
-    terminal: Terminal;
-    targetNodeId: ID;
-    comment: string;
-    attachments: AttachmentValue[];
-  }): Promise<LedgerRecord>;
+  backTask(input: { taskId: ID; terminal: Terminal; targetNodeId: ID; comment: string; attachments: AttachmentValue[] }): Promise<LedgerRecord>;
   /** 终止：节点 operations.terminate 为真 */
-  terminateTask(input: {
-    taskId: ID;
-    terminal: Terminal;
-    comment: string;
-    attachments: AttachmentValue[];
-  }): Promise<LedgerRecord>;
+  terminateTask(input: { taskId: ID; terminal: Terminal; comment: string; attachments: AttachmentValue[] }): Promise<LedgerRecord>;
   /** 转办：节点 operations.transfer 为真；把我在本任务中的办理身份交给 targetUserId（openToAll 任务转办后变为只给对方） */
-  transferTask(input: {
-    taskId: ID;
-    terminal: Terminal;
-    targetUserId: ID;
-    comment: string;
-  }): Promise<LedgerRecord>;
+  transferTask(input: { taskId: ID; terminal: Terminal; targetUserId: ID; comment: string }): Promise<LedgerRecord>;
   /** 撤回：仅发起人，实例 running 时 */
-  withdrawInstance(input: {
-    instanceId: ID;
-    terminal: Terminal;
-    comment: string;
-  }): Promise<LedgerRecord>;
+  withdrawInstance(input: { instanceId: ID; terminal: Terminal; comment: string }): Promise<LedgerRecord>;
   /** 流程审批集中页 */
   listWorkflowDocs(query: WorkflowDocQuery): Promise<WorkflowDocPage>;
-  listWorkflowDocFilters(terminal: Terminal): Promise<WorkflowDocFilters>;
+  /** v2.4：传 ledgerId 时只返回该台账的发起人、节点名称、状态候选 */
+  listWorkflowDocFilters(terminal: Terminal, ledgerId?: ID): Promise<WorkflowDocFilters>;
   /** 审批进度：记录在数据范围内且当前端有「审批记录」权限；或当前用户是流程参与人（v2.1） */
-  getWorkflowDetail(
-    ledgerId: ID,
-    recordId: ID,
-    terminal: Terminal,
-  ): Promise<WorkflowDetail>;
+  getWorkflowDetail(ledgerId: ID, recordId: ID, terminal: Terminal): Promise<WorkflowDetail>;
   /** 可参与审批人员：按当前记录值解析该节点的审批人员（APP「可参与审批人员」、Web 进度节点悬浮） */
-  listNodeCandidates(input: {
-    ledgerId: ID;
-    recordId: ID;
-    nodeId: ID;
-    terminal: Terminal;
-    keyword?: string;
-    page: number;
-    pageSize: number;
-  }): Promise<NodeCandidatePage>;
+  listNodeCandidates(input: { ledgerId: ID; recordId: ID; nodeId: ID; terminal: Terminal; keyword?: string; page: number; pageSize: number }): Promise<NodeCandidatePage>;
   /** v2.1：集中页「新增」可选的台账：涉及审批、已发布、当前端有新增权限 */
-  listAddableWorkflowLedgers(
-    terminal: Terminal,
-  ): Promise<Array<{ ledgerId: ID; ledgerCode: string; ledgerName: string }>>;
+  listAddableWorkflowLedgers(terminal: Terminal): Promise<Array<{ ledgerId: ID; ledgerCode: string; ledgerName: string }>>;
   /**
    * v2.1：集中页「查看」的只读数据：记录与最近一次实例启动版本的表单（从未提交则用当前正式版）。
    * 权限同 getWorkflowDetail：数据范围内且当前端有「查看」权限，或流程参与人。
    */
-  getWorkflowRecordView(
-    ledgerId: ID,
-    recordId: ID,
-    terminal: Terminal,
-  ): Promise<{ ledgerName: string; record: LedgerRecord; form: FormConfig }>;
+  getWorkflowRecordView(ledgerId: ID, recordId: ID, terminal: Terminal): Promise<{ ledgerName: string; record: LedgerRecord; form: FormConfig }>;
   /** 审批表单：实例启动版本的表单、当前节点、记录 */
   getApprovalForm(taskId: ID): Promise<ApprovalForm>;
 
   // ---- 唯一性与重复清理【T13】----
-  listDuplicateGroups(
-    ledgerId: ID,
-    fieldId: ID,
-    keyword?: string,
-  ): Promise<DuplicateGroup[]>;
+  listDuplicateGroups(ledgerId: ID, fieldId: ID, keyword?: string): Promise<DuplicateGroup[]>;
   purgeDuplicateRecords(ledgerId: ID, recordIds: ID[]): Promise<void>;
 }

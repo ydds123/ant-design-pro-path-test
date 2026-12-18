@@ -3,7 +3,6 @@ import {
   CommittedInput,
   ConfigRow,
   FormField,
-  IssueBanner,
   PanelSection,
   type PatchWorkflow,
   SettingsIcon,
@@ -11,7 +10,7 @@ import {
   updateWorkflowNode,
 } from './NodePanelParts';
 import { permissionSummary, statusOptionsOf } from './ops';
-import type { WorkflowPlatformData } from './ProcessSettingsPanel';
+import type { WorkflowPlatformData } from './platform';
 
 /** 开始节点面板：节点名称、节点状态、表单内容（决定新增/编辑/提交必填）。 */
 export default function StartNodePanel({
@@ -21,7 +20,7 @@ export default function StartNodePanel({
   patchWorkflow,
   renameNode,
   onOpenPermissions,
-  issueMessage,
+  onOpenDefaults,
 }: {
   node: StartNode;
   workflow: WorkflowConfig;
@@ -29,16 +28,16 @@ export default function StartNodePanel({
   patchWorkflow: PatchWorkflow;
   renameNode: (name: string) => void;
   onOpenPermissions: () => void;
-  issueMessage?: string;
+  onOpenDefaults: () => void;
 }) {
   const statusOptions = statusOptionsOf(
     platform.optionSources,
     workflow.statusSourceId,
   );
   const configured = node.fieldPermissions.some((perm) => perm.visible);
+  const defaultCount = node.fieldDefaults?.length ?? 0;
   return (
     <div>
-      <IssueBanner message={issueMessage} />
       <PanelSection title="基础属性">
         <FormField label="节点名称" required>
           <CommittedInput
@@ -80,6 +79,18 @@ export default function StartNodePanel({
         <div className="lc-wf-hint" style={{ marginTop: 8 }}>
           {permissionSummary(node.fieldPermissions)}
         </div>
+      </PanelSection>
+      <PanelSection
+        title="默认值"
+        info="打开新增表单时，给本节点可编辑且为空的字段预填值；用户可以修改"
+      >
+        <ConfigRow
+          label="配置"
+          status={defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}
+          icon={<SettingsIcon />}
+          onClick={onOpenDefaults}
+          ariaLabel={`配置默认值：${defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}`}
+        />
       </PanelSection>
     </div>
   );

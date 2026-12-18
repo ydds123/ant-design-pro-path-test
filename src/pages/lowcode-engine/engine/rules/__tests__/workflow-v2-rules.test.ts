@@ -698,6 +698,57 @@ describe('validateWorkflowGraph（Q01 验收 7）', () => {
     ).toEqual([]);
   });
 
+  it('签字人员仅在「需要签字 + 指定签字 + 四个维度无数据」时校验并必填', () => {
+    const missingSigner = broken((config) => {
+      const node = config.nodes.find((item) => item.kind === 'approval');
+      if (!node || node.kind !== 'approval') throw new Error('缺少审批节点');
+      node.sign = {
+        required: true,
+        scope: 'designated',
+        signers: emptySpec(),
+        multiple: false,
+      };
+    });
+    expect(
+      missingSigner.some((issue) =>
+        issue.message.includes('为需要签字的节点，请指定签字人员'),
+      ),
+    ).toBe(true);
+
+    const unlimited = broken((config) => {
+      const node = config.nodes.find((item) => item.kind === 'approval');
+      if (!node || node.kind !== 'approval') throw new Error('缺少审批节点');
+      node.sign = {
+        required: true,
+        scope: 'any',
+        signers: emptySpec(),
+        multiple: false,
+      };
+    });
+    expect(
+      unlimited.some((issue) => issue.message.includes('请指定签字人员')),
+    ).toBe(false);
+
+    const configuredSigner = broken((config) => {
+      const node = config.nodes.find((item) => item.kind === 'approval');
+      if (!node || node.kind !== 'approval') throw new Error('缺少审批节点');
+      node.sign = {
+        required: true,
+        scope: 'designated',
+        signers: {
+          ...emptySpec(),
+          users: { source: 'fixed', ids: ['u-lisi'] },
+        },
+        multiple: false,
+      };
+    });
+    expect(
+      configuredSigner.some((issue) =>
+        issue.message.includes('请指定签字人员'),
+      ),
+    ).toBe(false);
+  });
+
   function broken(mutate: (config: WorkflowConfig, form: FormConfig) => void) {
     const config = JSON.parse(
       JSON.stringify(snapshot.workflow),
@@ -731,6 +782,7 @@ describe('validateWorkflowGraph（Q01 验收 7）', () => {
           position: { x: 0, y: 0 },
           statusOptionId: 'oi-wf-draft',
           fieldPermissions: [],
+          fieldDefaults: [],
         });
       }).some((issue) => issue.message.includes('开始节点')),
     ).toBe(true);

@@ -35,7 +35,7 @@ const TAB_LIST = [
   { key: 'menu', tab: '菜单配置' },
   { key: 'form', tab: '表单与字段配置' },
   { key: 'list', tab: '页面与列表配置' },
-  { key: 'workflow', tab: '流程与审批' },
+  { key: 'workflow', tab: '流程与审批配置' },
 ];
 const NOT_READY_TEXT =
   '请先在菜单配置中补齐菜单名称、状态和已启用端的图标并保存';

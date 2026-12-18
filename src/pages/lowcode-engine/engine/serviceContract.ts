@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v2.1，由 Claude 维护；v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v2.6，由 Claude 维护；v2.6 getUserSignature（FX14）；v2.5 WorkflowDocRow.pendingOperationKey、签字提交结构与校验照现有 APP、ApprovalForm 签字字段；v2.4v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -23,12 +23,14 @@ import type {
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
+  NodeOperation,
   OptionItem,
   OptionSource,
   PlatformMenu,
   Post,
   PublishedVersion,
   Role,
+  SignMethod,
   Terminal,
   User,
   WorkflowAction,
@@ -223,6 +225,16 @@ export interface WorkflowDocQuery {
   initiatorIds?: ID[];
   nodeNames?: string[];
   statusOptionIds?: ID[];
+  /**
+   * v2.4 台账内审批列表（涉及审批的台账，其列表页换成页签式审批列表）：只看这个台账。
+   * 不传 = 跨台账集中页（行为不变）。
+   */
+  ledgerId?: ID;
+  /** v2.4 仅 ledgerId 有值时生效：台账配置的筛选项与分类树，语义同 RecordQuery.filters / category（category 不传视为 'all'） */
+  filters?: Record<string, FilterValue>;
+  category?: string;
+  /** v2.4 仅 ledgerId 有值时生效：排序同 RecordQuery.sort；不传按 updatedAt 倒序（集中页的默认） */
+  sort?: { refKey: string; order: 'desc' | 'asc' };
   page: number;
   pageSize: number;
 }
@@ -266,6 +278,10 @@ export interface WorkflowDocRow {
   updatedAt: DateTimeStr;
   /** 按实例阶段、当前用户身份和按钮权限算好的可用操作 */
   ops: WorkflowDocOp[];
+  /** v2.4 仅 query.ledgerId 有值时返回：该行的完整记录，用来渲染台账配置的业务列和 APP 卡片字段 */
+  record?: LedgerRecord;
+  /** v2.5 有待生效操作时为其类型（列表、详情、APP 卡片显示「申请终止中」「申请转办中」），否则 null */
+  pendingOperationKey: 'terminate' | 'transfer' | null;
 }
 
 export interface WorkflowDocPage {
@@ -313,7 +329,8 @@ export interface FlowRecordRow {
   completedAt: DateTimeStr | null;
   durationText: string | null;
   attachments: AttachmentValue[];
-  signatures: Array<{ userId: ID; image: string }>;
+  /** v2.5 逐笔：签字人、签名图、签字时间、方式 */
+  signatures: WorkflowAction['signatures'];
 }
 
 export interface WorkflowDetail {
@@ -347,8 +364,19 @@ export interface ApprovalForm {
   node: ApprovalNode;
   /** 可退回的目标：start 与本实例已完成的审批节点 */
   backTargets: Array<{ nodeId: ID; nodeName: string }>;
-  /** 本人在本节点需签字时的签字人候选；sameAsApprover 时只有本人 */
+  /**
+   * v2.5 签字范围（照现有 targetSigners）：不限签字时为空数组（识别到任何人都可以签）；指定签字时为范围内解析出的人。
+   * 现有 APP 在识别页显示这份名单（超过 10 人显示前 10 个，可展开全部）。
+   */
   signers: Array<{ userId: ID; name: string }>;
+  /** v2.5 全局识别方式（platform.signatureMethod），签字页据此显示「人员识别 / NFC识别人员 / 账户密码识别」 */
+  signatureMethod: 'face' | 'nfc' | 'password' | 'mixed';
+  /** v2.3 本节点可用的操作（按配置顺序；已按待生效操作等状态过滤） */
+  operations: NodeOperation[];
+  /** v2.3 退回目标默认值：上一节点（把任务送到本节点的那个节点）；没有则为 start */
+  defaultBackTargetId: ID;
+  /** v2.3 本任务是审批后生效的审批：显示「XX 申请终止/转办，原因：…」，同意即生效，退回即作废 */
+  pendingOperation: WorkflowInstance['pendingOperation'];
 }
 
 export interface LedgerService {
@@ -468,7 +496,12 @@ export interface LedgerService {
     baseRev: number;
     values: Record<ID, FieldValue>;
   }): Promise<LedgerRecord>;
-  /** 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验必填；需签字时 signatures 必填 */
+  /**
+   * 同意：values 只含当前节点可编辑字段；按实例启动版本的表单与节点权限校验必填。
+   * v2.5 需签字时：单签恰好 1 笔；多签 1–10 笔且 userId 不重复；指定签字时每笔 userId 须在范围内；
+   * 每笔 userId 须有电子签名（platform.userSignatures），image 由服务端按签名库填入，signedAt 为提交时间。
+   * 单签时（现有 APP：单条签字记录覆盖办理人）流转记录的 operator 仍为当前登录人，签字人记在 signatures 里。
+   */
   approveTask(input: {
     taskId: ID;
     terminal: Terminal;
@@ -477,8 +510,15 @@ export interface LedgerService {
     comment: string;
     attachments: AttachmentValue[];
     ccUserIds: ID[];
-    signatures: Array<{ userId: ID; image: string }>;
+    /** v2.5 只传签字人与识别方式，签名图和时间由服务端填 */
+    signatures: Array<{ userId: ID; method: SignMethod }>;
   }): Promise<LedgerRecord>;
+  /** v2.5 补录电子签名（现有「还没有签名,去添加?」→ 手写签名页「保存」）：写入 platform.userSignatures[userId]，已有则覆盖 */
+  saveUserSignature(input: { userId: ID; image: string }): Promise<void>;
+  /** v2.6 读取电子签名（签字步骤判断「还没有签名,去添加?」用），没有返回 null；签字组件不再直接读 platform 状态 */
+  getUserSignature(userId: ID): Promise<string | null>;
+  /** v2.3：以下三个动作的 comment 即「原因」，必填（trim 后非空）；节点 operations 里要有对应项。
+   * terminate、transfer 的操作项设了 effectAfterNodeId 时不立即生效，改为记一条 request 并流转到目标节点（见 NodeOperation）。 */
   /** 退回：节点 operations.back 为真；targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */
   backTask(input: {
     taskId: ID;
@@ -509,7 +549,11 @@ export interface LedgerService {
   }): Promise<LedgerRecord>;
   /** 流程审批集中页 */
   listWorkflowDocs(query: WorkflowDocQuery): Promise<WorkflowDocPage>;
-  listWorkflowDocFilters(terminal: Terminal): Promise<WorkflowDocFilters>;
+  /** v2.4：传 ledgerId 时只返回该台账的发起人、节点名称、状态候选 */
+  listWorkflowDocFilters(
+    terminal: Terminal,
+    ledgerId?: ID,
+  ): Promise<WorkflowDocFilters>;
   /** 审批进度：记录在数据范围内且当前端有「审批记录」权限；或当前用户是流程参与人（v2.1） */
   getWorkflowDetail(
     ledgerId: ID,

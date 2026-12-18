@@ -4,10 +4,7 @@
  * 不依赖 React 与 store，所有函数都不修改入参。
  */
 import { deepClone } from '../../engine/clone';
-import {
-  SYSTEM_FIELDS,
-  WORKFLOW_STATUS_OPTION_IDS,
-} from '../../engine/constants';
+import { WORKFLOW_STATUS_OPTION_IDS } from '../../engine/constants';
 import { FIELD_TYPE_LABELS } from '../../engine/rules/fieldFactory';
 import { visibleFormLayout } from '../../engine/rules/formValues';
 import {
@@ -85,36 +82,19 @@ export const END_RESULT_LABELS: Record<EndResult, string> = {
   terminated: '终止',
 };
 
-/** 节点操作配置（用户决定 4）：退回、终止、转办。 */
-export const NODE_OPERATION_ITEMS: Array<{
-  key: 'back' | 'terminate' | 'transfer';
-  label: string;
-  hint: string;
-}> = [
-  {
-    key: 'back',
-    label: '退回',
-    hint: '允许审批人把任务退回给发起人或已完成的审批节点',
-  },
-  {
-    key: 'terminate',
-    label: '终止',
-    hint: '允许审批人在当前节点终止流程',
-  },
-  {
-    key: 'transfer',
-    label: '转办',
-    hint: '允许审批人把当前任务转办给其他启用用户',
-  },
-];
+import { isOptionRefLike } from '../../engine/rules/workflowCondition';
 
-export const CONDITION_OP_LABELS: Record<'eq' | 'ne', string> = {
-  eq: '等于',
-  ne: '不等于',
-};
+export {
+  CONDITION_OP_LABELS,
+  conditionSummary,
+  fieldNameByRef,
+  isOptionRefLike,
+} from '../../engine/rules/workflowCondition';
 
 /** 问题清单「定位」到流程页签时的浏览器事件名，detail 为 issue.target。 */
 export const WORKFLOW_LOCATE_EVENT = 'lowcode-engine:locate-workflow';
+/** 发布问题清单里的「一键整理」：切到流程页签后触发画布一键整理。 */
+export const WORKFLOW_LAYOUT_EVENT = 'lowcode-engine:layout-workflow';
 
 function emptyAssigneeSpec(): AssigneeSpec {
   return {
@@ -208,6 +188,7 @@ export function createDefaultNode(
         position,
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
         fieldPermissions: defaultFieldPermissions(form),
+        fieldDefaults: [],
       };
     case 'approval':
       return {
@@ -218,15 +199,32 @@ export function createDefaultNode(
         defaultComment: '',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
         assignee: emptyAssigneeSpec(),
+        operations: [
+          {
+            key: 'approve',
+            label: '审批',
+            category: 'primary',
+            effectAfterNodeId: null,
+          },
+          {
+            key: 'draft',
+            label: '暂存',
+            category: 'primary',
+            effectAfterNodeId: null,
+          },
+        ],
+        operationsConfigured: false,
+        fieldPermissionsConfigured: false,
         sign: {
           required: false,
-          sameAsApprover: true,
+          scope: 'any',
           signers: emptyAssigneeSpec(),
+          multiple: false,
         },
         mode: 'any',
         ratio: null,
         fieldPermissions: defaultFieldPermissions(form),
-        operations: { back: true, terminate: true, transfer: false },
+        fieldDefaults: [],
       };
     case 'condition':
       return { id, kind: 'condition', name, position };
@@ -540,7 +538,15 @@ function sanitizePermission(
     editable = false;
     required = false;
   }
-  return { ref: perm.ref, visible, editable, required };
+  return {
+    ref: perm.ref,
+    visible,
+    editable,
+    required,
+    ...(perm.hiddenOptionIds && perm.hiddenOptionIds.length > 0
+      ? { hiddenOptionIds: perm.hiddenOptionIds }
+      : {}),
+  };
 }
 
 /**
@@ -605,6 +611,7 @@ export interface PermissionRow {
   visible: boolean;
   editable: boolean;
   required: boolean;
+  hiddenOptionIds: ID[];
 }
 
 export interface PermissionRowsResult {
@@ -655,6 +662,7 @@ export function buildPermissionRows(
         visible: perm.visible,
         editable: perm.editable,
         required: perm.required,
+        hiddenOptionIds: [...(initial.hiddenOptionIds ?? [])],
       });
     }
   }
@@ -670,14 +678,33 @@ export function rowsToPermissions(
   extras: NodeFieldPermission[],
 ): NodeFieldPermission[] {
   return [
-    ...rows.map((row) => ({
-      ref: row.ref,
-      visible: row.visible,
-      editable: row.editable,
-      required: row.required,
-    })),
+    ...rows.map(
+      (row): NodeFieldPermission => ({
+        ref: row.ref,
+        visible: row.visible,
+        editable: row.editable,
+        required: row.required,
+        ...(row.hiddenOptionIds.length > 0
+          ? { hiddenOptionIds: row.hiddenOptionIds }
+          : {}),
+      }),
+    ),
     ...extras,
   ];
+}
+
+/** 设置某个字段在节点上的隐藏选项（空数组即清除）。 */
+export function setHiddenOptionIdsForField(
+  form: FormConfig,
+  perms: NodeFieldPermission[],
+  fieldId: ID,
+  hiddenOptionIds: ID[],
+): NodeFieldPermission[] {
+  const { rows, extras } = buildPermissionRows(form, perms);
+  const nextRows = rows.map((row) =>
+    row.field.id === fieldId ? { ...row, hiddenOptionIds } : row,
+  );
+  return rowsToPermissions(nextRows, extras);
 }
 
 /** 「全部显示」：所有字段显示，保留已有编辑/必填设置。 */
@@ -745,52 +772,6 @@ export function permissionSummary(perms: NodeFieldPermission[]): string {
 // 字段名、办理人规则摘要、出线条件摘要
 // ------------------------------------------------------------
 
-export function fieldNameByRef(form: FormConfig, ref: FieldRef): string {
-  if (ref.kind === 'field') {
-    return form.fields[ref.fieldId]?.name ?? '已删除字段';
-  }
-  const systemField = Object.values(form.fields).find(
-    (field) => field.type === 'system' && field.systemKey === ref.key,
-  );
-  if (systemField) {
-    return systemField.name;
-  }
-  return SYSTEM_FIELDS.find((item) => item.key === ref.key)?.label ?? ref.key;
-}
-
-function isOptionRefLike(item: unknown): item is OptionRef {
-  return (
-    typeof item === 'object' && item !== null && 'label' in item && 'id' in item
-  );
-}
-
-function conditionValueLabel(value: FieldValue): string {
-  if (value === null || value === undefined) {
-    return '（空）';
-  }
-  if (typeof value === 'string') {
-    return value.length > 0 ? value : '（空）';
-  }
-  if (typeof value === 'number') {
-    return String(value);
-  }
-  if (Array.isArray(value)) {
-    const labels = value
-      .map((item) => {
-        if (isOptionRefLike(item)) {
-          return item.label;
-        }
-        if (typeof item === 'string') {
-          return item;
-        }
-        return '';
-      })
-      .filter((label) => label.length > 0);
-    return labels.length > 0 ? labels.join('、') : '（空）';
-  }
-  return '（不可比较的值）';
-}
-
 // ------------------------------------------------------------
 // 字段权限树（分组 / 字段两级）与状态字典切换
 // ------------------------------------------------------------
@@ -807,6 +788,7 @@ export interface PermissionTreeNode {
   visible: boolean;
   editable: boolean;
   required: boolean;
+  hiddenOptionIds: ID[];
   children?: PermissionTreeNode[];
 }
 
@@ -845,6 +827,7 @@ export function buildPermissionTree(
       visible,
       editable,
       required,
+      hiddenOptionIds: [...(row?.hiddenOptionIds ?? [])],
     };
   };
   const tree: PermissionTreeNode[] = [];
@@ -863,6 +846,7 @@ export function buildPermissionTree(
         visible: children.some((child) => child.visible),
         editable: children.some((child) => child.editable),
         required: children.some((child) => child.required),
+        hiddenOptionIds: [],
         children,
       });
       continue;
@@ -1084,23 +1068,6 @@ export function assigneeFieldCandidates(
     }
   }
   return result;
-}
-
-export function conditionSummary(edge: WorkflowEdge, form: FormConfig): string {
-  if (edge.isDefault) {
-    return '默认出线';
-  }
-  const condition = edge.condition;
-  if (!condition || condition.rules.length === 0) {
-    return '无条件';
-  }
-  const joiner = condition.match === 'all' ? ' 并且 ' : ' 或者 ';
-  return condition.rules
-    .map(
-      (rule) =>
-        `${fieldNameByRef(form, rule.ref)} ${CONDITION_OP_LABELS[rule.op]} ${conditionValueLabel(rule.value)}`,
-    )
-    .join(joiner);
 }
 
 function dimensionSummary(

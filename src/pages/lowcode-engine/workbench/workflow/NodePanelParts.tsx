@@ -223,18 +223,6 @@ export function ConfigRow({
   );
 }
 
-/** 节点面板顶部「校验未通过：…」提示。 */
-export function IssueBanner({ message }: { message?: string }) {
-  if (!message) {
-    return null;
-  }
-  return (
-    <div className="lc-wf-issue-banner" role="alert">
-      校验未通过：{message}
-    </div>
-  );
-}
-
 export function OperationConfigIcon() {
   return <ControlOutlined />;
 }

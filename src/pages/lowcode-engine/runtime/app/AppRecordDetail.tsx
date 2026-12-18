@@ -1,10 +1,12 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate, useParams } from '@umijs/max';
-import { App, Button, Modal, Result, Space, Tooltip } from 'antd';
+import { App, Button, Modal, Result, Space, Tag, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { recordWorkflowStage } from '../../engine/rules/dataScope';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
+import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import type {
   ServiceError,
@@ -63,12 +65,40 @@ export default function AppRecordDetail() {
     [code, currentUserId],
   );
   const meta = metaReq.data;
+  const workflowStage = useDemoState((state) =>
+    meta
+      ? recordWorkflowStage(state, {
+          id: recordId,
+          ledgerId: meta.ledger.id,
+        })
+      : null,
+  );
   const recordReq = useServiceRequest<LedgerRecord | null>(
     () =>
       meta
         ? ledgerService.getRecord(meta.ledger.id, recordId)
         : Promise.resolve(null),
     [meta?.ledger.id, recordId, currentUserId],
+  );
+  const docReq = useServiceRequest(
+    () =>
+      meta && isApprovalInvolved(meta.version.snapshot)
+        ? ledgerService.listWorkflowDocs({
+            tab: 'all',
+            terminal: 'app',
+            ledgerId: meta.ledger.id,
+            page: 1,
+            pageSize: 1000,
+          })
+        : Promise.resolve(null),
+    [meta?.ledger.id, currentUserId],
+  );
+  const pendingOperationKey = useMemo(
+    () =>
+      (docReq.data?.rows ?? []).find(
+        (row) => row.ledgerId === meta?.ledger.id && row.recordId === recordId,
+      )?.pendingOperationKey ?? null,
+    [docReq.data, meta?.ledger.id, recordId],
   );
   const sourcesReq = useServiceRequest(
     () => ledgerService.listOptionSources(),
@@ -262,11 +292,11 @@ export default function AppRecordDetail() {
     (item) => item.recordId === record.id && item.ledgerId === meta.ledger.id,
   );
   const canEdit =
-    meta.allowedOps.includes('edit') && !isEditBlockedStatus(record.sys.status);
+    meta.allowedOps.includes('edit') && !isEditBlockedStatus(workflowStage);
   const detailOps: AppDetailOpKey[] = approvalInvolved
     ? appDetailOps({
         involveApproval: approvalInvolved,
-        status: record.sys.status,
+        status: workflowStage,
         allowedOps: meta.allowedOps,
         isInitiator: record.sys.createBy === currentUserId,
         hasTodo: Boolean(todoItem),
@@ -520,6 +550,11 @@ export default function AppRecordDetail() {
                   {'当前节点：'}
                   <span style={{ color: 'rgba(0,0,0,0.85)' }}>
                     {record.sys.taskNodeName ? record.sys.taskNodeName : DASH}
+                    {pendingOperationKey ? (
+                      <Tag color="processing" style={{ marginInlineStart: 4 }}>
+                        {pendingOperationTagLabel(pendingOperationKey)}
+                      </Tag>
+                    ) : null}
                   </span>
                 </div>
                 <div

@@ -5,13 +5,17 @@
  */
 import type {
   DateTimeStr,
+  FieldValue,
   ID,
+  LedgerRecord,
   WorkflowAction,
   WorkflowConfig,
   WorkflowInstance,
   WorkflowNode,
   WorkflowTask,
 } from '../types';
+import { evalCondition } from './workflow';
+import { effectTargets } from './workflowOperations';
 
 export type ProgressNodeKey = 'done' | 'active' | 'pending' | 'skipped';
 
@@ -92,6 +96,9 @@ export function progressStates(
   instance: WorkflowInstance | null,
   actions: WorkflowAction[],
   tasks: WorkflowTask[],
+  /** 当前记录的表单值：条件分支有多个结束节点时按实际值确定走过的分支 */
+  values?: Record<ID, FieldValue>,
+  record: LedgerRecord | null = null,
 ): ProgressStatesResult {
   if (!instance) {
     return isEmptyResult(definition);
@@ -129,6 +136,33 @@ export function progressStates(
   const backAction = latestActionOf(
     instanceActions.filter((action) => action.action === 'back'),
   );
+
+  // 审批节点的「审批后生效」目标：只在实际发起申请时进入，正常审批跳过。
+  const effectTargetsByNode = new Map<ID, Set<ID>>();
+  for (const node of definition.nodes) {
+    if (node.kind === 'approval') {
+      const targets = effectTargets(node);
+      if (targets.size > 0) {
+        effectTargetsByNode.set(node.id, targets);
+      }
+    }
+  }
+  const leadsToActivity = (startId: ID, visited = new Set<ID>()): boolean => {
+    if (visited.has(startId)) {
+      return false;
+    }
+    visited.add(startId);
+    if (activityNodes.has(startId)) {
+      return true;
+    }
+    const node = nodeById.get(startId);
+    if (!node || node.kind !== 'condition') {
+      return false;
+    }
+    return outgoingOf(definition, startId).some((edge) =>
+      leadsToActivity(edge.targetId, visited),
+    );
+  };
 
   // 路径在这些节点停住，不再沿出线继续走。
   let stopNodeId: ID | null = null;
@@ -173,6 +207,17 @@ export function progressStates(
     const chooseEdge = () => {
       if (current.kind === 'condition') {
         const nonDefault = outgoing.filter((edge) => !edge.isDefault);
+        if (values) {
+          for (const edge of nonDefault) {
+            if (
+              edge.condition &&
+              evalCondition(edge.condition, values, record)
+            ) {
+              return edge;
+            }
+          }
+          return outgoing.find((edge) => edge.isDefault) ?? null;
+        }
         for (const edge of nonDefault) {
           const target = nodeById.get(edge.targetId);
           if (!target) {
@@ -204,10 +249,17 @@ export function progressStates(
         }
         return null;
       }
+      const effectTargetsOfCurrent = effectTargetsByNode.get(current.id);
+      const skippedEffectEdge = (targetId: ID) =>
+        effectTargetsOfCurrent?.has(targetId) === true &&
+        !leadsToActivity(targetId);
       if (outgoing.length === 1) {
         const edge = outgoing[0];
         const target = nodeById.get(edge.targetId);
         if (!target) {
+          return null;
+        }
+        if (skippedEffectEdge(target.id)) {
           return null;
         }
         if (target.kind === 'end') {
@@ -224,6 +276,9 @@ export function progressStates(
       for (const edge of outgoing) {
         const target = nodeById.get(edge.targetId);
         if (!target) {
+          continue;
+        }
+        if (skippedEffectEdge(target.id)) {
           continue;
         }
         if (target.kind === 'end') {
@@ -280,6 +335,14 @@ export function progressStates(
   };
   for (const item of untraversedConditionEdges) {
     markSkipped(item.targetId);
+  }
+  // 生效目标节点没走到时算 skipped。
+  for (const targets of effectTargetsByNode.values()) {
+    for (const targetId of targets) {
+      if (!pathNodes.has(targetId) && !activityNodes.has(targetId)) {
+        markSkipped(targetId);
+      }
+    }
   }
 
   const nodes: Record<ID, NodeProgressStateInfo> = {};

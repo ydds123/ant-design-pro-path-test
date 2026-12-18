@@ -68,10 +68,34 @@ const INSTANCE: WorkflowInstance = {
   definitionVersion: 1,
   status: 'running',
   currentNodeId: 'wf-dept',
+  pendingOperation: null,
   startedBy: 'u-zhangsan',
   startedAt: '2026-12-15 09:25:00',
   endedAt: null,
 };
+
+const OPERATION_LABELS = {
+  approve: '审批',
+  draft: '暂存',
+  transfer: '转办',
+  terminate: '终止',
+  back: '退回',
+} as const;
+
+function operationsOf(
+  keys: Array<'back' | 'terminate' | 'transfer'>,
+): ApprovalNode['operations'] {
+  return (
+    ['approve', 'draft', ...keys] as Array<
+      'approve' | 'draft' | 'back' | 'terminate' | 'transfer'
+    >
+  ).map((key) => ({
+    key,
+    label: OPERATION_LABELS[key],
+    category: key === 'approve' || key === 'draft' ? 'primary' : 'other',
+    effectAfterNodeId: null,
+  }));
+}
 
 function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
   const node: ApprovalNode = {
@@ -82,7 +106,10 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
+    fieldDefaults: [],
     operations,
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: {
       users: { source: 'fixed', ids: ['u-sunqi'] },
       depts: { source: 'none' },
@@ -91,13 +118,14 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     },
     sign: {
       required: false,
-      sameAsApprover: true,
+      scope: 'any',
       signers: {
         users: { source: 'none' },
         depts: { source: 'none' },
         posts: { source: 'none' },
         roles: { source: 'none' },
       },
+      multiple: false,
     },
     mode: 'any',
     ratio: null,
@@ -110,6 +138,10 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     node,
     backTargets: [{ nodeId: 'wf-start', nodeName: '发起人' }],
     signers: [{ userId: 'u-sunqi', name: '孙七' }],
+    operations,
+    defaultBackTargetId: 'wf-start',
+    pendingOperation: null,
+    signatureMethod: 'face',
   };
 }
 
@@ -162,9 +194,7 @@ beforeEach(() => {
 
 describe('APP 审批页（Q05 验收 5.1.2）', () => {
   it('页头标题为「{台账名称}审批」，底部有更多/暂存/审批；更多面板按节点操作显示', async () => {
-    mockPlatform(
-      approvalFixture({ back: true, terminate: true, transfer: false }),
-    );
+    mockPlatform(approvalFixture(operationsOf(['back', 'terminate'])));
     renderPage();
 
     expect(await screen.findByText('设备检修申请审批')).toBeTruthy();
@@ -185,9 +215,7 @@ describe('APP 审批页（Q05 验收 5.1.2）', () => {
   });
 
   it('节点开启转办时面板显示转办、不显示退回', async () => {
-    mockPlatform(
-      approvalFixture({ back: false, terminate: true, transfer: true }),
-    );
+    mockPlatform(approvalFixture(operationsOf(['terminate', 'transfer'])));
     renderPage();
 
     const moreButton = await screen.findByRole('button', {
@@ -202,9 +230,7 @@ describe('APP 审批页（Q05 验收 5.1.2）', () => {
   });
 
   it('三项操作都关闭时隐藏「更多」按钮', async () => {
-    mockPlatform(
-      approvalFixture({ back: false, terminate: false, transfer: false }),
-    );
+    mockPlatform(approvalFixture(operationsOf([])));
     renderPage();
 
     expect(await screen.findByText('设备检修申请审批')).toBeTruthy();
@@ -217,5 +243,52 @@ describe('APP 审批页（Q05 验收 5.1.2）', () => {
     expect(
       screen.getByRole('button', { name: buttonName('审批') }),
     ).toBeTruthy();
+  });
+
+  it('按配置排列底部按钮：更多 + 主要操作（文案用 label），其他操作放进底部面板', async () => {
+    mockPlatform(
+      approvalFixture([
+        {
+          key: 'terminate',
+          label: '申请终止',
+          category: 'primary',
+          effectAfterNodeId: 'wf-term',
+        },
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ]),
+    );
+    renderPage();
+
+    const moreButton = await screen.findByRole('button', {
+      name: buttonName('更多'),
+    });
+    const terminateButton = screen.getByRole('button', {
+      name: buttonName('申请终止'),
+    });
+    const approveButton = screen.getByRole('button', {
+      name: buttonName('审批'),
+    });
+    expect(terminateButton.className).toContain('ant-btn-primary');
+    expect(approveButton.className).not.toContain('ant-btn-primary');
+    fireEvent.click(moreButton);
+    expect(await screen.findByText('暂存')).toBeTruthy();
+    expect(screen.getByText('退回')).toBeTruthy();
   });
 });

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { App } from 'antd';
 import React from 'react';
 import { ledgerService } from '../../../engine/service';
@@ -6,6 +12,7 @@ import type { ApprovalForm } from '../../../engine/serviceContract';
 import type {
   ApprovalNode,
   LedgerRecord,
+  User,
   WorkflowInstance,
   WorkflowTask,
 } from '../../../engine/types';
@@ -63,12 +70,50 @@ const INSTANCE: WorkflowInstance = {
   definitionVersion: 1,
   status: 'running',
   currentNodeId: 'wf-dept',
+  pendingOperation: null,
   startedBy: 'u-zhangsan',
   startedAt: '2026-12-16 09:00:00',
   endedAt: null,
 };
 
-function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
+const OPERATION_LABELS = {
+  approve: '审批',
+  draft: '暂存',
+  transfer: '转办',
+  terminate: '终止',
+  back: '退回',
+} as const;
+
+function operationsOf(
+  keys: Array<'back' | 'terminate' | 'transfer'>,
+): ApprovalNode['operations'] {
+  return (
+    ['approve', 'draft', ...keys] as Array<
+      'approve' | 'draft' | 'back' | 'terminate' | 'transfer'
+    >
+  ).map((key) => ({
+    key,
+    label: OPERATION_LABELS[key],
+    category: key === 'approve' || key === 'draft' ? 'primary' : 'other',
+    effectAfterNodeId: null,
+  }));
+}
+
+function makeUser(id: string, name: string): User {
+  return {
+    id,
+    name,
+    deptId: 'd-it',
+    roleIds: [],
+    postIds: [],
+    enabled: true,
+  };
+}
+
+function approvalFixture(
+  operations: ApprovalNode['operations'],
+  pendingOperation: WorkflowInstance['pendingOperation'] = null,
+): ApprovalForm {
   const node: ApprovalNode = {
     id: 'wf-dept',
     kind: 'approval',
@@ -77,7 +122,10 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
+    fieldDefaults: [],
     operations,
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: {
       users: { source: 'fixed', ids: ['u-sunqi'] },
       depts: { source: 'none' },
@@ -86,32 +134,37 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     },
     sign: {
       required: false,
-      sameAsApprover: true,
+      scope: 'any',
       signers: {
         users: { source: 'none' },
         depts: { source: 'none' },
         posts: { source: 'none' },
         roles: { source: 'none' },
       },
+      multiple: false,
     },
     mode: 'any',
     ratio: null,
   };
   return {
     task: TASK,
-    instance: INSTANCE,
+    instance: { ...INSTANCE, pendingOperation },
     record: RECORD,
     form: { canvas: [], fields: {} },
     node,
-    backTargets: [{ nodeId: 'wf-start', nodeName: '发起人' }],
+    backTargets: [{ nodeId: 'wf-dept', nodeName: '部门负责人审批' }],
     signers: [{ userId: 'u-sunqi', name: '孙七' }],
+    operations,
+    defaultBackTargetId: 'wf-dept',
+    pendingOperation,
+    signatureMethod: 'face',
   };
 }
 
-function mockPlatform(approval: ApprovalForm) {
+function mockPlatform(approval: ApprovalForm, users: User[] = []) {
   jest.spyOn(ledgerService, 'getApprovalForm').mockResolvedValue(approval);
   jest.spyOn(ledgerService, 'listOptionSources').mockResolvedValue([]);
-  jest.spyOn(ledgerService, 'listUsers').mockResolvedValue([]);
+  jest.spyOn(ledgerService, 'listUsers').mockResolvedValue(users);
   jest.spyOn(ledgerService, 'listDepts').mockResolvedValue([]);
   jest.spyOn(ledgerService, 'listRoles').mockResolvedValue([]);
   jest.spyOn(ledgerService, 'listBusinessData').mockResolvedValue({
@@ -137,9 +190,7 @@ beforeEach(() => {
 
 describe('审批弹窗「更多」（Q04 验收 6.1.4）', () => {
   it('按节点操作显示退回/终止/转办', async () => {
-    mockPlatform(
-      approvalFixture({ back: true, terminate: true, transfer: false }),
-    );
+    mockPlatform(approvalFixture(operationsOf(['back', 'terminate'])));
     render(
       <App>
         <ApprovalModal
@@ -160,9 +211,7 @@ describe('审批弹窗「更多」（Q04 验收 6.1.4）', () => {
   });
 
   it('三项都关闭时不显示「更多」', async () => {
-    mockPlatform(
-      approvalFixture({ back: false, terminate: false, transfer: false }),
-    );
+    mockPlatform(approvalFixture(operationsOf([])));
     render(
       <App>
         <ApprovalModal
@@ -178,5 +227,130 @@ describe('审批弹窗「更多」（Q04 验收 6.1.4）', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /更\s*多/ })).toBeNull();
     });
+  });
+});
+
+describe('FX11 审批弹窗按钮排列与待生效目标', () => {
+  const pendingTerminate = {
+    key: 'terminate' as const,
+    fromNodeId: 'wf-dept',
+    requestedBy: 'u-sunqi',
+    requestedAt: '2026-12-17 09:00:00',
+    comment: '设备报废',
+    targetUserId: null,
+    approvalNodeId: 'wf-dept',
+  };
+
+  it('按 operations 顺序从左到右排「更多」和主要操作，最右主要操作为 primary 样式', async () => {
+    mockPlatform(
+      approvalFixture([
+        {
+          key: 'terminate',
+          label: '申请终止',
+          category: 'primary',
+          effectAfterNodeId: 'wf-term',
+        },
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ]),
+    );
+    render(
+      <App>
+        <ApprovalModal
+          open
+          taskId="wft-1"
+          ledgerName="设备检修申请"
+          onCancel={jest.fn()}
+        />
+      </App>,
+    );
+
+    await screen.findByRole('button', { name: /更\s*多/ });
+    const footerButtons = Array.from(
+      document.querySelectorAll('.ant-modal-footer button'),
+    ) as HTMLButtonElement[];
+    expect(
+      footerButtons.map((button) =>
+        (button.textContent ?? '').replace(/\s+/g, ''),
+      ),
+    ).toEqual(['更多', '审批', '申请终止']);
+    expect(footerButtons[1].className).not.toContain('ant-btn-primary');
+    expect(footerButtons[2].className).toContain('ant-btn-primary');
+
+    fireEvent.click(footerButtons[0]);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('暂存')).toBeTruthy();
+    expect(within(menu).getByText('退回')).toBeTruthy();
+    expect(within(menu).queryByText('申请终止')).toBeNull();
+    expect(within(menu).queryByText('审批')).toBeNull();
+  });
+
+  it('待生效审批目标只保留审批和退回，并显示顶部 Alert', async () => {
+    mockPlatform(
+      approvalFixture(
+        [
+          {
+            key: 'approve',
+            label: '审批',
+            category: 'primary',
+            effectAfterNodeId: null,
+          },
+          {
+            key: 'back',
+            label: '退回',
+            category: 'other',
+            effectAfterNodeId: null,
+          },
+        ],
+        pendingTerminate,
+      ),
+      [makeUser('u-sunqi', '孙七')],
+    );
+    render(
+      <App>
+        <ApprovalModal
+          open
+          taskId="wft-1"
+          ledgerName="设备检修申请"
+          onCancel={jest.fn()}
+        />
+      </App>,
+    );
+
+    expect(
+      await screen.findByText(
+        '孙七 申请终止，原因：设备报废。同意即生效，退回即作废。',
+      ),
+    ).toBeTruthy();
+    const footerButtons = Array.from(
+      document.querySelectorAll('.ant-modal-footer button'),
+    ) as HTMLButtonElement[];
+    expect(
+      footerButtons.map((button) =>
+        (button.textContent ?? '').replace(/\s+/g, ''),
+      ),
+    ).toEqual(['更多', '审批']);
+    fireEvent.click(footerButtons[0]);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).getByText('退回')).toBeTruthy();
+    expect(within(menu).queryByText('暂存')).toBeNull();
+    expect(within(menu).queryByText('终止')).toBeNull();
+    expect(within(menu).queryByText('转办')).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   WORKFLOW_STATUS_DICT_ID,
   WORKFLOW_STATUS_OPTION_IDS,
 } from '../constants';
+import { applyAllConditionalDefaults } from '../rules/conditionalDefaults';
 import {
   allowedOps,
   canEnterLedger,
@@ -19,8 +20,18 @@ import {
   taskPassed,
 } from '../rules/workflow';
 import type { AssigneeContext } from '../rules/workflowAssignees';
+import {
+  defaultBackTarget,
+  effectiveOperations,
+  normalOutgoingEdges,
+  workflowActionLabel,
+} from '../rules/workflowOperations';
 import { workflowParticipants } from '../rules/workflowParticipants';
 import { progressStates } from '../rules/workflowProgress';
+import {
+  resolveApprovalSignatures,
+  validateApprovalSignatures,
+} from '../rules/workflowSign';
 import { nextStatus } from '../rules/workflowStatus';
 import {
   type FlowRecordRow,
@@ -52,7 +63,7 @@ import type {
   WorkflowTask,
 } from '../types';
 import { run } from './core';
-import { selectSourceCtxOf } from './runtime';
+import { selectSourceCtxOf, valueSourceCtxOf } from './runtime';
 import {
   getWorkflowRecordViewImpl,
   listAddableWorkflowLedgersImpl,
@@ -75,7 +86,10 @@ const VALIDATION_SAVE = '请修正表单中的错误后再保存';
 const VALIDATION_WORKFLOW = '流程配置有误，请联系管理员';
 const WITHDRAW_FORBIDDEN = '仅发起人可以撤回该流程';
 const SUBMIT_CREATOR_FORBIDDEN = '只有创建人可以提交该记录';
-const NODE_OP_FORBIDDEN = '当前节点不允许该操作';
+const NODE_OP_FORBIDDEN = '当前节点未开放该操作';
+const REASON_REQUIRED = '请填写原因';
+const WORKFLOW_CONFIG_EXCEPTION =
+  '流程配置异常，当前节点的下一级节点中至少有一个不能被配置成审批后生效节点';
 const SIGN_REQUIRED = '请完成签字';
 const ATTACHMENT_TYPE_MESSAGE = '不支持该文件格式，请选择支持的文件';
 const TRANSFER_TARGET_INVALID = '转办接收人无效，请重新选择';
@@ -245,16 +259,19 @@ function resolveCcRecipients(
     : resolved.userIds;
 }
 
-/** 签字人候选：一致时只有本人；否则按签字人配置解析（去重）。 */
+/**
+ * 签字人候选（契约 v2.5：照现有 targetSigners）：不限签字时为空数组（识别到任何人都可以签）；
+ * 指定签字时为按签字人配置解析出的范围内人员（去重）。
+ */
 function signerCandidatesOf(
   state: DemoState,
   snapshot: ConfigSnapshot,
   node: ApprovalNode,
   record: LedgerRecord,
-  user: User,
+  _user: User,
 ): Array<{ userId: ID; name: string }> {
-  if (node.sign.sameAsApprover) {
-    return [{ userId: user.id, name: user.name }];
+  if (node.sign.scope === 'any') {
+    return [];
   }
   const resolved = resolveAssignees(
     node.sign.signers,
@@ -276,6 +293,78 @@ function signerCandidatesOf(
     }
   }
   return list;
+}
+
+/** 服务端节点操作校验：当前节点实际开放的操作里没有该项则拒绝。 */
+function ensureNodeOperationOpen(
+  node: ApprovalNode,
+  instance: WorkflowInstance,
+  key: 'approve' | 'draft' | 'back' | 'terminate' | 'transfer',
+): void {
+  const open = effectiveOperations(node, instance.pendingOperation);
+  if (!open.some((operation) => operation.key === key)) {
+    throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
+  }
+}
+
+/** 转办、终止、退回的原因必填（trim 后非空），返回规范化后的原因。 */
+function requireReason(comment: string, nodeId: ID): string {
+  const trimmed = comment.trim();
+  if (trimmed.length === 0) {
+    throw new ServiceError('VALIDATION', REASON_REQUIRED, [
+      workflowIssue(nodeId, REASON_REQUIRED),
+    ]);
+  }
+  return trimmed;
+}
+
+/** 正常审批使用的流程配置：跳过当前节点的审批后生效目标出线。 */
+function normalAdvanceConfig(
+  config: WorkflowConfig,
+  nodeId: ID,
+): WorkflowConfig | null {
+  const normalEdges = normalOutgoingEdges(config, nodeId);
+  if (normalEdges.length === 0) {
+    return null;
+  }
+  const allowedEdgeIds = new Set(normalEdges.map((edge) => edge.id));
+  return {
+    ...config,
+    edges: config.edges.filter(
+      (edge) => edge.sourceId !== nodeId || allowedEdgeIds.has(edge.id),
+    ),
+  };
+}
+
+/** 审批后生效目标实际到达的审批节点：T 是审批节点即 T，T 是条件节点则按出线求值。 */
+function resolveEffectApprovalNode(
+  config: WorkflowConfig,
+  effectAfterNodeId: ID,
+  record: LedgerRecord,
+): ApprovalNode {
+  const target = config.nodes.find((node) => node.id === effectAfterNodeId);
+  if (!target) {
+    throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW, [
+      workflowIssue(effectAfterNodeId, VALIDATION_WORKFLOW),
+    ]);
+  }
+  if (target.kind === 'approval') {
+    return target;
+  }
+  if (target.kind === 'condition') {
+    const advanced = advance(config, target.id, record.values, record);
+    if (!advanced.ok) {
+      throw new ServiceError('VALIDATION', advanced.message, [
+        workflowIssue(target.id, advanced.message),
+      ]);
+    }
+    if (advanced.target.kind === 'approval') {
+      return advanced.target;
+    }
+  }
+  throw new ServiceError('VALIDATION', WORKFLOW_CONFIG_EXCEPTION, [
+    workflowIssue(effectAfterNodeId, WORKFLOW_CONFIG_EXCEPTION),
+  ]);
 }
 
 /** 可退回目标：开始节点（显示「发起人」）+ 本实例已完成的审批节点，去重保持顺序。 */
@@ -366,6 +455,7 @@ function makeAction(
     nodeId: ID;
     nodeName: string;
     action: WorkflowAction['action'];
+    requestedOperation?: WorkflowAction['requestedOperation'];
     operatorId: ID;
     comment: string;
     attachments: AttachmentValue[];
@@ -373,7 +463,7 @@ function makeAction(
     targetNodeName: string | null;
     ccUserIds?: ID[];
     transferToId?: ID | null;
-    signatures?: Array<{ userId: ID; image: string }>;
+    signatures?: WorkflowAction['signatures'];
     createdAt: string;
   },
 ): WorkflowAction {
@@ -385,6 +475,9 @@ function makeAction(
     nodeId: base.nodeId,
     nodeName: base.nodeName,
     action: base.action,
+    ...(base.requestedOperation
+      ? { requestedOperation: base.requestedOperation }
+      : {}),
     operatorId: base.operatorId,
     comment: base.comment,
     attachments: deepClone(base.attachments),
@@ -396,16 +489,6 @@ function makeAction(
     createdAt: base.createdAt,
   };
 }
-
-const ACTION_LABELS: Record<WorkflowAction['action'], string> = {
-  submit: '提交',
-  approve: '同意',
-  back: '退回',
-  withdraw: '撤回',
-  terminate: '终止',
-  transfer: '转办',
-  cc: '抄送',
-};
 
 function parseTime(value: DateTimeStr): number {
   return Date.parse(`${value.replace(' ', 'T')}+08:00`);
@@ -558,7 +641,7 @@ function buildFlowRecordRows(
               ? namesOfUsers(state, action.ccUserIds).join('、') || DASH_TEXT
               : namesOfUsers(state, [action.operatorId]).join('、') ||
                 DASH_TEXT,
-          actionLabel: ACTION_LABELS[action.action],
+          actionLabel: workflowActionLabel(action),
           state: 'done',
           comment: action.comment.length > 0 ? action.comment : null,
           arrivedAt,
@@ -639,8 +722,12 @@ function buildFlowRecordRows(
             break;
           }
           visited.add(currentId);
+          const normalConfig = normalAdvanceConfig(definition, currentId);
+          if (!normalConfig) {
+            break;
+          }
           const advanced = advance(
-            definition,
+            normalConfig,
             currentId,
             record.values,
             record,
@@ -716,7 +803,14 @@ function buildWorkflowDetail(
   const actions = state.workflowActions.filter((action) =>
     instanceIds.has(action.instanceId),
   );
-  const progress = progressStates(definition, instance, actions, tasks);
+  const progress = progressStates(
+    definition,
+    instance,
+    actions,
+    tasks,
+    record.values,
+    record,
+  );
   const displaySnapshot = snapshotOfInstance(ledger, instance);
   const now = nowStr();
 
@@ -775,7 +869,7 @@ function buildWorkflowDetail(
       node,
       state: stateLabel,
       handlerNames,
-      actionLabel: latestAction ? ACTION_LABELS[latestAction.action] : null,
+      actionLabel: latestAction ? workflowActionLabel(latestAction) : null,
       comment: latestAction?.comment || null,
       arrivedAt,
       completedAt,
@@ -891,6 +985,8 @@ export const workflowService: Pick<
   | 'submitRecord'
   | 'saveTaskDraft'
   | 'approveTask'
+  | 'saveUserSignature'
+  | 'getUserSignature'
   | 'backTask'
   | 'terminateTask'
   | 'transferTask'
@@ -933,10 +1029,25 @@ export const workflowService: Pick<
         );
       }
       const start = startNodeOf(config);
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        record.values,
+        user,
+        now,
+        record,
+      );
+      const finalValues = applyAllConditionalDefaults(
+        snapshot.form,
+        record.values,
+        defaultsCtx,
+      );
+      const finalRecord: LedgerRecord = { ...record, values: finalValues };
 
       // 按开始节点的表单内容校验必填，问题定位到字段。
       const startForm = effectiveFormFor(snapshot, 'start');
-      const fieldErrors = validateFormValues(startForm.form, record.values, {
+      const fieldErrors = validateFormValues(startForm.form, finalValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
         selectCtx: selectSourceCtxOf(state),
@@ -946,20 +1057,19 @@ export const workflowService: Pick<
         throw new ServiceError('VALIDATION', VALIDATION_SUBMIT, issues);
       }
 
-      const advanced = advance(config, start.id, record.values, record);
+      const advanced = advance(config, start.id, finalValues, finalRecord);
       if (!advanced.ok) {
         throw new ServiceError('VALIDATION', advanced.message, [
           workflowIssue(start.id, advanced.message),
         ]);
       }
-      const now = nowStr();
 
       const ccData = advanced.ccNodes
         .filter((node): node is CcNode => node.kind === 'cc')
         .map((ccNode) => ({
           nodeId: ccNode.id,
           nodeName: ccNode.name,
-          ccUserIds: resolveCcRecipients(state, ccNode, snapshot, record),
+          ccUserIds: resolveCcRecipients(state, ccNode, snapshot, finalRecord),
         }));
 
       let firstApproval: {
@@ -973,7 +1083,7 @@ export const workflowService: Pick<
           state,
           advanced.target,
           snapshot,
-          record,
+          finalRecord,
         );
         firstApproval = {
           node: advanced.target,
@@ -1015,6 +1125,7 @@ export const workflowService: Pick<
                 ? 'terminated'
                 : 'approved',
           currentNodeId: firstApproval ? firstApproval.node.id : null,
+          pendingOperation: null,
           startedBy: user.id,
           startedAt: now,
           endedAt: firstApproval ? null : now,
@@ -1094,6 +1205,7 @@ export const workflowService: Pick<
             ),
           );
         }
+        target.values = deepClone(finalValues);
         target.sys.workflowInstanceId = instanceId;
         target.sys.updateBy = user.id;
         target.sys.updateTime = now;
@@ -1117,7 +1229,8 @@ export const workflowService: Pick<
         input.terminal,
         '当前无权审批该记录',
       );
-      const { user, task, ledger, record, snapshot, node } = context;
+      const { user, task, instance, ledger, record, snapshot, node } = context;
+      ensureNodeOperationOpen(node, instance, 'draft');
       if (input.baseRev !== record.rev) {
         throw new ServiceError('CONFLICT', CONFLICT_RECORD);
       }
@@ -1137,7 +1250,21 @@ export const workflowService: Pick<
         ...record.values,
         ...normalized,
       };
-      const fieldErrors = validateFormValues(effective.form, nextValues, {
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        nextValues,
+        user,
+        now,
+        record,
+      );
+      const finalValues = applyAllConditionalDefaults(
+        snapshot.form,
+        nextValues,
+        defaultsCtx,
+      );
+      const fieldErrors = validateFormValues(effective.form, finalValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
         selectCtx: selectSourceCtxOf(state),
@@ -1149,7 +1276,6 @@ export const workflowService: Pick<
           formIssues(fieldErrors),
         );
       }
-      const now = nowStr();
 
       let saved: LedgerRecord | null = null;
       updateState((draft) => {
@@ -1168,10 +1294,7 @@ export const workflowService: Pick<
         if (!targetTask || targetTask.status !== 'pending') {
           throw new ServiceError('CONFLICT', CONFLICT_TASK);
         }
-        target.values = {
-          ...target.values,
-          ...deepClone(normalized),
-        };
+        target.values = deepClone(finalValues);
         target.sys.updateBy = user.id;
         target.sys.updateTime = now;
         target.rev += 1;
@@ -1196,6 +1319,7 @@ export const workflowService: Pick<
       );
       const { user, task, instance, ledger, record, snapshot, config, node } =
         context;
+      ensureNodeOperationOpen(node, instance, 'approve');
       if (input.baseRev !== record.rev) {
         throw new ServiceError('CONFLICT', CONFLICT_RECORD);
       }
@@ -1211,10 +1335,24 @@ export const workflowService: Pick<
         editableValues,
         'edit',
       );
-      const nextValues: Record<ID, FieldValue> = {
+      const baseValues: Record<ID, FieldValue> = {
         ...record.values,
         ...normalized,
       };
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        baseValues,
+        user,
+        now,
+        record,
+      );
+      const nextValues = applyAllConditionalDefaults(
+        snapshot.form,
+        baseValues,
+        defaultsCtx,
+      );
       const fieldErrors = validateFormValues(effective.form, nextValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
@@ -1227,25 +1365,46 @@ export const workflowService: Pick<
           formIssues(fieldErrors),
         );
       }
+      const evalRecord: LedgerRecord = { ...record, values: nextValues };
 
+      const signatureLibrary = state.platform.userSignatures ?? {};
+      let resolvedSignatures: WorkflowAction['signatures'] = [];
       if (node.sign.required) {
-        const signers = signerCandidatesOf(state, snapshot, node, record, user);
-        const signerIds = new Set(signers.map((item) => item.userId));
-        const valid =
-          input.signatures.length > 0 &&
-          input.signatures.every((item) => signerIds.has(item.userId));
-        if (!valid) {
+        const signers = signerCandidatesOf(
+          state,
+          snapshot,
+          node,
+          evalRecord,
+          user,
+        );
+        const invalid = validateApprovalSignatures({
+          multiple: node.sign.multiple,
+          scope: node.sign.scope,
+          signers,
+          userSignatures: signatureLibrary,
+          signatures: input.signatures,
+        });
+        if (invalid) {
           throw new ServiceError('VALIDATION', SIGN_REQUIRED, [
             workflowIssue(node.id, SIGN_REQUIRED),
           ]);
         }
+        resolvedSignatures = resolveApprovalSignatures({
+          signatures: input.signatures,
+          users: state.platform.users,
+          userSignatures: signatureLibrary,
+          signedAt: now,
+        });
       }
       ensureAttachmentsAllowed(input.attachments);
 
       const approvedByIds = [...task.approvedByIds, user.id];
       const passed = taskPassed({ ...task, approvedByIds });
-      const now = nowStr();
-      const evalRecord: LedgerRecord = { ...record, values: nextValues };
+      const pendingOperation =
+        instance.pendingOperation &&
+        instance.pendingOperation.approvalNodeId === task.nodeId
+          ? instance.pendingOperation
+          : null;
 
       let nextTask: {
         nodeId: ID;
@@ -1261,39 +1420,73 @@ export const workflowService: Pick<
         ccUserIds: ID[];
       }> = [];
       let endNode: EndNode | null = null;
+      let pendingTerminate = false;
+      let pendingTransferNode: ApprovalNode | null = null;
       if (passed) {
-        const advanced = advance(config, task.nodeId, nextValues, evalRecord);
-        if (!advanced.ok) {
-          throw new ServiceError('VALIDATION', advanced.message, [
-            workflowIssue(task.nodeId, advanced.message),
-          ]);
-        }
-        ccData = advanced.ccNodes
-          .filter((node): node is CcNode => node.kind === 'cc')
-          .map((ccNode) => ({
-            nodeId: ccNode.id,
-            nodeName: ccNode.name,
-            ccUserIds: resolveCcRecipients(state, ccNode, snapshot, evalRecord),
-          }));
-        if (advanced.target.kind === 'approval') {
-          const resolved = resolveApprovalAssignees(
-            state,
-            advanced.target,
-            snapshot,
+        if (pendingOperation) {
+          if (pendingOperation.key === 'transfer') {
+            const fromNode = config.nodes.find(
+              (item): item is ApprovalNode =>
+                item.id === pendingOperation.fromNodeId &&
+                item.kind === 'approval',
+            );
+            if (!fromNode || !pendingOperation.targetUserId) {
+              throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW);
+            }
+            pendingTransferNode = fromNode;
+          } else {
+            pendingTerminate = true;
+          }
+        } else {
+          const normalConfig = normalAdvanceConfig(config, task.nodeId);
+          if (!normalConfig) {
+            throw new ServiceError('VALIDATION', WORKFLOW_CONFIG_EXCEPTION, [
+              workflowIssue(task.nodeId, WORKFLOW_CONFIG_EXCEPTION),
+            ]);
+          }
+          const advanced = advance(
+            normalConfig,
+            task.nodeId,
+            nextValues,
             evalRecord,
           );
-          nextTask = {
-            nodeId: advanced.target.id,
-            nodeName: advanced.target.name,
-            assigneeIds: resolved.assigneeIds,
-            openToAll: resolved.openToAll,
-            mode: advanced.target.mode,
-            ratio: advanced.target.ratio,
-          };
-        } else if (advanced.target.kind === 'end') {
-          endNode = advanced.target;
-        } else {
-          throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW);
+          if (!advanced.ok) {
+            throw new ServiceError('VALIDATION', advanced.message, [
+              workflowIssue(task.nodeId, advanced.message),
+            ]);
+          }
+          ccData = advanced.ccNodes
+            .filter((node): node is CcNode => node.kind === 'cc')
+            .map((ccNode) => ({
+              nodeId: ccNode.id,
+              nodeName: ccNode.name,
+              ccUserIds: resolveCcRecipients(
+                state,
+                ccNode,
+                snapshot,
+                evalRecord,
+              ),
+            }));
+          if (advanced.target.kind === 'approval') {
+            const resolved = resolveApprovalAssignees(
+              state,
+              advanced.target,
+              snapshot,
+              evalRecord,
+            );
+            nextTask = {
+              nodeId: advanced.target.id,
+              nodeName: advanced.target.name,
+              assigneeIds: resolved.assigneeIds,
+              openToAll: resolved.openToAll,
+              mode: advanced.target.mode,
+              ratio: advanced.target.ratio,
+            };
+          } else if (advanced.target.kind === 'end') {
+            endNode = advanced.target;
+          } else {
+            throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW);
+          }
         }
       }
 
@@ -1338,11 +1531,103 @@ export const workflowService: Pick<
             targetNodeId: null,
             targetNodeName: null,
             ccUserIds: input.ccUserIds,
-            signatures: input.signatures,
+            signatures: resolvedSignatures,
             createdAt: now,
           }),
         );
-        if (passed) {
+        if (passed && pendingOperation) {
+          if (pendingTerminate) {
+            for (const item of draft.workflowTasks) {
+              if (
+                item.instanceId === targetInstance.id &&
+                item.status === 'pending'
+              ) {
+                item.status = 'cancelled';
+              }
+            }
+            draft.workflowActions.push(
+              makeAction(genId('wfa'), {
+                instanceId: targetInstance.id,
+                recordId: targetRecord.id,
+                taskId: targetTask.id,
+                nodeId: targetTask.nodeId,
+                nodeName: targetTask.nodeName,
+                action: 'terminate',
+                operatorId: user.id,
+                comment: `审批后生效：${pendingOperation.comment}`,
+                attachments: [],
+                targetNodeId: null,
+                targetNodeName: null,
+                ccUserIds: [],
+                createdAt: now,
+              }),
+            );
+            targetInstance.status = 'terminated';
+            targetInstance.currentNodeId = null;
+            targetInstance.endedAt = now;
+            targetInstance.pendingOperation = null;
+            Object.assign(
+              targetRecord.sys,
+              statusPatch(
+                config,
+                { type: 'terminate' },
+                record.sys.status,
+                null,
+                null,
+              ),
+            );
+          } else if (pendingTransferNode && pendingOperation.targetUserId) {
+            const targetUserId = pendingOperation.targetUserId;
+            draft.workflowActions.push(
+              makeAction(genId('wfa'), {
+                instanceId: targetInstance.id,
+                recordId: targetRecord.id,
+                taskId: targetTask.id,
+                nodeId: targetTask.nodeId,
+                nodeName: targetTask.nodeName,
+                action: 'transfer',
+                operatorId: user.id,
+                comment: `审批后生效：${pendingOperation.comment}`,
+                attachments: [],
+                targetNodeId: null,
+                targetNodeName: null,
+                ccUserIds: [],
+                transferToId: targetUserId,
+                createdAt: now,
+              }),
+            );
+            draft.workflowTasks.push({
+              id: genId('wft'),
+              instanceId: targetInstance.id,
+              nodeId: pendingTransferNode.id,
+              nodeName: pendingTransferNode.name,
+              status: 'pending',
+              assigneeIds: [targetUserId],
+              openToAll: false,
+              mode: pendingTransferNode.mode,
+              ratio: pendingTransferNode.ratio,
+              approvedByIds: [],
+              createdAt: now,
+              completedAt: null,
+            });
+            targetInstance.status = 'running';
+            targetInstance.currentNodeId = pendingTransferNode.id;
+            targetInstance.endedAt = null;
+            targetInstance.pendingOperation = null;
+            Object.assign(
+              targetRecord.sys,
+              statusPatch(
+                config,
+                { type: 'advanceToNode', nodeId: pendingTransferNode.id },
+                record.sys.status,
+                pendingTransferNode.name,
+                [targetUserId],
+              ),
+            );
+          } else {
+            throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW);
+          }
+        } else if (passed) {
           for (const item of ccData) {
             draft.workflowActions.push(
               makeAction(genId('wfa'), {
@@ -1362,50 +1647,50 @@ export const workflowService: Pick<
               }),
             );
           }
-        }
-        if (passed && nextTask) {
-          draft.workflowTasks.push({
-            id: genId('wft'),
-            instanceId: targetInstance.id,
-            nodeId: nextTask.nodeId,
-            nodeName: nextTask.nodeName,
-            status: 'pending',
-            assigneeIds: [...nextTask.assigneeIds],
-            openToAll: nextTask.openToAll,
-            mode: nextTask.mode,
-            ratio: nextTask.ratio,
-            approvedByIds: [],
-            createdAt: now,
-            completedAt: null,
-          });
-          targetInstance.currentNodeId = nextTask.nodeId;
-          Object.assign(
-            targetRecord.sys,
-            statusPatch(
-              config,
-              { type: 'advanceToNode', nodeId: nextTask.nodeId },
-              record.sys.status,
-              nextTask.nodeName,
-              nextTask.openToAll ? [] : nextTask.assigneeIds,
-            ),
-          );
-        } else if (passed && endNode) {
-          targetInstance.status =
-            endNode.result === 'approved' ? 'approved' : 'terminated';
-          targetInstance.currentNodeId = null;
-          targetInstance.endedAt = now;
-          Object.assign(
-            targetRecord.sys,
-            statusPatch(
-              config,
-              { type: 'advanceToEnd', nodeId: endNode.id },
-              record.sys.status,
-              null,
-              null,
-            ),
-          );
-        } else if (passed) {
-          throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW);
+          if (nextTask) {
+            draft.workflowTasks.push({
+              id: genId('wft'),
+              instanceId: targetInstance.id,
+              nodeId: nextTask.nodeId,
+              nodeName: nextTask.nodeName,
+              status: 'pending',
+              assigneeIds: [...nextTask.assigneeIds],
+              openToAll: nextTask.openToAll,
+              mode: nextTask.mode,
+              ratio: nextTask.ratio,
+              approvedByIds: [],
+              createdAt: now,
+              completedAt: null,
+            });
+            targetInstance.currentNodeId = nextTask.nodeId;
+            Object.assign(
+              targetRecord.sys,
+              statusPatch(
+                config,
+                { type: 'advanceToNode', nodeId: nextTask.nodeId },
+                record.sys.status,
+                nextTask.nodeName,
+                nextTask.openToAll ? [] : nextTask.assigneeIds,
+              ),
+            );
+          } else if (endNode) {
+            targetInstance.status =
+              endNode.result === 'approved' ? 'approved' : 'terminated';
+            targetInstance.currentNodeId = null;
+            targetInstance.endedAt = now;
+            Object.assign(
+              targetRecord.sys,
+              statusPatch(
+                config,
+                { type: 'advanceToEnd', nodeId: endNode.id },
+                record.sys.status,
+                null,
+                null,
+              ),
+            );
+          } else {
+            throw new ServiceError('VALIDATION', VALIDATION_WORKFLOW);
+          }
         }
         targetRecord.values = deepClone(nextValues);
         targetRecord.sys.workflowInstanceId = targetInstance.id;
@@ -1422,6 +1707,35 @@ export const workflowService: Pick<
     });
   },
 
+  saveUserSignature(input) {
+    return run('saveUserSignature', () => {
+      const state = getState();
+      currentUserOf(state);
+      if (!state.platform.users.some((item) => item.id === input.userId)) {
+        throw new ServiceError('NOT_FOUND', '人员不存在');
+      }
+      if (input.image.trim().length === 0) {
+        throw new ServiceError('VALIDATION', SIGN_REQUIRED, [
+          workflowIssue(input.userId, SIGN_REQUIRED),
+        ]);
+      }
+      updateState((draft) => {
+        draft.platform.userSignatures[input.userId] = input.image;
+      });
+    });
+  },
+
+  getUserSignature(userId) {
+    return run('getUserSignature', () => {
+      const state = getState();
+      currentUserOf(state);
+      const image = state.platform.userSignatures[userId];
+      return typeof image === 'string' && image.trim().length > 0
+        ? image
+        : null;
+    });
+  },
+
   backTask(input) {
     return run('backTask', () => {
       const state = getState();
@@ -1432,26 +1746,20 @@ export const workflowService: Pick<
         '当前无权退回该记录',
         { checkApproved: true },
       );
-      const { user, instance, ledger, record, snapshot, config, node } =
+      const { user, task, instance, ledger, record, snapshot, config, node } =
         context;
-      if (!node.operations.back) {
-        throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
-      }
+      ensureNodeOperationOpen(node, instance, 'back');
+      const reason = requireReason(input.comment, node.id);
       ensureAttachmentsAllowed(input.attachments);
-      const targets = backTargetsOf(config, instance.id, state.workflowTasks);
-      const target = targets.find((item) => item.nodeId === input.targetNodeId);
-      if (!target) {
-        const message = '退回目标无效，请重新选择';
-        throw new ServiceError('VALIDATION', message, [
-          workflowIssue(input.targetNodeId, message),
-        ]);
-      }
-      const start = config.nodes.find(
-        (item): item is StartNode => item.kind === 'start',
-      );
-      const isStartTarget = start ? target.nodeId === start.id : false;
       const now = nowStr();
+      const pendingOperation =
+        instance.pendingOperation &&
+        instance.pendingOperation.approvalNodeId === task.nodeId
+          ? instance.pendingOperation
+          : null;
 
+      let target: { nodeId: ID; nodeName: string };
+      let isStartTarget = false;
       let newTask: {
         nodeId: ID;
         nodeName: string;
@@ -1464,46 +1772,103 @@ export const workflowService: Pick<
         LedgerRecord['sys'],
         'status' | 'taskNodeName' | 'taskAssignee'
       >;
-      if (isStartTarget) {
-        sysPatch = statusPatch(
-          config,
-          { type: 'backToStart' },
-          record.sys.status,
-          null,
-          [instance.startedBy],
-        );
-      } else {
-        const targetNode = config.nodes.find(
-          (item): item is ApprovalNode =>
-            item.id === target.nodeId && item.kind === 'approval',
-        );
-        if (!targetNode) {
+      if (pendingOperation) {
+        // 待生效操作的审批目标：退回即作废，固定回到发起节点 N。
+        if (input.targetNodeId !== pendingOperation.fromNodeId) {
           const message = '退回目标无效，请重新选择';
           throw new ServiceError('VALIDATION', message, [
-            workflowIssue(target.nodeId, message),
+            workflowIssue(input.targetNodeId, message),
+          ]);
+        }
+        const fromNode = config.nodes.find(
+          (item): item is ApprovalNode =>
+            item.id === pendingOperation.fromNodeId && item.kind === 'approval',
+        );
+        if (!fromNode) {
+          const message = '退回目标无效，请重新选择';
+          throw new ServiceError('VALIDATION', message, [
+            workflowIssue(pendingOperation.fromNodeId, message),
           ]);
         }
         const resolved = resolveApprovalAssignees(
           state,
-          targetNode,
+          fromNode,
           snapshot,
           record,
         );
+        target = { nodeId: fromNode.id, nodeName: fromNode.name };
         newTask = {
-          nodeId: targetNode.id,
-          nodeName: targetNode.name,
+          nodeId: fromNode.id,
+          nodeName: fromNode.name,
           assigneeIds: resolved.assigneeIds,
           openToAll: resolved.openToAll,
-          mode: targetNode.mode,
-          ratio: targetNode.ratio,
+          mode: fromNode.mode,
+          ratio: fromNode.ratio,
         };
         sysPatch = statusPatch(
           config,
-          { type: 'backToNode', nodeId: targetNode.id },
+          { type: 'advanceToNode', nodeId: fromNode.id },
           record.sys.status,
-          targetNode.name,
+          fromNode.name,
           resolved.openToAll ? [] : resolved.assigneeIds,
         );
+      } else {
+        const targets = backTargetsOf(config, instance.id, state.workflowTasks);
+        const found = targets.find(
+          (item) => item.nodeId === input.targetNodeId,
+        );
+        if (!found) {
+          const message = '退回目标无效，请重新选择';
+          throw new ServiceError('VALIDATION', message, [
+            workflowIssue(input.targetNodeId, message),
+          ]);
+        }
+        target = found;
+        const start = config.nodes.find(
+          (item): item is StartNode => item.kind === 'start',
+        );
+        isStartTarget = start ? target.nodeId === start.id : false;
+        if (isStartTarget) {
+          sysPatch = statusPatch(
+            config,
+            { type: 'backToStart' },
+            record.sys.status,
+            null,
+            [instance.startedBy],
+          );
+        } else {
+          const targetNode = config.nodes.find(
+            (item): item is ApprovalNode =>
+              item.id === target.nodeId && item.kind === 'approval',
+          );
+          if (!targetNode) {
+            const message = '退回目标无效，请重新选择';
+            throw new ServiceError('VALIDATION', message, [
+              workflowIssue(target.nodeId, message),
+            ]);
+          }
+          const resolved = resolveApprovalAssignees(
+            state,
+            targetNode,
+            snapshot,
+            record,
+          );
+          newTask = {
+            nodeId: targetNode.id,
+            nodeName: targetNode.name,
+            assigneeIds: resolved.assigneeIds,
+            openToAll: resolved.openToAll,
+            mode: targetNode.mode,
+            ratio: targetNode.ratio,
+          };
+          sysPatch = statusPatch(
+            config,
+            { type: 'backToNode', nodeId: targetNode.id },
+            record.sys.status,
+            targetNode.name,
+            resolved.openToAll ? [] : resolved.assigneeIds,
+          );
+        }
       }
 
       let saved: LedgerRecord | null = null;
@@ -1538,7 +1903,7 @@ export const workflowService: Pick<
             nodeName: targetTask.nodeName,
             action: 'back',
             operatorId: user.id,
-            comment: input.comment,
+            comment: reason,
             attachments: input.attachments,
             targetNodeId: target.nodeId,
             targetNodeName: target.nodeName,
@@ -1565,6 +1930,9 @@ export const workflowService: Pick<
         targetInstance.status = isStartTarget ? 'back' : 'running';
         targetInstance.currentNodeId = newTask ? newTask.nodeId : null;
         targetInstance.endedAt = isStartTarget ? now : null;
+        if (pendingOperation) {
+          targetInstance.pendingOperation = null;
+        }
         Object.assign(targetRecord.sys, sysPatch);
         targetRecord.sys.workflowInstanceId = targetInstance.id;
         targetRecord.sys.updateBy = user.id;
@@ -1589,11 +1957,39 @@ export const workflowService: Pick<
         input.terminal,
         '当前无权终止该记录',
       );
-      const { user, instance, ledger, record, snapshot, node } = context;
-      if (!node.operations.terminate) {
-        throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
-      }
+      const { user, task, instance, ledger, record, snapshot, config, node } =
+        context;
+      ensureNodeOperationOpen(node, instance, 'terminate');
+      const reason = requireReason(input.comment, node.id);
       ensureAttachmentsAllowed(input.attachments);
+      const operation = effectiveOperations(
+        node,
+        instance.pendingOperation,
+      ).find((item) => item.key === 'terminate');
+      const effectAfterNodeId = operation?.effectAfterNodeId ?? null;
+      let effectSetup: {
+        node: ApprovalNode;
+        assigneeIds: ID[];
+        openToAll: boolean;
+      } | null = null;
+      if (effectAfterNodeId) {
+        const targetNode = resolveEffectApprovalNode(
+          config,
+          effectAfterNodeId,
+          record,
+        );
+        const resolved = resolveApprovalAssignees(
+          state,
+          targetNode,
+          snapshot,
+          record,
+        );
+        effectSetup = {
+          node: targetNode,
+          assigneeIds: resolved.assigneeIds,
+          openToAll: resolved.openToAll,
+        };
+      }
       const now = nowStr();
 
       let saved: LedgerRecord | null = null;
@@ -1618,44 +2014,103 @@ export const workflowService: Pick<
           generic += 1;
           return `${prefix}-${generic}`;
         };
-        for (const item of draft.workflowTasks) {
-          if (
-            item.instanceId === targetInstance.id &&
-            item.status === 'pending'
-          ) {
-            item.status = 'cancelled';
-          }
-        }
-        targetInstance.status = 'terminated';
-        targetInstance.currentNodeId = null;
-        targetInstance.endedAt = now;
-        draft.workflowActions.push(
-          makeAction(genId('wfa'), {
+        if (effectSetup) {
+          targetTask.status = 'completed';
+          targetTask.completedAt = now;
+          draft.workflowActions.push(
+            makeAction(genId('wfa'), {
+              instanceId: targetInstance.id,
+              recordId: targetRecord.id,
+              taskId: targetTask.id,
+              nodeId: targetTask.nodeId,
+              nodeName: targetTask.nodeName,
+              action: 'request',
+              requestedOperation: 'terminate',
+              operatorId: user.id,
+              comment: reason,
+              attachments: input.attachments,
+              targetNodeId: null,
+              targetNodeName: null,
+              ccUserIds: [],
+              createdAt: now,
+            }),
+          );
+          draft.workflowTasks.push({
+            id: genId('wft'),
             instanceId: targetInstance.id,
-            recordId: targetRecord.id,
-            taskId: targetTask.id,
-            nodeId: targetTask.nodeId,
-            nodeName: targetTask.nodeName,
-            action: 'terminate',
-            operatorId: user.id,
-            comment: input.comment,
-            attachments: input.attachments,
-            targetNodeId: null,
-            targetNodeName: null,
-            ccUserIds: [],
+            nodeId: effectSetup.node.id,
+            nodeName: effectSetup.node.name,
+            status: 'pending',
+            assigneeIds: [...effectSetup.assigneeIds],
+            openToAll: effectSetup.openToAll,
+            mode: effectSetup.node.mode,
+            ratio: effectSetup.node.ratio,
+            approvedByIds: [],
             createdAt: now,
-          }),
-        );
-        Object.assign(
-          targetRecord.sys,
-          statusPatch(
-            snapshot.workflow,
-            { type: 'terminate' },
-            record.sys.status,
-            null,
-            null,
-          ),
-        );
+            completedAt: null,
+          });
+          targetInstance.status = 'running';
+          targetInstance.currentNodeId = effectSetup.node.id;
+          targetInstance.endedAt = null;
+          targetInstance.pendingOperation = {
+            key: 'terminate',
+            fromNodeId: targetTask.nodeId,
+            requestedBy: user.id,
+            requestedAt: now,
+            comment: reason,
+            targetUserId: null,
+            approvalNodeId: effectSetup.node.id,
+          };
+          Object.assign(
+            targetRecord.sys,
+            statusPatch(
+              config,
+              { type: 'advanceToNode', nodeId: effectSetup.node.id },
+              record.sys.status,
+              effectSetup.node.name,
+              effectSetup.openToAll ? [] : effectSetup.assigneeIds,
+            ),
+          );
+        } else {
+          for (const item of draft.workflowTasks) {
+            if (
+              item.instanceId === targetInstance.id &&
+              item.status === 'pending'
+            ) {
+              item.status = 'cancelled';
+            }
+          }
+          targetInstance.status = 'terminated';
+          targetInstance.currentNodeId = null;
+          targetInstance.endedAt = now;
+          draft.workflowActions.push(
+            makeAction(genId('wfa'), {
+              instanceId: targetInstance.id,
+              recordId: targetRecord.id,
+              taskId: targetTask.id,
+              nodeId: targetTask.nodeId,
+              nodeName: targetTask.nodeName,
+              action: 'terminate',
+              operatorId: user.id,
+              comment: reason,
+              attachments: input.attachments,
+              targetNodeId: null,
+              targetNodeName: null,
+              ccUserIds: [],
+              createdAt: now,
+            }),
+          );
+          Object.assign(
+            targetRecord.sys,
+            statusPatch(
+              config,
+              { type: 'terminate' },
+              record.sys.status,
+              null,
+              null,
+            ),
+          );
+        }
         targetRecord.sys.workflowInstanceId = targetInstance.id;
         targetRecord.sys.updateBy = user.id;
         targetRecord.sys.updateTime = now;
@@ -1679,10 +2134,9 @@ export const workflowService: Pick<
         input.terminal,
         '当前无权转办该记录',
       );
-      const { user, task, instance, ledger, record, node } = context;
-      if (!node.operations.transfer) {
-        throw new ServiceError('FORBIDDEN', NODE_OP_FORBIDDEN);
-      }
+      const { user, task, instance, ledger, record, snapshot, config, node } =
+        context;
+      ensureNodeOperationOpen(node, instance, 'transfer');
       const targetUser = state.platform.users.find(
         (item) => item.id === input.targetUserId,
       );
@@ -1691,16 +2145,47 @@ export const workflowService: Pick<
           workflowIssue(input.targetUserId, TRANSFER_TARGET_INVALID),
         ]);
       }
-      let nextAssigneeIds: ID[];
-      if (task.openToAll) {
-        nextAssigneeIds = [targetUser.id];
-      } else {
-        const replaced = task.assigneeIds.map((userId) =>
-          userId === user.id ? targetUser.id : userId,
+      const reason = requireReason(input.comment, node.id);
+      const operation = effectiveOperations(
+        node,
+        instance.pendingOperation,
+      ).find((item) => item.key === 'transfer');
+      const effectAfterNodeId = operation?.effectAfterNodeId ?? null;
+      let effectSetup: {
+        node: ApprovalNode;
+        assigneeIds: ID[];
+        openToAll: boolean;
+      } | null = null;
+      if (effectAfterNodeId) {
+        const targetNode = resolveEffectApprovalNode(
+          config,
+          effectAfterNodeId,
+          record,
         );
-        nextAssigneeIds = [...new Set(replaced)];
-        if (nextAssigneeIds.length === 0) {
+        const resolved = resolveApprovalAssignees(
+          state,
+          targetNode,
+          snapshot,
+          record,
+        );
+        effectSetup = {
+          node: targetNode,
+          assigneeIds: resolved.assigneeIds,
+          openToAll: resolved.openToAll,
+        };
+      }
+      let nextAssigneeIds: ID[] = [];
+      if (!effectSetup) {
+        if (task.openToAll) {
           nextAssigneeIds = [targetUser.id];
+        } else {
+          const replaced = task.assigneeIds.map((userId) =>
+            userId === user.id ? targetUser.id : userId,
+          );
+          nextAssigneeIds = [...new Set(replaced)];
+          if (nextAssigneeIds.length === 0) {
+            nextAssigneeIds = [targetUser.id];
+          }
         }
       }
       const now = nowStr();
@@ -1727,27 +2212,87 @@ export const workflowService: Pick<
           generic += 1;
           return `${prefix}-${generic}`;
         };
-        targetTask.assigneeIds = [...nextAssigneeIds];
-        targetTask.openToAll = false;
-        draft.workflowActions.push(
-          makeAction(genId('wfa'), {
+        if (effectSetup) {
+          targetTask.status = 'completed';
+          targetTask.completedAt = now;
+          draft.workflowActions.push(
+            makeAction(genId('wfa'), {
+              instanceId: targetInstance.id,
+              recordId: targetRecord.id,
+              taskId: targetTask.id,
+              nodeId: targetTask.nodeId,
+              nodeName: targetTask.nodeName,
+              action: 'request',
+              requestedOperation: 'transfer',
+              operatorId: user.id,
+              comment: reason,
+              attachments: [],
+              targetNodeId: null,
+              targetNodeName: null,
+              ccUserIds: [],
+              transferToId: targetUser.id,
+              createdAt: now,
+            }),
+          );
+          draft.workflowTasks.push({
+            id: genId('wft'),
             instanceId: targetInstance.id,
-            recordId: targetRecord.id,
-            taskId: targetTask.id,
-            nodeId: targetTask.nodeId,
-            nodeName: targetTask.nodeName,
-            action: 'transfer',
-            operatorId: user.id,
-            comment: input.comment,
-            attachments: [],
-            targetNodeId: null,
-            targetNodeName: null,
-            ccUserIds: [],
-            transferToId: targetUser.id,
+            nodeId: effectSetup.node.id,
+            nodeName: effectSetup.node.name,
+            status: 'pending',
+            assigneeIds: [...effectSetup.assigneeIds],
+            openToAll: effectSetup.openToAll,
+            mode: effectSetup.node.mode,
+            ratio: effectSetup.node.ratio,
+            approvedByIds: [],
             createdAt: now,
-          }),
-        );
-        targetRecord.sys.taskAssignee = [...nextAssigneeIds];
+            completedAt: null,
+          });
+          targetInstance.status = 'running';
+          targetInstance.currentNodeId = effectSetup.node.id;
+          targetInstance.endedAt = null;
+          targetInstance.pendingOperation = {
+            key: 'transfer',
+            fromNodeId: targetTask.nodeId,
+            requestedBy: user.id,
+            requestedAt: now,
+            comment: reason,
+            targetUserId: targetUser.id,
+            approvalNodeId: effectSetup.node.id,
+          };
+          Object.assign(
+            targetRecord.sys,
+            statusPatch(
+              config,
+              { type: 'advanceToNode', nodeId: effectSetup.node.id },
+              record.sys.status,
+              effectSetup.node.name,
+              effectSetup.openToAll ? [] : effectSetup.assigneeIds,
+            ),
+          );
+        } else {
+          targetTask.assigneeIds = [...nextAssigneeIds];
+          targetTask.openToAll = false;
+          draft.workflowActions.push(
+            makeAction(genId('wfa'), {
+              instanceId: targetInstance.id,
+              recordId: targetRecord.id,
+              taskId: targetTask.id,
+              nodeId: targetTask.nodeId,
+              nodeName: targetTask.nodeName,
+              action: 'transfer',
+              operatorId: user.id,
+              comment: reason,
+              attachments: [],
+              targetNodeId: null,
+              targetNodeName: null,
+              ccUserIds: [],
+              transferToId: targetUser.id,
+              createdAt: now,
+            }),
+          );
+          targetRecord.sys.taskAssignee = [...nextAssigneeIds];
+        }
         targetRecord.sys.workflowInstanceId = targetInstance.id;
         targetRecord.sys.updateBy = user.id;
         targetRecord.sys.updateTime = now;
@@ -1874,11 +2419,11 @@ export const workflowService: Pick<
     });
   },
 
-  listWorkflowDocFilters(terminal) {
+  listWorkflowDocFilters(terminal, ledgerId) {
     return run('listWorkflowDocFilters', () => {
       const state = getState();
       const user = currentUserOf(state);
-      return listWorkflowDocFiltersImpl(state, terminal, user);
+      return listWorkflowDocFiltersImpl(state, terminal, user, ledgerId);
     });
   },
 
@@ -1968,6 +2513,11 @@ export const workflowService: Pick<
           workflowIssue(task.nodeId, message),
         ]);
       }
+      const pendingOperation =
+        instance.pendingOperation &&
+        instance.pendingOperation.approvalNodeId === task.nodeId
+          ? instance.pendingOperation
+          : null;
       return {
         task,
         instance,
@@ -1980,6 +2530,12 @@ export const workflowService: Pick<
           state.workflowTasks,
         ),
         signers: signerCandidatesOf(state, snapshot, node, record, user),
+        signatureMethod: state.platform.signatureMethod,
+        operations: effectiveOperations(node, instance.pendingOperation),
+        defaultBackTargetId: pendingOperation
+          ? pendingOperation.fromNodeId
+          : defaultBackTarget(instance, state.workflowActions, task.id),
+        pendingOperation,
       };
     });
   },

@@ -1,10 +1,11 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { App, Button, Card, Drawer, Modal, Result, Space } from 'antd';
+import { App, Button, Card, Drawer, Modal, Result, Space, Tag } from 'antd';
 import { useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
+import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
 import type {
   RuntimeMeta,
@@ -174,6 +175,7 @@ function RecordDetail({
     sourcesReq.error || usersReq.error || deptsReq.error,
   );
   const docRow = ledgerDocs.find((row) => row.recordId === recordId);
+  const pendingOperationKey = docRow?.pendingOperationKey ?? null;
   const hasTodo = Boolean(todoItem);
   const isAssignee =
     hasTodo || (record.sys.taskAssignee?.includes(currentUserId) ?? false);
@@ -344,6 +346,11 @@ function RecordDetail({
             <span>
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>当前节点：</span>
               {record.sys.taskNodeName ? record.sys.taskNodeName : DASH}
+              {pendingOperationKey ? (
+                <Tag color="processing" style={{ marginInlineStart: 4 }}>
+                  {pendingOperationTagLabel(pendingOperationKey)}
+                </Tag>
+              ) : null}
             </span>
             <span>
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>当前办理人：</span>

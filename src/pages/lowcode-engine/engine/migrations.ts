@@ -7,23 +7,27 @@
  */
 import { deepClone } from './clone';
 import {
+  HAZARD_STATUS_DICT_ID,
   LEDGER_OP_LABELS,
   SEED_POST_IDS,
   WORKFLOW_STATUS_DICT_ID,
   WORKFLOW_STATUS_OPTION_IDS,
 } from './constants';
 import { visibleFormLayout } from './rules/formValues';
+import { normalizeSystemFieldNames } from './rules/systemFieldNames';
 import { autoLayout } from './rules/workflowLayout';
 import { ensureSystemFieldRecords } from './rules/workflowSystemFields';
 import {
   createEmptyWorkflowConfig,
   createSeedDepartments,
+  createSeedHazardStatusSource,
   createSeedPosts,
   createSeedState,
   createSeedStatusSource,
   createSeedUsers,
 } from './seed';
 import type {
+  ApprovalNode,
   AssigneeDimension,
   AssigneeSpec,
   ConfigSnapshot,
@@ -36,10 +40,16 @@ import type {
   LedgerFunction,
   LedgerOpKey,
   LedgerRecord,
+  ListColumn,
+  ListConfig,
   NodeFieldPermission,
+  NodeOperation,
   PlatformMenu,
   Role,
+  SignMethod,
   User,
+  ValueAssignment,
+  ValueSource,
   WorkflowAction,
   WorkflowConfig,
   WorkflowEdge,
@@ -48,7 +58,7 @@ import type {
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 5;
+export const CURRENT_SCHEMA_VERSION = 8;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
@@ -464,6 +474,7 @@ function convertLegacyNode(
         kind: 'start',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
         fieldPermissions: startPermissionsFromFields(form),
+        fieldDefaults: [],
       };
     case 'approval': {
       const legacyMode = legacy.mode ?? 'any';
@@ -474,24 +485,57 @@ function convertLegacyNode(
           : mode === 'ratio'
             ? (legacy.ratio ?? null)
             : null;
+      const legacyOperations: NodeOperation[] = [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+      ];
+      if (legacy.allowBack === true) {
+        legacyOperations.push({
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        });
+      }
+      // v1.3 旧版默认提供终止操作。
+      legacyOperations.push({
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      });
+      const fieldPermissions = Array.isArray(legacy.fieldPermissions)
+        ? deepClone(legacy.fieldPermissions)
+        : [];
       return {
         ...base,
         kind: 'approval',
         defaultComment: legacy.defaultComment ?? '',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
-        fieldPermissions: Array.isArray(legacy.fieldPermissions)
-          ? deepClone(legacy.fieldPermissions)
-          : [],
-        operations: {
-          back: legacy.allowBack === true,
-          terminate: true,
-          transfer: false,
-        },
+        fieldPermissions,
+        fieldDefaults: [],
+        operations: legacyOperations,
+        // 旧版默认开启终止，任一开关为真即视为已配置。
+        operationsConfigured: true,
+        fieldPermissionsConfigured: fieldPermissions.some(
+          (permission) => permission.visible === true,
+        ),
         assignee: convertLegacyRules(legacy.assigneeRules ?? [], form),
         sign: {
           required: false,
-          sameAsApprover: true,
+          scope: 'any',
           signers: emptyAssigneeSpec(),
+          multiple: false,
         },
         mode,
         ratio,
@@ -766,11 +810,321 @@ function normalizeWorkflowV21State(state: DemoState): DemoState {
   }
   for (const ledger of state.ledgers) {
     if (ledger.draft) {
-      ledger.draft.form = ensureSystemFieldRecords(ledger.draft.form);
+      ledger.draft.form = normalizeSystemFieldNames(
+        ensureSystemFieldRecords(ledger.draft.form),
+      );
     }
     for (const version of ledger.versions) {
-      version.snapshot.form = ensureSystemFieldRecords(version.snapshot.form);
+      version.snapshot.form = normalizeSystemFieldNames(
+        ensureSystemFieldRecords(version.snapshot.form),
+      );
     }
+  }
+  return state;
+}
+
+// ============================================================
+// v5 → v6：取值来源、节点默认值、隐藏选项与隐患状态字典
+// ============================================================
+
+interface LegacyAssignment {
+  targetFieldId: ID;
+  sourceRef?: FieldRef;
+  source?: ValueSource;
+}
+
+function migrateConditionalDefaultsV5ToV6(form: FormConfig): void {
+  for (const field of Object.values(form.fields)) {
+    if (field.type !== 'select' && field.type !== 'categoryTree') {
+      continue;
+    }
+    const rules = field.conditionalDefaults ?? [];
+    for (const rule of rules) {
+      const assignments = rule.assignments as unknown as LegacyAssignment[];
+      const next: ValueAssignment[] = [];
+      for (const assignment of assignments) {
+        if (assignment.source) {
+          next.push({
+            targetFieldId: assignment.targetFieldId,
+            source: assignment.source,
+          });
+          continue;
+        }
+        if (assignment.sourceRef) {
+          next.push({
+            targetFieldId: assignment.targetFieldId,
+            source: { kind: 'field', ref: assignment.sourceRef },
+          });
+        }
+      }
+      rule.assignments = next;
+    }
+  }
+}
+
+function migrateNodeDefaultsV5ToV6(workflow: WorkflowConfig): void {
+  for (const node of workflow.nodes) {
+    if (node.kind === 'start' || node.kind === 'approval') {
+      const legacy = node as unknown as { fieldDefaults?: ValueAssignment[] };
+      if (!Array.isArray(legacy.fieldDefaults)) {
+        legacy.fieldDefaults = [];
+      }
+    }
+  }
+}
+
+function migrateSnapshotV5ToV6(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  migrateConditionalDefaultsV5ToV6(snapshot.form);
+  if (snapshot.workflow) {
+    migrateNodeDefaultsV5ToV6(snapshot.workflow);
+  }
+}
+
+/** v5 → v6：条件默认 sourceRef→source；开始/审批节点补 fieldDefaults；补隐患状态字典。 */
+function migrateV5ToV6(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV5ToV6(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV5ToV6(version.snapshot);
+    }
+  }
+  if (!Array.isArray(state.platform.optionSources)) {
+    state.platform.optionSources = [];
+  }
+  if (
+    !state.platform.optionSources.some(
+      (source) => source.id === HAZARD_STATUS_DICT_ID,
+    )
+  ) {
+    state.platform.optionSources.push(createSeedHazardStatusSource());
+  }
+  return state;
+}
+
+// ============================================================
+// v6 → v7：节点操作列表、配置状态标记、签字方式与待生效操作
+// ============================================================
+
+interface LegacyNodeOperations {
+  back?: boolean;
+  terminate?: boolean;
+  transfer?: boolean;
+}
+
+interface LegacySign {
+  required?: boolean;
+  sameAsApprover?: boolean;
+  signers?: AssigneeSpec;
+  scope?: unknown;
+  multiple?: unknown;
+}
+
+function migrateLegacyOperations(
+  legacy: LegacyNodeOperations,
+): NodeOperation[] {
+  const operations: NodeOperation[] = [
+    {
+      key: 'approve',
+      label: '审批',
+      category: 'primary',
+      effectAfterNodeId: null,
+    },
+    {
+      key: 'draft',
+      label: '暂存',
+      category: 'primary',
+      effectAfterNodeId: null,
+    },
+  ];
+  if (legacy.back === true) {
+    operations.push({
+      key: 'back',
+      label: '退回',
+      category: 'other',
+      effectAfterNodeId: null,
+    });
+  }
+  if (legacy.terminate === true) {
+    operations.push({
+      key: 'terminate',
+      label: '终止',
+      category: 'other',
+      effectAfterNodeId: null,
+    });
+  }
+  if (legacy.transfer === true) {
+    operations.push({
+      key: 'transfer',
+      label: '转办',
+      category: 'other',
+      effectAfterNodeId: null,
+    });
+  }
+  return operations;
+}
+
+function migrateApprovalNodeV6ToV7(node: ApprovalNode): void {
+  const rawOperations: unknown = node.operations;
+  if (!Array.isArray(rawOperations)) {
+    const legacy = (rawOperations ?? {}) as LegacyNodeOperations;
+    node.operations = migrateLegacyOperations(legacy);
+    node.operationsConfigured =
+      legacy.back === true ||
+      legacy.terminate === true ||
+      legacy.transfer === true;
+  }
+  const loose = node as unknown as {
+    operationsConfigured?: unknown;
+    fieldPermissionsConfigured?: unknown;
+  };
+  if (typeof loose.operationsConfigured !== 'boolean') {
+    node.operationsConfigured = false;
+  }
+  if (typeof loose.fieldPermissionsConfigured !== 'boolean') {
+    node.fieldPermissionsConfigured = node.fieldPermissions.some(
+      (permission) => permission.visible === true,
+    );
+  }
+  const rawSign = node.sign as unknown as LegacySign | undefined;
+  if (!rawSign || typeof rawSign !== 'object') {
+    node.sign = {
+      required: false,
+      scope: 'any',
+      signers: emptyAssigneeSpec(),
+      multiple: false,
+    };
+    return;
+  }
+  if (rawSign.scope !== 'any' && rawSign.scope !== 'designated') {
+    node.sign = {
+      required: rawSign.required === true,
+      scope: rawSign.sameAsApprover === false ? 'designated' : 'any',
+      signers: rawSign.signers
+        ? deepClone(rawSign.signers)
+        : emptyAssigneeSpec(),
+      multiple: rawSign.multiple === true,
+    };
+  } else if (typeof rawSign.multiple !== 'boolean') {
+    node.sign = { ...node.sign, multiple: false };
+  }
+}
+
+function migrateSnapshotV6ToV7(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot?.workflow) {
+    return;
+  }
+  for (const node of snapshot.workflow.nodes) {
+    if (node.kind === 'approval') {
+      migrateApprovalNodeV6ToV7(node);
+    }
+  }
+}
+
+/** v6 → v7：节点操作开关转列表、配置状态标记、签字方式与实例待生效操作。 */
+function migrateV6ToV7(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV6ToV7(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV6ToV7(version.snapshot);
+    }
+  }
+  if (!Array.isArray(state.workflowInstances)) {
+    state.workflowInstances = [];
+  }
+  for (const instance of state.workflowInstances) {
+    if (instance.pendingOperation === undefined) {
+      instance.pendingOperation = null;
+    }
+  }
+  return state;
+}
+
+// ============================================================
+// v7 → v8：列表筛选项独立于列、逐笔签字字段、平台签字方式与签名库
+// ============================================================
+
+/** v2.5 之前的列带 filterable 布尔值；迁移后移除，改为 ListConfig.filters。 */
+type LegacyListColumn = ListColumn & { filterable?: boolean };
+
+function migrateListV7ToV8(list: ListConfig): void {
+  const columns = list.columns as LegacyListColumn[];
+  if (!Array.isArray(list.filters)) {
+    list.filters = columns
+      .filter((column) => column.filterable === true)
+      .map((column) => ({ ...column.ref }));
+  }
+  for (const column of columns) {
+    if ('filterable' in column) {
+      delete column.filterable;
+    }
+  }
+}
+
+function migrateSnapshotV7ToV8(
+  snapshot: ConfigSnapshot | null | undefined,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  if (snapshot.list) {
+    migrateListV7ToV8(snapshot.list);
+  }
+}
+
+interface LegacySignature {
+  userId: ID;
+  image?: string;
+  signerName?: string;
+  signedAt?: string;
+  method?: SignMethod;
+}
+
+function migrateWorkflowActionsV7ToV8(state: DemoState): void {
+  for (const action of state.workflowActions) {
+    const rawSignatures = action.signatures as unknown;
+    if (!Array.isArray(rawSignatures)) {
+      action.signatures = [];
+      continue;
+    }
+    action.signatures = (rawSignatures as LegacySignature[]).map((item) => {
+      const user = state.platform.users.find(
+        (candidate) => candidate.id === item.userId,
+      );
+      return {
+        userId: item.userId,
+        signerName: item.signerName ?? user?.name ?? '现场签字',
+        image: item.image ?? '',
+        signedAt: item.signedAt ?? action.createdAt,
+        method: item.method ?? 'handwrite',
+      };
+    });
+  }
+}
+
+/** v7 → v8：列表筛选项独立、逐笔签字字段、平台签字方式与签名库。 */
+function migrateV7ToV8(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    migrateSnapshotV7ToV8(ledger.draft);
+    for (const version of ledger.versions) {
+      migrateSnapshotV7ToV8(version.snapshot);
+    }
+  }
+  if (!Array.isArray(state.workflowActions)) {
+    state.workflowActions = [];
+  }
+  migrateWorkflowActionsV7ToV8(state);
+  if (!state.platform.signatureMethod) {
+    state.platform.signatureMethod = 'face';
+  }
+  if (!state.platform.userSignatures) {
+    state.platform.userSignatures = {};
   }
   return state;
 }
@@ -780,6 +1134,9 @@ const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
     2: migrateV2ToV3,
     3: migrateV3ToV4,
     4: migrateV4ToV5,
+    5: migrateV5ToV6,
+    6: migrateV6ToV7,
+    7: migrateV7ToV8,
   };
 
 // ============================================================

@@ -1,5 +1,6 @@
 import type { ModuleDeclaration } from 'didi';
 import WorkflowContextPadProvider from './contextPad';
+import WorkflowEdgeContext from './edgeContext';
 import EmptyPaletteProvider from './palette';
 import CustomRenderer from './renderer';
 import WorkflowRulesProvider from './rules';
@@ -14,8 +15,9 @@ export function getWorkflowCanvasModules(
   mode: 'edit' | 'view',
 ): ModuleDeclaration[] {
   const rendererModule: ModuleDeclaration = {
-    __init__: ['customRenderer'],
+    __init__: ['customRenderer', 'workflowEdgeContext'],
     customRenderer: ['type', CustomRenderer],
+    workflowEdgeContext: ['type', WorkflowEdgeContext],
   };
   const base: ModuleDeclaration[] = [
     rendererModule,

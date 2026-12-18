@@ -1,10 +1,9 @@
 import {
   CaretRightFilled,
   CloseOutlined,
-  SendOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Card, Tooltip } from 'antd';
+import { Tooltip } from 'antd';
 import type { ReactNode } from 'react';
 import type { CanvasNodeKind } from '../../shared/workflow/canvas/types';
 import './workflow.css';
@@ -35,14 +34,6 @@ const BASE_ITEMS: LibraryItem[] = [
     kind: 'end',
     label: '结束节点',
     icon: <span className="lc-wf-end-glyph" />,
-  },
-];
-
-const ASSIST_ITEMS: LibraryItem[] = [
-  {
-    kind: 'cc',
-    label: '抄送节点',
-    icon: <SendOutlined />,
   },
 ];
 
@@ -85,16 +76,20 @@ function LibraryButton({
       <span className={`lc-wf-lib-icon lc-wf-lib-icon-${item.kind}`}>
         <span className="lc-wf-lib-icon-inner">{item.icon}</span>
       </span>
-      <span className="lc-wf-lib-label">{item.label}</span>
     </button>
   );
-  if (disabled && disabledTip) {
-    return <Tooltip title={disabledTip}>{button}</Tooltip>;
+  const tip = disabled && disabledTip ? disabledTip : item.label;
+  if (disabled) {
+    return (
+      <Tooltip title={tip}>
+        <span className="lc-wf-lib-tooltip-wrap">{button}</span>
+      </Tooltip>
+    );
   }
-  return button;
+  return <Tooltip title={tip}>{button}</Tooltip>;
 }
 
-/** 左栏「流程组件库」：按附图分组与配色，拖拽 / 点击调用 bpmn-js create.start。 */
+/** 左栏「流程组件库」：浮在画布上的紧凑图标面板，拖拽 / 点击调用 bpmn-js create.start。 */
 export default function NodeLibrary({
   hasStart,
   onCreate,
@@ -103,25 +98,8 @@ export default function NodeLibrary({
   onCreate: (kind: CanvasNodeKind, event: Event) => void;
 }) {
   return (
-    <Card
-      className="lc-wf-library-card"
-      styles={{
-        body: {
-          padding: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          minHeight: 0,
-        },
-      }}
-      style={{ height: '100%' }}
-    >
-      <div className="lc-wf-library-header">
-        <div className="lc-wf-library-title">流程组件库</div>
-        <div className="lc-wf-library-subtitle">拖拽组件到画布</div>
-      </div>
-      <div className="lc-wf-library-body">
-        <div className="lc-wf-library-group-title">基础节点</div>
+    <div className="lc-wf-palette" role="toolbar" aria-label="流程组件库">
+      <div className="lc-wf-palette-group">
         {BASE_ITEMS.map((item) => (
           <LibraryButton
             key={item.kind}
@@ -135,13 +113,7 @@ export default function NodeLibrary({
             onCreate={onCreate}
           />
         ))}
-        <div className="lc-wf-library-group-title lc-wf-library-group-title-assist">
-          辅助组件
-        </div>
-        {ASSIST_ITEMS.map((item) => (
-          <LibraryButton key={item.kind} item={item} onCreate={onCreate} />
-        ))}
       </div>
-    </Card>
+    </div>
   );
 }

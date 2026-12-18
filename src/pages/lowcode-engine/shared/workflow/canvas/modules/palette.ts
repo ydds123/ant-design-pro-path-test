@@ -6,8 +6,13 @@ interface PaletteLike {
   registerProvider(provider: PaletteProviderLike): void;
 }
 
+interface PaletteEntry {
+  group?: string;
+  separator?: boolean;
+}
+
 interface PaletteProviderLike {
-  getPaletteEntries(): Record<string, never>;
+  getPaletteEntries(): Record<string, PaletteEntry>;
 }
 
 export default class EmptyPaletteProvider implements PaletteProviderLike {
@@ -17,7 +22,11 @@ export default class EmptyPaletteProvider implements PaletteProviderLike {
     palette.registerProvider(this);
   }
 
-  getPaletteEntries(): Record<string, never> {
-    return {};
+  getPaletteEntries(): Record<string, PaletteEntry> {
+    // 保留一个分组占位（CSS 已隐藏内置 Palette）；否则 lasso 工具激活时
+    // diagram-js Palette.updateToolHighlight 会因找不到 tools 分组而报错。
+    return {
+      'palette-placeholder': { group: 'tools', separator: true },
+    };
   }
 }

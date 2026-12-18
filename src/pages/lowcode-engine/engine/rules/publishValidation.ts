@@ -162,6 +162,9 @@ function columnIssue(
   if (field.pendingDelete || field.status === 'disabled') {
     return null;
   }
+  if (field.type === 'serialNo') {
+    return null;
+  }
   if (
     field.binding.kind !== 'column' ||
     field.binding.columnStatus !== 'ready'
@@ -364,7 +367,7 @@ const TAB_LABEL: Record<NonNullable<ValidationIssue['tab']>, string> = {
   menu: '菜单配置',
   form: '表单与字段配置',
   list: '页面与列表配置',
-  workflow: '流程与审批',
+  workflow: '流程与审批配置',
 };
 
 const MENU_TARGETS = new Set([

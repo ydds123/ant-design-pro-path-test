@@ -107,9 +107,9 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
     snapshot.list.columns.push({
       ref: { kind: 'field', fieldId: NEW_FIELD },
       width: 160,
-      filterable: true,
       appStyle: 'subtitle',
     });
+    snapshot.list.filters.push({ kind: 'field', fieldId: NEW_FIELD });
 
     const before = JSON.stringify(snapshot);
     const result = deleteFieldWithRefCleanup(snapshot, NEW_FIELD);
@@ -154,12 +154,12 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
 
     expect(result.summary).toEqual({
       workflow: 3,
-      list: 1,
+      list: 2,
       form: 0,
-      total: 4,
+      total: 5,
     });
     expect(fieldRefCleanupMessage('检修设备', result.summary)).toBe(
-      '已移除「检修设备」，并同步清理 4 处引用：流程 3、列表 1',
+      '已移除「检修设备」，并同步清理 5 处引用：流程 3、列表 2',
     );
   });
 
@@ -213,11 +213,17 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
         assignments: [
           {
             targetFieldId: NEW_FIELD,
-            sourceRef: { kind: 'field', fieldId: 'fld-l4-device' },
+            source: {
+              kind: 'field',
+              ref: { kind: 'field', fieldId: 'fld-l4-device' },
+            },
           },
           {
             targetFieldId: 'fld-l4-remark',
-            sourceRef: { kind: 'field', fieldId: NEW_FIELD },
+            source: {
+              kind: 'field',
+              ref: { kind: 'field', fieldId: NEW_FIELD },
+            },
           },
         ],
       },
@@ -300,7 +306,6 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
     base.list.columns.push({
       ref: { kind: 'field', fieldId: NEW_FIELD },
       width: 160,
-      filterable: false,
       appStyle: 'subtitle',
     });
 

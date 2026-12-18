@@ -31,6 +31,7 @@ import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   FilterValue,
+  RuntimeMeta,
   ServiceError,
   ValidationIssue,
 } from '../../engine/serviceContract';
@@ -56,6 +57,7 @@ import {
 import ProgressView from '../../shared/workflow/ProgressView';
 import StatusTag from '../../shared/workflow/StatusTag';
 import { useFillHeight } from '../../workbench/layout';
+import ApprovalLedgerView from './ApprovalLedgerView';
 import BatchEditModal from './BatchEditModal';
 import CategorySider from './CategorySider';
 import { loadListState, saveListState } from './listState';
@@ -100,6 +102,64 @@ function LongText({ text }: { text: string }) {
 
 export default function LedgerPage() {
   const { code = '' } = useParams<{ code: string }>();
+  const navigate = useNavigate();
+  const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const metaReq = useServiceRequest(
+    () => ledgerService.getRuntimeMeta(code, 'web'),
+    [code, currentUserId],
+  );
+  if (metaReq.error) {
+    return (
+      <PageContainer title="台账">
+        <Result
+          status="error"
+          title={metaReq.error.message}
+          subTitle="请重新加载；若仍失败，请联系台账配置人员核对入口与授权。"
+          extra={
+            <Space>
+              <Button onClick={() => navigate('/lowcode-engine/console')}>
+                返回
+              </Button>
+              <Button type="primary" onClick={metaReq.reload}>
+                重新加载
+              </Button>
+            </Space>
+          }
+        />
+      </PageContainer>
+    );
+  }
+  if (!metaReq.data) {
+    // 标题在读取完成前留空，避免先显示「台账」再跳到台账名（R-12）。
+    return <PageContainer loading />;
+  }
+  if (isApprovalInvolved(metaReq.data.version.snapshot)) {
+    return (
+      <ApprovalLedgerView
+        code={code}
+        meta={metaReq.data}
+        onMetaReload={metaReq.reload}
+      />
+    );
+  }
+  return (
+    <StandardLedgerPage
+      code={code}
+      meta={metaReq.data}
+      onMetaReload={metaReq.reload}
+    />
+  );
+}
+
+function StandardLedgerPage({
+  code,
+  meta,
+  onMetaReload,
+}: {
+  code: string;
+  meta: RuntimeMeta;
+  onMetaReload: () => void;
+}) {
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
 
@@ -163,10 +223,6 @@ export default function LedgerPage() {
     return () => observer.disconnect();
   }, [tableEl]);
 
-  const metaReq = useServiceRequest(
-    () => ledgerService.getRuntimeMeta(code, 'web'),
-    [code, currentUserId],
-  );
   const sourcesReq = useServiceRequest(
     () => ledgerService.listOptionSources(),
     [],
@@ -174,8 +230,7 @@ export default function LedgerPage() {
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
 
-  const meta = metaReq.data;
-  const snapshot = meta?.version.snapshot;
+  const snapshot = meta.version.snapshot;
   const optionSources = sourcesReq.data ?? [];
   const approvalInvolved = snapshot ? isApprovalInvolved(snapshot) : false;
   const effectiveTodoOnly = todoOnly && approvalInvolved;
@@ -347,11 +402,10 @@ export default function LedgerPage() {
     if (!snapshot) {
       return [];
     }
-    return snapshot.list.columns
-      .filter((column) => column.filterable)
-      .map((column) => ({
-        key: refKey(column.ref),
-        spec: filterSpecOf(column.ref, snapshot.form),
+    return snapshot.list.filters
+      .map((ref) => ({
+        key: refKey(ref),
+        spec: filterSpecOf(ref, snapshot.form),
       }))
       .filter((entry) => entry.spec.kind !== 'none');
   }, [snapshot]);
@@ -518,7 +572,7 @@ export default function LedgerPage() {
             error.code === 'FORBIDDEN' ||
             error.code === 'NOT_FOUND'
           ) {
-            metaReq.reload();
+            onMetaReload();
             refresh();
           }
         }
@@ -553,7 +607,7 @@ export default function LedgerPage() {
       message.error(error.message);
       setWithdrawRecord(null);
       if (error.code === 'FORBIDDEN') {
-        metaReq.reload();
+        onMetaReload();
       }
       refresh();
     } finally {
@@ -585,7 +639,7 @@ export default function LedgerPage() {
           }
           if (error.code === 'FORBIDDEN') {
             message.error('当前无权执行此操作，请返回并刷新列表');
-            metaReq.reload();
+            onMetaReload();
             refresh();
             return;
           }
@@ -827,32 +881,6 @@ export default function LedgerPage() {
       }
     }
   };
-
-  if (metaReq.error) {
-    return (
-      <PageContainer title="台账">
-        <Result
-          status="error"
-          title={metaReq.error.message}
-          subTitle="请重新加载；若仍失败，请联系台账配置人员核对入口与授权。"
-          extra={
-            <Space>
-              <Button onClick={() => navigate('/lowcode-engine/console')}>
-                返回
-              </Button>
-              <Button type="primary" onClick={metaReq.reload}>
-                重新加载
-              </Button>
-            </Space>
-          }
-        />
-      </PageContainer>
-    );
-  }
-  if (!meta || !snapshot) {
-    // 标题在读取完成前留空，避免先显示「台账」再跳到台账名（R-12）。
-    return <PageContainer loading />;
-  }
 
   // 选项来源、人员、部门读取失败时统一提示并可重试（R-08）。
   const optionReload = () => {
@@ -1319,9 +1347,9 @@ export default function LedgerPage() {
           setEditingErrors({});
           refresh();
         }}
-        onMetaUpdated={() => metaReq.reload()}
+        onMetaUpdated={() => onMetaReload()}
         onRefresh={() => {
-          metaReq.reload();
+          onMetaReload();
           refresh();
         }}
       />
@@ -1353,7 +1381,7 @@ export default function LedgerPage() {
           refresh();
         }}
         onRefresh={() => {
-          metaReq.reload();
+          onMetaReload();
           refresh();
         }}
       />

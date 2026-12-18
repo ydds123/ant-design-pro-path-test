@@ -1,6 +1,7 @@
 /**
  * 条件默认（PRD 5.4）：目标/来源候选、保存校验、发布提醒与运行时赋值。
- * 纯函数，不依赖 React 与 store。
+ * 契约 v2.2：赋值项使用 ValueAssignment（source 为 ValueSource），
+ * 客户端按选项触发、服务端落库前再整体执行一遍。纯函数，不依赖 React 与 store。
  */
 import { SYSTEM_FIELDS } from '../constants';
 import type { ValidationIssue } from '../serviceContract';
@@ -14,10 +15,23 @@ import type {
   ID,
   SelectField,
   SystemFieldKey,
+  ValueAssignment,
+  ValueSource,
 } from '../types';
 import { canvasFieldIds } from './canvasOps';
 import { type FormValues, isVisibleField } from './formValues';
 import { type SelectSourceCtx, selectCandidates } from './selectSource';
+import {
+  fieldRefLabel,
+  resolveValueSource,
+  sameFieldRef,
+  sourceCandidates,
+  VALUE_SOURCE_KIND_LABELS,
+  type ValueSourceCtx,
+  valueSourceCandidates,
+} from './valueSource';
+
+export { sourceCandidates } from './valueSource';
 
 export type ConditionalDefaultsField = SelectField | CategoryTreeField;
 
@@ -29,18 +43,6 @@ const TARGET_TYPES = new Set<FieldConfig['type']>([
   'datetime',
   'select',
 ]);
-
-/** 文本目标可用的系统字段：创建人、修改人（姓名）、创建部门、修改部门（名称）、业务编号。 */
-const TEXT_SYSTEM_SOURCES: SystemFieldKey[] = [
-  'createBy',
-  'updateBy',
-  'createDept',
-  'updateDept',
-  'businessNo',
-];
-
-/** 日期目标可用的系统字段：创建时间、最近更新时间。 */
-const DATETIME_SYSTEM_SOURCES: SystemFieldKey[] = ['createTime', 'updateTime'];
 
 function isConditionalOwner(
   field: FieldConfig,
@@ -73,97 +75,8 @@ export function targetCandidates(
   );
 }
 
-function systemSourceKeys(target: FieldConfig): SystemFieldKey[] {
-  if (target.type === 'text') {
-    return TEXT_SYSTEM_SOURCES;
-  }
-  if (target.type === 'datetime') {
-    return DATETIME_SYSTEM_SOURCES;
-  }
-  return [];
-}
-
-/** 自定义字段是否可作为目标的来源。 */
-function isCompatibleCustomSource(
-  target: FieldConfig,
-  source: FieldConfig,
-): boolean {
-  if (source.id === target.id || !isVisibleField(source)) {
-    return false;
-  }
-  switch (target.type) {
-    case 'text':
-      return source.type === 'text' || source.type === 'textarea';
-    case 'textarea':
-      return source.type === 'text' || source.type === 'textarea';
-    case 'number':
-      return source.type === 'number';
-    case 'datetime':
-      return source.type === 'datetime';
-    case 'select':
-      return (
-        source.type === 'select' &&
-        target.sourceId !== null &&
-        source.sourceId === target.sourceId
-      );
-    default:
-      return false;
-  }
-}
-
-/**
- * 来源候选：与目标类型相容的自定义字段及系统字段，排除目标自身；
- * 自定义字段按画布顺序在前，系统字段按画布顺序在后。
- */
-export function sourceCandidates(
-  form: FormConfig,
-  target: FieldConfig,
-): FieldRef[] {
-  if (!TARGET_TYPES.has(target.type)) {
-    return [];
-  }
-  const custom: FieldRef[] = [];
-  const system: FieldRef[] = [];
-  const allowedSystemKeys = systemSourceKeys(target);
-  for (const field of canvasFields(form)) {
-    if (field.type === 'system') {
-      if (
-        isVisibleField(field) &&
-        allowedSystemKeys.includes(field.systemKey)
-      ) {
-        system.push({ kind: 'system', key: field.systemKey });
-      }
-      continue;
-    }
-    if (isCompatibleCustomSource(target, field)) {
-      custom.push({ kind: 'field', fieldId: field.id });
-    }
-  }
-  return [...custom, ...system];
-}
-
 export function systemFieldLabel(key: SystemFieldKey): string {
   return SYSTEM_FIELDS.find((item) => item.key === key)?.label ?? key;
-}
-
-export function sourceRefLabel(ref: FieldRef, form: FormConfig): string {
-  if (ref.kind === 'system') {
-    return systemFieldLabel(ref.key);
-  }
-  return form.fields[ref.fieldId]?.name ?? ref.fieldId;
-}
-
-export function sameFieldRef(left: FieldRef, right: FieldRef): boolean {
-  if (left.kind !== right.kind) {
-    return false;
-  }
-  if (left.kind === 'system' && right.kind === 'system') {
-    return left.key === right.key;
-  }
-  if (left.kind === 'field' && right.kind === 'field') {
-    return left.fieldId === right.fieldId;
-  }
-  return false;
 }
 
 function allConditionalRules(
@@ -219,6 +132,10 @@ function cyclicFieldIds(edges: Array<{ source: ID; target: ID }>): Set<ID> {
   return cyclic;
 }
 
+function fieldCopyRef(source: ValueSource): FieldRef | null {
+  return source.kind === 'field' ? source.ref : null;
+}
+
 /**
  * 保存草稿校验（PRD 5.4 异常）：
  * - 同一条规则里同一目标出现两次；
@@ -248,17 +165,15 @@ export function validateConditionalDefaultsForSave(
     }
   }
 
-  const edges = rules.flatMap(({ rule }) =>
-    rule.assignments
-      .filter((assignment) => assignment.sourceRef.kind === 'field')
-      .map((assignment) => ({
-        source:
-          assignment.sourceRef.kind === 'field'
-            ? assignment.sourceRef.fieldId
-            : '',
-        target: assignment.targetFieldId,
-      })),
-  );
+  const edges: Array<{ source: ID; target: ID }> = [];
+  for (const { rule } of rules) {
+    for (const assignment of rule.assignments) {
+      const ref = fieldCopyRef(assignment.source);
+      if (ref && ref.kind === 'field') {
+        edges.push({ source: ref.fieldId, target: assignment.targetFieldId });
+      }
+    }
+  }
   const cyclic = cyclicFieldIds(edges);
   if (cyclic.size > 0) {
     const reported = new Set<ID>();
@@ -266,12 +181,13 @@ export function validateConditionalDefaultsForSave(
       if (reported.has(owner.id)) {
         continue;
       }
-      const participates = rule.assignments.some(
-        (assignment) =>
-          cyclic.has(assignment.targetFieldId) ||
-          (assignment.sourceRef.kind === 'field' &&
-            cyclic.has(assignment.sourceRef.fieldId)),
-      );
+      const participates = rule.assignments.some((assignment) => {
+        if (cyclic.has(assignment.targetFieldId)) {
+          return true;
+        }
+        const ref = fieldCopyRef(assignment.source);
+        return Boolean(ref && ref.kind === 'field' && cyclic.has(ref.fieldId));
+      });
       if (participates) {
         reported.add(owner.id);
         issues.push({
@@ -299,6 +215,16 @@ function isTriggerOptionValid(
   );
 }
 
+function sourceUnavailableMessage(
+  source: ValueSource,
+  form: FormConfig,
+): string {
+  if (source.kind === 'field') {
+    return `条件默认引用的${fieldRefLabel(source.ref, form)}已不可用，请重新选择或取消该规则`;
+  }
+  return `条件默认引用的${VALUE_SOURCE_KIND_LABELS[source.kind]}与目标字段类型不兼容，请重新选择或取消该规则`;
+}
+
 /**
  * 发布提醒（PRD 5.4 异常）：触发选项失效；目标或来源字段停用、移出画布、
  * 待删除或类型已不相容。返回文案列表。
@@ -322,15 +248,18 @@ export function validateConditionalDefaultsForPublish(
         );
         continue;
       }
-      const candidates = sourceCandidates(form, target);
-      if (
-        !candidates.some((candidate) =>
-          sameFieldRef(candidate, assignment.sourceRef),
-        )
-      ) {
-        messages.push(
-          `条件默认引用的${sourceRefLabel(assignment.sourceRef, form)}已不可用，请重新选择或取消该规则`,
-        );
+      const source = assignment.source;
+      if (source.kind === 'field') {
+        const candidates = sourceCandidates(form, target);
+        if (
+          !candidates.some((candidate) => sameFieldRef(candidate, source.ref))
+        ) {
+          messages.push(sourceUnavailableMessage(source, form));
+        }
+        continue;
+      }
+      if (!valueSourceCandidates(target, form).kinds.includes(source.kind)) {
+        messages.push(sourceUnavailableMessage(source, form));
       }
     }
   }
@@ -369,15 +298,31 @@ function selectedOptionIds(value: FieldValue | undefined): ID[] {
   return ids;
 }
 
+export type ConditionalDefaultsCtx = Omit<ValueSourceCtx, 'form' | 'values'>;
+
+function applyAssignmentValue(
+  assignment: ValueAssignment,
+  target: FieldConfig,
+  form: FormConfig,
+  values: FormValues,
+  ctx: ConditionalDefaultsCtx,
+): FieldValue | undefined {
+  return resolveValueSource(assignment.source, target, {
+    ...ctx,
+    form,
+    values,
+  });
+}
+
 /**
- * 运行时赋值（PRD 5.4）：changedFieldId 的新值包含某规则的触发选项时，
+ * 客户端运行时赋值（PRD 5.4）：changedFieldId 的新值包含某规则的触发选项时，
  * 目标当前为空且来源有值 → 写入；只执行这一层，不连锁。
  */
 export function applyConditionalDefaults(
   form: FormConfig,
   values: FormValues,
   changedFieldId: ID,
-  sysValues: Partial<Record<SystemFieldKey, FieldValue>>,
+  ctx: ConditionalDefaultsCtx,
 ): FormValues {
   const owner = form.fields[changedFieldId];
   if (!owner || !isConditionalOwner(owner)) {
@@ -404,17 +349,57 @@ export function applyConditionalDefaults(
       if (!isEmptyValue(next[target.id])) {
         continue;
       }
-      const sourceValue =
-        assignment.sourceRef.kind === 'system'
-          ? sysValues[assignment.sourceRef.key]
-          : next[assignment.sourceRef.fieldId];
-      if (sourceValue === null || sourceValue === undefined) {
+      const resolved = applyAssignmentValue(
+        assignment,
+        target,
+        form,
+        next,
+        ctx,
+      );
+      if (resolved === undefined) {
         continue;
       }
-      if (isEmptyValue(sourceValue)) {
+      next[target.id] = resolved;
+    }
+  }
+  return next;
+}
+
+/**
+ * 服务端落库前的条件默认（契约 v2.2）：按本次保存后的值整体再执行一遍；
+ * 目标在当前节点不可见或不可编辑也照写；只写空值，不连锁（来源取本次保存前的值）。
+ * 调用方传入的快照表单应为完整表单（而不是按节点权限裁剪后的表单）。
+ */
+export function applyAllConditionalDefaults(
+  form: FormConfig,
+  values: FormValues,
+  ctx: ConditionalDefaultsCtx,
+): FormValues {
+  const next: FormValues = { ...values };
+  for (const { owner, rule } of allConditionalRules(form)) {
+    const selected = selectedOptionIds(values[owner.id]);
+    if (selected.length === 0 || !selected.includes(rule.triggerOptionId)) {
+      continue;
+    }
+    for (const assignment of rule.assignments) {
+      const target = form.fields[assignment.targetFieldId];
+      if (!target || target.pendingDelete) {
         continue;
       }
-      next[target.id] = sourceValue;
+      if (!isEmptyValue(next[target.id])) {
+        continue;
+      }
+      const resolved = applyAssignmentValue(
+        assignment,
+        target,
+        form,
+        values,
+        ctx,
+      );
+      if (resolved === undefined) {
+        continue;
+      }
+      next[target.id] = resolved;
     }
   }
   return next;

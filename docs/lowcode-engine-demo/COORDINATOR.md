@@ -105,7 +105,7 @@
 2. **等待**：worker 不会通知你，用 git 轮询。每 5 分钟执行一次 `git fetch origin`，检查本波每个分支 `origin/ydds123/<工作区名>` 是否已包含报告文件（`git cat-file -e origin/ydds123/<工作区名>:docs/lowcode-engine-demo/<报告文件>`）。全部存在才进入下一步。如果你的终端不能长时间运行，就每次轮询不超过 10 分钟，结束后再开始下一轮。某个分支超过 3 小时没有报告，去它的工作区看状态，卡住就停下来汇报。
 3. **读报告**：逐份看「完成情况」。有任何 ❌ 未做，或报告里的 verify 没有通过 → 停下来汇报，不要合并这一波。「待 Claude 确认」的条目不阻塞，照常合并。
 4. **合并**：按 4.1 的顺序，每个分支 `git merge --no-ff --no-edit origin/ydds123/<工作区名>`，合并后若 `package.json` 有变化先 `npm install`，再 `node scripts/lowcode/verify.mjs --full`。冲突 → `git merge --abort` 并停下来汇报；verify 失败 → `git reset --merge ORIG_HEAD` 并停下来汇报。**不要自己解决冲突或改代码。**
-5. **冒烟**：启动开发服务器，admin / ant.design 登录，先用演示面板重置演示数据，按 4.3 执行本波冒烟，并检查浏览器控制台无运行时异常、`npx antd lint src/pages/lowcode-engine --format json` 的 deprecated 为 0（`[React Intl] Missing message` 不计）。任一项不通过 → 不推送，停下来汇报现象和截图。截图放本机临时目录，不提交。
+5. **冒烟**：启动开发服务器，admin / ant.design 登录，先用演示面板重置演示数据，按 4.3 执行本波冒烟，并检查浏览器控制台无运行时异常、`npx antd lint src/pages/lowcode-engine --format json` 的 deprecated 为 0（`[React Intl] Missing message` 不计）。任一项不通过 → 不推送，停下来汇报现象和截图。截图放本机临时目录，不提交。**合并前还要打开 worker 报告里的 📸 截图，逐张看一遍（2026-12-17 起）**：图上明显不符合验收描述的（标签压字、重复筛选、连线交叉等）按「不通过」处理，打回 worker，不能只核对数量和状态。
 6. **推送**：`git fetch origin`，确认远端集成分支没有你以外的新提交后 `git push`（不要 `--force`）。远端有 Claude 的新提交（只会是 docs）时，先 `git pull --no-rebase --no-edit` 再推送（**不要 rebase**，会拆掉合并提交），然后重跑一次 `verify --full`。
 7. **记录**：在 `docs/lowcode-engine-demo/progress.md` 末尾追加本波一节（没有这个文件就新建）：合并提交号、每次 verify 的套件数和用例数、冒烟逐项结果、antd lint 结果、各报告「待 Claude 确认」的条数。提交信息 `docs(lowcode): W<n> 合并记录`，推送。
 8. **清理**：停掉本波开发服务器和工作区里的进程，`orca worktree rm` 移除本波工作区，远程分支保留。
@@ -159,4 +159,30 @@
 | UX-a | lowcode-UX1 → tasks/UX1-流程审批界面对齐DESIGN.md → reports/UX1.md | UX1 界面验收第 1～3 条，对照改动前截图；`verify` 输出里范围内文件的「界面约定检查」没有新违规 |
 | FX-e | lowcode-FX8 → tasks/FX8-UX1收尾.md → reports/FX8.md | FX8 界面验收全部；界面约定检查三项全部阻断，不能有新违规 |
 | FX-f | lowcode-FX9 → tasks/FX9-去重复实现.md → reports/FX9.md | FX9 验收第 3 条；verify --full 通过 |
+
+### 4.6 隐患治理配置验证（2026-12-16 起）
+
+> 用户要用低代码引擎把现有系统的隐患治理配置出来，在 Web 和 APP 上走一遍。先做只读调研，由用户确认主线流程和业务联动，确认后再派配置任务。
+
+| 波次 | 任务（工作区名 → 规格文件 → 报告文件） | 冒烟 |
+|---|---|---|
+| H1 | lowcode-R5 → tasks/R5-隐患治理现状调研.md → reports/R5.md | 无（只读调研）；合并前检查只改了 research 下的两份文档和报告 |
+| H2 | lowcode-H01 → tasks/H01-取值来源节点默认值与隐藏选项.md → reports/H01.md | H01 界面验收第 2、3、4、6 条；刷新协调者开发服务器上的旧数据，确认迁移到 v6 |
+| H3 | lowcode-H02 → tasks/H02-隐患治理验证配置与走查.md → reports/H02.md | 在协调者开发服务器「导入演示数据」`fixtures/hazard-verify.json`，重走 W1、W5（W5 用 APP）；合并前检查：除 fixtures 和报告外的代码改动都在报告「引擎 bug 及修复」里有对应条目 |
+
+| FX-g | lowcode-FX10 → tasks/FX10-节点操作与签字配置.md → reports/FX10.md | FX10 界面验收第 1、2、6 条；导入 `fixtures/hazard-verify.json` 迁移到 v7 后重走 W1 |
+| FX-h | lowcode-FX11 → tasks/FX11-节点操作运行端与审批后生效.md → reports/FX11.md | FX11 界面验收第 2、3 条（Web 一遍、APP 一遍）；L4 正常审批不进入终止审批节点 |
+| UX-b | lowcode-UX2 → tasks/UX2-涉及审批台账的列表页.md → reports/UX2.md | 导入 `fixtures/hazard-verify.json`，Web、APP 隐患台账页默认「我的待办」，5 个页签数量与集中页一致；任一未涉及审批的台账列表不变；集中页不变 |
+| R6 | lowcode-R6 → tasks/R6-签字交互现状调研.md → reports/R6.md | 无（只读调研，可以和其他任务并行）；合并前检查只改了 research/sign-existing.md、research/assets/sign/ 和报告 |
+| UX-c | lowcode-UX3 → tasks/UX3-流程图整理与进度可读性.md → reports/UX3.md | 安装只多了 `bpmn-auto-layout@1.3.0`（核对 package.json diff）；L4 一键整理后可撤销；隐患台账一条已结束记录的 Web 进度图未走路径变淡、APP 步骤条只列走过的节点 |
+| FX-i | lowcode-FX12 → tasks/FX12-引擎缺口与列表修正.md → reports/FX12.md | 刷新 v7 数据迁移到 v8；导入新导出的 `fixtures/hazard-verify.json`，APP 重走 W3、W5（条件默认自动带出）；隐患列表有「隐患编码」列和「责任部门」筛选；审批列表筛选里没有重复的状态；Web 和 APP 默认按钮为「更多 / 暂存 / 审批」 |
+| FX-j | lowcode-FX13 → tasks/FX13-签字照现有APP.md → reports/FX13.md | FX13 界面验收第 1、2 条（Web、APP 各走一遍）；**逐张看截图**，核对文案是否用 APP 原文 |
+| UX-d | lowcode-UX4 → tasks/UX4-流程图分层排版.md → reports/UX4.md | 核对 package.json：只加了 `elkjs@0.12.2`、删了 `bpmn-auto-layout`；隐患治理一键整理后**看图**：没有穿过节点的线，标签不压节点名；可以撤销 |
+| FX-k | lowcode-FX14 → tasks/FX14-批次收尾.md → reports/FX14.md | 重置演示数据：李四的签名是能看出笔画的手写示例；L4 有「申请终止」和「终止审批」，发布校验通过，演示记录显示「申请终止中」；隐患治理一键整理后结束节点名称不被连线压住（看图）；显示名改为「当前办理人」 |
+
+> 2026-12-17 批次复盘（`reviews/batch-2026-12-17.md`）后排队：依次跑 FX-i、FX-j、UX-d，自动推进。三个任务按顺序做，前一个合并后再派下一个：FX12 负责契约 v2.5 和迁移 v8，FX13 依赖它，UX4 依赖 FX12 新导出的 fixture。合并前按第 4.2 节第 5 步新加的规定，逐张看 worker 的截图。
+
+> 2026-12-17 节点操作需求（`requirements/节点操作配置.md`，用户确认见 `reviews/节点操作配置-差异.md` §4）：**H3 合并后**依次派 FX-g、FX-h、UX-b、UX-c，自动推进（前一个冒烟通过后直接派下一个）。UX-b 是用户 12-17 纠正的列表页：涉及审批的台账，自己的列表页换成页签式审批列表。两个任务都要求 worker 先读需求原文。
+
+> 2026-12-17 用户确认（`research/hazard-confirm.md` 第 7 节）后派发 H2、H3。两波**自动推进**：H2 合并、冒烟通过后直接派 H3，不用等 Claude。H3 是界面配置任务，worker 要从头到尾用同一个浏览器配置文件。H3 的报告里「配不出来」一节是这次验证的主要产出：有内容不算失败，照实写。
 

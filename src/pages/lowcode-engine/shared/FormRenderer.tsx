@@ -13,12 +13,14 @@ import {
   applyLogicVisibility,
   hiddenByLogic,
 } from '../engine/rules/logicRules';
+import { visibleOptionsForNode } from '../engine/rules/nodeDefaults';
 import {
   emptyBusinessData,
   type SelectSourceCtx,
   selectSourceNeedsPlatformData,
 } from '../engine/rules/selectSource';
 import { ledgerService } from '../engine/service';
+import { nowStr } from '../engine/time';
 import type {
   FieldConfig,
   FieldType,
@@ -64,8 +66,12 @@ export interface FormRendererProps {
   /** 选择器候选上下文；不传时由渲染器按需读取业务数据与角色。 */
   selectCtx?: SelectSourceCtx;
   ctx: DisplayCtx;
-  /** 条件默认的来源系统字段值；不传时按记录（编辑）或空对象（新增）推导。 */
+  /** 条件默认的来源系统字段值；不传时按记录（编辑）或当前用户（新增）推导。 */
   sysValues?: SysValues;
+  /** 当前操作人（演示身份）：当前操作人/当前部门来源与条件默认需要。 */
+  currentUserId?: ID | null;
+  /** 当前节点隐藏的选项（按字段 id）：节点隐藏选项在候选里去掉，已有值照常显示。 */
+  hiddenOptionIds?: Record<ID, ID[]>;
   /** 布局：web=按字段占比两列；app=单列、分组为卡片（PRD 4.2）。默认 web。 */
   layout?: 'web' | 'app';
   /** 运行端，透传给字段控件（如附件强制拍照）。默认 web。 */
@@ -115,6 +121,8 @@ interface FieldBlockProps {
   idPrefix: string;
   /** 审批模式只读覆盖：即使 mode=edit 也按查看态展示。 */
   readOnly?: boolean;
+  /** 当前节点隐藏的选项 id。 */
+  hiddenOptionIds?: ID[];
 }
 
 function FieldBlock({
@@ -130,8 +138,10 @@ function FieldBlock({
   terminal,
   idPrefix,
   readOnly = false,
+  hiddenOptionIds,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
+  const optionView = visibleOptionsForNode(field, hiddenOptionIds, selectCtx);
   const fieldMode = readOnly && mode !== 'view' ? 'view' : mode;
   const withStar = fieldMode !== 'view' && field.required;
   const labelable = fieldMode !== 'view' && LABELABLE_TYPES.has(field.type);
@@ -183,12 +193,12 @@ function FieldBlock({
         />
       ) : labelable ? (
         <entry.Edit
-          field={field}
+          field={optionView.field}
           value={value}
           onChange={(next) => onChange?.(field.id, next)}
           error={error}
           optionSources={optionSources}
-          selectCtx={selectCtx}
+          selectCtx={optionView.selectCtx}
           mode={mode}
           record={record}
           ctx={ctx}
@@ -203,12 +213,12 @@ function FieldBlock({
           style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
         >
           <entry.Edit
-            field={field}
+            field={optionView.field}
             value={value}
             onChange={(next) => onChange?.(field.id, next)}
             error={error}
             optionSources={optionSources}
-            selectCtx={selectCtx}
+            selectCtx={optionView.selectCtx}
             mode={mode}
             record={record}
             ctx={ctx}
@@ -247,6 +257,8 @@ export default function FormRenderer({
   selectCtx,
   ctx,
   sysValues,
+  currentUserId,
+  hiddenOptionIds,
   layout = 'web',
   terminal = 'web',
   readOnlyFieldIds,
@@ -313,16 +325,42 @@ export default function FormRenderer({
     }
     const current = { ...values, [fieldId]: value };
     const field = form.fields[fieldId];
+    const now = nowStr();
+    const currentUser =
+      currentUserId !== undefined && currentUserId !== null
+        ? (ctx.users.find((user) => user.id === currentUserId) ?? null)
+        : null;
+    const currentDept = currentUser
+      ? (ctx.depts.find((dept) => dept.id === currentUser.deptId) ?? null)
+      : null;
+    const derivedSysValues = record
+      ? recordSysValues(record, ctx)
+      : currentUser
+        ? {
+            createBy: currentUser.name,
+            updateBy: currentUser.name,
+            createDept: currentDept?.name ?? null,
+            updateDept: currentDept?.name ?? null,
+            createTime: now,
+            updateTime: now,
+            businessNo: null,
+          }
+        : {};
     const withDefaults =
       field &&
       (field.type === 'select' || field.type === 'categoryTree') &&
       field.conditionalDefaults.length > 0
-        ? applyConditionalDefaults(
-            form,
-            current,
-            fieldId,
-            sysValues ?? recordSysValues(record, ctx),
-          )
+        ? applyConditionalDefaults(form, current, fieldId, {
+            currentUser,
+            currentDept,
+            now,
+            users: ctx.users,
+            depts: ctx.depts,
+            roles: resolvedSelectCtx.roles,
+            optionSources: resolvedSelectCtx.optionSources,
+            businessData: resolvedSelectCtx.businessData,
+            sysValues: sysValues ?? derivedSysValues,
+          })
         : current;
     const next = applyLogicVisibility(
       form,
@@ -351,6 +389,7 @@ export default function FormRenderer({
       terminal={terminal}
       idPrefix={formUid}
       readOnly={readOnlyFieldIds?.includes(field.id) ?? false}
+      hiddenOptionIds={hiddenOptionIds?.[field.id]}
     />
   );
 

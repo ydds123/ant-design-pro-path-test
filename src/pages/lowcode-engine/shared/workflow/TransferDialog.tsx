@@ -10,6 +10,8 @@ export interface TransferDialogProps {
   open: boolean;
   taskId: ID;
   terminal?: Terminal;
+  /** 操作项开启了审批后生效：标题与按钮用「申请转办」并说明需审批通过后生效 */
+  effectAfter?: boolean;
   onCancel: () => void;
   onDone: (record: LedgerRecord) => void;
   onRefresh?: () => void;
@@ -17,11 +19,12 @@ export interface TransferDialogProps {
   getContainer?: ModalProps['getContainer'];
 }
 
-/** 转办弹窗：选接收人（启用用户，排除自己），填转办说明。 */
+/** 转办/申请转办弹窗：选接收人（启用用户，排除自己），填原因（必填）。 */
 export default function TransferDialog({
   open,
   taskId,
   terminal = 'web',
+  effectAfter = false,
   onCancel,
   onDone,
   onRefresh,
@@ -63,6 +66,8 @@ export default function TransferDialog({
         .map((user) => ({ value: user.id, label: user.name })),
     [usersReq.data, selfId],
   );
+  const trimmed = comment.trim();
+  const actionLabel = effectAfter ? '申请转办' : '转办';
 
   const handleConfirm = async () => {
     if (submitting) {
@@ -70,6 +75,9 @@ export default function TransferDialog({
     }
     if (!targetUserId) {
       setTargetError('请选择接收人');
+      return;
+    }
+    if (trimmed.length === 0) {
       return;
     }
     setTargetError(undefined);
@@ -80,9 +88,9 @@ export default function TransferDialog({
         taskId,
         terminal,
         targetUserId,
-        comment: comment.trim(),
+        comment: trimmed,
       });
-      message.success('已转办');
+      message.success(effectAfter ? '已申请转办' : '已转办');
       onDone(record);
     } catch (failure) {
       const error = failure as ServiceError;
@@ -108,7 +116,7 @@ export default function TransferDialog({
   return (
     <Modal
       open={open}
-      title="转办"
+      title={actionLabel}
       width={560}
       getContainer={getContainer}
       onCancel={() => {
@@ -127,9 +135,10 @@ export default function TransferDialog({
           <Button
             type="primary"
             loading={submitting}
+            disabled={trimmed.length === 0}
             onClick={() => void handleConfirm()}
           >
-            {submitting ? '处理中…' : '确认转办'}
+            {submitting ? '处理中…' : actionLabel}
           </Button>
         </div>
       }
@@ -139,8 +148,16 @@ export default function TransferDialog({
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          title="转办未完成"
+          title={effectAfter ? '申请未完成' : '转办未完成'}
           description={actionError}
+        />
+      ) : null}
+      {effectAfter ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="需审批通过后生效"
         />
       ) : null}
       <div style={{ marginBottom: 12 }}>
@@ -217,7 +234,13 @@ export default function TransferDialog({
             color: token.colorText,
           }}
         >
-          转办说明
+          <span
+            aria-hidden="true"
+            style={{ color: token.colorError, marginInlineEnd: 4 }}
+          >
+            *
+          </span>
+          原因
         </label>
         <Input.TextArea
           id="transfer-comment"
@@ -226,9 +249,20 @@ export default function TransferDialog({
           maxLength={500}
           showCount
           disabled={submitting}
-          placeholder="请输入转办说明"
+          placeholder="请输入原因"
           onChange={(event) => setComment(event.target.value)}
         />
+        {trimmed.length === 0 ? (
+          <div
+            style={{
+              color: token.colorTextTertiary,
+              fontSize: 13,
+              marginTop: 4,
+            }}
+          >
+            请填写原因
+          </div>
+        ) : null}
       </div>
     </Modal>
   );

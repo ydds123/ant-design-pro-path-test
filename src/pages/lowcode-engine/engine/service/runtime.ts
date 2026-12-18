@@ -1,9 +1,11 @@
+import { deepClone } from '../clone';
 import {
   countCategories,
   effectiveCountScope,
   matchCategory,
   resolveCategoryNodes,
 } from '../rules/category';
+import { applyAllConditionalDefaults } from '../rules/conditionalDefaults';
 import {
   allowedOps,
   canEnterLedger,
@@ -22,12 +24,10 @@ import {
 import { currentSnapshotOf } from '../rules/publishPreview';
 import { compareRecords, matchFilter } from '../rules/recordQuery';
 import { runSaveRules } from '../rules/recordSave';
-import {
-  effectiveFormFor,
-  pickEditableByPermission,
-} from '../rules/recordSave/permissions';
+import { effectiveFormFor } from '../rules/recordSave/permissions';
 import type { SelectSourceCtx } from '../rules/selectSource';
 import { normalizeSystemFieldNames } from '../rules/systemFieldNames';
+import type { ValueSourceCtx } from '../rules/valueSource';
 import { isApprovalInvolved } from '../rules/workflow';
 import { nextStatus } from '../rules/workflowStatus';
 import { type LedgerService, ServiceError } from '../serviceContract';
@@ -42,6 +42,7 @@ import type {
   FormConfig,
   ID,
   LedgerRecord,
+  User,
 } from '../types';
 import { checkFault, run } from './core';
 
@@ -68,6 +69,54 @@ export function selectSourceCtxOf(state: DemoState): SelectSourceCtx {
     users: state.platform.users,
     depts: state.platform.depts,
     roles: state.platform.roles,
+  };
+}
+
+/** 服务端条件默认运行时上下文：当前用户、当前时间、表单当前值与平台数据。 */
+export function valueSourceCtxOf(
+  state: DemoState,
+  form: FormConfig,
+  values: FormValues,
+  user: User,
+  now: string,
+  record: LedgerRecord | null,
+): ValueSourceCtx {
+  const depts = state.platform.depts;
+  const users = state.platform.users;
+  const deptName = (id: ID) => depts.find((item) => item.id === id)?.name ?? id;
+  const userName = (id: ID) => users.find((item) => item.id === id)?.name ?? id;
+  const currentDept = depts.find((item) => item.id === user.deptId) ?? null;
+  const sysValues = record
+    ? {
+        createBy: userName(record.sys.createBy),
+        updateBy: userName(record.sys.updateBy),
+        createDept: deptName(record.sys.createDeptId),
+        updateDept: deptName(record.sys.updateDeptId),
+        createTime: record.sys.createTime,
+        updateTime: record.sys.updateTime,
+        businessNo: record.sys.businessNo,
+      }
+    : {
+        createBy: user.name,
+        updateBy: user.name,
+        createDept: currentDept?.name ?? null,
+        updateDept: currentDept?.name ?? null,
+        createTime: now,
+        updateTime: now,
+        businessNo: null,
+      };
+  return {
+    form,
+    values,
+    sysValues,
+    currentUser: user,
+    currentDept,
+    now,
+    users,
+    depts,
+    roles: state.platform.roles,
+    optionSources: state.platform.optionSources,
+    businessData: state.platform.businessData,
   };
 }
 
@@ -404,22 +453,38 @@ export const runtimeService: Pick<
       } else {
         normalized = normalizeFormValues(form, input.values, mode);
       }
-      const validateValues: FormValues =
-        mode === 'edit' && existing
+      const saveBase: FormValues = approvalInvolved
+        ? mode === 'edit' && existing
           ? { ...existing.values, ...normalized }
-          : normalized;
+          : normalized
+        : mode === 'edit' && existing
+          ? pickEditableValues(form, normalized, existing.values)
+          : pickEditableValues(form, normalized, {});
+      const now = nowStr();
+      const defaultsCtx = valueSourceCtxOf(
+        state,
+        snapshot.form,
+        saveBase,
+        user,
+        now,
+        existing,
+      );
+      const validateValues = applyAllConditionalDefaults(
+        snapshot.form,
+        saveBase,
+        defaultsCtx,
+      );
       const fieldErrors = validateFormValues(relaxForm, validateValues, {
         mode,
         optionSources: state.platform.optionSources,
         selectCtx: selectSourceCtxOf(state),
       });
-      const now = nowStr();
       const rules = runSaveRules({
         state,
         ledger,
         form,
         mode,
-        values: approvalInvolved ? validateValues : normalized,
+        values: validateValues,
         existing,
         user,
         now,
@@ -442,14 +507,7 @@ export const runtimeService: Pick<
 
       let saved: LedgerRecord | null = null;
       if (mode === 'edit' && existing) {
-        const picked = approvalInvolved
-          ? (pickEditableByPermission(normalized, editableIds) as FormValues)
-          : normalized;
-        const nextValues = approvalInvolved
-          ? { ...existing.values, ...picked }
-          : pickEditableValues(form, picked, {
-              ...existing.values,
-            });
+        const nextValues = validateValues;
         if (sameValues(nextValues, existing.values)) {
           // 主记录没有实际变更：系统字段保持不变（PRD 2.6）。
           return existing;
@@ -464,9 +522,7 @@ export const runtimeService: Pick<
           if (!target) {
             throw new ServiceError('NOT_FOUND', NOT_FOUND_RECORD);
           }
-          target.values = approvalInvolved
-            ? { ...target.values, ...picked }
-            : pickEditableValues(form, picked, target.values);
+          target.values = deepClone(nextValues);
           target.sys.updateDeptId = user.deptId;
           target.sys.updateBy = user.id;
           target.sys.updateTime = now;
@@ -504,12 +560,7 @@ export const runtimeService: Pick<
         const record: LedgerRecord = {
           id,
           ledgerId: input.ledgerId,
-          values: approvalInvolved
-            ? (pickEditableByPermission(normalized, editableIds) as Record<
-                ID,
-                FieldValue
-              >)
-            : pickEditableValues(form, normalized, {}),
+          values: deepClone(validateValues) as Record<ID, FieldValue>,
           sys: {
             createDeptId: user.deptId,
             createBy: user.id,

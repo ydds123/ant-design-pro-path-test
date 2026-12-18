@@ -260,7 +260,7 @@ describe('Q03 验收 2：重大检修签字、附件与抄送', () => {
           { id: 'a-1', fileName: '现场照片.png', ext: 'png', size: 10 },
         ],
         ccUserIds: [],
-        signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+        signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
       }),
     );
     expect(badAttachment).toMatchObject({
@@ -278,7 +278,7 @@ describe('Q03 验收 2：重大检修签字、附件与抄送', () => {
         { id: 'a-2', fileName: '检修方案.docx', ext: 'docx', size: 1024 },
       ],
       ccUserIds: ['u-sunba'],
-      signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+      signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
     });
     expect(approved.sys.status).toBe('oi-wf-approved');
     expect(approved.sys.taskNodeName).toBeNull();
@@ -455,7 +455,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
     });
   });
 
-  it('节点关闭转办时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
+  it('节点关闭转办时返回 FORBIDDEN「当前节点未开放该操作」', async () => {
     switchUser('u-lisi');
     await expect(
       ledgerService.transferTask({
@@ -466,7 +466,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
       }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: '当前节点不允许该操作',
+      message: '当前节点未开放该操作',
     });
   });
 
@@ -498,7 +498,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
-  it('节点关闭终止时返回 FORBIDDEN「当前节点不允许该操作」', async () => {
+  it('节点关闭终止时返回 FORBIDDEN「当前节点未开放该操作」', async () => {
     updateState((draft) => {
       const version = draft.ledgers
         .find((item) => item.id === 'L4')
@@ -507,7 +507,9 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
         (item) => item.id === 'wf-l4-equip',
       );
       if (node?.kind === 'approval') {
-        node.operations.terminate = false;
+        node.operations = node.operations.filter(
+          (operation) => operation.key !== 'terminate',
+        );
       }
     });
     switchUser('u-lisi');
@@ -520,7 +522,7 @@ describe('Q03 验收 4：创建人限制与节点操作开关', () => {
       }),
     ).rejects.toMatchObject({
       code: 'FORBIDDEN',
-      message: '当前节点不允许该操作',
+      message: '当前节点未开放该操作',
     });
   });
 });
@@ -624,7 +626,7 @@ describe('Q03 验收 5：暂存不校验必填，审批按节点校验必填', (
         comment: '同意',
         attachments: [],
         ccUserIds: [],
-        signatures: [{ userId: 'u-lisi', image: SIG_IMAGE }],
+        signatures: [{ userId: 'u-lisi', method: 'handwrite' }],
       }),
     );
     expect(missing.code).toBe('VALIDATION');
@@ -703,10 +705,10 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
     expect(draft.rows.some((row) => row.recordId === '10028')).toBe(false);
     expect(draft.tabCounts).toEqual({
       draft: 3,
-      started: 5,
+      started: 6,
       todo: 1,
       done: 0,
-      all: 13,
+      all: 14,
     });
 
     const started = await listTab('started');
@@ -716,6 +718,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       '10033',
       '10036',
       '10037',
+      '10039',
     ]);
     expect(started.rows.some((row) => row.recordId === '10026')).toBe(false);
 
@@ -724,7 +727,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
     expect(todo.rows.some((row) => row.recordId === '10028')).toBe(false);
 
     const all = await listTab('all');
-    expect(all.total).toBe(13);
+    expect(all.total).toBe(14);
     expect(all.rows.some((row) => row.recordId === '10001')).toBe(false);
   });
 
@@ -749,11 +752,11 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       started: 0,
       todo: 2,
       done: 2,
-      all: 13,
+      all: 14,
     });
     expect((await listTab('draft')).total).toBe(0);
     expect((await listTab('started')).total).toBe(0);
-    expect((await listTab('all')).total).toBe(13);
+    expect((await listTab('all')).total).toBe(14);
   });
 
   it('每行字段与 ops 与 docOps 一致', async () => {
@@ -875,7 +878,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       '10029',
       '10030',
     ]);
-    expect(byStatus.tabCounts.all).toBe(13);
+    expect(byStatus.tabCounts.all).toBe(14);
 
     const filters = await ledgerService.listWorkflowDocFilters('web');
     expect(filters.initiators.map((item) => item.id).sort()).toEqual([
@@ -884,7 +887,7 @@ describe('Q03 验收 6：listWorkflowDocs 五个页签、计数与 ops', () => {
       'u-zhangsan',
     ]);
     expect(filters.nodeNames.sort()).toEqual(
-      ['部门负责人审批', '设备部审批'].sort(),
+      ['部门负责人审批', '设备部审批', '终止审批'].sort(),
     );
     expect(filters.statuses.map((item) => item.optionId).sort()).toEqual([
       'oi-wf-approved',

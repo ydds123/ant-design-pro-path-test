@@ -15,6 +15,8 @@ export interface TerminateDialogProps {
   open: boolean;
   taskId: ID;
   terminal?: Terminal;
+  /** 操作项开启了审批后生效：标题与按钮用「申请终止」并说明需审批通过后生效 */
+  effectAfter?: boolean;
   onCancel: () => void;
   onDone: (record: LedgerRecord) => void;
   onRefresh?: () => void;
@@ -22,11 +24,12 @@ export interface TerminateDialogProps {
   getContainer?: ModalProps['getContainer'];
 }
 
-/** 终止弹窗：填终止原因（必填），可加附件。 */
+/** 终止/申请终止弹窗：填原因（必填），可加附件。 */
 export default function TerminateDialog({
   open,
   taskId,
   terminal = 'web',
+  effectAfter = false,
   onCancel,
   onDone,
   onRefresh,
@@ -37,7 +40,6 @@ export default function TerminateDialog({
   const { token } = theme.useToken();
   const [comment, setComment] = useState('');
   const [attachments, setAttachments] = useState<AttachmentValue[]>([]);
-  const [commentError, setCommentError] = useState<string>();
   const [actionError, setActionError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,21 +49,20 @@ export default function TerminateDialog({
     }
     setComment('');
     setAttachments([]);
-    setCommentError(undefined);
     setActionError(undefined);
     setSubmitting(false);
   }, [open, taskId]);
+
+  const trimmed = comment.trim();
+  const actionLabel = effectAfter ? '申请终止' : '终止';
 
   const submit = async () => {
     if (submitting) {
       return;
     }
-    const trimmed = comment.trim();
     if (trimmed.length === 0) {
-      setCommentError('请输入终止原因');
       return;
     }
-    setCommentError(undefined);
     setActionError(undefined);
     setSubmitting(true);
     try {
@@ -71,7 +72,7 @@ export default function TerminateDialog({
         comment: trimmed,
         attachments,
       });
-      message.success('已终止');
+      message.success(effectAfter ? '已申请终止' : '已终止');
       onDone(record);
     } catch (failure) {
       const error = failure as ServiceError;
@@ -93,17 +94,15 @@ export default function TerminateDialog({
   };
 
   const handleConfirm = () => {
-    if (submitting) {
-      return;
-    }
-    if (comment.trim().length === 0) {
-      setCommentError('请输入终止原因');
+    if (submitting || trimmed.length === 0) {
       return;
     }
     modal.confirm({
-      title: '终止流程',
-      content: '终止后流程结束，记录不能再提交，是否继续？',
-      okText: '确认终止',
+      title: effectAfter ? '申请终止' : '终止流程',
+      content: effectAfter
+        ? '需审批通过后生效，是否继续？'
+        : '终止后流程结束，记录不能再提交，是否继续？',
+      okText: effectAfter ? '申请终止' : '确认终止',
       cancelText: '取消',
       okButtonProps: { danger: true },
       getContainer,
@@ -114,7 +113,7 @@ export default function TerminateDialog({
   return (
     <Modal
       open={open}
-      title="终止"
+      title={actionLabel}
       width={560}
       getContainer={getContainer}
       onCancel={() => {
@@ -134,9 +133,10 @@ export default function TerminateDialog({
             danger
             type="primary"
             loading={submitting}
+            disabled={trimmed.length === 0}
             onClick={handleConfirm}
           >
-            {submitting ? '处理中…' : '确认终止'}
+            {submitting ? '处理中…' : actionLabel}
           </Button>
         </div>
       }
@@ -146,8 +146,16 @@ export default function TerminateDialog({
           type="error"
           showIcon
           style={{ marginBottom: 12 }}
-          title="终止未完成"
+          title={effectAfter ? '申请未完成' : '终止未完成'}
           description={actionError}
+        />
+      ) : null}
+      {effectAfter ? (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          title="需审批通过后生效"
         />
       ) : null}
       <div style={{ marginBottom: 12 }}>
@@ -167,7 +175,7 @@ export default function TerminateDialog({
           >
             *
           </span>
-          终止原因
+          原因
         </label>
         <Input.TextArea
           id="terminate-comment"
@@ -176,21 +184,20 @@ export default function TerminateDialog({
           maxLength={500}
           showCount
           disabled={submitting}
-          status={commentError ? 'error' : undefined}
-          placeholder="请输入终止原因"
+          placeholder="请输入原因"
           onChange={(event) => {
             setComment(event.target.value);
-            if (event.target.value.trim().length > 0) {
-              setCommentError(undefined);
-            }
           }}
         />
-        {commentError ? (
+        {trimmed.length === 0 ? (
           <div
-            role="alert"
-            style={{ color: token.colorError, fontSize: 13, marginTop: 4 }}
+            style={{
+              color: token.colorTextTertiary,
+              fontSize: 13,
+              marginTop: 4,
+            }}
           >
-            {commentError}
+            请填写原因
           </div>
         ) : null}
       </div>

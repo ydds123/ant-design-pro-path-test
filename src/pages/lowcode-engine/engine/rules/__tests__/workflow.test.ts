@@ -37,6 +37,7 @@ function startNode(id = 'start'): WorkflowNode {
     position: nodePos(),
     statusOptionId: 'oi-wf-draft',
     fieldPermissions: [],
+    fieldDefaults: [],
   };
 }
 
@@ -68,9 +69,42 @@ function approvalNode(
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    operations: { back: true, terminate: true, transfer: false },
+    fieldDefaults: [],
+    operations: [
+      {
+        key: 'approve',
+        label: '审批',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'draft',
+        label: '暂存',
+        category: 'primary',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'back',
+        label: '退回',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+      {
+        key: 'terminate',
+        label: '终止',
+        category: 'other',
+        effectAfterNodeId: null,
+      },
+    ],
+    operationsConfigured: true,
+    fieldPermissionsConfigured: true,
     assignee: emptySpec,
-    sign: { required: false, sameAsApprover: true, signers: emptySpec },
+    sign: {
+      required: false,
+      scope: 'any',
+      signers: emptySpec,
+      multiple: false,
+    },
     mode: 'any',
     ratio: null,
     ...extra,
@@ -465,12 +499,27 @@ describe('字段权限与默认流程（契约 v2.0）', () => {
         source: 'fixed',
         ids: ['post-dept-leader'],
       });
-      expect(approval.operations).toEqual({
-        back: true,
-        terminate: true,
-        transfer: false,
+      expect(approval.operations).toEqual([
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+      ]);
+      expect(approval.operationsConfigured).toBe(false);
+      expect(approval.fieldPermissionsConfigured).toBe(false);
+      expect(approval.sign).toMatchObject({
+        required: false,
+        scope: 'any',
+        multiple: false,
       });
-      expect(approval.sign.required).toBe(false);
       expect(approval.statusOptionId).toBe('oi-wf-processing');
     }
     expect(

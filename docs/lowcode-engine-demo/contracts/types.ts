@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v2.1，由 Claude 维护；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
+ * 低代码引擎 demo · 数据契约（v2.5，由 Claude 维护；v2.5 签字照现有 APP（逐笔签字人/时间/方式、人员电子签名库、全局识别方式、多签至少 1 人最多 10 人）、列表筛选独立于列、结构版本 8（2026-12-17 R6 与批次复盘）；v2.3v2.3 节点操作列表（文案、主要/其他、审批后生效）、签字方式（不限/指定、单签/多签）、配置状态标记、结构版本 7（2026-12-17 需求文档 requirements/节点操作配置.md）；v2.2v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
  *   v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
  *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
@@ -176,15 +176,7 @@ export interface User {
  * 台账操作。v1.3 新增流程三项：submit 提交审批、approve 审批、approvalRecord 审批记录。
  * 流程三项不在列表「工具栏与操作」里配置：台账启用审批流程并发布时自动注册按钮权限项（permKey 规则同其他操作）。
  */
-export type LedgerOpKey =
-  | 'add'
-  | 'batchEdit'
-  | 'view'
-  | 'edit'
-  | 'delete'
-  | 'submit'
-  | 'approve'
-  | 'approvalRecord';
+export type LedgerOpKey = 'add' | 'batchEdit' | 'view' | 'edit' | 'delete' | 'submit' | 'approve' | 'approvalRecord';
 
 export interface Role {
   id: ID;
@@ -302,6 +294,11 @@ export interface NodeFieldPermission {
   visible: boolean;
   editable: boolean;
   required: boolean;
+  /**
+   * v2.2：本节点不提供的选项（仅 custom、dict 选择器，且 editable 为真时生效）。
+   * 候选里去掉这些选项；记录里已有的值照常回显。不能把启用的选项全部隐藏。缺省等同空数组。
+   */
+  hiddenOptionIds?: ID[];
 }
 
 /** 连线条件：字段 等于／不等于 值，行间并且（all）或者（any），最多 10 行 */
@@ -329,6 +326,11 @@ export interface StartNode extends WorkflowNodeBase {
   statusOptionId: ID | null;
   /** 新增、编辑、提交时的表单内容 */
   fieldPermissions: NodeFieldPermission[];
+  /**
+   * v2.2 节点默认值：新增记录打开表单时，给本节点可编辑且为空的字段赋值（来源见 ValueSource）；
+   * 用户可以改；暂存、提交时随表单保存。迁移补空数组。
+   */
+  fieldDefaults: ValueAssignment[];
 }
 
 export interface ApprovalNode extends WorkflowNodeBase {
@@ -338,15 +340,56 @@ export interface ApprovalNode extends WorkflowNodeBase {
   /** 到达本节点时写入的状态 */
   statusOptionId: ID | null;
   fieldPermissions: NodeFieldPermission[];
-  /** 节点操作配置：审批弹窗「更多」里提供的操作 */
-  operations: { back: boolean; terminate: boolean; transfer: boolean };
+  /**
+   * v2.2 节点默认值：办理人打开审批表单时，给本节点可编辑且为空的字段赋值；用户可以改；暂存、审批时随表单保存。
+   * 先于条件默认：先填节点默认值，之后用户选选项再触发条件默认。迁移补空数组。
+   */
+  fieldDefaults: ValueAssignment[];
+  /**
+   * v2.3 节点操作（需求 requirements/节点操作配置.md §1、§3）：列表里有的才提供，顺序即按钮顺序。
+   * 新建节点默认 [审批(主要), 暂存(主要)]；迁移时审批、暂存固定加入，原开关为真的 back/terminate/transfer 依次加入（其他操作）。
+   */
+  operations: NodeOperation[];
+  /** v2.3「节点操作配置」入口状态：默认 false（待配置），在弹窗里点过确定即 true（已配置）。迁移：原来开了任一开关为 true */
+  operationsConfigured: boolean;
+  /** v2.3「表单内容」入口状态：默认 false（待配置），在表单内容弹窗里点过确定即 true（已配置）。迁移：原来有任一字段可见为 true */
+  fieldPermissionsConfigured: boolean;
+  /** 审批人员。v2.3：发布时四个维度至少一个有数据（需求 §2.1）；运行时交集为空仍按 openToAll 兜底 */
   assignee: AssigneeSpec;
-  /** 签字人员：required 为真时审批必须签字；sameAsApprover 为真时由办理人本人签，否则按 signers 解析的人签 */
-  sign: { required: boolean; sameAsApprover: boolean; signers: AssigneeSpec };
+  /**
+   * v2.3 签字（用户 2026-12-17）：是否需要签字 → 签字方式 → 单签 / 多签。
+   * - scope = any「不限签字」：不限制签字人，办理时由办理人（或现场任何人）手写签字，不做人员校验；
+   * - scope = designated「指定签字」：签字人须在 signers 解析的范围内，每个维度可「指定」（自定义）或「引用表单字段」，规则同审批人员；
+   *   发布时四个维度至少一个有数据；
+   * - multiple = false 单签：一人签一笔；true 多签（v2.5 照现有 APP，research/sign-existing.md §3）：同一台设备轮流签，
+   *   至少 1 人、最多 10 人、同一人不能重复；指定签字时每个签字人须在范围内；**不要求范围内的人全部签完**。
+   * 迁移：sameAsApprover=true → scope any；false → designated（signers 原样）；multiple=false。
+   */
+  sign: { required: boolean; scope: 'any' | 'designated'; signers: AssigneeSpec; multiple: boolean };
   /** 节点转流方式：any 任意一人审批通过；ratio 指定比例人数审批通过 */
   mode: 'any' | 'ratio';
   /** mode=ratio 时 1–100，其余为 null；任务 openToAll 时按 any 处理 */
   ratio: number | null;
+}
+
+export type NodeOperationKey = 'approve' | 'draft' | 'transfer' | 'terminate' | 'back';
+
+/**
+ * v2.3 节点操作项。
+ * - label：按钮文案，1–6 个字，默认为操作名（审批、暂存、转办、终止、退回）；
+ * - category：primary 主要操作（直接显示为按钮，一个节点最多 2 个）；other 其他操作（收进「更多」）。默认：审批、暂存为主要，其余为其他；
+ * - effectAfterNodeId：审批后生效。仅 transfer、terminate 可设，其余恒为 null。值为当前节点的「下一级节点」（当前节点出线直接指向的审批节点或条件节点）。
+ *   设置后：点这个操作（填原因、转办还要选接收人）不会立即生效，而是流转到该节点（条件节点按出线求值，命中的必须是审批节点），
+ *   该审批节点「审批」通过后操作才生效（终止：实例终止并写终止后状态；转办：回到发起节点，任务改给接收人）；
+ *   在该审批节点「退回」则操作作废，回到发起节点原办理人。
+ *   正常「审批」流转时，从当前节点出发要跳过这些目标：跳过后没有可走的出线时报错
+ *   「流程配置异常，当前节点的下一级节点中至少有一个不能被配置成审批后生效节点」。
+ */
+export interface NodeOperation {
+  key: NodeOperationKey;
+  label: string;
+  category: 'primary' | 'other';
+  effectAfterNodeId: ID | null;
 }
 
 /** 条件节点：分支条件写在出线上，按出线顺序取第一条命中的，否则走默认出线 */
@@ -366,12 +409,7 @@ export interface EndNode extends WorkflowNodeBase {
   statusOptionId: ID | null;
 }
 
-export type WorkflowNode =
-  | StartNode
-  | ApprovalNode
-  | ConditionNode
-  | CcNode
-  | EndNode;
+export type WorkflowNode = StartNode | ApprovalNode | ConditionNode | CcNode | EndNode;
 
 export interface WorkflowEdge {
   id: ID;
@@ -384,16 +422,12 @@ export interface WorkflowEdge {
 }
 
 export interface WorkflowConfig {
-  /** 状态字典（optionSource id），默认 `os-wf-status` */
+  /** 状态字典（optionSource id），默认 `os-wf-status`；用户 12-17 起在「菜单配置」选择 */
   statusSourceId: ID;
-  /** 动作写入的状态：退回（到发起人或任一节点）、撤回、终止 */
+  /** 动作写入的状态：退回（到发起人或任一节点）、撤回、终止；v2.2 在「菜单配置」状态字典下方配置 */
   actionStatus: { back: ID | null; withdraw: ID | null; terminate: ID | null };
   /** 流程审批集中页的取值：单据名称、单据编号、所属部门/区域取哪个字段；null 时分别用台账名称、业务编号、发起人部门 */
-  document: {
-    titleFieldId: ID | null;
-    codeFieldId: ID | null;
-    deptFieldId: ID | null;
-  };
+  document: { titleFieldId: ID | null; codeFieldId: ID | null; deptFieldId: ID | null };
   /** 恰好一个 start；至少一个 end；连线无环；每个节点都能从 start 到达 */
   nodes: WorkflowNode[];
   edges: WorkflowEdge[];
@@ -408,6 +442,20 @@ export interface WorkflowInstance {
   definitionVersion: number;
   status: 'running' | 'approved' | 'back' | 'withdrawn' | 'terminated';
   currentNodeId: ID | null;
+  /**
+   * v2.3 待生效操作（审批后生效）：从 fromNodeId 发起，流转到审批节点 approvalNodeId 等待审批；
+   * 该节点同意后生效并清空，退回则作废、回到 fromNodeId 并清空。迁移补 null。
+   */
+  pendingOperation: null | {
+    key: 'terminate' | 'transfer';
+    fromNodeId: ID;
+    requestedBy: ID;
+    requestedAt: DateTimeStr;
+    comment: string;
+    /** transfer 的接收人；terminate 为 null */
+    targetUserId: ID | null;
+    approvalNodeId: ID;
+  };
   startedBy: ID;
   startedAt: DateTimeStr;
   endedAt: DateTimeStr | null;
@@ -432,6 +480,9 @@ export interface WorkflowTask {
 }
 
 /** 流转记录：一次动作一条 */
+/** v2.5 签字识别方式：人脸、定位卡（NFC）、账号密码；handwrite 仅用于迁移来的旧签字 */
+export type SignMethod = 'face' | 'nfc' | 'password' | 'handwrite';
+
 export interface WorkflowAction {
   id: ID;
   instanceId: ID;
@@ -439,14 +490,9 @@ export interface WorkflowAction {
   taskId: ID | null;
   nodeId: ID;
   nodeName: string;
-  action:
-    | 'submit'
-    | 'approve'
-    | 'back'
-    | 'withdraw'
-    | 'terminate'
-    | 'transfer'
-    | 'cc';
+  /** v2.3 新增 request：发起需审批后生效的操作（流转记录显示「申请终止」「申请转办」，requestedOperation 记录是哪个） */
+  action: 'submit' | 'approve' | 'back' | 'withdraw' | 'terminate' | 'transfer' | 'cc' | 'request';
+  requestedOperation?: 'terminate' | 'transfer';
   operatorId: ID;
   comment: string;
   attachments: AttachmentValue[];
@@ -457,8 +503,11 @@ export interface WorkflowAction {
   transferToId: ID | null;
   /** cc 的抄送对象（抄送节点或审批时手动抄送） */
   ccUserIds: ID[];
-  /** 签字：image 为 PNG dataURL */
-  signatures: Array<{ userId: ID; image: string }>;
+  /**
+   * 签字（v2.5 照现有 APP）：每笔一个签字人。image 为 PNG dataURL，取自签字人的电子签名（platform.userSignatures）；
+   * method 为识别方式（demo 为模拟）；迁移：signerName 取用户姓名（找不到为「现场签字」），signedAt 取本动作 createdAt，method 为 handwrite。
+   */
+  signatures: Array<{ userId: ID; signerName: string; image: string; signedAt: DateTimeStr; method: SignMethod }>;
   createdAt: DateTimeStr;
 }
 
@@ -596,10 +645,36 @@ export interface SerialNoField extends FieldBase {
   ruleSource: 'createTime';
 }
 
+/**
+ * 取值来源（v2.2）：条件默认和节点默认值共用。
+ * - field：拷贝另一个字段或系统字段的值（v2.1 及以前的 sourceRef，规则不变：同类型字段或允许的系统字段）；
+ * - currentUser：当前操作人（新增时是录入人，审批时是办理人）。目标：人员类选择器（employee、mixPerson）写用户 id；文本、多行写姓名；
+ * - currentDept：当前操作人的部门。目标：部门类选择器（dept、deptOrCompany）写部门 id；文本、多行写部门名称；
+ * - now：当前时间。目标：日期字段，format=date 写当天，datetime 写到秒；
+ * - fixed：固定值。目标：文本、多行、数值、日期，以及 custom、dict 选择器（value 为 OptionRef[]，与记录值同构；单选只取第一个）。
+ * 写入前按目标字段的候选范围校验（例如人员选择器的人员范围）；不在范围内的不写，也不报错。
+ */
+export type ValueSource =
+  | { kind: 'field'; ref: FieldRef }
+  | { kind: 'currentUser' }
+  | { kind: 'currentDept' }
+  | { kind: 'now' }
+  | { kind: 'fixed'; value: FieldValue };
+
+export interface ValueAssignment {
+  targetFieldId: ID;
+  source: ValueSource;
+}
+
+/**
+ * 条件默认：选中 triggerOptionId 时，给目标为空的字段赋值；不连锁触发。v2.2：sourceRef 改为 source（迁移 v5→v6 转换）。
+ * v2.2：服务端在新增、编辑、暂存、提交、审批保存时也执行一遍（以本次提交后的值判断触发），目标在当前节点不可见或不可编辑也照写，
+ * 作为系统带入；客户端预填只为让用户当场看到。这样「属地确认选了自行整改 → 整改责任人」这类目标在后续节点的规则才能落库。
+ */
 export interface ConditionalDefaultRule {
   id: ID;
   triggerOptionId: ID;
-  assignments: Array<{ targetFieldId: ID; sourceRef: FieldRef }>;
+  assignments: ValueAssignment[];
 }
 
 export interface SelectField extends FieldBase {
@@ -708,7 +783,6 @@ export type FieldRef =
 export interface ListColumn {
   ref: FieldRef;
   width: number; // 80–600，新列 160
-  filterable: boolean;
   appStyle: 'title' | 'subtitle' | 'hidden';
 }
 
@@ -733,6 +807,11 @@ export interface CategoryConfig {
 
 export interface ListConfig {
   columns: ListColumn[];
+  /**
+   * v2.5 筛选项独立于列（H02 缺口：「责任部门」不是列就不能筛选）：顺序即筛选区顺序；可筛选的字段类型规则同原 filterable。
+   * 迁移：取原 columns 里 filterable 为真的 ref，按列顺序。
+   */
+  filters: FieldRef[];
   pageSize: 10 | 20 | 50 | 100;
   fixFirstColumn: boolean;
   defaultSort: { ref: FieldRef; order: 'desc' | 'asc' };
@@ -835,11 +914,11 @@ export interface FaultRule {
 
 export interface DemoState {
   /**
-   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5。
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6，v2.3 为 7，v2.5 为 8。
    * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
    * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
    */
-  schemaVersion: 5;
+  schemaVersion: 8;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];
@@ -851,6 +930,13 @@ export interface DemoState {
     roles: Role[];
     /** v2.0 */
     posts: Post[];
+    /**
+     * v2.5 全局签字识别方式（对应现有 WT_SIGNATURE_METHOD）：face 人脸 / nfc 定位卡 / password 账号密码 / mixed 混合（签字页可切换）。
+     * 演示面板可改；迁移补 'face'。
+     */
+    signatureMethod: 'face' | 'nfc' | 'password' | 'mixed';
+    /** v2.5 人员电子签名库：userId → PNG dataURL。识别到的人没有签名时先手写补录（现有「还没有签名,去添加?」）。迁移补 {} */
+    userSignatures: Record<ID, string>;
   };
   ledgers: LedgerFunction[];
   records: LedgerRecord[];

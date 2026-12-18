@@ -1,5 +1,6 @@
 import { DesktopOutlined, MobileOutlined } from '@ant-design/icons';
 import {
+  Alert,
   Button,
   Card,
   Checkbox,
@@ -32,8 +33,24 @@ import InfoTip from '../../shared/InfoTip';
 import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
-import { createWorkflowIdGen } from '../workflow/ops';
+import {
+  createWorkflowIdGen,
+  statusOptionsOf,
+  switchStatusSource,
+} from '../workflow/ops';
 import { INVOLVE_APPROVAL_ANCHOR_ID } from './involveApprovalAnchor';
+
+const ACTION_LABELS: Record<string, string> = {
+  back: '退回',
+  withdraw: '撤回',
+  terminate: '终止',
+};
+
+interface StatusClearedNotice {
+  nodeNames: string[];
+  actions: string[];
+  count: number;
+}
 
 interface MenuTreeNode {
   value: string;
@@ -195,10 +212,16 @@ export default function MenuConfigTab({
 }: MenuConfigTabProps) {
   const { snapshot, updateSnapshot, issues, saveDraft } = useWorkbench();
   const [appParentTouched, setAppParentTouched] = useState(false);
+  const [statusCleared, setStatusCleared] =
+    useState<StatusClearedNotice | null>(null);
   const webMenus = useServiceRequest(() => ledgerService.listMenus('web'), []);
   const appMenus = useServiceRequest(() => ledgerService.listMenus('app'), []);
   const webIcons = useServiceRequest(() => ledgerService.listIcons('web'), []);
   const appIcons = useServiceRequest(() => ledgerService.listIcons('app'), []);
+  const optionSourcesReq = useServiceRequest(
+    () => ledgerService.listOptionSources(),
+    [],
+  );
 
   const { menu } = snapshot;
   const update = (mutator: (draft: ConfigSnapshot) => void) => {
@@ -235,6 +258,7 @@ export default function MenuConfigTab({
 
   const handleInvolveApprovalChange = (value: string) => {
     const involved = value === 'yes';
+    setStatusCleared(null);
     update((draft) => {
       draft.menu.involveApproval = involved;
       if (involved && draft.workflow.nodes.length === 0) {
@@ -244,6 +268,41 @@ export default function MenuConfigTab({
         );
       }
     });
+  };
+
+  const statusDictOptions = statusOptionsOf(
+    optionSourcesReq.data ?? [],
+    snapshot.workflow.statusSourceId,
+  );
+  const actionStatusFields: Array<{
+    key: keyof ConfigSnapshot['workflow']['actionStatus'];
+    label: string;
+  }> = [
+    { key: 'back', label: '退回后状态' },
+    { key: 'withdraw', label: '撤回后状态' },
+    { key: 'terminate', label: '终止后状态' },
+  ];
+
+  const handleStatusSourceChange = (nextSourceId: ID) => {
+    const dict = (optionSourcesReq.data ?? []).find(
+      (item) => item.id === nextSourceId,
+    );
+    if (!dict) {
+      return;
+    }
+    const result = switchStatusSource(snapshot.workflow, nextSourceId, dict);
+    update((draft) => {
+      draft.workflow = result.workflow;
+    });
+    if (result.clearedCount > 0) {
+      setStatusCleared({
+        nodeNames: result.clearedNodeNames,
+        actions: result.clearedActions,
+        count: result.clearedCount,
+      });
+    } else {
+      setStatusCleared(null);
+    }
   };
 
   const menuLoadError = (reload: () => void): ReactNode => (
@@ -440,7 +499,7 @@ export default function MenuConfigTab({
                       是否涉及审批
                       <InfoTip
                         label="是否涉及审批"
-                        title="选『是』后在『流程与审批』页签配置流程，发布后新增的记录需要提交审批"
+                        title="选『是』后在『流程与审批配置』页签配置流程，发布后新增的记录需要提交审批"
                         fontSize={12}
                       />
                     </span>
@@ -471,6 +530,102 @@ export default function MenuConfigTab({
                 </Field>
               </div>
             </Col>
+            {menu.involveApproval ? (
+              <Col span={12}>
+                <Field
+                  id="menu-status-source"
+                  label="状态字典"
+                  required
+                  errorId={
+                    issues.some((issue) =>
+                      issue.message.includes('状态字典'),
+                    ) || optionSourcesReq.error
+                      ? 'menu-status-source-error'
+                      : undefined
+                  }
+                  error={
+                    issues.find((issue) => issue.message.includes('状态字典'))
+                      ?.message ??
+                    (optionSourcesReq.error ? (
+                      <div>
+                        状态字典加载失败，请重新加载{' '}
+                        <Button
+                          type="link"
+                          size="small"
+                          style={{ padding: 0 }}
+                          onClick={optionSourcesReq.reload}
+                        >
+                          重新加载
+                        </Button>
+                      </div>
+                    ) : null)
+                  }
+                >
+                  <Select
+                    id="menu-status-source"
+                    style={{ width: '100%' }}
+                    value={snapshot.workflow.statusSourceId}
+                    aria-label="状态字典"
+                    aria-required
+                    disabled={optionSourcesReq.loading}
+                    loading={optionSourcesReq.loading}
+                    placeholder="请选择状态字典"
+                    options={(optionSourcesReq.data ?? [])
+                      .filter((item) => item.enabled)
+                      .map((item) => ({
+                        value: item.id,
+                        label: item.name,
+                      }))}
+                    onChange={handleStatusSourceChange}
+                  />
+                  {statusCleared && statusCleared.count > 0 ? (
+                    <Alert
+                      type="error"
+                      showIcon
+                      style={{ marginTop: 8 }}
+                      title={`已清空 ${statusCleared.count} 个不在新字典中的状态，请重新选择`}
+                      description={[
+                        ...statusCleared.nodeNames,
+                        ...statusCleared.actions.map(
+                          (key) => ACTION_LABELS[key] ?? key,
+                        ),
+                      ].join('、')}
+                    />
+                  ) : null}
+                </Field>
+                {actionStatusFields.map((item) => {
+                  const inputId = `menu-action-${item.key}`;
+                  return (
+                    <Field key={item.key} id={inputId} label={item.label}>
+                      <Select
+                        id={inputId}
+                        style={{ width: '100%' }}
+                        allowClear
+                        showSearch={{ optionFilterProp: 'label' }}
+                        aria-label={item.label}
+                        disabled={optionSourcesReq.loading}
+                        loading={optionSourcesReq.loading}
+                        placeholder="请选择状态"
+                        notFoundContent="暂无可选项"
+                        value={
+                          snapshot.workflow.actionStatus[item.key] ?? undefined
+                        }
+                        options={statusDictOptions.map((option) => ({
+                          value: option.id,
+                          label: option.label,
+                        }))}
+                        onChange={(next: ID | undefined) => {
+                          update((draft) => {
+                            draft.workflow.actionStatus[item.key] =
+                              next ?? null;
+                          });
+                        }}
+                      />
+                    </Field>
+                  );
+                })}
+              </Col>
+            ) : null}
           </Row>
           <Row gutter={16}>
             <Col span={12}>
