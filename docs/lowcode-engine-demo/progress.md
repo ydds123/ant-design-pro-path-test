@@ -618,3 +618,20 @@
 - antd lint：`npx antd lint src/pages/lowcode-engine --format json` 退出码 0，summary `total 2, deprecated 2`，均为既有文件，FX15 改动/新增文件 0 条；浏览器控制台除 `[React Intl] Missing message` 与既有 Spin tip 告警外无预期外运行错误
 - 合并前检查偏差：报告「待 Claude 确认」5 条（`shared/workflowList/statusInfo.ts` 1 处最小适配位于 UX6 目录、L4 列表既有表头遮挡、`console/index.tsx` 最小适配、迁移重复节点默认值取舍、隐患原隐藏选项丢弃）；契约 v3.0 已同步到 `engine/types.ts`/`engine/serviceContract.ts`，无新增依赖
 - 清理：lowcode-FX15 工作区已移除，远端分支保留
+
+## UX-h（UX8 流程画布与进度细节）
+
+- 合并提交：`34a08ff8`
+- 依赖核对：`package.json` 只新增 `diagram-js-minimap@4.1.0`，`package-lock.json` 同步（+13 行）；`npm install` 新增 1 包，无其他依赖变化
+- `verify --full`：160 套件 / 989 用例通过，生产构建通过；界面约定检查 `raw-color 352，modal-width 8，drawer-web 1` 无新违规
+- 合并前看图：逐张查看 `reports/UX8/` 全部 10 张截图（竖向工具栏带名称、拖动条件节点名称跟随、鸟瞰图收起/展开/拖动视窗平移/进度图鸟瞰图、开始节点标签清晰及局部放大、4 行流转记录无滚动条、菜单配置「是否涉及审批」在「菜单名称」下方）；验收目标均可见，无新引入的标签压字/连线交叉问题
+- 冒烟结果（协调者 8000 开发服务器）：
+  - 依赖：`package.json`/lock 仅多 `diagram-js-minimap@4.1.0`，`npm install` 成功
+  - 工具栏：`.lc-wf-palette` 宽 96px、`flex-direction: column`，四项「开始 / 审批 / 条件 / 结束」带名称
+  - 节点名称：拖动条件节点名称后节点 `transform` 不变（`matrix(1 0 0 1 496 172)`），标签不可单独移动
+  - 鸟瞰图：`.djs-minimap` 存在，点击后变为 `djs-minimap open`，展开/收起可用
+  - 开始节点标签：审批进度流程节点「申请阶段」`stroke: none`、`filter: none`、颜色常规 `rgba(0, 0, 0, 0.88)`，无描边/重影
+  - 流转记录：4 行时无 `.ant-table-body` 滚动容器，表格 clientW=scrollW=970，弹窗 body clientH=scrollH=301，无多余滚动条
+- antd lint：`total 2, deprecated 2`，均为既有文件，UX8 改动/新增文件 0 条；浏览器控制台除 `[React Intl] Missing message` 与既有 Spin tip 告警外无预期外运行错误
+- 合并前检查：报告「待 Claude 确认」5 条（新增 4 个测试文件与 lockfile 同步、Orca 浏览器截图超时改用 ego-browser、窄桌面视口 minimap 视窗框裁剪、FlowRecordTable `overflow:hidden` 包裹层、APP 通过 `fitWidth` 隐藏鸟瞰图）；改动文件均在 UX8 归属范围及新增测试
+- 清理：lowcode-UX8 工作区已移除，远端分支保留
