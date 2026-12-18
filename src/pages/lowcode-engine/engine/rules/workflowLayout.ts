@@ -19,6 +19,7 @@ import {
   edgeLabelSize,
   type LabelRect,
   nodeExternalLabelLayout,
+  nodeExternalLabelRectOf,
   nodeExternalLabelRects,
   nodeRectsOf,
   placeEdgeLabel,
@@ -93,9 +94,13 @@ export function layoutLevels(config: WorkflowConfig): Record<ID, number> {
 /** 返回节点坐标已按层次自动排布的新流程配置。 */
 export function autoLayout(config: WorkflowConfig): WorkflowConfig {
   const cloned = deepClone(config);
+  const effectSources = effectTargetSources(cloned);
   const levels = layoutLevels(cloned);
   const rowByLevel = new Map<number, number>();
   for (const node of cloned.nodes) {
+    if (effectSources.has(node.id)) {
+      continue;
+    }
     const level = levels[node.id] ?? 0;
     const row = rowByLevel.get(level) ?? 0;
     rowByLevel.set(level, row + 1);
@@ -103,6 +108,41 @@ export function autoLayout(config: WorkflowConfig): WorkflowConfig {
       x: LAYOUT_START_X + level * LAYOUT_LEVEL_STEP,
       y: LAYOUT_START_Y + row * LAYOUT_ROW_STEP,
     };
+  }
+  const nodeById = new Map(
+    cloned.nodes.map((node): [ID, WorkflowNode] => [node.id, node]),
+  );
+  for (const [targetId, sourceId] of effectSources) {
+    const target = nodeById.get(targetId);
+    const source = nodeById.get(sourceId);
+    if (!target || !source) {
+      continue;
+    }
+    const sourceBounds = boundsOf(source);
+    const targetBounds = boundsOf(target);
+    target.position = {
+      x: Math.round(
+        sourceBounds.x + sourceBounds.width / 2 - targetBounds.width / 2,
+      ),
+      y: Math.round(sourceBounds.y + sourceBounds.height + EFFECT_TARGET_GAP),
+    };
+  }
+  for (const edge of cloned.edges) {
+    if (effectSources.get(edge.targetId) !== edge.sourceId) {
+      continue;
+    }
+    const source = nodeById.get(edge.sourceId);
+    const target = nodeById.get(edge.targetId);
+    if (!source || !target) {
+      continue;
+    }
+    const sourceBounds = boundsOf(source);
+    const targetBounds = boundsOf(target);
+    const centerX = Math.round(sourceBounds.x + sourceBounds.width / 2);
+    edge.waypoints = [
+      { x: centerX, y: Math.round(sourceBounds.y + sourceBounds.height) },
+      { x: centerX, y: Math.round(targetBounds.y) },
+    ];
   }
   return cloned;
 }
@@ -329,10 +369,27 @@ export async function autoLayoutWorkflow(
     layoutOptions,
     children: mainNodes.map((node) => {
       const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
+      const labelLayout =
+        node.kind === 'end' ? nodeExternalLabelLayout(node) : null;
       return {
         id: node.id,
         width: size.width,
         height: size.height,
+        ...(labelLayout
+          ? {
+              labels: [
+                {
+                  id: `${node.id}__label`,
+                  text: node.name,
+                  width: labelLayout.width,
+                  height: labelLayout.height,
+                  layoutOptions: {
+                    'elk.nodeLabels.placement': 'OUTSIDE, V_BOTTOM, H_CENTER',
+                  },
+                },
+              ],
+            }
+          : {}),
       };
     }),
     edges: elkEdges,
@@ -431,6 +488,16 @@ export async function autoLayoutWorkflow(
           height: label.height as number,
         });
       }
+    }
+  }
+  // 结束节点名称纳入排版（ELK 已按标签尺寸留出空间），按避让规则登记最终名称框。
+  for (const node of next.nodes) {
+    if (node.kind !== 'end') {
+      continue;
+    }
+    const rect = nodeExternalLabelRectOf(next, node.id);
+    if (rect) {
+      registerNodeLabelRect(node, rect);
     }
   }
   return next;
@@ -585,7 +652,8 @@ export async function layoutWorkflowForNarrowView(
       // 开始节点名称优先放右侧，减少窄屏首行上方的额外占高。
       candidates.push(right, left, above, below);
     } else {
-      candidates.push(above, below, right, left);
+      // 结束节点名称按需求只在结束节点上方或下方。
+      candidates.push(above, below);
     }
     const chosen =
       candidates.find(

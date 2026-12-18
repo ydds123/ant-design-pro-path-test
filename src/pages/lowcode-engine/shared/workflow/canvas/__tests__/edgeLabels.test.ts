@@ -1,12 +1,19 @@
-import type { WorkflowNode } from '../../../../engine/types';
+import type {
+  WorkflowConfig,
+  WorkflowEdge,
+  WorkflowNode,
+} from '../../../../engine/types';
 import {
   clearElkEdgeLabelRects,
   conditionNameRect,
   edgeLabelSize,
+  endNodeLabelCandidates,
+  endNodeLabelRect,
   lookupElkEdgeLabelRect,
   placeEdgeLabel,
   rectsIntersect,
   registerElkEdgeLabelRect,
+  segmentIntersectsRect,
 } from '../edgeLabels';
 
 beforeEach(() => {
@@ -135,5 +142,62 @@ describe('edgeLabels（连线标签尺寸与位置）', () => {
     expect(rect).not.toBeNull();
     expect((rect?.y ?? 0) + (rect?.height ?? 0)).toBeLessThanOrEqual(100);
     expect((rect?.x ?? 0) + (rect?.width ?? 0) / 2).toBeCloseTo(125, 5);
+  });
+
+  it('结束节点名称默认在下方；下方被连线穿过时换到上方', () => {
+    const end: WorkflowNode = {
+      id: 'end',
+      kind: 'end',
+      name: '隐患属实，整改有效',
+      position: { x: 100, y: 100 },
+      result: 'approved',
+      statusOptionId: null,
+    };
+    const freeWorkflow: WorkflowConfig = {
+      statusSourceId: 'os-wf-status',
+      actionStatus: { back: null, withdraw: null, terminate: null },
+      document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
+      nodes: [end],
+      edges: [],
+    };
+    const candidates = endNodeLabelCandidates(end);
+    expect(candidates).not.toBeNull();
+    if (!candidates) {
+      return;
+    }
+    expect(endNodeLabelRect(end, freeWorkflow)).toEqual(candidates.below);
+    expect(candidates.below.y).toBeGreaterThanOrEqual(100 + 36);
+
+    const crossing: WorkflowEdge = {
+      id: 'e-cross',
+      sourceId: 'from',
+      targetId: 'to',
+      condition: null,
+      isDefault: false,
+      waypoints: [
+        { x: 0, y: 150 },
+        { x: 300, y: 150 },
+      ],
+    };
+    const crossingWorkflow: WorkflowConfig = {
+      ...freeWorkflow,
+      edges: [crossing],
+    };
+    expect(
+      segmentIntersectsRect(
+        { x: 0, y: 150 },
+        { x: 300, y: 150 },
+        candidates.below,
+      ),
+    ).toBe(true);
+    const chosen = endNodeLabelRect(end, crossingWorkflow);
+    expect(chosen).toEqual(candidates.above);
+    expect(
+      segmentIntersectsRect(
+        { x: 0, y: 150 },
+        { x: 300, y: 150 },
+        chosen as NonNullable<typeof chosen>,
+      ),
+    ).toBe(false);
   });
 });

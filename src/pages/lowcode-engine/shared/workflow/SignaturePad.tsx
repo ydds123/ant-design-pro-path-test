@@ -12,6 +12,8 @@ export interface SignaturePadProps {
   onChange: (value: string | null) => void;
   disabled?: boolean;
   ariaLabel?: string;
+  /** 隐藏内置「清除」按钮（补录签名场景由外层底部一行统一摆放「清除 / 保存 / 返回」） */
+  hideClear?: boolean;
 }
 
 const CANVAS_WIDTH = 520;
@@ -26,6 +28,7 @@ export default function SignaturePad({
   onChange,
   disabled = false,
   ariaLabel = '签字板',
+  hideClear = false,
 }: SignaturePadProps) {
   const { token } = theme.useToken();
   const tokenRef = useRef(token);
@@ -219,9 +222,11 @@ export default function SignaturePad({
         <span style={{ color: token.colorTextTertiary, fontSize: 13 }}>
           {hasInk ? '已签字' : '请在此处手写签字'}
         </span>
-        <Button size="small" disabled={disabled} onClick={handleClear}>
-          清除
-        </Button>
+        {hideClear ? null : (
+          <Button size="small" disabled={disabled} onClick={handleClear}>
+            清除
+          </Button>
+        )}
       </div>
     </div>
   );

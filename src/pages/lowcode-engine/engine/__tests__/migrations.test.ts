@@ -219,7 +219,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     expect(afterL1.rev).toBe(2);
     expect(afterL1.sys.updateTime).toBe('2026-12-12 11:22:00');
 
-    expect(migrated.workflowInstances).toHaveLength(11);
+    expect(migrated.workflowInstances).toHaveLength(12);
     expect(
       migrated.platform.depts.find((dept) => dept.id === 'd-it')?.leaderId,
     ).toBe('u-sunqi');
@@ -283,7 +283,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     const l4Records = migrated.records.filter(
       (record) => record.ledgerId === l4Ledger.id,
     );
-    expect(l4Records).toHaveLength(13);
+    expect(l4Records).toHaveLength(14);
     const l4RecordIds = new Set(l4Records.map((record) => record.id));
     const allRecordIds = migrated.records.map((record) => record.id);
     expect(new Set(allRecordIds).size).toBe(allRecordIds.length);
@@ -308,7 +308,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     const l4Instances = migrated.workflowInstances.filter(
       (instance) => instance.ledgerId === l4Ledger.id,
     );
-    expect(l4Instances).toHaveLength(11);
+    expect(l4Instances).toHaveLength(12);
     for (const instance of l4Instances) {
       expect(l4RecordIds.has(instance.recordId)).toBe(true);
     }
@@ -335,13 +335,13 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     );
   });
 
-  it('种子的隐患治理包没有补入（用户已有同名台账），记录总数为 41', () => {
+  it('种子的隐患治理包没有补入（用户已有同名台账），记录总数为 42', () => {
     const migrated = (migrateState(fixture) as { state: DemoState }).state;
     expect(
       migrated.ledgers.filter((item) => ledgerName(item) === '隐患治理'),
     ).toHaveLength(1);
     expect(migrated.ledgers.some((item) => item.id === 'L5')).toBe(false);
-    expect(migrated.records).toHaveLength(41);
+    expect(migrated.records).toHaveLength(42);
     expect(migrated.records.some((record) => record.id === '10231')).toBe(
       false,
     );
@@ -414,7 +414,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
       page: 1,
       pageSize: 50,
     });
-    expect(page.total).toBe(13);
+    expect(page.total).toBe(14);
   });
 
   it('exportStateText、readBackupText 与 importStateText', () => {
@@ -433,7 +433,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     expect(
       imported.ledgers.some((item) => ledgerName(item) === '隐患治理'),
     ).toBe(true);
-    expect(imported.records).toHaveLength(41);
+    expect(imported.records).toHaveLength(42);
     expect(storage.getItem(STORAGE_KEY)).toBe(JSON.stringify(getState()));
 
     expect(() => importStateText('{"foo":1}')).toThrow(

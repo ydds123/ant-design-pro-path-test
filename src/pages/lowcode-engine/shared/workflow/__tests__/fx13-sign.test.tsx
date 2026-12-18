@@ -233,7 +233,16 @@ function mockPlatform(
   jest.spyOn(ledgerService, 'listPosts').mockResolvedValue(posts);
 }
 
-function setSignatureLibrary(map: Record<string, string>): void {
+let signatureLibrary: Record<string, string> = {};
+
+function setSignatureLibrary(
+  map: Record<string, string>,
+  options: { syncStore?: boolean } = {},
+): void {
+  signatureLibrary = { ...map };
+  if (options.syncStore === false) {
+    return;
+  }
   updateState((draft) => {
     draft.platform.userSignatures = { ...map };
   });
@@ -258,9 +267,18 @@ async function renderConfirm(
   const saveSpy = jest
     .spyOn(ledgerService, 'saveUserSignature')
     .mockImplementation(async ({ userId, image }) => {
+      signatureLibrary[userId] = image;
       updateState((draft) => {
         draft.platform.userSignatures[userId] = image;
       });
+    });
+  const getSignatureSpy = jest
+    .spyOn(ledgerService, 'getUserSignature')
+    .mockImplementation(async (userId) => {
+      const image = signatureLibrary[userId];
+      return typeof image === 'string' && image.trim().length > 0
+        ? image
+        : null;
     });
   const onDone = jest.fn();
   const onCancel = jest.fn();
@@ -278,7 +296,14 @@ async function renderConfirm(
       />
     </App>,
   );
-  return { ...rendered, approveSpy, saveSpy, onDone, onCancel };
+  return {
+    ...rendered,
+    approveSpy,
+    saveSpy,
+    getSignatureSpy,
+    onDone,
+    onCancel,
+  };
 }
 
 async function enterSignStep(
@@ -333,6 +358,7 @@ function mockCanvas(): void {
 
 beforeEach(() => {
   __resetStoreForTest();
+  signatureLibrary = {};
   jest.restoreAllMocks();
 });
 
@@ -530,6 +556,80 @@ describe('FX13 签字步骤：范围提示与无签名补录', () => {
     );
     await waitFor(() => {
       expect(onDone).toHaveBeenCalledWith(RECORD);
+    });
+  });
+});
+
+describe('FX14 签字步骤：签名走接口与手写补录按钮布局', () => {
+  it('是否存在签名以 getUserSignature 接口为准，不直接读平台签名库', async () => {
+    // 平台状态里李四有签名，但接口返回没有签名 → 显示「还没有签名」
+    setSignatureLibrary({});
+    updateState((draft) => {
+      draft.platform.userSignatures = {
+        'u-lisi': 'data:image/png;base64,STORE',
+      };
+    });
+    const approval = approvalFixture({
+      scope: 'any',
+      signatureMethod: 'password',
+    });
+    const first = await enterSignStep(approval);
+    recognizeByPassword('李四');
+    expect(await screen.findByText(/还没有签名,去添加\?/)).toBeTruthy();
+    expect(first.getSignatureSpy).toHaveBeenCalledWith('u-lisi');
+    first.unmount();
+    jest.restoreAllMocks();
+
+    // 平台状态里没有签名，但接口返回有签名 → 显示结果卡与「确认签字」
+    setSignatureLibrary(
+      { 'u-lisi': 'data:image/png;base64,SERVICE' },
+      { syncStore: false },
+    );
+    updateState((draft) => {
+      draft.platform.userSignatures = {};
+    });
+    const second = await enterSignStep(approval);
+    recognizeByPassword('李四');
+    expect(await screen.findByText('部门：设备部')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: buttonName('确认签字') }),
+    ).toBeTruthy();
+    expect(second.getSignatureSpy).toHaveBeenCalledWith('u-lisi');
+  });
+
+  it('手写补录页底部一行依次是「清除」「保存」「返回」，清除后回到未签字状态', async () => {
+    setSignatureLibrary({});
+    const approval = approvalFixture({
+      scope: 'any',
+      signatureMethod: 'password',
+    });
+    await enterSignStep(approval);
+    recognizeByPassword('孙七');
+    expect(await screen.findByText(/还没有签名,去添加\?/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: buttonName('去签字') }));
+
+    const clear = screen.getByRole('button', { name: buttonName('清除') });
+    const save = screen.getByRole('button', { name: buttonName('保存') });
+    const back = screen.getByRole('button', { name: buttonName('返回') });
+    expect(clear.parentElement).toBe(save.parentElement);
+    expect(save.parentElement).toBe(back.parentElement);
+    expect(
+      Array.from(clear.parentElement?.querySelectorAll('button') ?? []).map(
+        (button) => (button.textContent ?? '').replace(/\s+/g, ''),
+      ),
+    ).toEqual(['清除', '保存', '返回']);
+
+    mockCanvas();
+    const canvas = screen.getByLabelText('孙七手写签名');
+    fireEvent.pointerDown(canvas, { clientX: 10, clientY: 10, pointerId: 1 });
+    fireEvent.pointerMove(canvas, { clientX: 20, clientY: 20, pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 20, clientY: 20, pointerId: 1 });
+    await waitFor(() => {
+      expect(save.hasAttribute('disabled')).toBe(false);
+    });
+    fireEvent.click(clear);
+    await waitFor(() => {
+      expect(save.hasAttribute('disabled')).toBe(true);
     });
   });
 });

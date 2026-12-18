@@ -74,6 +74,15 @@ function approvalNode(id: string, name: string): ApprovalNode {
 
 function workflowWithNextLevels(): WorkflowConfig {
   const workflow = deepClone(l4Snapshot.workflow);
+  // FX14 种子已带「终止审批」节点，本用例使用自己的 wf-term 夹具，先去掉种子节点与连线。
+  workflow.nodes = workflow.nodes.filter(
+    (node) => node.id !== 'wf-l4-terminate-approval',
+  );
+  workflow.edges = workflow.edges.filter(
+    (edge) =>
+      edge.sourceId !== 'wf-l4-terminate-approval' &&
+      edge.targetId !== 'wf-l4-terminate-approval',
+  );
   workflow.nodes.push(approvalNode('wf-term', '终止审批'));
   workflow.nodes.push(approvalNode('wf-other', '不相邻审批'));
   workflow.edges.push({

@@ -117,6 +117,24 @@ const EMPTY_SPEC = {
   roles: { source: 'none' as const },
 };
 
+/** FX14 种子默认带「终止审批」生效目标；覆盖生效目标的校验用例先移除它恢复基线。 */
+function clearSeedTerminateEffect(config: WorkflowConfig): void {
+  config.nodes = config.nodes.filter(
+    (node) => node.id !== 'wf-l4-terminate-approval',
+  );
+  config.edges = config.edges.filter(
+    (edge) =>
+      edge.sourceId !== 'wf-l4-terminate-approval' &&
+      edge.targetId !== 'wf-l4-terminate-approval',
+  );
+  const dept = approvalOf(config, 'wf-l4-dept');
+  dept.operations = dept.operations.map((item) =>
+    item.key === 'terminate'
+      ? { ...item, label: '终止', effectAfterNodeId: null }
+      : item,
+  );
+}
+
 describe('发布校验：节点操作与签字（契约 v2.3）', () => {
   it('种子 L4 零问题', () => {
     expect(
@@ -211,6 +229,7 @@ describe('发布校验：节点操作与签字（契约 v2.3）', () => {
 
   it('条件节点作为生效目标且分支都指向审批节点时不报分支问题', () => {
     const issues = validate((config) => {
+      clearSeedTerminateEffect(config);
       const node = approvalOf(config, 'wf-l4-dept');
       node.operations = node.operations.map((item) =>
         item.key === 'terminate'
@@ -237,6 +256,7 @@ describe('发布校验：节点操作与签字（契约 v2.3）', () => {
 
   it('去掉生效目标后没有正常出线时报需求原文异常', () => {
     const issues = validate((config) => {
+      clearSeedTerminateEffect(config);
       config.nodes.push(newApprovalNode('wf-l4-term', '终止审批'));
       config.edges = config.edges.filter(
         (item) =>
@@ -258,6 +278,7 @@ describe('发布校验：节点操作与签字（契约 v2.3）', () => {
 
   it('只作为生效目标的审批节点可以没有出线', () => {
     const issues = validate((config) => {
+      clearSeedTerminateEffect(config);
       config.nodes.push(newApprovalNode('wf-l4-term', '终止审批'));
       config.edges.push(edge('wf-l4-dept', 'wf-l4-term'));
       const node = approvalOf(config, 'wf-l4-dept');

@@ -4,6 +4,10 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
 {
   "initiators": [
     {
+      "id": "u-zhangsan",
+      "name": "张三",
+    },
+    {
       "id": "u-lisi2",
       "name": "李四",
     },
@@ -11,12 +15,9 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
       "id": "u-wangwu",
       "name": "王五",
     },
-    {
-      "id": "u-zhangsan",
-      "name": "张三",
-    },
   ],
   "nodeNames": [
+    "终止审批",
     "设备部审批",
     "部门负责人审批",
   ],
@@ -56,6 +57,33 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
 exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledgerId 时与旧结果一致（集中页快照对比，行不带 record）: center-workflow-docs-without-ledgerId 1`] = `
 {
   "rows": [
+    {
+      "code": null,
+      "currentNodeName": "终止审批",
+      "deptName": "信息部",
+      "initiatorId": "u-zhangsan",
+      "initiatorName": "张三",
+      "instanceId": "wfi-l4-12",
+      "ledgerCode": "LDG0004",
+      "ledgerId": "L4",
+      "ledgerName": "设备检修申请",
+      "ops": [
+        "view",
+        "progress",
+        "withdraw",
+      ],
+      "pendingOperationKey": "terminate",
+      "recordId": "10039",
+      "startedAt": "2026-12-18 08:35:00",
+      "status": {
+        "color": "processing",
+        "label": "审批中",
+        "optionId": "oi-wf-processing",
+      },
+      "taskId": null,
+      "title": "2号反应釜 R-302",
+      "updatedAt": "2026-12-18 09:40:00",
+    },
     {
       "code": null,
       "currentNodeName": null,
@@ -408,12 +436,12 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
     },
   ],
   "tabCounts": {
-    "all": 13,
+    "all": 14,
     "done": 0,
     "draft": 3,
-    "started": 5,
+    "started": 6,
     "todo": 1,
   },
-  "total": 13,
+  "total": 14,
 }
 `;

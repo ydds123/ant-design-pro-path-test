@@ -15,6 +15,7 @@ import {
   HAZARD_SEED_LEDGER_ID,
   HAZARD_SEED_WEB_MENU_ID,
 } from './seedHazard';
+import { sampleSignatureImage } from './seedSignatures';
 import type {
   AssigneeSpec,
   BusinessSourceType,
@@ -124,6 +125,7 @@ const L4_WORKFLOW_NODE = {
   cc: 'wf-l4-cc',
   end: 'wf-l4-end',
   endTerminate: 'wf-l4-end-terminate',
+  terminateApproval: 'wf-l4-terminate-approval',
 } as const;
 
 const L4_BUTTON_OPS: Array<{
@@ -2411,9 +2413,9 @@ function l4Workflow(): WorkflowConfig {
         },
         {
           key: 'terminate',
-          label: '终止',
+          label: '申请终止',
           category: 'other',
-          effectAfterNodeId: null,
+          effectAfterNodeId: L4_WORKFLOW_NODE.terminateApproval,
         },
         {
           key: 'transfer',
@@ -2525,6 +2527,52 @@ function l4Workflow(): WorkflowConfig {
       result: 'terminated',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.terminated,
     },
+    {
+      id: L4_WORKFLOW_NODE.terminateApproval,
+      kind: 'approval',
+      name: '终止审批',
+      position: { x: 0, y: 0 },
+      defaultComment: '同意。',
+      statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
+      fieldPermissions: l4FieldPermissions('dept'),
+      fieldDefaults: [],
+      operations: [
+        {
+          key: 'approve',
+          label: '审批',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'draft',
+          label: '暂存',
+          category: 'primary',
+          effectAfterNodeId: null,
+        },
+        {
+          key: 'back',
+          label: '退回',
+          category: 'other',
+          effectAfterNodeId: null,
+        },
+      ],
+      operationsConfigured: true,
+      fieldPermissionsConfigured: true,
+      assignee: {
+        users: { source: 'none' },
+        depts: { source: 'none' },
+        posts: { source: 'fixed', ids: [SEED_POST_IDS.safetyManager] },
+        roles: { source: 'none' },
+      },
+      sign: {
+        required: false,
+        scope: 'any',
+        signers: emptySpec(),
+        multiple: false,
+      },
+      mode: 'any',
+      ratio: null,
+    },
   ];
   const config: WorkflowConfig = {
     statusSourceId: WORKFLOW_STATUS_DICT_ID,
@@ -2551,6 +2599,13 @@ function l4Workflow(): WorkflowConfig {
         id: 'wfe-l4-dept-condition',
         sourceId: L4_WORKFLOW_NODE.dept,
         targetId: L4_WORKFLOW_NODE.condition,
+        condition: null,
+        isDefault: false,
+      },
+      {
+        id: 'wfe-l4-dept-terminate-approval',
+        sourceId: L4_WORKFLOW_NODE.dept,
+        targetId: L4_WORKFLOW_NODE.terminateApproval,
         condition: null,
         isDefault: false,
       },
@@ -2593,7 +2648,40 @@ function l4Workflow(): WorkflowConfig {
       },
     ],
   };
-  return autoLayout(config);
+  const laidOut = autoLayout(config);
+  // 条件节点的默认出线从菱形底部绕到结束节点，避免与「检修等级 等于 重大」标签叠在一起。
+  const conditionNode = laidOut.nodes.find(
+    (node) => node.id === L4_WORKFLOW_NODE.condition,
+  );
+  const endNode = laidOut.nodes.find(
+    (node) => node.id === L4_WORKFLOW_NODE.end,
+  );
+  const defaultEdge = laidOut.edges.find(
+    (edge) => edge.id === 'wfe-l4-condition-default',
+  );
+  if (conditionNode && endNode && defaultEdge) {
+    const bottomY = endNode.position.y + 18;
+    defaultEdge.waypoints = [
+      {
+        x: conditionNode.position.x + 25,
+        y: conditionNode.position.y + 50,
+      },
+      { x: conditionNode.position.x + 25, y: bottomY },
+      { x: endNode.position.x, y: bottomY },
+    ];
+  }
+  // 抄送 → 通过 的连线从抄送节点底部绕到结束节点右侧，避免竖直穿过设备部审批节点。
+  const ccNode = laidOut.nodes.find((node) => node.id === L4_WORKFLOW_NODE.cc);
+  const ccEndEdge = laidOut.edges.find((edge) => edge.id === 'wfe-l4-cc-end');
+  if (ccNode && endNode && ccEndEdge) {
+    const ccBottomY = endNode.position.y + 18;
+    ccEndEdge.waypoints = [
+      { x: ccNode.position.x + 50, y: ccNode.position.y + 80 },
+      { x: ccNode.position.x + 50, y: ccBottomY },
+      { x: endNode.position.x + 36, y: ccBottomY },
+    ];
+  }
+  return laidOut;
 }
 
 function l4Snapshot(): ConfigSnapshot {
@@ -3306,12 +3394,8 @@ function modifyTime(createdAt: string, index: number): string {
 }
 
 // ============================================================
-// L4「设备检修申请」的 13 条记录与流程数据（契约 v2.0）
+// L4「设备检修申请」的 14 条记录与流程数据（契约 v2.0）
 // ============================================================
-
-/** 签字图片（1×1 透明 PNG dataURL），演示签字记录用。 */
-const SIG_IMAGE =
-  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 function l4Values(
   device: string,
@@ -3614,6 +3698,24 @@ function l4Records(): LedgerRecord[] {
       workflowInstanceId: 'wfi-l4-11',
       rev: 3,
     }),
+    l4Record({
+      id: '10039',
+      device: '2号反应釜 R-302',
+      level: 'major',
+      planDate: '2026-12-25',
+      content: '搅拌轴密封更换，需办理终止手续',
+      remark: '设备不具备检修条件。',
+      createBy: 'u-zhangsan',
+      createDeptId: 'd-it',
+      updateBy: 'u-sunqi',
+      createTime: '2026-12-18 08:30:00',
+      updateTime: '2026-12-18 09:40:00',
+      status: WORKFLOW_STATUS_OPTION_IDS.processing,
+      taskNodeName: '终止审批',
+      taskAssignee: ['u-zhaoliu'],
+      workflowInstanceId: 'wfi-l4-12',
+      rev: 3,
+    }),
   ];
 }
 
@@ -3750,6 +3852,26 @@ function l4WorkflowInstances(): WorkflowInstance[] {
       startedAt: '2026-12-17 08:35:00',
       pendingOperation: null,
       endedAt: '2026-12-17 09:15:00',
+    },
+    {
+      id: 'wfi-l4-12',
+      ledgerId: L4_ID,
+      recordId: '10039',
+      definitionVersion: 1,
+      status: 'running',
+      currentNodeId: L4_WORKFLOW_NODE.terminateApproval,
+      startedBy: 'u-zhangsan',
+      startedAt: '2026-12-18 08:35:00',
+      pendingOperation: {
+        key: 'terminate',
+        fromNodeId: L4_WORKFLOW_NODE.dept,
+        requestedBy: 'u-sunqi',
+        requestedAt: '2026-12-18 09:40:00',
+        comment: '设备不具备检修条件，申请终止',
+        targetUserId: null,
+        approvalNodeId: L4_WORKFLOW_NODE.terminateApproval,
+      },
+      endedAt: null,
     },
   ];
 }
@@ -3968,6 +4090,25 @@ function l4WorkflowTasks(): WorkflowTask[] {
       createdAt: '2026-12-17 09:00:00',
       completedAt: '2026-12-17 09:15:00',
     }),
+    l4Task({
+      id: 'wft-l4-12-dept',
+      instanceId: 'wfi-l4-12',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      status: 'completed',
+      assigneeIds: ['u-sunqi'],
+      createdAt: '2026-12-18 08:35:00',
+      completedAt: '2026-12-18 09:40:00',
+    }),
+    l4Task({
+      id: 'wft-l4-12-term',
+      instanceId: 'wfi-l4-12',
+      nodeId: L4_WORKFLOW_NODE.terminateApproval,
+      nodeName: '终止审批',
+      status: 'pending',
+      assigneeIds: ['u-zhaoliu'],
+      createdAt: '2026-12-18 09:40:00',
+    }),
   ];
 }
 
@@ -3987,6 +4128,7 @@ interface L4ActionSeed {
   transferToId?: string | null;
   ccUserIds?: string[];
   signatures?: WorkflowAction['signatures'];
+  requestedOperation?: WorkflowAction['requestedOperation'];
 }
 
 function l4Action(seed: L4ActionSeed): WorkflowAction {
@@ -4006,6 +4148,9 @@ function l4Action(seed: L4ActionSeed): WorkflowAction {
     transferToId: seed.transferToId ?? null,
     ccUserIds: seed.ccUserIds ?? [],
     signatures: seed.signatures ?? [],
+    ...(seed.requestedOperation
+      ? { requestedOperation: seed.requestedOperation }
+      : {}),
     createdAt: seed.createdAt,
   };
 }
@@ -4148,7 +4293,7 @@ function l4WorkflowActions(): WorkflowAction[] {
         {
           userId: 'u-lisi',
           signerName: '李四',
-          image: SIG_IMAGE,
+          image: sampleSignatureImage(),
           signedAt: '2026-12-14 10:05:00',
           method: 'handwrite',
         },
@@ -4256,7 +4401,7 @@ function l4WorkflowActions(): WorkflowAction[] {
         {
           userId: 'u-lisi',
           signerName: '李四',
-          image: SIG_IMAGE,
+          image: sampleSignatureImage(),
           signedAt: '2026-12-11 11:30:00',
           method: 'handwrite',
         },
@@ -4361,6 +4506,31 @@ function l4WorkflowActions(): WorkflowAction[] {
       comment: '检修条件不具备，终止流程',
       createdAt: '2026-12-17 09:15:00',
     }),
+    l4Action({
+      id: 'wfa-l4-12-submit',
+      instanceId: 'wfi-l4-12',
+      recordId: '10039',
+      taskId: null,
+      nodeId: L4_WORKFLOW_NODE.start,
+      nodeName: '申请阶段',
+      action: 'submit',
+      operatorId: 'u-zhangsan',
+      comment: '',
+      createdAt: '2026-12-18 08:35:00',
+    }),
+    l4Action({
+      id: 'wfa-l4-12-terminate-request',
+      instanceId: 'wfi-l4-12',
+      recordId: '10039',
+      taskId: 'wft-l4-12-dept',
+      nodeId: L4_WORKFLOW_NODE.dept,
+      nodeName: '部门负责人审批',
+      action: 'request',
+      requestedOperation: 'terminate',
+      operatorId: 'u-sunqi',
+      comment: '设备不具备检修条件，申请终止',
+      createdAt: '2026-12-18 09:40:00',
+    }),
   ];
 }
 
@@ -4381,7 +4551,7 @@ export function createSeedState(): DemoState {
       roles: roles(),
       posts: createSeedPosts(),
       signatureMethod: 'face',
-      userSignatures: { 'u-lisi': SIG_IMAGE },
+      userSignatures: { 'u-lisi': sampleSignatureImage() },
     },
     ledgers: ledgers(),
     records: [...records(), ...l4Records()],
@@ -4390,7 +4560,7 @@ export function createSeedState(): DemoState {
     workflowTasks: l4WorkflowTasks(),
     workflowActions: l4WorkflowActions(),
     serialCounters: {},
-    sequences: { recordId: 10038, ledgerCode: 5, generic: 0 },
+    sequences: { recordId: 10039, ledgerCode: 5, generic: 0 },
     demo: {
       currentUserId: 'u-zhangsan',
       latencyMs: [300, 600],

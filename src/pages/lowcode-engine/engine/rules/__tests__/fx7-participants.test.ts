@@ -312,13 +312,15 @@ describe('流程参与人服务规则（FX7 验收 2、3）', () => {
       page: 1,
       pageSize: 50,
     });
-    // 10030：当前待办办理人是赵六（转办接收人）；10033、10035：抄送赵六。
+    // 10030：当前待办办理人是赵六（转办接收人）；10033、10035：抄送赵六；
+    // 10039：FX14 演示记录，停在「终止审批」，办理人是赵六。
     expect(all.rows.map((row) => row.recordId).sort()).toEqual([
       '10030',
       '10033',
       '10035',
+      '10039',
     ]);
-    expect(all.tabCounts.all).toBe(3);
+    expect(all.tabCounts.all).toBe(4);
     // openToAll 的任务不把所有启用用户算作参与人。
     expect(all.rows.some((row) => row.recordId === '10029')).toBe(false);
 

@@ -8,9 +8,11 @@ import {
   conditionNameRect,
   edgeLabelRectsOf,
   lookupNodeLabelRect,
+  nodeExternalLabelRectOf,
   nodeExternalLabelRects,
   nodeRectsOf,
   rectsIntersect,
+  segmentIntersectsRect,
   workflowContentBounds,
 } from '../../../shared/workflow/canvas/edgeLabels';
 import {
@@ -21,7 +23,6 @@ import { deepClone } from '../../clone';
 import { migrateState } from '../../migrations';
 import { createSeedState } from '../../seed';
 import type {
-  ApprovalNode,
   DemoState,
   FormConfig,
   WorkflowConfig,
@@ -61,40 +62,8 @@ function l4WithEffectTarget(): {
   workflow: WorkflowConfig;
   form: FormConfig;
 } {
-  const { workflow: sourceWorkflow, form } = l4Snapshot();
-  const workflow = deepClone(sourceWorkflow);
-  const source = workflow.nodes.find(
-    (node): node is ApprovalNode =>
-      node.id === 'wf-l4-dept' && node.kind === 'approval',
-  );
-  if (!source) {
-    throw new Error('L4 缺少部门负责人审批');
-  }
-  const targetId = 'wf-l4-terminate-approval';
-  source.operations = source.operations.map((operation) =>
-    operation.key === 'terminate'
-      ? { ...operation, label: '申请终止', effectAfterNodeId: targetId }
-      : operation,
-  );
-  const terminateNode: ApprovalNode = {
-    ...deepClone(source),
-    id: targetId,
-    name: '终止审批',
-    position: { x: 0, y: 0 },
-    operations: source.operations.map((operation) => ({
-      ...operation,
-      effectAfterNodeId: null,
-    })),
-  };
-  workflow.nodes.push(terminateNode);
-  workflow.edges.push({
-    id: 'wfe-l4-dept-terminate-approval',
-    sourceId: source.id,
-    targetId,
-    condition: null,
-    isDefault: false,
-  });
-  return { workflow, form };
+  // FX14 起 L4 种子本身带有「申请终止 → 终止审批」审批后生效配置。
+  return l4Snapshot();
 }
 
 function hazardSnapshot(): { workflow: WorkflowConfig; form: FormConfig } {
@@ -203,6 +172,56 @@ function expectLabelsAvoidNodes(
   }
 }
 
+function expectEndLabelsAvoidLinesAndLabels(
+  workflow: WorkflowConfig,
+  form: FormConfig,
+): void {
+  const endNodes = workflow.nodes.filter((node) => node.kind === 'end');
+  expect(endNodes.length).toBeGreaterThan(0);
+  const edgeLabels = edgeLabelRectsOf(workflow, form);
+  for (const node of endNodes) {
+    const rect = nodeExternalLabelRectOf(workflow, node.id);
+    expect(rect).not.toBeNull();
+    if (!rect) {
+      continue;
+    }
+    // 结束节点名称在结束节点上方或下方。
+    const above = rect.y + rect.height <= node.position.y + 0.001;
+    const below = rect.y >= node.position.y + 36 - 0.001;
+    expect({
+      nodeId: node.id,
+      aboveOrBelow: above || below,
+    }).toEqual({ nodeId: node.id, aboveOrBelow: true });
+    // 不被任何连线穿过。
+    for (const edge of workflow.edges) {
+      const points = edge.waypoints ?? [];
+      for (let index = 1; index < points.length; index += 1) {
+        expect({
+          nodeId: node.id,
+          edgeId: edge.id,
+          crossesLine: segmentIntersectsRect(
+            points[index - 1],
+            points[index],
+            rect,
+          ),
+        }).toEqual({
+          nodeId: node.id,
+          edgeId: edge.id,
+          crossesLine: false,
+        });
+      }
+    }
+    // 不与连线标签重叠。
+    for (const label of edgeLabels) {
+      expect({
+        nodeId: node.id,
+        edgeId: label.edgeId,
+        overlaps: rectsIntersect(rect, label.rect),
+      }).toEqual({ nodeId: node.id, edgeId: label.edgeId, overlaps: false });
+    }
+  }
+}
+
 describe('autoLayoutWorkflow（一键整理，elkjs 分层布局）', () => {
   it('L4 流程整理后没有节点重叠、没有穿线，拐点都是正交的，标签框不压节点', async () => {
     const { workflow, form } = l4WithEffectTarget();
@@ -216,6 +235,7 @@ describe('autoLayoutWorkflow（一键整理，elkjs 分层布局）', () => {
     expect(lint.hasProblem).toBe(false);
     expectOrthogonalWaypoints(result);
     expectLabelsAvoidNodes(result, form);
+    expectEndLabelsAvoidLinesAndLabels(result, form);
     expectConditionEdgeOrder(workflow, result);
   });
 
@@ -231,6 +251,7 @@ describe('autoLayoutWorkflow（一键整理，elkjs 分层布局）', () => {
     expect(lint.hasProblem).toBe(false);
     expectOrthogonalWaypoints(result);
     expectLabelsAvoidNodes(result, form);
+    expectEndLabelsAvoidLinesAndLabels(result, form);
     expectConditionEdgeOrder(workflow, result);
   });
 

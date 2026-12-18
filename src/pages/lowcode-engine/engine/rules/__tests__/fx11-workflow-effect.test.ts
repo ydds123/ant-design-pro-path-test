@@ -126,6 +126,29 @@ function configureDeptEffect(
     if (!dept) {
       throw new Error('部门负责人审批节点缺失');
     }
+    // FX14 种子默认带「终止审批」生效目标；用例覆盖目标前先清理已有生效目标及其连线。
+    const previousTargets = new Set<string>();
+    for (const operation of dept.operations) {
+      if (
+        operation.effectAfterNodeId &&
+        operation.effectAfterNodeId !== targetId
+      ) {
+        previousTargets.add(operation.effectAfterNodeId);
+      }
+    }
+    for (const operation of dept.operations) {
+      operation.effectAfterNodeId = null;
+    }
+    if (previousTargets.size > 0) {
+      workflow.nodes = workflow.nodes.filter(
+        (node) => !previousTargets.has(node.id),
+      );
+      workflow.edges = workflow.edges.filter(
+        (edge) =>
+          !previousTargets.has(edge.sourceId) &&
+          !previousTargets.has(edge.targetId),
+      );
+    }
     const existing = dept.operations.find((operation) => operation.key === key);
     if (existing) {
       existing.effectAfterNodeId = targetId;

@@ -4,9 +4,9 @@ import { createSeedState } from '../seed';
 describe('种子数据', () => {
   const seed = createSeedState();
 
-  it('基础数量：5 个台账、238 条记录、8 个选项来源、7 个用户、4 个角色、5 个岗位', () => {
+  it('基础数量：5 个台账、239 条记录、8 个选项来源、7 个用户、4 个角色、5 个岗位', () => {
     expect(seed.ledgers).toHaveLength(5);
-    expect(seed.records).toHaveLength(238);
+    expect(seed.records).toHaveLength(239);
     expect(seed.platform.optionSources).toHaveLength(8);
     expect(seed.platform.users).toHaveLength(7);
     expect(seed.platform.roles).toHaveLength(4);

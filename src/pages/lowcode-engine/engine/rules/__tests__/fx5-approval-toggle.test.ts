@@ -77,7 +77,7 @@ describe('「是否涉及审批」与 FX6 并入条目（契约 v2.0）', () => 
       expect.objectContaining({
         tab: 'menu',
         target: 'involveApproval',
-        message: '还有 6 条记录在审批中或已退回，请处理完成后再关闭审批',
+        message: '还有 7 条记录在审批中或已退回，请处理完成后再关闭审批',
       }),
     ]);
   });

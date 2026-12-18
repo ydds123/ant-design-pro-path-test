@@ -5,14 +5,13 @@ import {
 } from '@ant-design/icons';
 import type { ModalProps } from 'antd';
 import { Alert, App, Button, Input, Modal, Segmented, Spin, theme } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   SIGN_METHOD_SEGMENTS,
   type SignRecognitionMethod,
 } from '../../../engine/rules/workflowSign';
 import { ledgerService } from '../../../engine/service';
 import type { ApprovalForm } from '../../../engine/serviceContract';
-import { useDemoState } from '../../../engine/store';
 import type { ID, User } from '../../../engine/types';
 import { useServiceRequest } from '../../useServiceRequest';
 import SignaturePad from '../SignaturePad';
@@ -37,7 +36,8 @@ export interface ApprovalSignStepProps {
 }
 
 type RecognizedState =
-  | { kind: 'result'; user: User }
+  | { kind: 'loading'; user: User }
+  | { kind: 'result'; user: User; signature: string | null }
   | { kind: 'error'; message: string };
 
 const BOX_STYLE_MARGIN = 12;
@@ -65,9 +65,7 @@ export default function ApprovalSignStep({
   const usersReq = useServiceRequest(() => ledgerService.listUsers(), []);
   const deptsReq = useServiceRequest(() => ledgerService.listDepts(), []);
   const postsReq = useServiceRequest(() => ledgerService.listPosts(), []);
-  const userSignatures = useDemoState(
-    (state) => state.platform.userSignatures ?? {},
-  );
+  const signatureRequestRef = useRef(0);
 
   const signConfig = approval.node.sign;
   const multiple = signConfig.multiple;
@@ -88,6 +86,7 @@ export default function ApprovalSignStep({
 
   // 切换识别方式时回到当前方式的识别输入（已签列表保留，多签可换方式继续签）。
   useEffect(() => {
+    signatureRequestRef.current += 1;
     setRecognized(null);
     setCredentialError(undefined);
     setFinishHint(undefined);
@@ -142,9 +141,31 @@ export default function ApprovalSignStep({
   };
 
   const resetRecognize = () => {
+    signatureRequestRef.current += 1;
     setRecognized(null);
     setCredentialError(undefined);
     setFinishHint(undefined);
+  };
+
+  const loadSignature = async (user: User) => {
+    const token = signatureRequestRef.current + 1;
+    signatureRequestRef.current = token;
+    setRecognized({ kind: 'loading', user });
+    try {
+      const image = await ledgerService.getUserSignature(user.id);
+      if (signatureRequestRef.current !== token) {
+        return;
+      }
+      const signature =
+        typeof image === 'string' && image.trim().length > 0 ? image : null;
+      setRecognized({ kind: 'result', user, signature });
+    } catch (failure) {
+      if (signatureRequestRef.current !== token) {
+        return;
+      }
+      const text = (failure as Error).message || '识别失败,请重试';
+      setRecognized({ kind: 'error', message: text });
+    }
   };
 
   const recognizeUser = (user: User) => {
@@ -155,6 +176,7 @@ export default function ApprovalSignStep({
       designated &&
       !approval.signers.some((item) => item.userId === user.id)
     ) {
+      signatureRequestRef.current += 1;
       setRecognized({
         kind: 'error',
         message: `${user.name}不在指定签字人员范围内`,
@@ -162,13 +184,14 @@ export default function ApprovalSignStep({
       return;
     }
     if (multiple && signed.some((item) => item.userId === user.id)) {
+      signatureRequestRef.current += 1;
       setRecognized({
         kind: 'error',
         message: `${user.name}已经签过了`,
       });
       return;
     }
-    setRecognized({ kind: 'result', user });
+    void loadSignature(user);
   };
 
   const handlePasswordRecognize = () => {
@@ -201,7 +224,7 @@ export default function ApprovalSignStep({
       return;
     }
     const user = recognized.user;
-    if ((userSignatures[user.id] ?? '').trim().length === 0) {
+    if (recognized.signature === null) {
       return;
     }
     const entry: SignResultEntry = {
@@ -250,6 +273,7 @@ export default function ApprovalSignStep({
   };
 
   const handleHandwriteBack = () => {
+    signatureRequestRef.current += 1;
     setHandwriteUser(null);
     setHandwriteImage(null);
     setHandwriteError(undefined);
@@ -260,14 +284,22 @@ export default function ApprovalSignStep({
     if (!handwriteUser || !handwriteImage || savingSignature) {
       return;
     }
+    const savedUser = handwriteUser;
+    const savedImage = handwriteImage;
     setSavingSignature(true);
     setHandwriteError(undefined);
     try {
       await ledgerService.saveUserSignature({
-        userId: handwriteUser.id,
-        image: handwriteImage,
+        userId: savedUser.id,
+        image: savedImage,
       });
       message.success('添加签名成功');
+      signatureRequestRef.current += 1;
+      setRecognized({
+        kind: 'result',
+        user: savedUser,
+        signature: savedImage,
+      });
       setHandwriteUser(null);
       setHandwriteImage(null);
     } catch (failure) {
@@ -362,7 +394,7 @@ export default function ApprovalSignStep({
   } as const;
 
   const renderHandwrite = (user: User) => (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
       <div
         style={{
           marginBottom: 8,
@@ -377,6 +409,7 @@ export default function ApprovalSignStep({
         value={handwriteImage}
         disabled={savingSignature}
         ariaLabel={`${user.name}手写签名`}
+        hideClear
         onChange={(image) => {
           setHandwriteImage(image);
           if (image) {
@@ -399,13 +432,22 @@ export default function ApprovalSignStep({
       <div
         style={{
           display: 'flex',
+          alignItems: 'center',
           justifyContent: 'flex-end',
           gap: 8,
-          marginTop: 12,
+          marginTop: 'auto',
+          paddingTop: 12,
+          borderTop: `1px solid ${token.colorSplit}`,
         }}
       >
-        <Button disabled={savingSignature} onClick={handleHandwriteBack}>
-          返回
+        <Button
+          disabled={savingSignature}
+          onClick={() => {
+            setHandwriteImage(null);
+            setHandwriteError(undefined);
+          }}
+        >
+          清除
         </Button>
         <Button
           type="primary"
@@ -414,6 +456,9 @@ export default function ApprovalSignStep({
           onClick={() => void handleHandwriteSave()}
         >
           {savingSignature ? '处理中…' : '保存'}
+        </Button>
+        <Button disabled={savingSignature} onClick={handleHandwriteBack}>
+          返回
         </Button>
       </div>
     </div>
@@ -559,6 +604,24 @@ export default function ApprovalSignStep({
     if (!recognized) {
       return null;
     }
+    if (recognized.kind === 'loading') {
+      return (
+        <div style={resultBoxStyle}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: BODY_FONT_SIZE,
+              color: token.colorTextSecondary,
+            }}
+          >
+            <Spin size="small" />
+            <span>正在读取电子签名…</span>
+          </div>
+        </div>
+      );
+    }
     if (recognized.kind === 'error') {
       return (
         <div style={resultBoxStyle}>
@@ -585,7 +648,7 @@ export default function ApprovalSignStep({
       );
     }
     const user = recognized.user;
-    const hasSignature = (userSignatures[user.id] ?? '').trim().length > 0;
+    const hasSignature = recognized.signature !== null;
     if (!hasSignature) {
       return (
         <div style={resultBoxStyle}>

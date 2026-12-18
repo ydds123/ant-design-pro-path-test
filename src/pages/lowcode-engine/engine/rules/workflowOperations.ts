@@ -125,29 +125,6 @@ export function pendingOperationTagLabel(
   return key === 'terminate' ? '申请终止中' : '申请转办中';
 }
 
-/** 某条记录最近一次运行中实例的待生效操作（用于集中页/详情页 Tag）。 */
-export function pendingOperationOf(
-  instances: WorkflowInstance[],
-  ledgerId: ID,
-  recordId: ID,
-): NonNullable<WorkflowInstance['pendingOperation']> | null {
-  let latest: WorkflowInstance | null = null;
-  for (const instance of instances) {
-    if (
-      instance.ledgerId !== ledgerId ||
-      instance.recordId !== recordId ||
-      instance.status !== 'running' ||
-      !instance.pendingOperation
-    ) {
-      continue;
-    }
-    if (latest === null || instance.startedAt >= latest.startedAt) {
-      latest = instance;
-    }
-  }
-  return latest?.pendingOperation ?? null;
-}
-
 /** 审批后生效目标节点顶部的提示文案。 */
 export function pendingOperationAlertText(
   pending: NonNullable<WorkflowInstance['pendingOperation']>,

@@ -155,7 +155,7 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
       '业务编号',
       '流程状态',
       '当前节点',
-      '当前任务节点办理人',
+      '当前办理人',
       '数据版本',
     ]);
     expect(system.every((candidate) => candidate.state === 'available')).toBe(

@@ -214,7 +214,7 @@ describe('UX2 服务端：listWorkflowDocs 按台账限定（v2.4）', () => {
     });
     expect(major.total).toBeGreaterThan(0);
     expect(general.total).toBeGreaterThan(0);
-    expect(major.total + general.total).toBeLessThanOrEqual(13);
+    expect(major.total + general.total).toBeLessThanOrEqual(14);
     for (const row of major.rows) {
       expect(JSON.stringify(row.record?.values[LEVEL])).toContain(MAJOR);
     }

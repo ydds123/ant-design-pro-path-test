@@ -76,6 +76,46 @@ export function edgeLabelSize(label: string): {
   };
 }
 
+export function segmentIntersectsRect(
+  start: Point,
+  end: Point,
+  rect: LabelRect,
+): boolean {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  let t0 = 0;
+  let t1 = 1;
+  const clip = (p: number, q: number): boolean => {
+    if (Math.abs(p) < EPSILON) {
+      return q >= -EPSILON;
+    }
+    const ratio = q / p;
+    if (p < 0) {
+      if (ratio > t1) {
+        return false;
+      }
+      if (ratio > t0) {
+        t0 = ratio;
+      }
+    } else {
+      if (ratio < t0) {
+        return false;
+      }
+      if (ratio < t1) {
+        t1 = ratio;
+      }
+    }
+    return true;
+  };
+  return (
+    clip(-dx, start.x - rect.x) &&
+    clip(dx, rect.x + rect.width - start.x) &&
+    clip(-dy, start.y - rect.y) &&
+    clip(dy, rect.y + rect.height - start.y) &&
+    t0 <= t1 + EPSILON
+  );
+}
+
 function waypointKey(points: readonly Point[]): string {
   return points
     .map((point) => `${Math.round(point.x)},${Math.round(point.y)}`)
@@ -254,26 +294,144 @@ export function clearNodeLabelRects(): void {
   nodeLabelRects.clear();
 }
 
-/**
- * 节点外置名称外框：优先取窄屏排版登记的位置；否则条件节点沿用“菱形上方”估算，
- * 开始 / 结束节点没有登记时返回空（编辑器仍使用 bpmn-js 默认标签）。
- */
-export function nodeExternalLabelRects(workflow: WorkflowConfig): LabelRect[] {
-  const result: LabelRect[] = [];
-  for (const node of workflow.nodes) {
-    const registered = lookupNodeLabelRect(node.id, node);
-    if (registered) {
-      result.push(registered);
-      continue;
-    }
-    if (node.kind === 'condition') {
-      const rect = conditionNameRect(node);
-      if (rect) {
-        result.push(rect);
-      }
+function edgeSegmentsOf(workflow: WorkflowConfig): Segment[] {
+  const nodeRects = new Map<ID, LabelRect>(
+    workflow.nodes.map((node) => [node.id, nodeLabelRect(node)]),
+  );
+  const result: Segment[] = [];
+  for (const edge of workflow.edges) {
+    const points = edgePointsOf(edge, nodeRects);
+    if (points.length >= 2) {
+      result.push(...segmentsOf(points));
     }
   }
   return result;
+}
+
+interface EndNodeLabelCandidates {
+  above: LabelRect;
+  below: LabelRect;
+}
+
+/** 结束节点名称候选框：默认在结束节点下方，冲突时换到上方。 */
+export function endNodeLabelCandidates(
+  node: WorkflowNode,
+): EndNodeLabelCandidates | null {
+  if (node.kind !== 'end') {
+    return null;
+  }
+  const layout = nodeLabelLayoutFor('end', node.name);
+  if (!layout) {
+    return null;
+  }
+  const size = shapeSizeForType(BPMN_TYPE_BY_KIND[node.kind]);
+  const centerX = node.position.x + size.width / 2;
+  const x = centerX - layout.width / 2;
+  return {
+    above: {
+      x,
+      y: node.position.y - layout.height - CONDITION_NAME_GAP,
+      width: layout.width,
+      height: layout.height,
+    },
+    below: {
+      x,
+      y: node.position.y + size.height + CONDITION_NAME_GAP,
+      width: layout.width,
+      height: layout.height,
+    },
+  };
+}
+
+/**
+ * 结束节点名称避让（FX14）：优先放在结束节点下方；与连线、连线标签或节点名称相交时
+ * 换到结束节点上方。连线标签本身也会把结束节点名称当作障碍，因此两者不会互相压住。
+ */
+export function endNodeLabelRect(
+  node: WorkflowNode,
+  workflow: WorkflowConfig,
+  placedLabels: readonly LabelRect[] = [],
+): LabelRect | null {
+  const candidates = endNodeLabelCandidates(node);
+  if (!candidates) {
+    return null;
+  }
+  const otherNodeRects = workflow.nodes
+    .filter((item) => item.id !== node.id)
+    .map(nodeLabelRect);
+  const segments = edgeSegmentsOf(workflow);
+  const obstacles = [...otherNodeRects, ...placedLabels];
+  const collides = (rect: LabelRect): boolean =>
+    intersectsAny(rect, obstacles) ||
+    segments.some((segment) =>
+      segmentIntersectsRect(segment.start, segment.end, rect),
+    );
+  if (!collides(candidates.below)) {
+    return candidates.below;
+  }
+  if (!collides(candidates.above)) {
+    return candidates.above;
+  }
+  return candidates.below;
+}
+
+function computeNodeExternalLabels(
+  workflow: WorkflowConfig,
+): Map<ID, LabelRect> {
+  const result = new Map<ID, LabelRect>();
+  for (const node of workflow.nodes) {
+    if (node.kind === 'condition') {
+      const registered = lookupNodeLabelRect(node.id, node);
+      const rect = registered ?? conditionNameRect(node);
+      if (rect) {
+        result.set(node.id, rect);
+      }
+    } else if (node.kind === 'start') {
+      const registered = lookupNodeLabelRect(node.id, node);
+      if (registered) {
+        result.set(node.id, registered);
+      }
+    }
+  }
+  for (const node of workflow.nodes) {
+    if (node.kind !== 'end') {
+      continue;
+    }
+    const registered = lookupNodeLabelRect(node.id, node);
+    if (registered) {
+      result.set(node.id, registered);
+      continue;
+    }
+    const rect = endNodeLabelRect(node, workflow, [...result.values()]);
+    if (rect) {
+      result.set(node.id, rect);
+    }
+  }
+  return result;
+}
+
+/**
+ * 节点外置名称外框：优先取排版登记的位置；否则条件节点沿用“菱形上方”估算，
+ * 结束节点按避让规则计算（下方优先，与连线冲突时换到上方）；开始节点未登记时返回空。
+ */
+export function nodeExternalLabelRects(workflow: WorkflowConfig): LabelRect[] {
+  const labels = computeNodeExternalLabels(workflow);
+  const result: LabelRect[] = [];
+  for (const node of workflow.nodes) {
+    const rect = labels.get(node.id);
+    if (rect) {
+      result.push(rect);
+    }
+  }
+  return result;
+}
+
+/** 某个节点的外置名称外框（FlowCanvas 定位结束节点名称时复用同一套避让规则）。 */
+export function nodeExternalLabelRectOf(
+  workflow: WorkflowConfig,
+  nodeId: ID,
+): LabelRect | null {
+  return computeNodeExternalLabels(workflow).get(nodeId) ?? null;
 }
 
 /** 连线标签需要避让的外框：所有节点外框 + 节点外置名称外框。 */

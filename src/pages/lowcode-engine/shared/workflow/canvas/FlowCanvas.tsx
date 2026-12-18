@@ -34,6 +34,8 @@ import {
   CONDITION_NAME_GAP,
   conditionLabelLayout,
   lookupNodeLabelRect,
+  nodeExternalLabelRectOf,
+  nodeLabelLayoutFor,
   workflowContentBounds,
 } from './edgeLabels';
 import { getWorkflowCanvasModules } from './modules';
@@ -391,9 +393,13 @@ function markElementAndLabel(
  * 节点外置名称定位：
  * - 窄屏排版登记了条件 / 开始 / 结束名称位置时，按登记位置摆放；
  * - 其余情况条件节点名称固定在菱形上方，避免 bpmn-js 自适应标签把它移到下方；
- * - 编辑器里开始 / 结束节点保持 bpmn-js 默认标签，不改动。
+ * - 结束节点名称按 UX4 避让规则定位（下方优先，与连线冲突时换到上方）；
+ * - 编辑器里开始节点保持 bpmn-js 默认标签，不改动。
  */
-function positionNodeLabels(services: RuntimeServices): void {
+function positionNodeLabels(
+  services: RuntimeServices,
+  workflow: WorkflowConfig,
+): void {
   const factory = services.graphicsFactory;
   for (const element of services.elementRegistry.getAll()) {
     const target = element.labelTarget as BpmnElementLike | undefined;
@@ -401,7 +407,8 @@ function positionNodeLabels(services: RuntimeServices): void {
       !target ||
       typeof target.x !== 'number' ||
       typeof target.y !== 'number' ||
-      typeof target.width !== 'number'
+      typeof target.width !== 'number' ||
+      typeof target.height !== 'number'
     ) {
       continue;
     }
@@ -427,6 +434,22 @@ function positionNodeLabels(services: RuntimeServices): void {
         width: layout.width,
         height: layout.height,
       };
+    } else if (!rect && targetType === 'bpmn:EndEvent') {
+      const workflowNode = workflow.nodes.find((node) => node.id === target.id);
+      rect = workflowNode
+        ? nodeExternalLabelRectOf(workflow, workflowNode.id)
+        : null;
+      if (!rect) {
+        const layout = nodeLabelLayoutFor('end', name);
+        if (layout) {
+          rect = {
+            x: target.x + target.width / 2 - layout.width / 2,
+            y: target.y + target.height + CONDITION_NAME_GAP,
+            width: layout.width,
+            height: layout.height,
+          };
+        }
+      }
     }
     if (!rect) {
       continue;
@@ -613,7 +636,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           workflowRef.current = targetWorkflow;
           syncedSignatureRef.current = structuralSignature(targetWorkflow);
           selectionRef.current = null;
-          positionNodeLabels(services);
+          positionNodeLabels(services, targetWorkflow);
           try {
             if (callbacksRef.current.fitWidth) {
               fitContentWidth(
@@ -827,7 +850,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         syncFromModeler();
         const currentServices = servicesRef.current;
         if (currentServices) {
-          positionNodeLabels(currentServices);
+          positionNodeLabels(currentServices, workflowRef.current);
         }
       });
 
@@ -1310,7 +1333,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           }
           const currentServices = servicesRef.current;
           if (currentServices) {
-            positionNodeLabels(currentServices);
+            positionNodeLabels(currentServices, nextWorkflow);
             try {
               fitAndCenter(currentServices);
             } catch {

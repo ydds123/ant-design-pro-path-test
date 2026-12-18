@@ -233,7 +233,7 @@ describe('recordQuery 三个系统字段筛选（状态字典选项 id）', () =
     expect(equip.rows.map((row) => row.id).sort()).toEqual(['10031', '10032']);
   });
 
-  it('当前任务节点办理人任一命中；空值记录不匹配', async () => {
+  it('当前办理人任一命中；空值记录不匹配', async () => {
     const sunqi = await ledgerService.queryRecords({
       ...baseQuery(),
       filters: {
@@ -338,8 +338,8 @@ describe('todoOnly 与 getCategoryCounts（含 openToAll）', () => {
       todoOnly: true,
     });
     expect(counts).toEqual([
-      { key: 'all', count: 13 },
-      { key: 'uncategorized', count: 13 },
+      { key: 'all', count: 14 },
+      { key: 'uncategorized', count: 14 },
     ]);
   });
 });
