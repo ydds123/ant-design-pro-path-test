@@ -594,3 +594,12 @@
 - 清理：lowcode-FX14 工作区已移除，远端分支保留
 
 > FX-k 总结：FX14 已合并推送；FX12/FX13/UX4 待确认裁定全部落地（契约 v2.6 `getUserSignature`、李四手写示例签名、L4 终止审批与申请终止中演示记录、补录按钮一行、结束节点名称避让、显示名「当前办理人」），验证 152 套件 / 959 用例全绿，4.6 冒烟全部通过。
+
+## 合并 master
+
+- 合并提交：`c2d68158`（父提交 `0ab0e8d9` / `36fa2156`）；合并结果树与 `feat/lowcode-engine` 的 `36fa2156` 一致；已快进推送 `origin/master`：`0ab0e8d9..c2d68158`
+- 依赖安装：`npm ci` 通过（added 2477 packages）
+- `node scripts/lowcode/verify.mjs --full` 通过：TypeScript 本模块错误 0；Biome lint 通过；界面约定检查 `raw-color 352，modal-width 8，drawer-web 1` 无新违规；Jest 152 套件 / 959 用例通过；webpack 条件生产构建通过
+- `npm run build`：首次因残留的 `.turbopack` 缓存失败（utoopack 报 `alarm-center/index.less.css` 的 `Unable to deserializate response from webpack loaders transform operation / missing field source`）；清理 `.turbopack` 后重跑通过（utoo pack 构建 172 个资源）
+- 冒烟（`node scripts/lowcode/dev.mjs`，webpack，端口 8000）：`admin / ant.design` 登录成功进入首页；客户端访问 `/lowcode-engine/console`、`/lowcode-engine/workflow`、`/lowcode-engine/ledger/LDG0001`、`/lowcode-engine/roles`、`/lowcode-engine/app` 均正常渲染（控制台 `/lowcode-engine/console` 列表显示 V2 巡检点台账，流程审批页签数量 3/6/1/0/14，APP 模拟器显示巡检/设备/隐患三项），浏览器控制台 0 异常
+- 环境备注：仓库默认 `npm start`（utoopack）在本机仍会出现页面空白（`getAntdConfig` 读取 `applyPlugins` 为空），按 `docs/lowcode-engine-demo/README.md` 改用 `scripts/lowcode/dev.mjs` 完成冒烟；未改动 master 默认行为与业务代码
