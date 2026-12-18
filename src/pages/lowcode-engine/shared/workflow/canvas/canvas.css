@@ -114,8 +114,12 @@
   cursor: default;
 }
 
-/* bpmn-js 渲染器把 fill/stroke 写在 inline style 上，状态着色需 !important */
-.lc-wf-canvas .lc-state-done .djs-visual > :first-child {
+/* bpmn-js 渲染器把 fill/stroke 写在 inline style 上，状态着色需 !important。
+   状态样式只命中节点形状（rect / circle / polygon / path），不命中 label 的 <text> 或外置标签 <g>。 */
+.lc-wf-canvas .lc-state-done .djs-visual > rect:first-child,
+.lc-wf-canvas .lc-state-done .djs-visual > circle:first-child,
+.lc-wf-canvas .lc-state-done .djs-visual > polygon:first-child,
+.lc-wf-canvas .lc-state-done .djs-visual > path:first-child {
   stroke: var(--lc-wf-color-success) !important;
   fill: var(--lc-wf-color-success-bg) !important;
   stroke-width: 2px !important;
@@ -127,7 +131,10 @@
 }
 
 /* 当前节点：主色高亮外框 + 淡色外发光（不做动画闪烁） */
-.lc-wf-canvas .lc-state-active .djs-visual > :first-child {
+.lc-wf-canvas .lc-state-active .djs-visual > rect:first-child,
+.lc-wf-canvas .lc-state-active .djs-visual > circle:first-child,
+.lc-wf-canvas .lc-state-active .djs-visual > polygon:first-child,
+.lc-wf-canvas .lc-state-active .djs-visual > path:first-child {
   stroke: var(--lc-wf-color-primary) !important;
   fill: var(--lc-wf-color-primary-bg) !important;
   stroke-width: 2.5px !important;
@@ -142,12 +149,18 @@
   filter: drop-shadow(0 0 6px var(--lc-wf-color-primary-border));
 }
 
-.lc-wf-canvas .lc-state-pending .djs-visual > :first-child {
+.lc-wf-canvas .lc-state-pending .djs-visual > rect:first-child,
+.lc-wf-canvas .lc-state-pending .djs-visual > circle:first-child,
+.lc-wf-canvas .lc-state-pending .djs-visual > polygon:first-child,
+.lc-wf-canvas .lc-state-pending .djs-visual > path:first-child {
   stroke: var(--lc-wf-color-border) !important;
   fill: var(--lc-wf-color-fill-alter) !important;
 }
 
-.lc-wf-canvas .lc-state-skipped .djs-visual > :first-child {
+.lc-wf-canvas .lc-state-skipped .djs-visual > rect:first-child,
+.lc-wf-canvas .lc-state-skipped .djs-visual > circle:first-child,
+.lc-wf-canvas .lc-state-skipped .djs-visual > polygon:first-child,
+.lc-wf-canvas .lc-state-skipped .djs-visual > path:first-child {
   stroke: var(--lc-wf-color-border) !important;
   stroke-dasharray: 4 3 !important;
   fill: var(--lc-wf-color-fill-alter) !important;
@@ -166,4 +179,77 @@
 .lc-wf-canvas .lc-edge-traversed .djs-visual path {
   stroke: var(--lc-wf-color-success) !important;
   stroke-width: 2.5px !important;
+}
+
+/* ---------------- 鸟瞰图（diagram-js-minimap） ---------------- */
+/* 画布右下角（避开 bpmn.io 标识），默认收起，点一下展开；颜色全部走 antd token 变量。 */
+.lc-wf-canvas .djs-minimap {
+  top: auto;
+  right: 12px;
+  bottom: 50px;
+  left: auto;
+  overflow: hidden;
+  background-color: var(--lc-wf-color-bg-elevated);
+  border: 1px solid var(--lc-wf-color-border-secondary);
+  border-radius: 8px;
+  box-shadow: var(--lc-wf-shadow-secondary);
+}
+
+.lc-wf-canvas .djs-minimap.open {
+  /* 给当前视窗框留出顶部余量，避免紧贴圆角容器上缘被裁掉 */
+  padding-top: 6px;
+}
+
+.lc-wf-canvas .djs-minimap .toggle {
+  padding: 4px 8px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--lc-wf-color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.lc-wf-canvas .djs-minimap .toggle:hover,
+.lc-wf-canvas .djs-minimap .toggle:focus-visible {
+  color: var(--lc-wf-color-primary);
+  background-color: var(--lc-wf-color-primary-bg);
+  outline: none;
+}
+
+.lc-wf-canvas .djs-minimap.open .toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--lc-wf-color-border-secondary);
+  border-left: 1px solid var(--lc-wf-color-border-secondary);
+  border-bottom-left-radius: 8px;
+  background-color: var(--lc-wf-color-bg-elevated);
+}
+
+.lc-wf-canvas .djs-minimap .map {
+  width: 200px;
+  height: 130px;
+  background-color: var(--lc-wf-color-bg-container);
+}
+
+.lc-wf-canvas .djs-minimap .viewport-dom {
+  border: 2px solid var(--lc-wf-color-primary);
+  background-color: color-mix(
+    in srgb,
+    var(--lc-wf-color-primary-bg) 70%,
+    transparent
+  );
+}
+
+.lc-wf-canvas .djs-minimap .overlay {
+  background: color-mix(
+    in srgb,
+    var(--lc-wf-color-bg-container) 55%,
+    transparent
+  );
 }

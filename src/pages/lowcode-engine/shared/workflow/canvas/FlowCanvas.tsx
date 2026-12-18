@@ -7,6 +7,7 @@
 import 'bpmn-js/dist/assets/diagram-js.css';
 import 'bpmn-js/dist/assets/bpmn-js.css';
 import 'bpmn-js/dist/assets/bpmn-font/css/bpmn-embedded.css';
+import 'diagram-js-minimap/assets/diagram-js-minimap.css';
 import { theme } from 'antd';
 import Modeler from 'bpmn-js/lib/Modeler';
 import NavigatedViewer from 'bpmn-js/lib/NavigatedViewer';
@@ -38,9 +39,11 @@ import {
   nodeLabelLayoutFor,
   workflowContentBounds,
 } from './edgeLabels';
+import { MINIMAP_CONFIG, shouldMountMinimap } from './minimap';
 import { getWorkflowCanvasModules } from './modules';
 import type WorkflowEdgeContext from './modules/edgeContext';
 import { defaultNodeName } from './modules/names';
+import { markerTargetsForNode, NODE_DIMMED_MARKER } from './stateMarkers';
 import type {
   BpmnElementLike,
   CanvasNodeKind,
@@ -371,7 +374,7 @@ function fitContentWidth(
   services.canvas.viewbox(fit.viewbox);
 }
 
-function markElementAndLabel(
+function markNodeElements(
   services: RuntimeServices,
   id: ID,
   marker: string,
@@ -380,12 +383,15 @@ function markElementAndLabel(
   if (!element) {
     return;
   }
-  services.canvas.addMarker(element, marker);
+  const labels: BpmnElementLike[] = [];
   for (const candidate of services.elementRegistry.getAll()) {
     const labelTarget = candidate.labelTarget as { id?: string } | null;
     if (labelTarget && labelTarget.id === id) {
-      services.canvas.addMarker(candidate, marker);
+      labels.push(candidate);
     }
+  }
+  for (const target of markerTargetsForNode(element, labels, marker)) {
+    services.canvas.addMarker(target, marker);
   }
 }
 
@@ -528,6 +534,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       traversedEdgeIds,
       dimmedNodeIds,
       dimmedEdgeIds,
+      fitWidth = false,
     } = props;
     const containerRef = useRef<HTMLDivElement>(null);
     const modelerRef = useRef<Modeler | NavigatedViewer | null>(null);
@@ -671,19 +678,47 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       if (!container) {
         return;
       }
-      const modules = getWorkflowCanvasModules(mode);
+      const modules = getWorkflowCanvasModules(mode, {
+        minimap: shouldMountMinimap({ fitWidth }),
+      });
       const modeler =
         mode === 'edit'
           ? new Modeler({
               container,
               keyboard: { bindTo: window },
               additionalModules: modules,
+              minimap: MINIMAP_CONFIG,
             })
           : new NavigatedViewer({
               container,
               additionalModules: modules,
+              minimap: MINIMAP_CONFIG,
             });
       modelerRef.current = modeler;
+
+      // 鸟瞰图开关按钮补全键盘与读屏语义（diagram-js-minimap 默认是纯 div）。
+      const minimapToggle = container.querySelector<HTMLElement>(
+        '.djs-minimap .toggle',
+      );
+      const handleMinimapKeydown = (event: KeyboardEvent) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          minimapToggle?.click();
+        }
+      };
+      if (minimapToggle) {
+        minimapToggle.setAttribute('role', 'button');
+        minimapToggle.setAttribute('tabindex', '0');
+        minimapToggle.setAttribute('aria-label', '鸟瞰图');
+        minimapToggle.setAttribute('aria-expanded', 'false');
+        minimapToggle.addEventListener('keydown', handleMinimapKeydown);
+        modeler.on('minimap.toggle', (event: { open?: boolean }) => {
+          minimapToggle.setAttribute(
+            'aria-expanded',
+            String(Boolean(event.open)),
+          );
+        });
+      }
 
       const elementRegistry =
         modeler.get<ElementRegistryService>('elementRegistry');
@@ -1020,6 +1055,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         mountedRef.current = false;
         readyRef.current = false;
         observer?.disconnect();
+        minimapToggle?.removeEventListener('keydown', handleMinimapKeydown);
         container.removeEventListener('touchstart', handleTouchStart);
         container.removeEventListener('touchmove', handleTouchMove);
         container.removeEventListener('touchend', handleTouchEnd);
@@ -1032,9 +1068,9 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
           // 忽略销毁时的 DOM 异常
         }
       };
-      // mode 改变时重建画布
+      // mode / 是否按宽度适配改变时重建画布
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mode]);
+    }, [mode, fitWidth]);
 
     // 外部配置结构性变化（重置、整理布局、切换台账）时重新导入画布；
     // 仅连线语义/标签或表单变化时只更新渲染上下文并重绘连线，保留撤销栈。
@@ -1113,7 +1149,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
       }
       if (nodeStates) {
         for (const [id, state] of Object.entries(nodeStates)) {
-          markElementAndLabel(services, id, `lc-state-${state}`);
+          markNodeElements(services, id, `lc-state-${state}`);
         }
       }
       for (const id of traversedEdgeIds ?? []) {
@@ -1123,7 +1159,7 @@ const FlowCanvas = forwardRef<FlowCanvasHandle, FlowCanvasProps>(
         }
       }
       for (const id of dimmedNodeIds ?? []) {
-        markElementAndLabel(services, id, 'lc-node-dimmed');
+        markNodeElements(services, id, NODE_DIMMED_MARKER);
       }
       for (const id of dimmedEdgeIds ?? []) {
         const element = services.elementRegistry.get(id);
