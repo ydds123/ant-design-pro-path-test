@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 假后端接口契约（v2.5，由 Claude 维护；v2.5 WorkflowDocRow.pendingOperationKey、签字提交结构与校验照现有 APP、ApprovalForm 签字字段；v2.4v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
+ * 低代码引擎 demo · 假后端接口契约（v2.6，由 Claude 维护；v2.6 getUserSignature（FX14）；v2.5 WorkflowDocRow.pendingOperationKey、签字提交结构与校验照现有 APP、ApprovalForm 签字字段；v2.4v2.4 台账内审批列表：WorkflowDocQuery 按台账限定并带台账筛选、行带记录（UX2，2026-12-17）；v2.3 ApprovalForm 增加 operations、defaultBackTargetId、pendingOperation，退回/终止/转办原因必填；v2.1v2.1 流程参与人可查看、WorkflowDocRow 补 taskId/instanceId/ledgerCode、listAddableWorkflowLedgers、getWorkflowRecordView、listPosts 实现；v2.0 流程审批按附图重做：集中页 listWorkflowDocs、审批进度、暂存、转办、签字、岗位；v1.4.1 getWorkflowDetail 增加 terminal、补齐 R3 已用字段；v1.1 新增 listRoles、updateRole；v1.2 新增 listBusinessData；v1.3 新增流程与审批；v1.4 PublishPreview.workflowChanged）
  *
  * - 页面只能通过 LedgerService 读写数据，禁止直接访问 localStorage 或 store。
  * - 每个方法都是 async：先模拟 latency，再检查 FaultRule，再执行。
@@ -474,6 +474,8 @@ export interface LedgerService {
   }): Promise<LedgerRecord>;
   /** v2.5 补录电子签名（现有「还没有签名,去添加?」→ 手写签名页「保存」）：写入 platform.userSignatures[userId]，已有则覆盖 */
   saveUserSignature(input: { userId: ID; image: string }): Promise<void>;
+  /** v2.6 读取电子签名（签字步骤判断「还没有签名,去添加?」用），没有返回 null；签字组件不再直接读 platform 状态 */
+  getUserSignature(userId: ID): Promise<string | null>;
   /** v2.3：以下三个动作的 comment 即「原因」，必填（trim 后非空）；节点 operations 里要有对应项。
    * terminate、transfer 的操作项设了 effectAfterNodeId 时不立即生效，改为记一条 request 并流转到目标节点（见 NodeOperation）。 */
   /** 退回：节点 operations.back 为真；targetNodeId 为 start 节点（退回发起人）或本实例已完成的审批节点 */

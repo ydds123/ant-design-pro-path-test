@@ -178,6 +178,7 @@
 | FX-i | lowcode-FX12 → tasks/FX12-引擎缺口与列表修正.md → reports/FX12.md | 刷新 v7 数据迁移到 v8；导入新导出的 `fixtures/hazard-verify.json`，APP 重走 W3、W5（条件默认自动带出）；隐患列表有「隐患编码」列和「责任部门」筛选；审批列表筛选里没有重复的状态；Web 和 APP 默认按钮为「更多 / 暂存 / 审批」 |
 | FX-j | lowcode-FX13 → tasks/FX13-签字照现有APP.md → reports/FX13.md | FX13 界面验收第 1、2 条（Web、APP 各走一遍）；**逐张看截图**，核对文案是否用 APP 原文 |
 | UX-d | lowcode-UX4 → tasks/UX4-流程图分层排版.md → reports/UX4.md | 核对 package.json：只加了 `elkjs@0.12.2`、删了 `bpmn-auto-layout`；隐患治理一键整理后**看图**：没有穿过节点的线，标签不压节点名；可以撤销 |
+| FX-k | lowcode-FX14 → tasks/FX14-批次收尾.md → reports/FX14.md | 重置演示数据：李四的签名是能看出笔画的手写示例；L4 有「申请终止」和「终止审批」，发布校验通过，演示记录显示「申请终止中」；隐患治理一键整理后结束节点名称不被连线压住（看图）；显示名改为「当前办理人」 |
 
 > 2026-12-17 批次复盘（`reviews/batch-2026-12-17.md`）后排队：依次跑 FX-i、FX-j、UX-d，自动推进。三个任务按顺序做，前一个合并后再派下一个：FX12 负责契约 v2.5 和迁移 v8，FX13 依赖它，UX4 依赖 FX12 新导出的 fixture。合并前按第 4.2 节第 5 步新加的规定，逐张看 worker 的截图。
 
