@@ -603,3 +603,18 @@
 - `npm run build`：首次因残留的 `.turbopack` 缓存失败（utoopack 报 `alarm-center/index.less.css` 的 `Unable to deserializate response from webpack loaders transform operation / missing field source`）；清理 `.turbopack` 后重跑通过（utoo pack 构建 172 个资源）
 - 冒烟（`node scripts/lowcode/dev.mjs`，webpack，端口 8000）：`admin / ant.design` 登录成功进入首页；客户端访问 `/lowcode-engine/console`、`/lowcode-engine/workflow`、`/lowcode-engine/ledger/LDG0001`、`/lowcode-engine/roles`、`/lowcode-engine/app` 均正常渲染（控制台 `/lowcode-engine/console` 列表显示 V2 巡检点台账，流程审批页签数量 3/6/1/0/14，APP 模拟器显示巡检/设备/隐患三项），浏览器控制台 0 异常
 - 环境备注：仓库默认 `npm start`（utoopack）在本机仍会出现页面空白（`getAntdConfig` 读取 `applyPlugins` 为空），按 `docs/lowcode-engine-demo/README.md` 改用 `scripts/lowcode/dev.mjs` 完成冒烟；未改动 master 默认行为与业务代码
+
+## FX-l（FX15 契约 v3.0 同步与迁移）
+
+- 合并提交：`739694a5`
+- 前置第 0 步：用户 12-18 三项已处理内容（演示身份右上角、审批暂存缓存、审批确认去附件抄送）提交 `7fbe38fa` 已推送 feat；用户主工作区未做任何提交/stash/reset
+- `verify --full`：156 套件 / 978 用例通过，生产构建通过；界面约定检查 `raw-color 352，modal-width 8，drawer-web 1` 无新违规
+- 合并前看图：逐张查看 `reports/FX15/` 全部 7 张截图（迁移后 APP W5 节点取值、菜单配置无三项动作状态、L4 列表/流程审批集中页灰色「已终止」、节点面板无「默认值」、表单内容弹窗无「隐藏选项」列、列表设置「筛选」勾选框）；验收目标均可见；L4 列表截图的既有宽表固定列导致「当前办理人」表头部分遮挡问题已由报告记为 ⚠️ 并归 UX6 范围，非本次引入
+- 冒烟结果（协调者 8000 开发服务器；先注入 v8 `hazard-verify.json` 并刷新迁移）：
+  - v8→v9 迁移：`schemaVersion` 9、`lowcode-demo:v1:backup` 已生成 v8 备份、台账补齐 `status: 'active'` / `deletedAt: null`
+  - APP 重走 W5：李四·设备部新建记录 10252「FX15 冒烟 W5 迁移验证」，登记人姓名=李四、登记时间=2026-12-18 17:41 预填；赵六完成「整改上报」后进入「待属地确认」，确认人员=赵六、确认时间=2026-12-18 17:43 由节点取值带出；选属地意见「隐患属实，整改有效」后验收情况自动「同意」、验收人姓名=赵六、验收人时间=2026-12-18 17:43；提交后状态 `hs-done`（已验收）
+  - L4 终止显示：列表「全部」页签 LNG储罐 T-102 流程状态灰色「已终止」（文字色 `rgba(0, 0, 0, 0.65)` / 背景 `rgba(0, 0, 0, 0.02)`）；流程审批集中页「全部」页签同一记录也显示「已终止」
+  - 节点面板/表单内容弹窗：L4「部门负责人审批」右侧面板无「默认值」区块；「配置表单内容」弹窗表头为 字段名称/字段类型/显示/编辑/必填，无「隐藏选项」列
+- antd lint：`npx antd lint src/pages/lowcode-engine --format json` 退出码 0，summary `total 2, deprecated 2`，均为既有文件，FX15 改动/新增文件 0 条；浏览器控制台除 `[React Intl] Missing message` 与既有 Spin tip 告警外无预期外运行错误
+- 合并前检查偏差：报告「待 Claude 确认」5 条（`shared/workflowList/statusInfo.ts` 1 处最小适配位于 UX6 目录、L4 列表既有表头遮挡、`console/index.tsx` 最小适配、迁移重复节点默认值取舍、隐患原隐藏选项丢弃）；契约 v3.0 已同步到 `engine/types.ts`/`engine/serviceContract.ts`，无新增依赖
+- 清理：lowcode-FX15 工作区已移除，远端分支保留
