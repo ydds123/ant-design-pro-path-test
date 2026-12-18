@@ -4,7 +4,6 @@ import {
   Button,
   Checkbox,
   DatePicker,
-  Drawer,
   Empty,
   Input,
   InputNumber,
@@ -14,6 +13,7 @@ import {
   Space,
   Table,
   type TableProps,
+  theme,
 } from 'antd';
 import dayjs from 'dayjs';
 import React, { useEffect, useState } from 'react';
@@ -236,6 +236,7 @@ function DetailBatchModal({
   onCancel,
   onDone,
 }: DetailBatchModalProps) {
+  const { token } = theme.useToken();
   const [step, setStep] = useState<DetailBatchStep>('select');
   const [checked, setChecked] = useState<Set<ID>>(new Set());
   const [values, setValues] = useState<Record<ID, unknown>>({});
@@ -466,7 +467,7 @@ function DetailBatchModal({
                 key={column.id}
                 style={{
                   padding: '12px 0',
-                  borderBottom: '1px solid #f0f0f0',
+                  borderBottom: `1px solid ${token.colorBorderSecondary}`,
                 }}
               >
                 <Checkbox
@@ -488,7 +489,7 @@ function DetailBatchModal({
                       <div
                         role="alert"
                         style={{
-                          color: '#ff4d4f',
+                          color: token.colorError,
                           fontSize: 12,
                           marginTop: 4,
                         }}
@@ -543,7 +544,7 @@ function DetailBatchModal({
           {failedItems.map((item) => (
             <div
               key={item.targetId}
-              style={{ color: '#ff4d4f', fontSize: 13, marginBottom: 4 }}
+              style={{ color: token.colorError, fontSize: 13, marginBottom: 4 }}
             >
               {`${rowLabel(item.targetId, rows, columns)}：${item.message ?? ''}`}
             </div>
@@ -566,6 +567,7 @@ export default function DetailTableDrawer({
   onSaved,
 }: DetailTableDrawerProps) {
   const { message, modal } = App.useApp();
+  const { token } = theme.useToken();
   const [rows, setRows] = useState<DetailRow[]>([]);
   const [baseline, setBaseline] = useState('[]');
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -710,7 +712,9 @@ export default function DetailTableDrawer({
               <span>{formatCell(column, row.cells[column.id])}</span>
             )}
             {error ? (
-              <div style={{ color: '#ff4d4f', fontSize: 12, marginTop: 4 }}>
+              <div
+                style={{ color: token.colorError, fontSize: 12, marginTop: 4 }}
+              >
                 {error}
               </div>
             ) : null}
@@ -752,18 +756,26 @@ export default function DetailTableDrawer({
   const failed = Boolean(rowsReq.error);
 
   return (
-    <Drawer
+    <Modal
       open={open}
-      size={isApp ? '100%' : 900}
+      width="min(1080px, 92vw)"
       getContainer={
         isApp
           ? () => document.getElementById(APP_PHONE_CONTENT_ID) ?? document.body
           : undefined
       }
-      rootStyle={isApp ? { position: 'absolute' } : undefined}
       title={`${field.name}明细`}
-      onClose={requestClose}
+      onCancel={requestClose}
       mask={{ closable: false }}
+      closable={!saving}
+      keyboard={!saving}
+      styles={{
+        body: {
+          maxHeight: '60vh',
+          overflowX: 'hidden',
+          overflowY: 'auto',
+        },
+      }}
       footer={
         <div
           style={{
@@ -891,6 +903,6 @@ export default function DetailTableDrawer({
           rowsReq.reload();
         }}
       />
-    </Drawer>
+    </Modal>
   );
 }

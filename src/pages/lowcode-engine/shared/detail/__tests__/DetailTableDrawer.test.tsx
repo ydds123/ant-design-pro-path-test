@@ -106,7 +106,7 @@ beforeEach(() => {
   recordId = prepareFixture().recordId;
 });
 
-describe('DetailTableDrawer 编辑权限（FX2）', () => {
+describe('DetailTableDrawer 编辑权限（FX2）与浮窗容器（UX7）', () => {
   it('allowEdit=false 时没有新增、删除、保存', async () => {
     renderDrawer({ allowEdit: false });
     expect(await screen.findByText('消防栓')).toBeTruthy();
@@ -131,7 +131,7 @@ describe('DetailTableDrawer 编辑权限（FX2）', () => {
     expect(screen.getByText('删除')).toBeTruthy();
   });
 
-  it('terminal=app 时抽屉用 getContainer 渲染到手机外框内容区', async () => {
+  it('terminal=app 时浮窗用 getContainer 渲染到手机外框内容区', async () => {
     const host = document.createElement('div');
     host.id = APP_PHONE_CONTENT_ID;
     document.body.appendChild(host);
@@ -139,10 +139,8 @@ describe('DetailTableDrawer 编辑权限（FX2）', () => {
       renderDrawer({ terminal: 'app', allowEdit: false });
       expect(await screen.findByText('消防栓')).toBeTruthy();
       await waitFor(() => {
-        expect(host.querySelector('.ant-drawer')).not.toBeNull();
+        expect(host.querySelector('.ant-modal')).not.toBeNull();
       });
-      const root = host.querySelector('.ant-drawer') as HTMLElement;
-      expect(root.style.position).toBe('absolute');
     } finally {
       host.remove();
     }
