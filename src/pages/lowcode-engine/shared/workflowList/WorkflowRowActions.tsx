@@ -1,5 +1,4 @@
-import { DeleteOutlined } from '@ant-design/icons';
-import { App, Button, Space, Tooltip } from 'antd';
+import { App, Button, Space } from 'antd';
 import { useState } from 'react';
 import { ledgerService } from '../../engine/service';
 import type {
@@ -158,32 +157,19 @@ export default function WorkflowRowActions({
 
   return (
     <>
-      <Space size={0} wrap>
-        {row.ops.map((op) =>
-          op === 'delete' ? (
-            <Tooltip key={op} title="删除">
-              <Button
-                type="text"
-                size="small"
-                danger
-                icon={<DeleteOutlined />}
-                aria-label="删除"
-                style={{ paddingInline: 4 }}
-                onClick={() => handleOp(op)}
-              />
-            </Tooltip>
-          ) : (
-            <Button
-              key={op}
-              type="link"
-              size="small"
-              style={{ paddingInline: 4 }}
-              onClick={() => handleOp(op)}
-            >
-              {WORKFLOW_DOC_OP_LABELS[op]}
-            </Button>
-          ),
-        )}
+      <Space size={4} wrap>
+        {row.ops.map((op) => (
+          <Button
+            key={op}
+            type="link"
+            size="small"
+            danger={op === 'delete'}
+            style={{ paddingInline: 0, fontSize: 13, border: 0 }}
+            onClick={() => handleOp(op)}
+          >
+            {WORKFLOW_DOC_OP_LABELS[op]}
+          </Button>
+        ))}
       </Space>
       <ApprovalModal
         open={approvalTarget !== null}

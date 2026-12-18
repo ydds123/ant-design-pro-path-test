@@ -62,6 +62,14 @@ export default function ListSettingsDrawer({
     if (!local || saving) {
       return;
     }
+    if (
+      !Number.isInteger(local.rowOpsWidth) ||
+      local.rowOpsWidth < 80 ||
+      local.rowOpsWidth > 400
+    ) {
+      message.error('请输入 80 至 400 之间的整数列宽');
+      return;
+    }
     setSaving(true);
     const result = await saveWith(
       (draft) => {

@@ -157,32 +157,16 @@ export default function BatchFieldsModal({
       app: renderCheckbox(candidate, 'app'),
     }));
 
-  const systemGroup = visibleGroups.find(
-    (group) => group.group === '系统默认字段',
-  );
+  // 用户 12-18：批量操作配置不展示「系统默认字段」分组，只列出可配置的业务字段。
   const formGroups = visibleGroups.filter(
     (group) => group.group !== '系统默认字段',
   );
 
-  const dataSource: BatchRow[] = [];
-  if (systemGroup) {
-    dataSource.push({
-      key: 'group:system',
-      name: <span style={{ fontWeight: 600 }}>系统默认字段</span>,
-      children: fieldRows(systemGroup.items),
-    });
-  }
-  if (formGroups.length > 0) {
-    dataSource.push({
-      key: 'group:form',
-      name: <span style={{ fontWeight: 600 }}>表单字段</span>,
-      children: formGroups.map((group) => ({
-        key: `group:${group.group}`,
-        name: <span style={{ fontWeight: 600 }}>{group.group}</span>,
-        children: fieldRows(group.items),
-      })),
-    });
-  }
+  const dataSource: BatchRow[] = formGroups.map((group) => ({
+    key: `group:${group.group}`,
+    name: <span style={{ fontWeight: 600 }}>{group.group}</span>,
+    children: fieldRows(group.items),
+  }));
 
   const expandableKeys: string[] = [];
   const collectKeys = (rows: BatchRow[]) => {

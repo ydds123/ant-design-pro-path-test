@@ -1,4 +1,4 @@
-import { type TableColumnsType, Tag } from 'antd';
+import { type TableColumnsType, Tag, Tooltip } from 'antd';
 import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import type { WorkflowDocRow } from '../../engine/serviceContract';
 import type { OptionSource } from '../../engine/types';
@@ -20,17 +20,19 @@ export interface WorkflowColumnsOptions {
 
 function EllipsisText({ text }: { text: string }) {
   return (
-    <span
-      title={text}
-      style={{
-        display: 'block',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {text}
-    </span>
+    <Tooltip title={text}>
+      <span
+        style={{
+          display: 'block',
+          maxWidth: '100%',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {text}
+      </span>
+    </Tooltip>
   );
 }
 

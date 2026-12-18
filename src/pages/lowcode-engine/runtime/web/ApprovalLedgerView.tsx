@@ -28,8 +28,6 @@ import {
 } from '../../engine/rules/listColumns';
 import {
   buildWorkflowLedgerQuery,
-  EMPTY_WORKFLOW_FLOW_FILTERS,
-  hasWorkflowFlowFilters,
   type WorkflowFlowFilters,
 } from '../../engine/rules/workflowLedgerQuery';
 import { ledgerService } from '../../engine/service';
@@ -37,20 +35,34 @@ import type {
   FilterValue,
   RuntimeMeta,
   ServiceError,
+  WorkflowDocFilters,
   WorkflowDocRow,
   WorkflowDocTab,
 } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
 import type { FieldConfig, ID, LedgerRecord } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
+import FilterSchemeA, {
+  type FilterSchemeAEntry,
+} from '../../shared/filters/FilterSchemeA';
+import {
+  describeFilterValue,
+  type FilterLabelContext,
+  isFilterValueEmpty,
+  validateFilterValue,
+} from '../../shared/filters/filterScheme';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
 import { buildStatusFilterOptions } from '../../shared/filters/statusOptions';
-import { DASH } from '../../shared/format';
+import { computeTableLayout, DASH } from '../../shared/format';
 import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import StatusTag from '../../shared/workflow/StatusTag';
+import { AttachmentCell, EllipsisCell } from '../../shared/workflowList/cells';
 import { EMPTY_TAB_COUNTS } from '../../shared/workflowList/tabs';
-import WorkflowFilters from '../../shared/workflowList/WorkflowFilters';
+import {
+  WorkflowFilterControl,
+  type WorkflowFilterOption,
+} from '../../shared/workflowList/WorkflowFilters';
 import WorkflowRowActions from '../../shared/workflowList/WorkflowRowActions';
 import WorkflowTabs from '../../shared/workflowList/WorkflowTabs';
 import { workflowColumns } from '../../shared/workflowList/workflowColumns';
@@ -64,33 +76,74 @@ const VERSION_TIP =
 const EMPTY_FILTERED = '未找到符合条件的单据，可调整筛选条件或重置后重试';
 const EMPTY_TAB = '当前页签暂无单据';
 
-function textOf(value: string): string {
-  return value === DASH ? DASH : value;
+function ledgerFiltersOf(
+  values: Record<string, FilterValue>,
+): Record<string, FilterValue> {
+  const result: Record<string, FilterValue> = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (!key.startsWith('flow:') && !isFilterValueEmpty(value)) {
+      result[key] = value;
+    }
+  }
+  return result;
 }
 
-/** 文本超过 20 字显示前 20 字加「…」，悬浮或聚焦显示全文（PRD 4.1）。 */
-function LongText({ text }: { text: string }) {
-  const chars = Array.from(text);
-  if (chars.length <= 20) {
-    return <>{textOf(text)}</>;
+function flowFiltersOf(
+  values: Record<string, FilterValue>,
+): WorkflowFlowFilters {
+  const nodeValue = values['flow:node'];
+  const initiatorValue = values['flow:initiator'];
+  const statusValue = values['flow:status'];
+  return {
+    nodeName:
+      nodeValue?.kind === 'text' && nodeValue.keyword.trim().length > 0
+        ? nodeValue.keyword.trim()
+        : undefined,
+    initiatorId:
+      initiatorValue?.kind === 'options' ? initiatorValue.ids[0] : undefined,
+    statusOptionIds: statusValue?.kind === 'options' ? statusValue.ids : [],
+  };
+}
+
+function statusTagText(
+  value: FilterValue,
+  filters: WorkflowDocFilters | undefined,
+  options: WorkflowFilterOption[],
+): string {
+  if (value.kind !== 'options') {
+    return '';
   }
-  return (
-    <Tooltip title={text}>
-      <button
-        type="button"
-        style={{
-          border: 'none',
-          background: 'none',
-          padding: 0,
-          font: 'inherit',
-          color: 'inherit',
-          cursor: 'help',
-        }}
-      >
-        {`${chars.slice(0, 20).join('')}…`}
-      </button>
-    </Tooltip>
-  );
+  const labelMap = new Map<string, string>();
+  for (const item of options) {
+    labelMap.set(item.value, item.label);
+  }
+  for (const item of filters?.statuses ?? []) {
+    if (!labelMap.has(item.optionId)) {
+      labelMap.set(item.optionId, item.label);
+    }
+  }
+  const labels = value.ids.map((id) => labelMap.get(id));
+  if (
+    labels.length > 0 &&
+    labels.every((label): label is string => Boolean(label))
+  ) {
+    return labels.join('、');
+  }
+  return `${value.ids.length} 项`;
+}
+
+function initiatorTagText(
+  value: FilterValue,
+  filters: WorkflowDocFilters | undefined,
+): string {
+  if (value.kind !== 'options') {
+    return '';
+  }
+  const id = value.ids[0];
+  if (!id) {
+    return '';
+  }
+  return filters?.initiators.find((item) => item.id === id)?.name ?? id;
 }
 
 export interface ApprovalLedgerViewProps {
@@ -119,17 +172,13 @@ export default function ApprovalLedgerView({
   const fill = useFillHeight<HTMLDivElement>();
   const [tableEl, setTableEl] = useState<HTMLDivElement | null>(null);
   const [tableAreaHeight, setTableAreaHeight] = useState(0);
+  const [tableWidth, setTableWidth] = useState(0);
 
   const [activeTab, setActiveTab] = useState<WorkflowDocTab>('todo');
-  const [flowFormFilters, setFlowFormFilters] = useState<WorkflowFlowFilters>(
-    EMPTY_WORKFLOW_FLOW_FILTERS,
+  const [filterValues, setFilterValues] = useState<Record<string, FilterValue>>(
+    {},
   );
-  const [flowAppliedFilters, setFlowAppliedFilters] =
-    useState<WorkflowFlowFilters>(EMPTY_WORKFLOW_FLOW_FILTERS);
-  const [ledgerFormFilters, setLedgerFormFilters] = useState<
-    Record<string, FilterValue>
-  >({});
-  const [ledgerAppliedFilters, setLedgerAppliedFilters] = useState<
+  const [appliedFilterValues, setAppliedFilterValues] = useState<
     Record<string, FilterValue>
   >({});
   const [category, setCategory] = useState('all');
@@ -139,8 +188,6 @@ export default function ApprovalLedgerView({
   });
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(snapshot.list.pageSize);
-  const [filterErrors, setFilterErrors] = useState<Record<string, string>>({});
-  const [expandedFilters, setExpandedFilters] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState<ID[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -158,8 +205,15 @@ export default function ApprovalLedgerView({
     () => ledgerService.listWorkflowDocFilters('web', meta.ledger.id),
     [meta.ledger.id, currentUserId, refreshTick],
   );
-  const filtersKey = JSON.stringify(ledgerAppliedFilters);
-  const flowKey = JSON.stringify(flowAppliedFilters);
+  const appliedLedgerFilters = useMemo(
+    () => ledgerFiltersOf(appliedFilterValues),
+    [appliedFilterValues],
+  );
+  const appliedFlowFilters = useMemo(
+    () => flowFiltersOf(appliedFilterValues),
+    [appliedFilterValues],
+  );
+  const filtersKey = JSON.stringify(appliedFilterValues);
   const listReq = useServiceRequest(
     () =>
       ledgerService.listWorkflowDocs(
@@ -168,9 +222,9 @@ export default function ApprovalLedgerView({
           terminal: 'web',
           ledgerId: meta.ledger.id,
           category,
-          filters: ledgerAppliedFilters,
+          filters: appliedLedgerFilters,
           sort,
-          flowFilters: flowAppliedFilters,
+          flowFilters: appliedFlowFilters,
           page,
           pageSize,
         }),
@@ -180,7 +234,6 @@ export default function ApprovalLedgerView({
       meta.ledger.id,
       category,
       filtersKey,
-      flowKey,
       sort.refKey,
       sort.order,
       page,
@@ -209,7 +262,10 @@ export default function ApprovalLedgerView({
     if (!tableEl) {
       return;
     }
-    const update = () => setTableAreaHeight(tableEl.clientHeight);
+    const update = () => {
+      setTableAreaHeight(tableEl.clientHeight);
+      setTableWidth(tableEl.clientWidth);
+    };
     update();
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', update);
@@ -274,62 +330,114 @@ export default function ApprovalLedgerView({
     (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
   );
 
+  const statusFilterOptions = useMemo(
+    () =>
+      buildStatusFilterOptions(filtersReq.data?.statuses ?? [], optionSources),
+    [filtersReq.data?.statuses, optionSources],
+  );
+
+  const schemeEntries = useMemo<FilterSchemeAEntry[]>(() => {
+    const labelCtx: FilterLabelContext = {
+      form: snapshot.form,
+      optionSources,
+      users: usersReq.data ?? [],
+      depts: deptsReq.data ?? [],
+    };
+    const entries: FilterSchemeAEntry[] = filterEntries.map(
+      ({ key, spec }) => ({
+        key,
+        label: spec.label,
+        controlId: `lc-filter-${key}`,
+        validate: (value: FilterValue) => validateFilterValue(spec, value),
+        tagText: (value: FilterValue) =>
+          describeFilterValue(spec, value, labelCtx),
+        renderControl: (args) => (
+          <FilterControl
+            spec={spec}
+            value={args.value}
+            form={snapshot.form}
+            optionSources={sourcesReq.data}
+            statusSourceId={snapshot.workflow.statusSourceId}
+            controlId={args.controlId}
+            labelledBy={args.labelId}
+            describedBy={args.describedBy}
+            invalid={args.invalid}
+            onChange={args.onChange}
+          />
+        ),
+      }),
+    );
+    const flowEntry = (
+      field: 'node' | 'status' | 'initiator',
+      label: string,
+      controlId: string,
+      tagText: (value: FilterValue) => string,
+    ): FilterSchemeAEntry => ({
+      key: `flow:${field}`,
+      label,
+      controlId,
+      tagText,
+      renderControl: (args) => (
+        <WorkflowFilterControl
+          field={field}
+          value={args.value}
+          onChange={args.onChange}
+          filters={filtersReq.data}
+          loading={filtersReq.loading}
+          statusOptions={statusFilterOptions}
+          id={args.controlId}
+          describedBy={args.describedBy}
+          invalid={args.invalid}
+        />
+      ),
+    });
+    if (!ledgerHasNodeFilter) {
+      entries.push(
+        flowEntry('node', '当前节点', 'lc-approval-query-node', (value) =>
+          value.kind === 'text' ? value.keyword.trim() : '',
+        ),
+      );
+    }
+    if (!ledgerHasStatusFilter) {
+      entries.push(
+        flowEntry('status', '流程状态', 'lc-approval-query-status', (value) =>
+          statusTagText(value, filtersReq.data, statusFilterOptions),
+        ),
+      );
+    }
+    entries.push(
+      flowEntry('initiator', '发起人', 'lc-approval-query-initiator', (value) =>
+        initiatorTagText(value, filtersReq.data),
+      ),
+    );
+    return entries;
+  }, [
+    snapshot,
+    filterEntries,
+    optionSources,
+    usersReq.data,
+    deptsReq.data,
+    sourcesReq.data,
+    filtersReq.data,
+    filtersReq.loading,
+    statusFilterOptions,
+    ledgerHasNodeFilter,
+    ledgerHasStatusFilter,
+  ]);
+
   const refresh = () => setRefreshTick((value) => value + 1);
   const clearSelection = () => setSelectedIds([]);
 
-  const validateFilters = (): boolean => {
-    const errors: Record<string, string> = {};
-    for (const entry of filterEntries) {
-      const value = ledgerFormFilters[entry.key];
-      if (!value) {
-        continue;
-      }
-      if (value.kind === 'numberRange') {
-        if (
-          (value.min !== undefined && Number.isNaN(value.min)) ||
-          (value.max !== undefined && Number.isNaN(value.max))
-        ) {
-          errors[entry.key] = '请输入有效数值';
-          continue;
-        }
-        if (
-          value.min !== undefined &&
-          value.max !== undefined &&
-          value.min > value.max
-        ) {
-          errors[entry.key] = '最小值不能大于最大值';
-        }
-      }
-      if (value.kind === 'dateRange') {
-        if (value.start && value.end && value.start > value.end) {
-          errors[entry.key] =
-            entry.spec.kind === 'dateRange'
-              ? '开始日期不能晚于结束日期'
-              : '开始时间不能晚于结束时间';
-        }
-      }
-    }
-    setFilterErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const handleQuery = () => {
-    if (!validateFilters()) {
-      return;
-    }
-    setLedgerAppliedFilters({ ...ledgerFormFilters });
-    setFlowAppliedFilters({ ...flowFormFilters });
+  const handleFilterApply = (next: Record<string, FilterValue>) => {
+    setAppliedFilterValues(next);
     setPage(1);
     clearSelection();
     refresh();
   };
 
-  const handleReset = () => {
-    setFilterErrors({});
-    setLedgerFormFilters({});
-    setLedgerAppliedFilters({});
-    setFlowFormFilters(EMPTY_WORKFLOW_FLOW_FILTERS);
-    setFlowAppliedFilters(EMPTY_WORKFLOW_FLOW_FILTERS);
+  const handleFilterReset = () => {
+    setFilterValues({});
+    setAppliedFilterValues({});
     setPage(1);
     clearSelection();
     refresh();
@@ -503,7 +611,9 @@ export default function ApprovalLedgerView({
           );
         }
         return (
-          <LongText text={formatSystemValue(systemKey, record, displayCtx)} />
+          <EllipsisCell
+            text={formatSystemValue(systemKey, record, displayCtx)}
+          />
         );
       };
     } else {
@@ -515,20 +625,28 @@ export default function ApprovalLedgerView({
       }
       name = field.name;
       isTime = field.type === 'datetime';
-      render = (row) => {
-        if (!row.record) {
-          return DASH;
-        }
-        return (
-          <LongText
-            text={formatFieldValue(
-              field,
-              row.record.values[field.id],
-              displayCtx,
-            )}
-          />
-        );
-      };
+      render =
+        field.type === 'attachment'
+          ? (row) => {
+              if (!row.record) {
+                return DASH;
+              }
+              return <AttachmentCell value={row.record.values[field.id]} />;
+            }
+          : (row) => {
+              if (!row.record) {
+                return DASH;
+              }
+              return (
+                <EllipsisCell
+                  text={formatFieldValue(
+                    field,
+                    row.record.values[field.id],
+                    displayCtx,
+                  )}
+                />
+              );
+            };
     }
     columns.push({
       key,
@@ -579,8 +697,14 @@ export default function ApprovalLedgerView({
     {
       key: 'ops',
       title: '操作',
-      width: 210,
+      width:
+        typeof snapshot.list.rowOpsWidth === 'number' &&
+        snapshot.list.rowOpsWidth > 0
+          ? snapshot.list.rowOpsWidth
+          : 160,
       fixed: 'right',
+      onHeaderCell: () => ({ style: { paddingInline: 6 } }),
+      onCell: () => ({ style: { paddingInline: 6 } }),
       render: (_value, row) => (
         <WorkflowRowActions
           row={row}
@@ -661,26 +785,30 @@ export default function ApprovalLedgerView({
     }
   };
 
-  const statusFilterOptions = buildStatusFilterOptions(
-    filtersReq.data?.statuses ?? [],
-    optionSources,
-  );
   const hasActiveFilters =
-    Object.keys(ledgerAppliedFilters).length > 0 ||
-    hasWorkflowFlowFilters(flowAppliedFilters) ||
-    category !== 'all';
+    Object.values(appliedFilterValues).some(
+      (value) => !isFilterValueEmpty(value),
+    ) || category !== 'all';
   const emptyDescription = hasActiveFilters ? EMPTY_FILTERED : EMPTY_TAB;
-  const visibleFilterEntries =
-    expandedFilters || filterEntries.length <= 4
-      ? filterEntries
-      : filterEntries.slice(0, 4);
   const pageRows = listReq.data?.rows ?? [];
   const tabCounts = listReq.data?.tabCounts ?? EMPTY_TAB_COUNTS;
-  const totalWidth = columns.reduce(
-    (sum, column) =>
-      sum + (typeof column.width === 'number' ? column.width : 160),
-    0,
+  const tableLayout = computeTableLayout(
+    [
+      ...(activeTab === 'draft'
+        ? [{ key: '__selection', width: 32, fixed: true }]
+        : []),
+      ...columns.map((column) => ({
+        key: String(column.key),
+        width: typeof column.width === 'number' ? column.width : 160,
+        fixed: column.fixed === 'left' || column.fixed === 'right',
+      })),
+    ],
+    tableWidth,
   );
+  const layoutColumns = columns.map((column) => ({
+    ...column,
+    width: tableLayout.widths[String(column.key)] ?? column.width,
+  }));
 
   return (
     <PageContainer
@@ -736,151 +864,30 @@ export default function ApprovalLedgerView({
               }
             />
           ) : null}
-          <Card
-            aria-label="筛选查询"
-            styles={{ body: { padding: '12px 16px' } }}
-          >
-            {filtersReq.error ? (
-              <Alert
-                type="warning"
-                showIcon
-                style={{ marginBottom: 12 }}
-                title="筛选项加载失败，候选可能不完整"
-                action={
-                  <Button size="small" onClick={filtersReq.reload}>
-                    重新加载
-                  </Button>
-                }
-              />
-            ) : null}
-            <form
-              aria-label="筛选查询"
-              onSubmit={(event) => {
-                event.preventDefault();
-                handleQuery();
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  alignItems: 'flex-end',
-                  gap: '12px 16px',
-                }}
-              >
-                {visibleFilterEntries.map((entry) => {
-                  const controlId = `lc-filter-${entry.key}`;
-                  const labelId = `${controlId}-label`;
-                  const errorId = `${controlId}-error`;
-                  const error = filterErrors[entry.key];
-                  return (
-                    <div
-                      key={entry.key}
-                      style={{
-                        flex: '1 1 200px',
-                        minWidth: 180,
-                        maxWidth: 340,
-                      }}
-                    >
-                      <label
-                        id={labelId}
-                        htmlFor={controlId}
-                        style={{
-                          display: 'block',
-                          marginBottom: 4,
-                          color: token.colorText,
-                          fontSize: 13,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {entry.spec.label}
-                      </label>
-                      <FilterControl
-                        spec={entry.spec}
-                        value={ledgerFormFilters[entry.key]}
-                        form={snapshot.form}
-                        optionSources={sourcesReq.data}
-                        statusSourceId={snapshot.workflow.statusSourceId}
-                        controlId={controlId}
-                        labelledBy={labelId}
-                        describedBy={error ? errorId : undefined}
-                        invalid={Boolean(error)}
-                        onChange={(value) => {
-                          setLedgerFormFilters((previous) => {
-                            const next = { ...previous };
-                            if (value === undefined) {
-                              delete next[entry.key];
-                            } else {
-                              next[entry.key] = value;
-                            }
-                            return next;
-                          });
-                          setFilterErrors((previous) => {
-                            const next = { ...previous };
-                            delete next[entry.key];
-                            return next;
-                          });
-                        }}
-                      />
-                      {error ? (
-                        <div
-                          id={errorId}
-                          role="alert"
-                          style={{
-                            color: token.colorError,
-                            fontSize: 12,
-                            marginTop: 4,
-                          }}
-                        >
-                          {error}
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-                <WorkflowFilters
-                  value={flowFormFilters}
-                  onChange={setFlowFormFilters}
-                  filters={filtersReq.data}
-                  loading={filtersReq.loading}
-                  statusOptions={statusFilterOptions}
-                  showKeyword={false}
-                  variant="ledger"
-                  hideNode={ledgerHasNodeFilter}
-                  hideStatus={ledgerHasStatusFilter}
-                  idPrefix="lc-approval-query"
-                />
-                <div
-                  style={{
-                    marginInlineStart: 'auto',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {filterEntries.length > 4 ? (
-                    <Button
-                      htmlType="button"
-                      onClick={() => setExpandedFilters((value) => !value)}
-                    >
-                      {expandedFilters ? '收起条件' : '展开更多'}
+          <FilterSchemeA
+            entries={schemeEntries}
+            values={filterValues}
+            applied={appliedFilterValues}
+            onChangeValues={setFilterValues}
+            onApply={handleFilterApply}
+            onReset={handleFilterReset}
+            queryLoading={listReq.loading}
+            idPrefix="lc-approval-query"
+            topContent={
+              filtersReq.error ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="筛选项加载失败，候选可能不完整"
+                  action={
+                    <Button size="small" onClick={filtersReq.reload}>
+                      重新加载
                     </Button>
-                  ) : null}
-                  <Button
-                    type="primary"
-                    htmlType="submit"
-                    loading={listReq.loading}
-                  >
-                    查询
-                  </Button>
-                  <Button htmlType="button" onClick={handleReset}>
-                    重置
-                  </Button>
-                </div>
-              </div>
-            </form>
-          </Card>
+                  }
+                />
+              ) : undefined
+            }
+          />
 
           <Card
             aria-label="列表数据"
@@ -970,7 +977,8 @@ export default function ApprovalLedgerView({
               >
                 <Table<WorkflowDocRow>
                   rowKey={(row) => `${row.ledgerId}:${row.recordId}`}
-                  columns={columns}
+                  tableLayout="fixed"
+                  columns={layoutColumns}
                   dataSource={pageRows}
                   rowSelection={
                     activeTab === 'draft'
@@ -991,7 +999,7 @@ export default function ApprovalLedgerView({
                   }
                   onChange={handleTableChange}
                   scroll={{
-                    x: Math.max(totalWidth, 800),
+                    x: tableLayout.scrollWidth,
                     y: Math.max(120, tableAreaHeight - 96),
                   }}
                   locale={{

@@ -175,6 +175,34 @@
   margin: 12px 0 0;
 }
 
+/* 内容过长显示省略号，悬停用 Tooltip 显示全文；表头同样不换行截断。 */
+.lc-runtime-table .ant-table-cell {
+  overflow: hidden;
+}
+
+.lc-runtime-table .ant-table-thead > tr > th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lc-cell-ellipsis {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 固定列在滚动时保持清晰的分离阴影（antd 原生阴影随滚动状态出现，这里补充无滚动状态下的边界）。 */
+.lc-runtime-table .ant-table-cell-fix-end {
+  box-shadow: inset -8px 0 8px -8px var(--ant-color-split);
+}
+
+.lc-runtime-table .ant-table-cell-fix-start {
+  box-shadow: inset 8px 0 8px -8px var(--ant-color-split);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lc-category-item {
     transition: none;

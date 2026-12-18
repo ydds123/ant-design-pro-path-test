@@ -56,18 +56,6 @@ export default function PagingSortEditor({
           />
         </Col>
         <Col span={12} style={{ marginBottom: 16 }}>
-          <div
-            style={{ ...LABEL_STYLE, display: 'flex', alignItems: 'center' }}
-          >
-            固定表头
-            <InfoTip
-              label="固定表头"
-              title="表格数据区纵向滚动时表头固定"
-              fontSize={12}
-            />
-          </div>
-        </Col>
-        <Col span={12} style={{ marginBottom: 16 }}>
           <div style={LABEL_STYLE}>固定首列</div>
           <Checkbox
             aria-label="固定首列"

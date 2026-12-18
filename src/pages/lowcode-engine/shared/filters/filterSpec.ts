@@ -115,8 +115,15 @@ export function filterSpecOf(ref: FieldRef, form: FormConfig): FilterSpec {
         placeholder: `请选择${field.name}`,
         fieldId: field.id,
       };
+    case 'attachment':
+      // 用户 12-18：附件可作为筛选项，按文件名包含关键字匹配。
+      return {
+        kind: 'containsText',
+        label: field.name,
+        placeholder: `请输入${field.name}关键词`,
+      };
     default:
-      // 附件上传、富文本、地图标点、自定义表格、单据编号等无筛选控件。
+      // 富文本、地图标点、自定义表格、单据编号等无筛选控件。
       return { kind: 'none', label: field.name, placeholder: '' };
   }
 }

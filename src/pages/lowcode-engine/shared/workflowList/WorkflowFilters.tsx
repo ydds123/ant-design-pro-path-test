@@ -1,7 +1,10 @@
 import { Input, Select, theme } from 'antd';
 import type { ReactNode } from 'react';
 import type { WorkflowFlowFilters } from '../../engine/rules/workflowLedgerQuery';
-import type { WorkflowDocFilters } from '../../engine/serviceContract';
+import type {
+  FilterValue,
+  WorkflowDocFilters,
+} from '../../engine/serviceContract';
 import type { ID } from '../../engine/types';
 
 export interface WorkflowFilterOption {
@@ -161,5 +164,119 @@ export default function WorkflowFilters({
       {hideNode ? null : nodeField}
       {hideStatus ? null : statusField}
     </>
+  );
+}
+
+export type WorkflowFilterField = 'keyword' | 'initiator' | 'node' | 'status';
+
+export interface WorkflowFilterControlProps {
+  field: WorkflowFilterField;
+  /** 统一筛选值：文本类为 text，人员/状态为 options */
+  value?: FilterValue;
+  onChange(value: FilterValue | undefined): void;
+  filters?: WorkflowDocFilters;
+  loading?: boolean;
+  statusOptions: WorkflowFilterOption[];
+  id: string;
+  describedBy?: string;
+  invalid?: boolean;
+}
+
+/**
+ * 单个流程筛选控件（不带 label），供效果页筛选区方案 A 的条目渲染；
+ * 控件 id 沿用集中页的 `-keyword/-initiator/-node/-status` 后缀。
+ */
+export function WorkflowFilterControl({
+  field,
+  value,
+  onChange,
+  filters,
+  loading = false,
+  statusOptions,
+  id,
+  describedBy,
+  invalid,
+}: WorkflowFilterControlProps) {
+  const ariaProps = {
+    id,
+    'aria-describedby': describedBy,
+    'aria-invalid': invalid ? true : undefined,
+  };
+  if (field === 'keyword') {
+    const current = value?.kind === 'text' ? value.keyword : '';
+    return (
+      <Input
+        {...ariaProps}
+        allowClear
+        placeholder="请输入单据名称、编号"
+        value={current}
+        onChange={(event) => {
+          const next = event.target.value;
+          onChange(next ? { kind: 'text', keyword: next } : undefined);
+        }}
+      />
+    );
+  }
+  if (field === 'node') {
+    const current = value?.kind === 'text' ? value.keyword : undefined;
+    return (
+      <Select<string>
+        {...ariaProps}
+        allowClear
+        style={{ width: '100%' }}
+        placeholder="请选择当前节点"
+        loading={loading}
+        options={(filters?.nodeNames ?? []).map((name) => ({
+          value: name,
+          label: name,
+        }))}
+        value={current}
+        onChange={(next) =>
+          onChange(
+            next !== undefined && next.length > 0
+              ? { kind: 'text', keyword: next }
+              : undefined,
+          )
+        }
+      />
+    );
+  }
+  if (field === 'status') {
+    const current = value?.kind === 'options' ? value.ids : [];
+    return (
+      <Select<ID[]>
+        {...ariaProps}
+        mode="multiple"
+        allowClear
+        showSearch={{ optionFilterProp: 'label' }}
+        style={{ width: '100%' }}
+        placeholder="请选择流程状态"
+        loading={loading}
+        options={statusOptions}
+        value={current}
+        onChange={(next) =>
+          onChange(next.length > 0 ? { kind: 'options', ids: next } : undefined)
+        }
+      />
+    );
+  }
+  const current = value?.kind === 'options' ? value.ids[0] : undefined;
+  return (
+    <Select<ID>
+      {...ariaProps}
+      allowClear
+      showSearch={{ optionFilterProp: 'label' }}
+      style={{ width: '100%' }}
+      placeholder="请选择发起人"
+      loading={loading}
+      options={(filters?.initiators ?? []).map((item) => ({
+        value: item.id,
+        label: item.name,
+      }))}
+      value={current}
+      onChange={(next) =>
+        onChange(next ? { kind: 'options', ids: [next] } : undefined)
+      }
+    />
   );
 }

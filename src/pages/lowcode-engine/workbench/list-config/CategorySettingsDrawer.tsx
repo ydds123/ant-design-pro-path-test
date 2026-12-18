@@ -1,4 +1,4 @@
-import { Alert, Button, Modal, Radio, Select, Switch } from 'antd';
+import { Alert, Button, Modal, Radio, Select, Switch, Tooltip } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
 import {
@@ -9,14 +9,19 @@ import {
   normalizeCategoryDepth,
 } from '../../engine/rules/category';
 import {
+  type CategoryConstraints,
+  categoryConstraintsFor,
+} from '../../engine/rules/categoryNodes';
+import {
   emptyBusinessData,
   type SelectSourceCtx,
 } from '../../engine/rules/selectSource';
 import { ledgerService } from '../../engine/service';
-import type { CategoryConfig, ID } from '../../engine/types';
+import type { CategoryConfig, CategoryTreeField, ID } from '../../engine/types';
 import InfoTip from '../../shared/InfoTip';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
+import CategoryNodesModal from './CategoryNodesModal';
 
 const LOAD_FAILED = '加载失败，请重新加载';
 const CUSTOM_TOOLTIP = '表单中没有已启用的分类树组件';
@@ -213,6 +218,8 @@ export default function CategorySettingsDrawer({
   const [local, setLocal] = useState<CategoryDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
+  const [nodesOpen, setNodesOpen] = useState(false);
+  const [nodesSaving, setNodesSaving] = useState(false);
   const initRef = useRef(false);
   const customInitRef = useRef(false);
   const savedSelectorRef = useRef<ID | null>(null);
@@ -230,6 +237,8 @@ export default function CategorySettingsDrawer({
       setLocal(null);
       setSaving(false);
       setFieldError(null);
+      setNodesOpen(false);
+      setNodesSaving(false);
       return;
     }
     request.reload();
@@ -425,6 +434,65 @@ export default function CategorySettingsDrawer({
       ? snapshot.form.fields[local.fieldId]?.name
       : undefined;
 
+  const maintainFieldId =
+    local?.source === 'custom'
+      ? (local.fieldId ?? availability.customFieldId)
+      : null;
+  const maintainFieldRaw = maintainFieldId
+    ? snapshot.form.fields[maintainFieldId]
+    : undefined;
+  const maintainField: CategoryTreeField | null =
+    maintainFieldRaw?.type === 'categoryTree' ? maintainFieldRaw : null;
+  const maintainConstraints: CategoryConstraints =
+    maintainFieldId && local
+      ? {
+          structure: local.structure,
+          maxDepth: normalizeCategoryDepth(local.maxDepth),
+          duplicateRule: local.duplicateRule,
+        }
+      : maintainFieldId
+        ? categoryConstraintsFor(snapshot, maintainFieldId)
+        : { structure: 'tree', maxDepth: 4, duplicateRule: 'forbidSameLevel' };
+
+  const handleMaintainOk = async (
+    nodes: CategoryTreeField['nodes'],
+    removedIds: ID[],
+  ) => {
+    if (!maintainField) {
+      return;
+    }
+    setNodesSaving(true);
+    const result = await saveWith(
+      (draft) => {
+        const target = draft.form.fields[maintainField.id];
+        if (!target || target.type !== 'categoryTree') {
+          return;
+        }
+        target.nodes = deepClone(nodes);
+        if (removedIds.length > 0) {
+          target.defaultOptionIds = target.defaultOptionIds.filter(
+            (optionId) => !removedIds.includes(optionId),
+          );
+          target.logicRules = (target.logicRules ?? [])
+            .map((rule) => ({
+              ...rule,
+              triggerOptionIds: rule.triggerOptionIds.filter(
+                (optionId) => !removedIds.includes(optionId),
+              ),
+            }))
+            .filter((rule) => rule.triggerOptionIds.length > 0);
+        }
+      },
+      {
+        failureMessage: (reason) => `列表配置未保存：${reason}。请修正后重试`,
+      },
+    );
+    setNodesSaving(false);
+    if (result) {
+      setNodesOpen(false);
+    }
+  };
+
   const renderBody = () => {
     if (loading) {
       return <div style={HINT_STYLE}>正在加载…</div>;
@@ -475,7 +543,15 @@ export default function CategorySettingsDrawer({
           ) : null}
 
           {local.source === 'custom' ? (
-            <div style={{ marginTop: 12 }}>
+            <div
+              style={{
+                marginTop: 12,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
               <div
                 style={{ fontSize: 14, display: 'flex', alignItems: 'center' }}
               >
@@ -486,6 +562,22 @@ export default function CategorySettingsDrawer({
                   fontSize={12}
                 />
               </div>
+              {maintainField ? (
+                <Button size="small" onClick={() => setNodesOpen(true)}>
+                  维护分类
+                </Button>
+              ) : (
+                <Tooltip title="请先添加并启用分类树组件">
+                  <Button size="small" disabled>
+                    维护分类
+                  </Button>
+                </Tooltip>
+              )}
+              {maintainField ? (
+                <span style={HINT_STYLE}>
+                  共 {maintainField.nodes.length} 个节点
+                </span>
+              ) : null}
             </div>
           ) : null}
 
@@ -735,6 +827,16 @@ export default function CategorySettingsDrawer({
       }
     >
       {renderBody()}
+      <CategoryNodesModal
+        open={nodesOpen}
+        field={maintainField}
+        constraints={maintainConstraints}
+        saving={nodesSaving}
+        onCancel={() => setNodesOpen(false)}
+        onOk={(nodes, removedIds) => {
+          void handleMaintainOk(nodes, removedIds);
+        }}
+      />
     </Modal>
   );
 }

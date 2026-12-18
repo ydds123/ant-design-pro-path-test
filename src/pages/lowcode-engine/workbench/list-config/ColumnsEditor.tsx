@@ -9,6 +9,7 @@ import {
   Select,
   Table,
   Tooltip,
+  theme,
 } from 'antd';
 import { useRef, useState } from 'react';
 import {
@@ -24,15 +25,15 @@ import { filterSpecOf } from '../../shared/filters/filterSpec';
 import AddFieldModal from './AddFieldModal';
 
 const WIDTH_MESSAGE = '请输入 80 至 600 之间的整数列宽';
+const OPS_WIDTH_MESSAGE = '请输入 80 至 400 之间的整数列宽';
 const SOURCE_INVALID_MESSAGE = '该字段已不可用，请删除或更换展示列';
 const APP_TITLE_MESSAGE = '请选择一个可展示的字段作为 APP 主标题';
 const APP_TITLE_OCCUPIED = '已有主标题，请先把原主标题改为副标题或不展示';
+const OPS_ROW_KEY = '__rowOps';
 
-interface ColumnRow {
-  key: string;
-  index: number;
-  column: ListColumn;
-}
+type ColumnRow =
+  | { kind: 'data'; key: string; index: number; column: ListColumn }
+  | { kind: 'ops'; key: string };
 
 interface ColumnsEditorProps {
   list: ListConfig;
@@ -71,6 +72,7 @@ export default function ColumnsEditor({
   onChange,
 }: ColumnsEditorProps) {
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const [addOpen, setAddOpen] = useState(false);
   const dragIndex = useRef<number | null>(null);
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
@@ -102,11 +104,18 @@ export default function ColumnsEditor({
     onChange({ ...list, columns });
   };
 
-  const rows: ColumnRow[] = list.columns.map((column, index) => ({
-    key: refKey(column.ref),
-    index,
-    column,
-  }));
+  const rows: ColumnRow[] = [
+    ...list.columns.map(
+      (column, index): ColumnRow => ({
+        kind: 'data',
+        key: refKey(column.ref),
+        index,
+        column,
+      }),
+    ),
+    // 用户 12-18：操作列固定在最右，始终存在，只能调宽度。
+    { kind: 'ops', key: OPS_ROW_KEY },
+  ];
 
   const appTitleMissing = supportApp && !hasAppTitle(list, form);
 
@@ -116,6 +125,14 @@ export default function ColumnsEditor({
       width: 44,
       title: '',
       render: (_, row) => {
+        if (row.kind === 'ops') {
+          return (
+            <span
+              aria-hidden
+              style={{ display: 'inline-block', width: 32, height: 32 }}
+            />
+          );
+        }
         const name = fieldName(row.column.ref, form);
         return (
           <button
@@ -158,6 +175,9 @@ export default function ColumnsEditor({
       key: 'field',
       title: '显示字段',
       render: (_, row) => {
+        if (row.kind === 'ops') {
+          return <span>操作</span>;
+        }
         const valid = isColumnSourceValid(row.column.ref, form);
         return (
           <div>
@@ -178,6 +198,31 @@ export default function ColumnsEditor({
       title: '列宽（px）',
       width: 160,
       render: (_, row) => {
+        if (row.kind === 'ops') {
+          const width = list.rowOpsWidth;
+          const widthInvalid =
+            !Number.isInteger(width) || width < 80 || width > 400;
+          return (
+            <div>
+              <InputNumber
+                aria-label="操作 列宽"
+                style={{ width: 96 }}
+                step={1}
+                min={80}
+                max={400}
+                value={Number.isFinite(width) ? width : undefined}
+                onChange={(value) => {
+                  onChange({ ...list, rowOpsWidth: toWidth(value) });
+                }}
+              />
+              {widthInvalid ? (
+                <div style={{ color: token.colorError, fontSize: 12 }}>
+                  {OPS_WIDTH_MESSAGE}
+                </div>
+              ) : null}
+            </div>
+          );
+        }
         const { width } = row.column;
         const widthInvalid =
           !Number.isInteger(width) || width < 80 || width > 600;
@@ -212,6 +257,9 @@ export default function ColumnsEditor({
       width: 88,
       align: 'center',
       render: (_, row) => {
+        if (row.kind === 'ops') {
+          return null;
+        }
         const name = fieldName(row.column.ref, form);
         const supported = filterSpecOf(row.column.ref, form).kind !== 'none';
         const checkbox = (
@@ -227,7 +275,11 @@ export default function ColumnsEditor({
         return supported ? (
           checkbox
         ) : (
-          <Tooltip title="该字段类型不支持筛选">{checkbox}</Tooltip>
+          <Tooltip title="该字段类型不支持筛选">
+            <span style={{ display: 'inline-block', cursor: 'not-allowed' }}>
+              {checkbox}
+            </span>
+          </Tooltip>
         );
       },
     },
@@ -248,6 +300,9 @@ export default function ColumnsEditor({
         </div>
       ),
       render: (_, row) => {
+        if (row.kind === 'ops') {
+          return null;
+        }
         const name = fieldName(row.column.ref, form);
         const isVersion =
           row.column.ref.kind === 'system' && row.column.ref.key === 'version';
@@ -289,18 +344,27 @@ export default function ColumnsEditor({
     key: 'ops',
     title: '操作',
     width: 80,
-    render: (_, row) => (
-      <Button
-        type="link"
-        size="small"
-        danger
-        aria-label={`删除列：${fieldName(row.column.ref, form)}`}
-        style={{ padding: '4px 0' }}
-        onClick={() => removeColumn(row.index)}
-      >
-        删除
-      </Button>
-    ),
+    render: (_, row) => {
+      if (row.kind === 'ops') {
+        return (
+          <span style={{ color: token.colorTextTertiary, fontSize: 12 }}>
+            固定
+          </span>
+        );
+      }
+      return (
+        <Button
+          type="link"
+          size="small"
+          danger
+          aria-label={`删除列：${fieldName(row.column.ref, form)}`}
+          style={{ padding: '4px 0' }}
+          onClick={() => removeColumn(row.index)}
+        >
+          删除
+        </Button>
+      );
+    },
   });
 
   return (
@@ -338,43 +402,48 @@ export default function ColumnsEditor({
         dataSource={rows}
         columns={tableColumns}
         locale={{ emptyText: '暂无展示列，请点击下方「添加字段」' }}
-        onRow={(row, index) => ({
-          draggable: true,
-          style: {
-            opacity: draggingKey === row.key ? 0.55 : 1,
-            background:
-              overKey === row.key && draggingKey !== row.key
-                ? '#e6f4ff'
-                : undefined,
-          },
-          onDragStart: (event) => {
-            dragIndex.current = index ?? null;
-            setDraggingKey(row.key);
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', row.key);
-          },
-          onDragOver: (event) => {
-            event.preventDefault();
-            if (overKey !== row.key) {
-              setOverKey(row.key);
-            }
-          },
-          onDrop: (event) => {
-            event.preventDefault();
-            const from = dragIndex.current;
-            dragIndex.current = null;
-            setDraggingKey(null);
-            setOverKey(null);
-            if (from !== null && index !== undefined) {
-              moveColumn(from, index);
-            }
-          },
-          onDragEnd: () => {
-            dragIndex.current = null;
-            setDraggingKey(null);
-            setOverKey(null);
-          },
-        })}
+        onRow={(row, index) => {
+          if (row.kind === 'ops') {
+            return {};
+          }
+          return {
+            draggable: true,
+            style: {
+              opacity: draggingKey === row.key ? 0.55 : 1,
+              background:
+                overKey === row.key && draggingKey !== row.key
+                  ? '#e6f4ff'
+                  : undefined,
+            },
+            onDragStart: (event) => {
+              dragIndex.current = index ?? null;
+              setDraggingKey(row.key);
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', row.key);
+            },
+            onDragOver: (event) => {
+              event.preventDefault();
+              if (overKey !== row.key) {
+                setOverKey(row.key);
+              }
+            },
+            onDrop: (event) => {
+              event.preventDefault();
+              const from = dragIndex.current;
+              dragIndex.current = null;
+              setDraggingKey(null);
+              setOverKey(null);
+              if (from !== null && index !== undefined) {
+                moveColumn(from, index);
+              }
+            },
+            onDragEnd: () => {
+              dragIndex.current = null;
+              setDraggingKey(null);
+              setOverKey(null);
+            },
+          };
+        }}
       />
       <div style={{ marginTop: 8 }}>
         <Button

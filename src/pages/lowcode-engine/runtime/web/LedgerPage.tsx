@@ -41,8 +41,16 @@ import type {
 import { useDemoState } from '../../engine/store';
 import type { FieldConfig, ID, LedgerRecord } from '../../engine/types';
 import { FilterControl } from '../../shared/filters/FilterControl';
+import FilterSchemeA, {
+  type FilterSchemeAEntry,
+} from '../../shared/filters/FilterSchemeA';
+import {
+  describeFilterValue,
+  type FilterLabelContext,
+  validateFilterValue,
+} from '../../shared/filters/filterScheme';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
-import { DASH } from '../../shared/format';
+import { computeTableLayout } from '../../shared/format';
 import { recordLabel } from '../../shared/recordLabel';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import ApprovalModal from '../../shared/workflow/ApprovalModal';
@@ -59,6 +67,7 @@ import {
 } from '../../shared/workflow/operations';
 import ProgressView from '../../shared/workflow/ProgressView';
 import StatusTag from '../../shared/workflow/StatusTag';
+import { AttachmentCell, EllipsisCell } from '../../shared/workflowList/cells';
 import { useFillHeight } from '../../workbench/layout';
 import ApprovalLedgerView from './ApprovalLedgerView';
 import BatchEditModal from './BatchEditModal';
@@ -72,36 +81,6 @@ const VERSION_TIP =
 const EMPTY_ALL = '暂无台账记录';
 const EMPTY_FILTERED = '未找到符合条件的记录';
 const EMPTY_TODO = '暂无待我审批的记录';
-
-function textOf(value: string): string {
-  return value === DASH ? DASH : value;
-}
-
-/** 文本超过 20 字显示前 20 字加「…」，悬浮或聚焦显示全文（PRD 4.1）。 */
-function LongText({ text }: { text: string }) {
-  const chars = Array.from(text);
-  if (chars.length <= 20) {
-    return <>{textOf(text)}</>;
-  }
-  return (
-    <Tooltip title={text}>
-      {/* 键盘用户也要能读到全文，所以截断文本用可聚焦的纯文本按钮（R-09）。 */}
-      <button
-        type="button"
-        style={{
-          border: 'none',
-          background: 'none',
-          padding: 0,
-          font: 'inherit',
-          color: 'inherit',
-          cursor: 'help',
-        }}
-      >
-        {`${chars.slice(0, 20).join('')}…`}
-      </button>
-    </Tooltip>
-  );
-}
 
 export default function LedgerPage() {
   const { code = '' } = useParams<{ code: string }>();
@@ -181,7 +160,6 @@ function StandardLedgerPage({
   });
   const [page, setPage] = useState(restored?.page ?? 1);
   const [pageSize, setPageSize] = useState(restored?.pageSize ?? 50);
-  const [filterErrors, setFilterErrors] = useState<Record<string, string>>({});
   const [refreshTick, setRefreshTick] = useState(0);
   const [initialized, setInitialized] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -202,21 +180,23 @@ function StandardLedgerPage({
   const [batchMode, setBatchMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ID[]>([]);
   const [batchOpen, setBatchOpen] = useState(false);
-  // 条件多于 4 个时默认折叠，避免把列表推下首屏（R-03）。
-  const [expandedFilters, setExpandedFilters] = useState(false);
   // 演示身份切换后，入口、数据范围与操作权限都要重新读取。
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const workflowInstances = useDemoState((state) => state.workflowInstances);
   const fill = useFillHeight<HTMLDivElement>();
   const [tableEl, setTableEl] = useState<HTMLDivElement | null>(null);
   const [tableAreaHeight, setTableAreaHeight] = useState(0);
+  const [tableWidth, setTableWidth] = useState(0);
 
-  // 表格区域填满列表卡片，按实际高度计算固定表头后的滚动区高度。
+  // 表格区域填满列表卡片，按实际高度/宽度计算固定表头与横向滚动。
   useEffect(() => {
     if (!tableEl) {
       return;
     }
-    const update = () => setTableAreaHeight(tableEl.clientHeight);
+    const update = () => {
+      setTableAreaHeight(tableEl.clientHeight);
+      setTableWidth(tableEl.clientWidth);
+    };
     update();
     if (typeof ResizeObserver === 'undefined') {
       window.addEventListener('resize', update);
@@ -414,6 +394,47 @@ function StandardLedgerPage({
       .filter((entry) => entry.spec.kind !== 'none');
   }, [snapshot]);
 
+  const schemeEntries = useMemo<FilterSchemeAEntry[]>(() => {
+    if (!snapshot) {
+      return [];
+    }
+    const labelCtx: FilterLabelContext = {
+      form: snapshot.form,
+      optionSources,
+      users: usersReq.data ?? [],
+      depts: deptsReq.data ?? [],
+    };
+    return filterEntries.map(({ key, spec }) => ({
+      key,
+      label: spec.label,
+      controlId: `lc-filter-${key}`,
+      validate: (value: FilterValue) => validateFilterValue(spec, value),
+      tagText: (value: FilterValue) =>
+        describeFilterValue(spec, value, labelCtx),
+      renderControl: (args) => (
+        <FilterControl
+          spec={spec}
+          value={args.value}
+          form={snapshot.form}
+          optionSources={sourcesReq.data}
+          statusSourceId={snapshot.workflow.statusSourceId}
+          controlId={args.controlId}
+          labelledBy={args.labelId}
+          describedBy={args.describedBy}
+          invalid={args.invalid}
+          onChange={args.onChange}
+        />
+      ),
+    }));
+  }, [
+    filterEntries,
+    snapshot,
+    optionSources,
+    usersReq.data,
+    deptsReq.data,
+    sourcesReq.data,
+  ]);
+
   const displayCtx: DisplayCtx = useMemo(
     () => ({
       users: usersReq.data ?? [],
@@ -447,55 +468,15 @@ function StandardLedgerPage({
     setSelectedIds([]);
   };
 
-  const validateFilters = (): boolean => {
-    const errors: Record<string, string> = {};
-    for (const entry of filterEntries) {
-      const value = formFilters[entry.key];
-      if (!value) {
-        continue;
-      }
-      if (value.kind === 'numberRange') {
-        if (
-          (value.min !== undefined && Number.isNaN(value.min)) ||
-          (value.max !== undefined && Number.isNaN(value.max))
-        ) {
-          errors[entry.key] = '请输入有效数值';
-          continue;
-        }
-        if (
-          value.min !== undefined &&
-          value.max !== undefined &&
-          value.min > value.max
-        ) {
-          errors[entry.key] = '最小值不能大于最大值';
-        }
-      }
-      if (value.kind === 'dateRange') {
-        if (value.start && value.end && value.start > value.end) {
-          errors[entry.key] =
-            entry.spec.kind === 'dateRange'
-              ? '开始日期不能晚于结束日期'
-              : '开始时间不能晚于结束时间';
-        }
-      }
-    }
-    setFilterErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const handleQuery = () => {
-    if (!validateFilters()) {
-      return;
-    }
-    setAppliedFilters({ ...formFilters });
+  const handleFilterApply = (next: Record<string, FilterValue>) => {
+    setAppliedFilters(next);
     setPage(1);
     clearSelection();
     // 条件未变时点「查询」也重新读取，充当刷新（R-05）。
     refresh();
   };
 
-  const handleReset = () => {
-    setFilterErrors({});
+  const handleFilterReset = () => {
     setFormFilters({});
     setAppliedFilters({});
     setTodoOnly(false);
@@ -713,7 +694,9 @@ function StandardLedgerPage({
             );
           }
           return (
-            <LongText text={formatSystemValue(systemKey, record, displayCtx)} />
+            <EllipsisCell
+              text={formatSystemValue(systemKey, record, displayCtx)}
+            />
           );
         };
       } else {
@@ -726,11 +709,18 @@ function StandardLedgerPage({
         }
         name = field.name;
         isTime = field.type === 'datetime';
-        render = (record) => (
-          <LongText
-            text={formatFieldValue(field, record.values[field.id], displayCtx)}
-          />
-        );
+        render =
+          field.type === 'attachment'
+            ? (record) => <AttachmentCell value={record.values[field.id]} />
+            : (record) => (
+                <EllipsisCell
+                  text={formatFieldValue(
+                    field,
+                    record.values[field.id],
+                    displayCtx,
+                  )}
+                />
+              );
       }
       const columnConfig = column;
       columns.push({
@@ -785,8 +775,14 @@ function StandardLedgerPage({
     columns.push({
       key: 'ops',
       title: '操作',
-      width: 260,
+      width:
+        typeof snapshot.list.rowOpsWidth === 'number' &&
+        snapshot.list.rowOpsWidth > 0
+          ? snapshot.list.rowOpsWidth
+          : 160,
       fixed: 'right',
+      onHeaderCell: () => ({ style: { paddingInline: 6 } }),
+      onCell: () => ({ style: { paddingInline: 6 } }),
       render: (_value, record) => {
         const docRow = docsByRecord.get(record.id);
         const rowOps: RecordOpKey[] = approvalInvolved
@@ -833,13 +829,13 @@ function StandardLedgerPage({
           }
         };
         return (
-          <Space size={0} wrap>
+          <Space size={4} wrap>
             {rowOps.map((op) => (
               <Button
                 key={op}
                 type="link"
                 size="small"
-                style={{ paddingInline: 4 }}
+                style={{ paddingInline: 0, fontSize: 13, border: 0 }}
                 danger={op === 'delete'}
                 onClick={() => handleOp(op)}
               >
@@ -920,16 +916,22 @@ function StandardLedgerPage({
       : category === 'all' && Object.keys(appliedFilters).length === 0
         ? EMPTY_ALL
         : EMPTY_FILTERED;
-  const totalWidth = columns.reduce(
-    (sum, column) =>
-      sum + (typeof column.width === 'number' ? column.width : 160),
-    0,
+  const tableLayout = computeTableLayout(
+    [
+      ...(batchMode ? [{ key: '__selection', width: 32, fixed: true }] : []),
+      ...columns.map((column) => ({
+        key: String(column.key),
+        width: typeof column.width === 'number' ? column.width : 160,
+        fixed: column.fixed === 'left' || column.fixed === 'right',
+      })),
+    ],
+    tableWidth,
   );
+  const layoutColumns = columns.map((column) => ({
+    ...column,
+    width: tableLayout.widths[String(column.key)] ?? column.width,
+  }));
 
-  const visibleFilterEntries =
-    expandedFilters || filterEntries.length <= 4
-      ? filterEntries
-      : filterEntries.slice(0, 4);
   const pageRows = queryReq.data?.rows ?? [];
   const selectableRows = pageRows.filter(
     (row) => batchSelectBlockReason(row.sys.status) === null,
@@ -999,177 +1001,67 @@ function StandardLedgerPage({
               }
             />
           ) : null}
-          {filterEntries.length > 0 || approvalInvolved ? (
-            <Card
-              aria-label="筛选查询"
-              styles={{
-                body: { padding: '12px 16px' },
-              }}
-            >
-              {approvalInvolved ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 12,
-                    flexWrap: 'wrap',
-                    marginBottom: filterEntries.length > 0 ? 12 : 0,
-                  }}
-                >
-                  <Space size={8}>
-                    <Switch
-                      id="lc-filter-todo-only"
-                      aria-label="待我审批"
-                      checked={effectiveTodoOnly}
-                      onChange={(checked) => {
-                        setTodoOnly(checked);
-                        setPage(1);
-                        clearSelection();
-                      }}
-                    />
-                    <span>待我审批</span>
-                  </Space>
-                  <span
-                    style={{
-                      color: 'rgba(0,0,0,0.65)',
-                      fontSize: 13,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    {todoReq.error ? (
-                      <Space size={4}>
-                        <span>待办数加载失败</span>
-                        <Button
-                          type="link"
-                          size="small"
-                          style={{ padding: 0 }}
-                          onClick={todoReq.reload}
-                        >
-                          重新加载
-                        </Button>
-                      </Space>
-                    ) : (
-                      `待办数：${todoReq.loading ? '…' : todoItems.length}`
-                    )}
-                  </span>
-                </div>
-              ) : null}
-              <form
-                aria-label="筛选查询"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  handleQuery();
-                }}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'flex-end',
-                    gap: '12px 16px',
-                  }}
-                >
-                  {visibleFilterEntries.map((entry) => {
-                    const controlId = `lc-filter-${entry.key}`;
-                    const labelId = `${controlId}-label`;
-                    const errorId = `${controlId}-error`;
-                    const error = filterErrors[entry.key];
-                    return (
-                      <div
-                        key={entry.key}
-                        style={{
-                          flex: '1 1 200px',
-                          minWidth: 180,
-                          maxWidth: 340,
-                        }}
-                      >
-                        <label
-                          id={labelId}
-                          htmlFor={controlId}
-                          style={{
-                            display: 'block',
-                            marginBottom: 4,
-                            color: 'rgba(0,0,0,0.65)',
-                            fontSize: 13,
-                          }}
-                        >
-                          {entry.spec.label}
-                        </label>
-                        <FilterControl
-                          spec={entry.spec}
-                          value={formFilters[entry.key]}
-                          form={snapshot.form}
-                          optionSources={sourcesReq.data}
-                          statusSourceId={snapshot.workflow.statusSourceId}
-                          controlId={controlId}
-                          labelledBy={labelId}
-                          describedBy={error ? errorId : undefined}
-                          invalid={Boolean(error)}
-                          onChange={(value) => {
-                            setFormFilters((previous) => {
-                              const next = { ...previous };
-                              if (value === undefined) {
-                                delete next[entry.key];
-                              } else {
-                                next[entry.key] = value;
-                              }
-                              return next;
-                            });
-                            setFilterErrors((previous) => {
-                              const next = { ...previous };
-                              delete next[entry.key];
-                              return next;
-                            });
-                          }}
-                        />
-                        {error ? (
-                          <div
-                            id={errorId}
-                            role="alert"
-                            style={{
-                              color: '#cf1322',
-                              fontSize: 12,
-                              marginTop: 4,
-                            }}
-                          >
-                            {error}
-                          </div>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+          {schemeEntries.length > 0 || approvalInvolved ? (
+            <FilterSchemeA
+              entries={schemeEntries}
+              values={formFilters}
+              applied={appliedFilters}
+              onChangeValues={setFormFilters}
+              onApply={handleFilterApply}
+              onReset={handleFilterReset}
+              queryLoading={initialized && queryReq.loading}
+              idPrefix="lc-filter"
+              topContent={
+                approvalInvolved ? (
                   <div
                     style={{
-                      marginInlineStart: 'auto',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 8,
+                      justifyContent: 'space-between',
+                      gap: 12,
                       flexWrap: 'wrap',
                     }}
                   >
-                    {filterEntries.length > 4 ? (
-                      <Button
-                        htmlType="button"
-                        onClick={() => setExpandedFilters((value) => !value)}
-                      >
-                        {expandedFilters ? '收起条件' : '展开更多'}
-                      </Button>
-                    ) : null}
-                    <Button
-                      type="primary"
-                      htmlType="submit"
-                      loading={initialized && queryReq.loading}
+                    <Space size={8}>
+                      <Switch
+                        id="lc-filter-todo-only"
+                        aria-label="待我审批"
+                        checked={effectiveTodoOnly}
+                        onChange={(checked) => {
+                          setTodoOnly(checked);
+                          setPage(1);
+                          clearSelection();
+                        }}
+                      />
+                      <span>待我审批</span>
+                    </Space>
+                    <span
+                      style={{
+                        color: 'rgba(0,0,0,0.65)',
+                        fontSize: 13,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
                     >
-                      查询
-                    </Button>
-                    <Button htmlType="button" onClick={handleReset}>
-                      重置
-                    </Button>
+                      {todoReq.error ? (
+                        <Space size={4}>
+                          <span>待办数加载失败</span>
+                          <Button
+                            type="link"
+                            size="small"
+                            style={{ padding: 0 }}
+                            onClick={todoReq.reload}
+                          >
+                            重新加载
+                          </Button>
+                        </Space>
+                      ) : (
+                        `待办数：${todoReq.loading ? '…' : todoItems.length}`
+                      )}
+                    </span>
                   </div>
-                </div>
-              </form>
-            </Card>
+                ) : undefined
+              }
+            />
           ) : null}
 
           <Card
@@ -1273,7 +1165,8 @@ function StandardLedgerPage({
               >
                 <Table<LedgerRecord>
                   rowKey="id"
-                  columns={columns}
+                  tableLayout="fixed"
+                  columns={layoutColumns}
                   dataSource={pageRows}
                   rowSelection={
                     batchMode
@@ -1325,7 +1218,7 @@ function StandardLedgerPage({
                   }
                   onChange={handleTableChange}
                   scroll={{
-                    x: Math.max(totalWidth, 800),
+                    x: tableLayout.scrollWidth,
                     y: Math.max(120, tableAreaHeight - 96),
                   }}
                   locale={{ emptyText }}

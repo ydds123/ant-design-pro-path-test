@@ -207,10 +207,15 @@ describe('字段 → 筛选控件规格（PRD 2.7）', () => {
       placeholder: '请选择分类',
       fieldId: 'f-category',
     });
-    // 附件与富文本没有筛选控件。
+    // 附件为文本框，按文件名包含关键字匹配。
     expect(
-      filterSpecOf({ kind: 'field', fieldId: 'f-attachment' }, form).kind,
-    ).toBe('none');
+      filterSpecOf({ kind: 'field', fieldId: 'f-attachment' }, form),
+    ).toEqual({
+      kind: 'containsText',
+      label: '现场照片',
+      placeholder: '请输入现场照片关键词',
+    });
+    // 富文本没有筛选控件。
     expect(
       filterSpecOf({ kind: 'field', fieldId: 'f-richtext' }, form).kind,
     ).toBe('none');

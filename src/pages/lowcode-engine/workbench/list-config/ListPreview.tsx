@@ -94,23 +94,24 @@ export default function ListPreview({
   );
 
   const enabledRowOps = list.rowOps.filter((op) => op.enabled);
-  if (enabledRowOps.length > 0) {
-    tableColumns.push({
-      key: '__rowOps',
-      title: '操作',
-      width: 160,
-      fixed: 'right',
-      render: () => (
-        <span>
-          {enabledRowOps.map((op) => (
-            <Button key={op.key} type="link" size="small" disabled>
-              {ROW_OP_LABEL[op.key]}
-            </Button>
-          ))}
-        </span>
-      ),
-    });
-  }
+  tableColumns.push({
+    key: '__rowOps',
+    title: '操作',
+    width:
+      Number.isFinite(list.rowOpsWidth) && list.rowOpsWidth > 0
+        ? list.rowOpsWidth
+        : 160,
+    fixed: 'right',
+    render: () => (
+      <span>
+        {enabledRowOps.map((op) => (
+          <Button key={op.key} type="link" size="small" disabled>
+            {ROW_OP_LABEL[op.key]}
+          </Button>
+        ))}
+      </span>
+    ),
+  });
 
   const scrollWidth = tableColumns.reduce(
     (total, column) => total + Number(column.width ?? 0),
@@ -313,6 +314,7 @@ export default function ListPreview({
               <Table<PreviewRow>
                 rowKey="key"
                 size="small"
+                tableLayout="fixed"
                 dataSource={[]}
                 columns={tableColumns}
                 pagination={false}
