@@ -1,7 +1,16 @@
 import { CloseOutlined, FilterOutlined, PlusOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate } from '@umijs/max';
-import { Alert, Button, Drawer, Empty, Spin, Tooltip, theme } from 'antd';
+import {
+  Alert,
+  Badge,
+  Button,
+  Drawer,
+  Empty,
+  Spin,
+  Tooltip,
+  theme,
+} from 'antd';
 import type { UIEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { APP_BATCH_SIZE } from '../../engine/constants';
@@ -20,14 +29,16 @@ import { useDemoState } from '../../engine/store';
 import type { ConfigSnapshot, LedgerRecord } from '../../engine/types';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import WorkflowDocCard from '../../shared/workflowList/WorkflowDocCard';
-import WorkflowTabs from '../../shared/workflowList/WorkflowTabs';
+import AppFilterChips from './AppFilterChips';
 import AppWorkflowFilterDrawer from './AppWorkflowFilterDrawer';
+import AppWorkflowTabs from './AppWorkflowTabs';
 import {
   type AppWorkflowFilters,
   buildAppWorkflowDocQuery,
   EMPTY_APP_WORKFLOW_FILTERS,
   normalizeWorkflowTab,
 } from './appWorkflow';
+import { removeWorkflowFilter, workflowFilterChips } from './filterChipModel';
 import PhoneFrame from './PhoneFrame';
 import { getPhoneContainer } from './phoneContainer';
 import { ICON_BUTTON_STYLE, TEXT_BUTTON_STYLE } from './touchTargets';
@@ -113,6 +124,11 @@ export default function AppTodoPage() {
   const optionSources = sourcesReq.data ?? [];
   const users = usersReq.data ?? [];
   const depts = deptsReq.data ?? [];
+  const filterChips = useMemo(
+    () => workflowFilterChips(appliedFilters, { users, optionSources }),
+    [appliedFilters, users, optionSources],
+  );
+  const filterActive = filterChips.length > 0;
 
   const loadExtras = useCallback(
     async (pageRows: WorkflowDocRow[]): Promise<Record<string, CardExtras>> => {
@@ -385,7 +401,15 @@ export default function AppTodoPage() {
       style={{ padding: '32px 0' }}
     />
   ) : (
-    <div style={{ padding: '12px 12px 64px' }}>
+    <div
+      data-testid="app-todo-list"
+      style={{
+        paddingTop: 12,
+        paddingLeft: 12,
+        paddingBottom: 88,
+        paddingRight: 72,
+      }}
+    >
       {cards.map(({ row, model }) => {
         const canApprove = row.ops.includes('approve') && Boolean(row.taskId);
         return (
@@ -452,16 +476,27 @@ export default function AppTodoPage() {
           <Button
             type="text"
             icon={<FilterOutlined />}
+            aria-pressed={filterActive}
             style={{
               ...TEXT_BUTTON_STYLE,
               paddingInline: 12,
               borderRadius: 18,
-              color: token.colorPrimary,
-              background: token.colorBgContainer,
+              color: filterActive
+                ? token.colorTextLightSolid
+                : token.colorPrimary,
+              background: filterActive
+                ? token.colorPrimaryActive
+                : token.colorBgContainer,
+              boxShadow: filterActive
+                ? `0 0 0 2px ${token.colorPrimaryBorder}`
+                : undefined,
             }}
             onClick={() => setFilterOpen(true)}
           >
             筛选
+            {filterActive ? (
+              <Badge count={filterChips.length} size="small" />
+            ) : null}
           </Button>
         }
         overlay={
@@ -496,11 +531,16 @@ export default function AppTodoPage() {
           ) : undefined
         }
       >
-        <WorkflowTabs
+        <AppWorkflowTabs
           activeKey={activeTab}
           tabCounts={tabCounts}
           onChange={handleTabChange}
-          variant="app"
+        />
+        <AppFilterChips
+          chips={filterChips}
+          onRemove={(key) =>
+            setAppliedFilters((previous) => removeWorkflowFilter(previous, key))
+          }
         />
         {body}
       </PhoneFrame>

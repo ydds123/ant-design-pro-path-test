@@ -1,7 +1,7 @@
 import { BellOutlined, RightOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate } from '@umijs/max';
-import { Alert, Button, Empty, Spin, Tooltip } from 'antd';
+import { Alert, Button, Empty, Spin, Tooltip, theme } from 'antd';
 import { useMemo } from 'react';
 import { appHomeGroups } from '../../engine/rules/appCard';
 import { ledgerService } from '../../engine/service';
@@ -18,6 +18,7 @@ const EMPTY_TEXT = '暂无可用台账';
  */
 export default function AppHome() {
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const visibleReq = useServiceRequest(
     () => ledgerService.listVisibleMenus('app'),
@@ -71,11 +72,11 @@ export default function AppHome() {
             padding: '10px 12px',
             border: 'none',
             borderRadius: 6,
-            background: '#fff',
+            background: token.colorBgContainer,
             font: 'inherit',
             textAlign: 'left',
             cursor: 'pointer',
-            color: '#000',
+            color: token.colorText,
           }}
         >
           <span
@@ -87,8 +88,8 @@ export default function AppHome() {
               width: 36,
               height: 36,
               borderRadius: 6,
-              background: '#eef0ff',
-              color: '#4c5efd',
+              background: token.colorPrimaryBg,
+              color: token.colorPrimary,
               fontSize: 18,
             }}
           >
@@ -101,7 +102,7 @@ export default function AppHome() {
                 display: 'block',
                 marginTop: 2,
                 fontSize: 12,
-                color: 'rgba(0,0,0,0.45)',
+                color: token.colorTextTertiary,
               }}
             >
               任务列表
@@ -110,7 +111,7 @@ export default function AppHome() {
           {todoReq.loading ? (
             <Spin size="small" />
           ) : todoReq.error ? (
-            <span style={{ fontSize: 12, color: '#cf1322' }}>
+            <span style={{ fontSize: 12, color: token.colorError }}>
               待办数加载失败
             </span>
           ) : (
@@ -125,8 +126,14 @@ export default function AppHome() {
                 height: 22,
                 padding: '0 6px',
                 borderRadius: 11,
-                background: (todoReq.data ?? 0) > 0 ? '#ff4d4f' : '#f0f0f0',
-                color: (todoReq.data ?? 0) > 0 ? '#fff' : 'rgba(0,0,0,0.45)',
+                background:
+                  (todoReq.data ?? 0) > 0
+                    ? token.colorError
+                    : token.colorFillTertiary,
+                color:
+                  (todoReq.data ?? 0) > 0
+                    ? token.colorTextLightSolid
+                    : token.colorTextTertiary,
                 fontSize: 12,
                 fontWeight: 600,
               }}
@@ -134,7 +141,7 @@ export default function AppHome() {
               {todoReq.data ?? 0}
             </span>
           )}
-          <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
+          <RightOutlined style={{ color: token.colorTextQuaternary }} />
         </button>
         {todoReq.error ? (
           <div style={{ marginTop: 4, textAlign: 'right' }}>
@@ -152,7 +159,7 @@ export default function AppHome() {
       {loading ? (
         <div style={{ padding: '64px 0', textAlign: 'center' }}>
           <Spin />
-          <div style={{ marginTop: 12, color: 'rgba(0,0,0,0.45)' }}>
+          <div style={{ marginTop: 12, color: token.colorTextTertiary }}>
             正在加载…
           </div>
         </div>
@@ -192,12 +199,12 @@ export default function AppHome() {
                   style={{
                     fontSize: 14,
                     fontWeight: 500,
-                    color: '#000',
+                    color: token.colorText,
                   }}
                 >
                   {group.name}
                 </span>
-                <span style={{ fontSize: 12, color: 'rgba(0,0,0,0.42)' }}>
+                <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
                   {`（${group.items.length}）`}
                 </span>
               </div>
@@ -223,11 +230,13 @@ export default function AppHome() {
                         padding: '10px 12px',
                         border: 'none',
                         borderRadius: 6,
-                        background: code ? '#fff' : '#f6f6f6',
+                        background: code
+                          ? token.colorBgContainer
+                          : token.colorFillTertiary,
                         font: 'inherit',
                         textAlign: 'left',
                         cursor: code ? 'pointer' : 'not-allowed',
-                        color: code ? '#000' : 'rgba(0,0,0,0.35)',
+                        color: code ? token.colorText : token.colorTextDisabled,
                       }}
                     >
                       <span
@@ -238,8 +247,12 @@ export default function AppHome() {
                           width: 36,
                           height: 36,
                           borderRadius: 6,
-                          background: code ? '#eef0ff' : '#f0f0f0',
-                          color: code ? '#4c5efd' : 'rgba(0,0,0,0.35)',
+                          background: code
+                            ? token.colorPrimaryBg
+                            : token.colorFillTertiary,
+                          color: code
+                            ? token.colorPrimary
+                            : token.colorTextDisabled,
                           fontSize: 18,
                         }}
                       >
@@ -248,7 +261,9 @@ export default function AppHome() {
                       <span style={{ flex: 1, minWidth: 0, fontSize: 14 }}>
                         {menu.name}
                       </span>
-                      <RightOutlined style={{ color: 'rgba(0,0,0,0.25)' }} />
+                      <RightOutlined
+                        style={{ color: token.colorTextQuaternary }}
+                      />
                     </button>
                   );
                   if (code) {

@@ -3,8 +3,14 @@ import {
   SignalFilled,
   WifiOutlined,
 } from '@ant-design/icons';
-import { Button, Tooltip } from 'antd';
-import type { ReactNode, TouchEvent, UIEvent } from 'react';
+import { Button, Tooltip, theme } from 'antd';
+import type {
+  CSSProperties,
+  ReactNode,
+  PointerEvent as ReactPointerEvent,
+  TouchEvent,
+  UIEvent,
+} from 'react';
 import { useRef, useState } from 'react';
 import './app.css';
 import { ICON_BUTTON_STYLE } from './touchTargets';
@@ -14,6 +20,14 @@ import { ICON_BUTTON_STYLE } from './touchTargets';
  * 避免渲染到 body 后脱离外框（R2-D A-02）。
  */
 export const APP_PHONE_SCREEN_ID = 'lowcode-app-phone-screen';
+
+/** 下拉阻尼：手指/鼠标移动距离乘以该系数后作为可见下拉距离。 */
+const PULL_DAMPING = 0.5;
+/** 触发刷新所需的下拉拖动距离（原始指针位移）；阻尼后为 32px。 */
+export const PULL_TRIGGER_DISTANCE = 64;
+/** 可见下拉距离达到该值即触发刷新（按阻尼系数换算）。 */
+export const PULL_THRESHOLD = PULL_TRIGGER_DISTANCE * PULL_DAMPING;
+const PULL_MAX_DISTANCE = 72;
 
 export interface PhoneFrameProps {
   /** 标题栏中间显示的当前页标题 */
@@ -41,6 +55,14 @@ export interface PhoneFrameProps {
  * 约 390×844 的圆角外框，顶部标题栏（左返回、中标题、右操作位），内容区独立滚动；
  * 外框外用当前页面所在容器的模糊渐变背景模拟手机端。
  */
+/** 把 antd token 以 CSS 变量挂到手机屏幕层，供 app.css 统一引用（不写死色值）。 */
+function withCssVars(
+  base: CSSProperties,
+  vars: Record<`--${string}`, string>,
+): CSSProperties {
+  return { ...base, ...vars };
+}
+
 export default function PhoneFrame({
   title,
   onBack,
@@ -51,54 +73,107 @@ export default function PhoneFrame({
   pullRefresh,
   children,
 }: PhoneFrameProps) {
+  const { token } = theme.useToken();
   const screenRef = useRef<HTMLDivElement>(null);
   const startYRef = useRef<number | null>(null);
   const distanceRef = useRef(0);
+  const pointerIdRef = useRef<number | null>(null);
   const [pullDistance, setPullDistance] = useState(0);
-  const PULL_THRESHOLD = 44;
 
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (!pullRefresh) {
+  const cancelPull = () => {
+    startYRef.current = null;
+    distanceRef.current = 0;
+    pointerIdRef.current = null;
+    setPullDistance(0);
+  };
+
+  const beginPull = (clientY: number | null) => {
+    if (!pullRefresh || clientY === null) {
       return;
     }
     const screen = screenRef.current;
     if (screen && screen.scrollTop <= 0) {
-      startYRef.current = event.touches[0]?.clientY ?? null;
+      startYRef.current = clientY;
     } else {
       startYRef.current = null;
     }
   };
 
-  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
-    if (!pullRefresh || startYRef.current === null) {
+  const updatePull = (clientY: number | null) => {
+    if (!pullRefresh || startYRef.current === null || clientY === null) {
       return;
     }
     const screen = screenRef.current;
     if (screen && screen.scrollTop > 0) {
-      startYRef.current = null;
-      distanceRef.current = 0;
-      setPullDistance(0);
+      cancelPull();
       return;
     }
-    const currentY = event.touches[0]?.clientY ?? startYRef.current;
-    const delta = currentY - startYRef.current;
-    const next = delta > 0 ? Math.min(72, delta * 0.5) : 0;
+    const delta = clientY - startYRef.current;
+    const next =
+      delta > 0 ? Math.min(PULL_MAX_DISTANCE, delta * PULL_DAMPING) : 0;
     distanceRef.current = next;
     setPullDistance(next);
   };
 
-  const handleTouchEnd = () => {
+  const finishPull = () => {
     if (!pullRefresh) {
       return;
     }
     const shouldRefresh =
-      distanceRef.current >= PULL_THRESHOLD && !pullRefresh.refreshing;
-    startYRef.current = null;
-    distanceRef.current = 0;
-    setPullDistance(0);
+      startYRef.current !== null &&
+      distanceRef.current >= PULL_THRESHOLD &&
+      !pullRefresh.refreshing;
+    cancelPull();
     if (shouldRefresh) {
       pullRefresh.onRefresh();
     }
+  };
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (!pullRefresh) {
+      return;
+    }
+    beginPull(event.touches[0]?.clientY ?? null);
+  };
+
+  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    updatePull(event.touches[0]?.clientY ?? null);
+  };
+
+  const handleTouchEnd = () => {
+    finishPull();
+  };
+
+  // 模拟器里用鼠标/指针也能下拉刷新（真实触屏仍优先走 TouchEvent）。
+  const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pullRefresh || event.pointerType === 'touch') {
+      return;
+    }
+    if (event.pointerType === 'mouse' && event.button !== 0) {
+      return;
+    }
+    pointerIdRef.current = event.pointerId ?? 0;
+    beginPull(event.clientY);
+  };
+
+  const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pullRefresh || event.pointerType === 'touch') {
+      return;
+    }
+    if (pointerIdRef.current !== (event.pointerId ?? 0)) {
+      return;
+    }
+    updatePull(event.clientY);
+  };
+
+  const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!pullRefresh || event.pointerType === 'touch') {
+      return;
+    }
+    if (pointerIdRef.current !== (event.pointerId ?? 0)) {
+      return;
+    }
+    finishPull();
   };
 
   const pullText = pullRefresh?.refreshing
@@ -119,25 +194,44 @@ export default function PhoneFrame({
         padding: '12px 0 24px',
         overflow: 'hidden',
         borderRadius: 16,
-        background: '#f2f2f4',
+        background: token.colorBgLayout,
       }}
     >
       <div
         id={APP_PHONE_SCREEN_ID}
-        style={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          width: 390,
-          maxWidth: '100%',
-          height: 'min(844px, calc(100vh - 220px))',
-          minHeight: 560,
-          overflow: 'hidden',
-          background: '#f6f8fa',
-          border: '8px solid #111827',
-          borderRadius: 32,
-          boxShadow: '0 20px 48px rgba(15, 23, 42, 0.22)',
-        }}
+        style={withCssVars(
+          {
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            width: 390,
+            maxWidth: '100%',
+            height: 'min(844px, calc(100vh - 220px))',
+            minHeight: 560,
+            overflow: 'hidden',
+            background: token.colorBgLayout,
+            border: `8px solid ${token.colorText}`,
+            borderRadius: 32,
+            boxShadow: token.boxShadowSecondary,
+          },
+          {
+            '--lc-primary': token.colorPrimary,
+            '--lc-primary-hover': token.colorPrimaryHover,
+            '--lc-primary-active': token.colorPrimaryActive,
+            '--lc-primary-bg': token.colorPrimaryBg,
+            '--lc-primary-border': token.colorPrimaryBorder,
+            '--lc-text': token.colorText,
+            '--lc-text-secondary': token.colorTextSecondary,
+            '--lc-text-tertiary': token.colorTextTertiary,
+            '--lc-text-placeholder': token.colorTextPlaceholder,
+            '--lc-text-light-solid': token.colorTextLightSolid,
+            '--lc-bg-container': token.colorBgContainer,
+            '--lc-bg-layout': token.colorBgLayout,
+            '--lc-fill-tertiary': token.colorFillTertiary,
+            '--lc-border-secondary': token.colorBorderSecondary,
+            '--lc-control-outline': token.controlOutline,
+          },
+        )}
       >
         <div
           aria-hidden="true"
@@ -148,8 +242,8 @@ export default function PhoneFrame({
             height: 24,
             flex: '0 0 24px',
             paddingInline: 16,
-            background: '#6363e4',
-            color: '#fff',
+            background: token.colorPrimary,
+            color: token.colorTextLightSolid,
             fontSize: 11,
             fontWeight: 500,
           }}
@@ -164,7 +258,7 @@ export default function PhoneFrame({
               style={{
                 width: 18,
                 height: 9,
-                border: '1px solid #fff',
+                border: `1px solid ${token.colorTextLightSolid}`,
                 borderRadius: 2,
                 position: 'relative',
               }}
@@ -174,7 +268,7 @@ export default function PhoneFrame({
                   position: 'absolute',
                   inset: 1,
                   right: 5,
-                  background: '#fff',
+                  background: token.colorTextLightSolid,
                   borderRadius: 1,
                 }}
               />
@@ -190,7 +284,7 @@ export default function PhoneFrame({
             height: 48,
             flex: '0 0 48px',
             paddingInline: 4,
-            background: '#6363e4',
+            background: token.colorPrimary,
             zIndex: 2,
           }}
         >
@@ -199,9 +293,16 @@ export default function PhoneFrame({
               <Button
                 type="text"
                 size="small"
-                icon={<ArrowLeftOutlined style={{ color: '#fff' }} />}
+                icon={
+                  <ArrowLeftOutlined
+                    style={{ color: token.colorTextLightSolid }}
+                  />
+                }
                 aria-label="返回"
-                style={{ ...ICON_BUTTON_STYLE, color: '#fff' }}
+                style={{
+                  ...ICON_BUTTON_STYLE,
+                  color: token.colorTextLightSolid,
+                }}
                 onClick={onBack}
               />
             </Tooltip>
@@ -220,7 +321,7 @@ export default function PhoneFrame({
               textAlign: 'center',
               fontSize: 17,
               fontWeight: 500,
-              color: '#fff',
+              color: token.colorTextLightSolid,
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -235,7 +336,7 @@ export default function PhoneFrame({
               justifyContent: 'flex-end',
               gap: 4,
               minWidth: ICON_BUTTON_STYLE.width,
-              color: '#fff',
+              color: token.colorTextLightSolid,
             }}
           >
             {extra ?? null}
@@ -248,13 +349,18 @@ export default function PhoneFrame({
             flex: 1,
             minHeight: 0,
             overflowY: 'auto',
-            background: '#f6f8fa',
+            overscrollBehavior: 'contain',
+            background: token.colorBgLayout,
           }}
           onScroll={onContentScroll}
           onTouchStart={pullRefresh ? handleTouchStart : undefined}
           onTouchMove={pullRefresh ? handleTouchMove : undefined}
           onTouchEnd={pullRefresh ? handleTouchEnd : undefined}
           onTouchCancel={pullRefresh ? handleTouchEnd : undefined}
+          onPointerDown={pullRefresh ? handlePointerDown : undefined}
+          onPointerMove={pullRefresh ? handlePointerMove : undefined}
+          onPointerUp={pullRefresh ? handlePointerUp : undefined}
+          onPointerCancel={pullRefresh ? handlePointerUp : undefined}
         >
           {pullRefresh ? (
             <div
@@ -265,7 +371,7 @@ export default function PhoneFrame({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: 'rgba(0,0,0,0.45)',
+                color: token.colorTextTertiary,
                 fontSize: 12,
                 transition: startYRef.current === null ? 'height 0.2s' : 'none',
               }}

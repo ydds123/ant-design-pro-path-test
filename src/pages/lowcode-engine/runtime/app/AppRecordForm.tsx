@@ -1,5 +1,5 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Alert, App, Button, Tooltip } from 'antd';
+import { Alert, App, Button, Tooltip, theme } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
@@ -99,6 +99,7 @@ export default function AppRecordForm({
   onRefresh,
 }: AppRecordFormProps) {
   const { message, modal } = App.useApp();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const businessRequest = useServiceRequest(
     () => ledgerService.listBusinessData(),
@@ -358,7 +359,7 @@ export default function AppRecordForm({
         inset: 0,
         display: 'flex',
         flexDirection: 'column',
-        background: '#f5f5f5',
+        background: token.colorBgLayout,
         zIndex: 20,
       }}
     >
@@ -370,8 +371,8 @@ export default function AppRecordForm({
           height: 52,
           flex: '0 0 52px',
           paddingInline: 8,
-          background: '#fff',
-          borderBottom: '1px solid #f0f0f0',
+          background: token.colorBgContainer,
+          borderBottom: `1px solid ${token.colorBorderSecondary}`,
         }}
       >
         <Tooltip title="返回">
@@ -443,8 +444,8 @@ export default function AppRecordForm({
             alignItems: 'center',
             gap: 8,
             padding: '8px 12px',
-            background: '#fff',
-            borderTop: '1px solid #f0f0f0',
+            background: token.colorBgContainer,
+            borderTop: `1px solid ${token.colorBorderSecondary}`,
           }}
         >
           <Button
@@ -454,9 +455,9 @@ export default function AppRecordForm({
               ...BLOCK_BUTTON_STYLE,
               height: TOUCH_SIZE + 8,
               flex: 1,
-              background: '#eef1ff',
+              background: token.colorPrimaryBg,
               border: 'none',
-              color: '#4c5efd',
+              color: token.colorPrimary,
               fontWeight: 500,
             }}
             onClick={() => {

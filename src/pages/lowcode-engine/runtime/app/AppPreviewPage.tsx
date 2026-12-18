@@ -1,7 +1,7 @@
 import { InfoCircleOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { Alert, App, Button, Empty, Popconfirm } from 'antd';
+import { Alert, App, Button, Empty, Popconfirm, theme } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
@@ -83,6 +83,7 @@ export default function AppPreviewPage() {
   const { ledgerId = '' } = useParams<{ ledgerId: string }>();
   const navigate = useNavigate();
   const { message } = App.useApp();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
 
   const dataReq = useServiceRequest(
@@ -216,8 +217,8 @@ export default function AppPreviewPage() {
               display: 'flex',
               gap: 8,
               padding: '8px 12px',
-              background: '#fff',
-              borderTop: '1px solid rgba(0,0,0,0.08)',
+              background: token.colorBgContainer,
+              borderTop: `1px solid ${token.colorBorderSecondary}`,
             }}
           >
             <Popconfirm
@@ -256,7 +257,7 @@ export default function AppPreviewPage() {
               zIndex: 2,
               margin: '-8px -8px 8px',
               padding: '8px 8px 0',
-              background: '#f6f8fa',
+              background: token.colorBgLayout,
             }}
           >
             <div
@@ -266,8 +267,8 @@ export default function AppPreviewPage() {
                 gap: 6,
                 padding: '8px 10px',
                 borderRadius: 6,
-                background: '#eef0ff',
-                color: '#4c5efd',
+                background: token.colorPrimaryBg,
+                color: token.colorPrimary,
                 fontSize: 12,
                 lineHeight: '18px',
               }}
@@ -281,7 +282,7 @@ export default function AppPreviewPage() {
               style={{
                 padding: '48px 0',
                 textAlign: 'center',
-                color: 'rgba(0,0,0,0.45)',
+                color: token.colorTextTertiary,
               }}
             >
               正在加载…

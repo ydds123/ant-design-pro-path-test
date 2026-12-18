@@ -26,7 +26,7 @@ function nodeTag(
       title={name}
       style={{
         display: 'inline-block',
-        maxWidth: 140,
+        maxWidth: 'min(140px, 100%)',
         overflow: 'hidden',
         textOverflow: 'ellipsis',
         whiteSpace: 'nowrap',
@@ -71,6 +71,7 @@ export default function WorkflowDocCard({
     >
       <button
         type="button"
+        className="lc-app-card-button"
         aria-label={`${ariaVerb} ${model.title}`}
         title={model.title}
         onClick={onOpen}
@@ -84,6 +85,7 @@ export default function WorkflowDocCard({
           color: 'inherit',
           textAlign: 'left',
           cursor: 'pointer',
+          transition: 'background-color 120ms ease',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
@@ -105,6 +107,7 @@ export default function WorkflowDocCard({
             {model.title}
           </div>
           <div
+            data-testid="workflow-card-tags"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -113,15 +116,26 @@ export default function WorkflowDocCard({
               flexShrink: 0,
               flexWrap: 'wrap',
               maxWidth: '55%',
+              minWidth: 0,
             }}
           >
             {currentNodeName ? nodeTag(currentNodeName, token) : null}
-            <StatusTag
-              status={status?.optionId}
-              info={
-                status ? { label: status.label, color: status.color } : null
-              }
-            />
+            <span
+              className="lc-app-status-wrap"
+              title={status?.label ?? '—'}
+              style={{
+                display: 'inline-flex',
+                minWidth: 0,
+                maxWidth: '100%',
+              }}
+            >
+              <StatusTag
+                status={status?.optionId}
+                info={
+                  status ? { label: status.label, color: status.color } : null
+                }
+              />
+            </span>
             {pendingOperationKey ? (
               <Tag color="processing" style={{ marginInlineEnd: 0 }}>
                 {pendingOperationTagLabel(pendingOperationKey)}
@@ -142,13 +156,45 @@ export default function WorkflowDocCard({
               color: token.colorTextSecondary,
             }}
           >
-            <span style={{ flex: '0 0 auto' }}>{`${field.label}：`}</span>
+            <span
+              title={field.label}
+              style={{
+                flex: '0 0 auto',
+                maxWidth: '40%',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {`${field.label}：`}
+            </span>
             {field.status ? (
-              <StatusTag status={status?.optionId} info={field.status} />
+              <span
+                className="lc-app-status-wrap"
+                title={field.status.label}
+                style={{
+                  display: 'inline-flex',
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  flex: '0 1 auto',
+                }}
+              >
+                <StatusTag status={status?.optionId} info={field.status} />
+              </span>
             ) : (
               <span
                 title={field.value}
-                style={{ minWidth: 0, overflowWrap: 'anywhere' }}
+                style={{
+                  flex: '1 1 0',
+                  minWidth: 0,
+                  display: '-webkit-box',
+                  WebkitLineClamp: 3,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                  overflowWrap: 'anywhere',
+                  wordBreak: 'break-word',
+                }}
               >
                 {field.value}
               </span>

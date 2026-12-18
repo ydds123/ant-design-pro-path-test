@@ -3,6 +3,7 @@ import { PageContainer } from '@ant-design/pro-components';
 import { useLocation, useNavigate, useParams } from '@umijs/max';
 import {
   App,
+  Badge,
   Button,
   Card,
   Checkbox,
@@ -63,16 +64,24 @@ import { batchSelectBlockReason } from '../../shared/workflow/operations';
 import StatusTag from '../../shared/workflow/StatusTag';
 import { EMPTY_TAB_COUNTS } from '../../shared/workflowList/tabs';
 import WorkflowDocCard from '../../shared/workflowList/WorkflowDocCard';
-import WorkflowTabs from '../../shared/workflowList/WorkflowTabs';
 import AppBatchPanel from './AppBatchPanel';
+import AppFilterChips from './AppFilterChips';
 import AppFilterDrawer, { type AppFilterEntry } from './AppFilterDrawer';
 import AppRecordForm, { type AppRecordFormMode } from './AppRecordForm';
 import AppWorkflowFilterDrawer from './AppWorkflowFilterDrawer';
+import AppWorkflowTabs from './AppWorkflowTabs';
 import {
+  type AppWorkflowFilters,
   appCardRecordOps,
   buildAppFilterEntries,
   isStatusColumnRef,
 } from './appWorkflow';
+import {
+  ledgerFilterChips,
+  removeLedgerFilter,
+  removeWorkflowFilter,
+  workflowFilterChips,
+} from './filterChipModel';
 import PhoneFrame from './PhoneFrame';
 import { getPhoneContainer } from './phoneContainer';
 import {
@@ -198,6 +207,7 @@ function AppRegularLedgerPage({
   const navigate = useNavigate();
   const location = useLocation();
   const { message, modal } = App.useApp();
+  const { token } = theme.useToken();
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
   const workflowInstances = useDemoState((state) => state.workflowInstances);
   const createFlag = new URLSearchParams(location.search).get('create') === '1';
@@ -287,6 +297,35 @@ function AppRegularLedgerPage({
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const requestSeq = useRef(0);
   const appendBusy = useRef(false);
+
+  const filterChips = useMemo(
+    () =>
+      snapshot
+        ? ledgerFilterChips(
+            category,
+            appliedFilters,
+            filterEntries,
+            {
+              form: snapshot.form,
+              optionSources,
+              users: usersReq.data ?? [],
+              depts: deptsReq.data ?? [],
+            },
+            resolved,
+          )
+        : [],
+    [
+      snapshot,
+      category,
+      appliedFilters,
+      filterEntries,
+      optionSources,
+      usersReq.data,
+      deptsReq.data,
+      resolved,
+    ],
+  );
+  const filterActive = filterChips.length > 0;
 
   // 首批使用正式默认排序（PRD 4.2）。
   useEffect(() => {
@@ -644,6 +683,7 @@ function AppRegularLedgerPage({
                     openDetail(record);
                   }
                 }}
+                className="lc-app-card-button"
                 style={{
                   flex: 1,
                   minWidth: 0,
@@ -656,6 +696,7 @@ function AppRegularLedgerPage({
                   cursor: canView || batchMode ? 'pointer' : 'default',
                   paddingRight:
                     !batchMode && menuItems.length > 0 ? 36 : undefined,
+                  transition: 'background-color 120ms ease',
                 }}
               >
                 <div
@@ -871,13 +912,26 @@ function AppRegularLedgerPage({
               ) : null}
               {showFilter ? (
                 <Tooltip title="筛选">
-                  <Button
-                    type="text"
-                    icon={<FilterOutlined />}
-                    aria-label="筛选"
-                    style={ICON_BUTTON_STYLE}
-                    onClick={() => setFilterOpen(true)}
-                  />
+                  <Badge count={filterChips.length} size="small">
+                    <Button
+                      type="text"
+                      icon={<FilterOutlined />}
+                      aria-label={
+                        filterActive
+                          ? `筛选，已选 ${filterChips.length} 项`
+                          : '筛选'
+                      }
+                      aria-pressed={filterActive}
+                      style={{
+                        ...ICON_BUTTON_STYLE,
+                        background: filterActive
+                          ? token.colorBgContainer
+                          : undefined,
+                        color: filterActive ? token.colorPrimary : undefined,
+                      }}
+                      onClick={() => setFilterOpen(true)}
+                    />
+                  </Badge>
                 </Tooltip>
               ) : null}
               {canBatch ? (
@@ -957,25 +1011,12 @@ function AppRegularLedgerPage({
                 refresh();
               }}
             />
-          ) : null
-        }
-      >
-        <div
-          style={{
-            padding: 12,
-            // A-07：为右下角「+」预留空间，避免压住最后一张卡片或「加载更多」。
-            paddingBottom: canAdd && !batchMode ? 88 : 12,
-          }}
-        >
-          {batchBar}
-          {listBody}
-          {canAdd && !batchMode && !firstLoading && !firstError ? (
+          ) : canAdd && !batchMode && !firstLoading && !firstError ? (
             <div
               style={{
-                position: 'sticky',
-                bottom: 16,
-                display: 'flex',
-                justifyContent: 'flex-end',
+                position: 'absolute',
+                inset: 0,
+                zIndex: 5,
                 pointerEvents: 'none',
               }}
             >
@@ -986,9 +1027,13 @@ function AppRegularLedgerPage({
                   icon={<PlusOutlined />}
                   aria-label="新增"
                   style={{
+                    position: 'absolute',
+                    right: 16,
+                    bottom: 16,
                     width: 48,
                     height: 48,
                     pointerEvents: 'auto',
+                    boxShadow: token.boxShadowSecondary,
                   }}
                   onClick={() =>
                     setFormOverlay({ mode: 'create', record: null })
@@ -996,7 +1041,34 @@ function AppRegularLedgerPage({
                 />
               </Tooltip>
             </div>
-          ) : null}
+          ) : null
+        }
+      >
+        <AppFilterChips
+          chips={filterChips}
+          onRemove={(key) => {
+            const next = removeLedgerFilter(
+              { category, filters: appliedFilters },
+              key,
+            );
+            setCategory(next.category);
+            setAppliedFilters(next.filters);
+            clearSelection();
+          }}
+        />
+        <div
+          data-testid="app-ledger-list"
+          style={{
+            paddingTop: 12,
+            paddingLeft: 12,
+            // A-07 / UX9：为右下角「+」预留底部与右侧安全区，
+            // 避免压住最后一张卡片、「更多操作」或「加载更多」。
+            paddingBottom: canAdd && !batchMode ? 88 : 12,
+            paddingRight: canAdd && !batchMode ? 72 : 12,
+          }}
+        >
+          {batchBar}
+          {listBody}
         </div>
       </PhoneFrame>
       <AppFilterDrawer
@@ -1101,6 +1173,46 @@ function AppApprovalLedgerPage({
   );
   const ledgerFiltersKey = JSON.stringify(ledgerFilters);
   const flowKey = JSON.stringify(flowFilters);
+  const flowChips = useMemo(
+    () =>
+      workflowFilterChips(
+        {
+          keyword: flowFilters.keyword ?? '',
+          initiatorId: flowFilters.initiatorId,
+          nodeName: flowFilters.nodeName,
+          statusOptionIds: flowFilters.statusOptionIds,
+        },
+        { users: usersReq.data ?? [], optionSources },
+      ),
+    [flowFilters, usersReq.data, optionSources],
+  );
+  const ledgerChips = useMemo(
+    () =>
+      ledgerFilterChips(
+        category,
+        ledgerFilters,
+        filterEntries,
+        {
+          form: snapshot.form,
+          optionSources,
+          users: usersReq.data ?? [],
+          depts: deptsReq.data ?? [],
+        },
+        resolved,
+      ),
+    [
+      category,
+      ledgerFilters,
+      filterEntries,
+      snapshot.form,
+      optionSources,
+      usersReq.data,
+      deptsReq.data,
+      resolved,
+    ],
+  );
+  const filterChips = [...flowChips, ...ledgerChips];
+  const filterActive = filterChips.length > 0;
 
   useEffect(() => {
     const seq = requestSeq.current + 1;
@@ -1301,9 +1413,12 @@ function AppApprovalLedgerPage({
     <Empty description={emptyText} style={{ padding: '32px 0' }} />
   ) : (
     <div
+      data-testid="app-approval-list"
       style={{
-        padding: '12px 12px 16px',
+        paddingTop: 12,
+        paddingLeft: 12,
         paddingBottom: canAdd ? 88 : 16,
+        paddingRight: canAdd ? 72 : 12,
       }}
     >
       {cards.map(({ row, model }) => (
@@ -1365,16 +1480,27 @@ function AppApprovalLedgerPage({
           <Button
             type="text"
             icon={<FilterOutlined />}
+            aria-pressed={filterActive}
             style={{
               ...TEXT_BUTTON_STYLE,
               paddingInline: 12,
               borderRadius: 18,
-              color: token.colorPrimary,
-              background: token.colorBgContainer,
+              color: filterActive
+                ? token.colorTextLightSolid
+                : token.colorPrimary,
+              background: filterActive
+                ? token.colorPrimaryActive
+                : token.colorBgContainer,
+              boxShadow: filterActive
+                ? `0 0 0 2px ${token.colorPrimaryBorder}`
+                : undefined,
             }}
             onClick={() => setFilterOpen(true)}
           >
             筛选
+            {filterActive ? (
+              <Badge count={filterChips.length} size="small" />
+            ) : null}
           </Button>
         }
         overlay={
@@ -1433,11 +1559,37 @@ function AppApprovalLedgerPage({
           </>
         }
       >
-        <WorkflowTabs
+        <AppWorkflowTabs
           activeKey={activeTab}
           tabCounts={tabCounts}
           onChange={handleTabChange}
-          variant="app"
+        />
+        <AppFilterChips
+          chips={filterChips}
+          onRemove={(key) => {
+            if (key === 'category' || key.startsWith('filter:')) {
+              const next = removeLedgerFilter(
+                { category, filters: ledgerFilters },
+                key,
+              );
+              setCategory(next.category);
+              setLedgerFilters(next.filters);
+              return;
+            }
+            const current: AppWorkflowFilters = {
+              keyword: flowFilters.keyword ?? '',
+              initiatorId: flowFilters.initiatorId,
+              nodeName: flowFilters.nodeName,
+              statusOptionIds: flowFilters.statusOptionIds,
+            };
+            const next = removeWorkflowFilter(current, key);
+            setFlowFilters({
+              keyword: next.keyword,
+              initiatorId: next.initiatorId,
+              nodeName: next.nodeName,
+              statusOptionIds: next.statusOptionIds,
+            });
+          }}
         />
         {body}
       </PhoneFrame>
