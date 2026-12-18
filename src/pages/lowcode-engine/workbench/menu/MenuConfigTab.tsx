@@ -465,6 +465,68 @@ export default function MenuConfigTab({
         >
           <Row gutter={16}>
             <Col span={12}>
+              <Field
+                id="menu-name"
+                label="菜单名称"
+                required
+                errorId={nameIssues.length > 0 ? 'menu-name-error' : undefined}
+                error={
+                  nameIssues.length > 0
+                    ? nameIssues.map((issue) => (
+                        <div key={`${issue.target}-${issue.message}`}>
+                          {issue.message}
+                        </div>
+                      ))
+                    : null
+                }
+              >
+                <Input
+                  id="menu-name"
+                  value={menu.name}
+                  placeholder="请输入菜单名称"
+                  required
+                  status={nameIssues.length > 0 ? 'error' : undefined}
+                  aria-invalid={nameIssues.length > 0 || undefined}
+                  aria-describedby={
+                    nameIssues.length > 0 ? 'menu-name-error' : undefined
+                  }
+                  onPressEnter={(event) => {
+                    event.preventDefault();
+                    void saveDraft();
+                  }}
+                  onChange={(event) => {
+                    update((draft) => {
+                      draft.menu.name = event.target.value;
+                    });
+                  }}
+                />
+              </Field>
+            </Col>
+            <Col span={12}>
+              <Field
+                label="状态"
+                required
+                errorId={issueOf('status') ? 'menu-status-error' : undefined}
+                error={issueOf('status')}
+              >
+                <Radio.Group
+                  aria-label="状态"
+                  aria-required
+                  value={menu.status}
+                  onChange={(event) => {
+                    update((draft) => {
+                      draft.menu.status = event.target.value;
+                    });
+                  }}
+                >
+                  <Radio value="normal">正常</Radio>
+                  <Radio value="disabled">停用</Radio>
+                </Radio.Group>
+              </Field>
+            </Col>
+          </Row>
+          <Row gutter={16}>
+            <Col span={12}>
               <div id={INVOLVE_APPROVAL_ANCHOR_ID}>
                 <Field
                   label={
@@ -565,68 +627,6 @@ export default function MenuConfigTab({
                 </Field>
               </Col>
             ) : null}
-          </Row>
-          <Row gutter={16}>
-            <Col span={12}>
-              <Field
-                id="menu-name"
-                label="菜单名称"
-                required
-                errorId={nameIssues.length > 0 ? 'menu-name-error' : undefined}
-                error={
-                  nameIssues.length > 0
-                    ? nameIssues.map((issue) => (
-                        <div key={`${issue.target}-${issue.message}`}>
-                          {issue.message}
-                        </div>
-                      ))
-                    : null
-                }
-              >
-                <Input
-                  id="menu-name"
-                  value={menu.name}
-                  placeholder="请输入菜单名称"
-                  required
-                  status={nameIssues.length > 0 ? 'error' : undefined}
-                  aria-invalid={nameIssues.length > 0 || undefined}
-                  aria-describedby={
-                    nameIssues.length > 0 ? 'menu-name-error' : undefined
-                  }
-                  onPressEnter={(event) => {
-                    event.preventDefault();
-                    void saveDraft();
-                  }}
-                  onChange={(event) => {
-                    update((draft) => {
-                      draft.menu.name = event.target.value;
-                    });
-                  }}
-                />
-              </Field>
-            </Col>
-            <Col span={12}>
-              <Field
-                label="状态"
-                required
-                errorId={issueOf('status') ? 'menu-status-error' : undefined}
-                error={issueOf('status')}
-              >
-                <Radio.Group
-                  aria-label="状态"
-                  aria-required
-                  value={menu.status}
-                  onChange={(event) => {
-                    update((draft) => {
-                      draft.menu.status = event.target.value;
-                    });
-                  }}
-                >
-                  <Radio value="normal">正常</Radio>
-                  <Radio value="disabled">停用</Radio>
-                </Radio.Group>
-              </Field>
-            </Col>
           </Row>
         </Section>
         <Divider style={{ margin: 0 }} />

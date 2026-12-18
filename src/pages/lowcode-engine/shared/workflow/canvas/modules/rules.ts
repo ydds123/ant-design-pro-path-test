@@ -12,14 +12,20 @@ import {
   validateConnection,
 } from '../connectionRules';
 import { isSupportedBpmnType, nodeKindFromBpmnType } from '../convert';
+import { canMoveCanvasElements, isCanvasLabelElement } from '../labelRules';
 import type { CanvasNodeKind } from '../types';
 
 interface RuleElement {
   id: string;
   type: string;
+  labelTarget?: RuleElement | null;
   source?: RuleElement | null;
   target?: RuleElement | null;
   outgoing?: Array<{ id: string; target?: RuleElement | null }>;
+}
+
+interface MoveContext {
+  shapes?: RuleElement[];
 }
 
 interface ElementRegistryLike {
@@ -185,6 +191,19 @@ export default class WorkflowRulesProvider extends RuleProvider {
           }
         }
         return undefined;
+      },
+    );
+
+    // 节点名称标签不能单独拖动，始终跟随节点位置。
+    this.addRule(
+      'elements.move',
+      CUSTOM_RULE_PRIORITY,
+      (context: MoveContext) => {
+        const shapes = context.shapes ?? [];
+        if (shapes.some((shape) => isCanvasLabelElement(shape))) {
+          return false;
+        }
+        return canMoveCanvasElements(shapes) ? undefined : false;
       },
     );
 
