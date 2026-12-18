@@ -21,7 +21,6 @@ export interface NodePropertyPanelProps {
   renameNode: (nodeId: string, name: string) => void;
   onOpenPermissions: (nodeId: string) => void;
   onOpenOperations: (nodeId: string) => void;
-  onOpenDefaults: (nodeId: string) => void;
   onOpenCondition: (edgeId: string) => void;
 }
 
@@ -35,7 +34,6 @@ export default function NodePropertyPanel({
   renameNode,
   onOpenPermissions,
   onOpenOperations,
-  onOpenDefaults,
   onOpenCondition,
 }: NodePropertyPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -78,7 +76,6 @@ export default function NodePropertyPanel({
             patchWorkflow={patchWorkflow}
             renameNode={rename}
             onOpenPermissions={() => onOpenPermissions(node.id)}
-            onOpenDefaults={() => onOpenDefaults(node.id)}
           />
         );
         break;
@@ -94,7 +91,6 @@ export default function NodePropertyPanel({
             renameNode={rename}
             onOpenPermissions={() => onOpenPermissions(node.id)}
             onOpenOperations={() => onOpenOperations(node.id)}
-            onOpenDefaults={() => onOpenDefaults(node.id)}
           />
         );
         break;

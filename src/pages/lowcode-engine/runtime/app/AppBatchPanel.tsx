@@ -340,6 +340,7 @@ export default function AppBatchPanel({
                           onChange={(value) => changeValue(field.id, value)}
                           error={error}
                           optionSources={optionSources}
+                          formValues={values}
                           mode="edit"
                           record={null}
                           ctx={ctx}

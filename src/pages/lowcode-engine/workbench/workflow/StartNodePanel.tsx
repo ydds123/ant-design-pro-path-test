@@ -20,7 +20,6 @@ export default function StartNodePanel({
   patchWorkflow,
   renameNode,
   onOpenPermissions,
-  onOpenDefaults,
 }: {
   node: StartNode;
   workflow: WorkflowConfig;
@@ -28,14 +27,12 @@ export default function StartNodePanel({
   patchWorkflow: PatchWorkflow;
   renameNode: (name: string) => void;
   onOpenPermissions: () => void;
-  onOpenDefaults: () => void;
 }) {
   const statusOptions = statusOptionsOf(
     platform.optionSources,
     workflow.statusSourceId,
   );
   const configured = node.fieldPermissions.some((perm) => perm.visible);
-  const defaultCount = node.fieldDefaults?.length ?? 0;
   return (
     <div>
       <PanelSection title="基础属性">
@@ -79,18 +76,6 @@ export default function StartNodePanel({
         <div className="lc-wf-hint" style={{ marginTop: 8 }}>
           {permissionSummary(node.fieldPermissions)}
         </div>
-      </PanelSection>
-      <PanelSection
-        title="默认值"
-        info="打开新增表单时，给本节点可编辑且为空的字段预填值；用户可以修改"
-      >
-        <ConfigRow
-          label="配置"
-          status={defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}
-          icon={<SettingsIcon />}
-          onClick={onOpenDefaults}
-          ariaLabel={`配置默认值：${defaultCount > 0 ? `已配置 ${defaultCount} 项` : '未配置'}`}
-        />
       </PanelSection>
     </div>
   );

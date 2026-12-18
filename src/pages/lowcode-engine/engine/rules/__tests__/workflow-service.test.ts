@@ -252,7 +252,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     expect(task.approvedByIds).toEqual(['u-sunqi']);
   });
 
-  it('退回发起人：记录状态取 actionStatus.back，办理人为发起人', async () => {
+  it('退回发起人：记录状态写开始节点的节点状态，办理人为发起人', async () => {
     switchUser('u-sunqi');
     const saved = await ledgerService.backTask({
       taskId: 'wft-l4-01-dept',
@@ -261,7 +261,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
       comment: '补充检修内容',
       attachments: [],
     });
-    expect(saved.sys.status).toBe('oi-wf-rejected');
+    expect(saved.sys.status).toBe('oi-wf-draft');
     expect(saved.sys.taskNodeName).toBeNull();
     expect(saved.sys.taskAssignee).toEqual(['u-zhangsan']);
     const instance = getState().workflowInstances.find(
@@ -283,7 +283,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
       comment: '资料不完整',
       attachments: [],
     });
-    expect(saved.sys.status).toBe('oi-wf-rejected');
+    expect(saved.sys.status).toBe('oi-wf-pending');
     expect(saved.sys.taskNodeName).toBe('部门负责人审批');
     expect(saved.sys.taskAssignee).toEqual(['u-lisi2']);
     const instance = getState().workflowInstances.find(
@@ -331,7 +331,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     });
   });
 
-  it('终止：实例 terminated，记录写 actionStatus.terminate，待办取消', async () => {
+  it('终止：实例 terminated，记录不改 sys.status，待办取消', async () => {
     switchUser('u-lisi');
     const saved = await ledgerService.terminateTask({
       taskId: 'wft-l4-04-equip',
@@ -339,7 +339,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
       comment: '条件不具备',
       attachments: [],
     });
-    expect(saved.sys.status).toBe('oi-wf-terminated');
+    expect(saved.sys.status).toBe('oi-wf-processing');
     expect(saved.sys.taskNodeName).toBeNull();
     expect(saved.sys.taskAssignee).toBeNull();
     const instance = getState().workflowInstances.find(
@@ -349,7 +349,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
     expect(taskOf('wft-l4-04-equip').status).toBe('cancelled');
   });
 
-  it('撤回：仅发起人且实例 running；撤回后记录写 actionStatus.withdraw', async () => {
+  it('撤回：仅发起人且实例 running；撤回后记录写开始节点状态', async () => {
     switchUser('u-lisi');
     await expect(
       ledgerService.withdrawInstance({
@@ -367,7 +367,7 @@ describe('approveTask / backTask / terminateTask / withdrawInstance', () => {
       terminal: 'web',
       comment: '计划调整',
     });
-    expect(saved.sys.status).toBe('oi-wf-withdrawn');
+    expect(saved.sys.status).toBe('oi-wf-draft');
     expect(saved.sys.taskNodeName).toBeNull();
     expect(saved.sys.taskAssignee).toBeNull();
     const instance = getState().workflowInstances.find(

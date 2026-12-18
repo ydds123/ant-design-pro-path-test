@@ -30,7 +30,6 @@ function sampleConfig(): WorkflowConfig {
     position: { x: 80, y: 200 },
     statusOptionId: 'oi-wf-draft',
     fieldPermissions: [],
-    fieldDefaults: [],
   };
   const approval: ApprovalNode = {
     id: 'n-approval',
@@ -40,7 +39,6 @@ function sampleConfig(): WorkflowConfig {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',
@@ -184,11 +182,6 @@ function sampleConfig(): WorkflowConfig {
   ];
   return {
     statusSourceId: 'os-wf-status',
-    actionStatus: {
-      back: 'oi-wf-rejected',
-      withdraw: 'oi-wf-withdrawn',
-      terminate: 'oi-wf-terminated',
-    },
     document: {
       titleFieldId: null,
       codeFieldId: null,

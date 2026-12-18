@@ -274,6 +274,8 @@ describe('saveRecord 的选择器候选校验（FX3 第 1 节、契约 v1.2 第 
         defaultOptionIds: [],
         conditionalDefaults: [],
         logicRules: [],
+        optionRules: [],
+        valueDefault: { mode: 'manual', nodeId: null },
       };
       const group = version.snapshot.form.canvas.find(
         (node) => node.kind === 'group',

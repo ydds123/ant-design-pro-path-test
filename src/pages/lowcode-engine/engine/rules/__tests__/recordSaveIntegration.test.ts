@@ -146,7 +146,7 @@ describe('saveRecord 集成：日期比较（PRD 5.4）', () => {
     expect(error.issues).toContainEqual({
       tab: 'form',
       target: L3.rectifyDate,
-      message: '整改日期须晚于登记日期',
+      message: '整改日期不能早于登记日期',
     });
   });
 

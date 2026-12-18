@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import type {
   FormConfig,
@@ -30,10 +30,10 @@ const BASE = {
   required: false,
   widthRatio: 50 as const,
   tipHtml: '',
-  createdAt: '2026-12-17 09:00:00',
+  createdAt: '2026-12-01 09:00:00',
   binding: {
     kind: 'column' as const,
-    column: '',
+    column: 'f_level',
     columnStatus: 'ready' as const,
   },
 };
@@ -56,6 +56,8 @@ function selectField(): SelectField {
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
   };
 }
 
@@ -82,14 +84,35 @@ const PERMS: NodeFieldPermission[] = [
   },
 ];
 
-describe('表单内容弹窗「隐藏选项」（契约 v2.2）', () => {
-  it('全部勾选隐藏时确定按钮禁用并说明原因；只勾一项可以确定', async () => {
-    const field = selectField();
+describe('表单内容弹窗（契约 v3.0：移除节点隐藏选项列）', () => {
+  it('不再显示「隐藏选项」列与入口，只保留显示/编辑/必填三列', async () => {
+    render(
+      <FieldPermissionModal
+        open
+        form={formOf(selectField())}
+        permissions={PERMS}
+        categoryFieldId={null}
+        nodeName="排查节点"
+        onCancel={jest.fn()}
+        onChange={jest.fn()}
+      />,
+    );
+    await screen.findByText('隐患等级');
+    expect(screen.queryByText('隐藏选项')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: '隐藏选项：隐患等级' }),
+    ).toBeNull();
+    expect(screen.getAllByText('显示').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('编辑').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('必填').length).toBeGreaterThan(0);
+  });
+
+  it('勾选必填联动显示与编辑，并写回不含 hiddenOptionIds 的权限', async () => {
     const onChange = jest.fn();
     render(
       <FieldPermissionModal
         open
-        form={formOf(field)}
+        form={formOf(selectField())}
         permissions={PERMS}
         categoryFieldId={null}
         nodeName="排查节点"
@@ -97,60 +120,40 @@ describe('表单内容弹窗「隐藏选项」（契约 v2.2）', () => {
         onChange={onChange}
       />,
     );
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: '隐藏选项：隐患等级' }),
-    );
-    const dialog = (await screen.findByText('隐藏选项 · 隐患等级')).closest(
-      '.ant-modal',
-    ) as HTMLElement | null;
-    if (!dialog) {
-      throw new Error('缺少隐藏选项弹窗');
-    }
-    const boxes = within(dialog).getAllByRole('checkbox');
-    expect(boxes).toHaveLength(2);
-    const ok = within(dialog).getByRole('button', {
-      name: buttonName('确定'),
-    }) as HTMLButtonElement;
-
-    fireEvent.click(boxes[0]);
-    fireEvent.click(boxes[1]);
-    expect(
-      await screen.findByText('不能隐藏全部选项，至少保留一个可选选项'),
-    ).toBeTruthy();
-    expect(ok.disabled).toBe(true);
-
-    // 取消一项后恢复可用，确定后写回权限
-    fireEvent.click(boxes[1]);
-    await screen.findByText('一般隐患');
-    expect(ok.disabled).toBe(false);
-    fireEvent.click(ok);
+    const required = await screen.findByRole('checkbox', {
+      name: '隐患等级 必填',
+    });
+    fireEvent.click(required);
     expect(onChange).toHaveBeenCalled();
     const next = onChange.mock.calls.at(-1)?.[0] as NodeFieldPermission[];
-    expect(next[0].hiddenOptionIds).toEqual(['co-a']);
+    expect(next[0]).toEqual({
+      ref: { kind: 'field', fieldId: 'fld-level' },
+      visible: true,
+      editable: true,
+      required: true,
+    });
+    expect('hiddenOptionIds' in next[0]).toBe(false);
   });
 
-  it('未勾选可编辑时隐藏选项入口不可用', async () => {
-    const field = selectField();
+  it('确定按钮关闭弹窗并调用 onConfirm', async () => {
+    const onCancel = jest.fn();
+    const onConfirm = jest.fn();
     render(
       <FieldPermissionModal
         open
-        form={formOf(field)}
-        permissions={[
-          {
-            ...PERMS[0],
-            editable: false,
-          },
-        ]}
+        form={formOf(selectField())}
+        permissions={PERMS}
         categoryFieldId={null}
         nodeName="排查节点"
-        onCancel={jest.fn()}
+        onCancel={onCancel}
         onChange={jest.fn()}
+        onConfirm={onConfirm}
       />,
     );
-    const entry = await screen.findByRole('button', {
-      name: '隐藏选项：隐患等级',
-    });
-    expect((entry as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(
+      await screen.findByRole('button', { name: buttonName('确定') }),
+    );
+    expect(onConfirm).toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalled();
   });
 });

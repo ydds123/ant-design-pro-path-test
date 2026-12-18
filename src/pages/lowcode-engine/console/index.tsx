@@ -28,6 +28,9 @@ const OP_LABELS: Record<ConsoleRow['ops'][number], string> = {
   add: '新增',
   edit: '编辑',
   versionNotes: '版本说明',
+  enable: '启用',
+  disable: '停用',
+  delete: '删除',
 };
 
 function collectExpandKeys(rows: ConsoleRow[]): string[] {
@@ -148,6 +151,10 @@ function ConsoleContent({ perms, onReauth }: ConsoleContentProps) {
     row: ConsoleRow,
     op: ConsoleRow['ops'][number],
   ) => {
+    // FX15 只同步契约；启用、停用、删除三个操作由 UX5 接入。
+    if (op === 'enable' || op === 'disable' || op === 'delete') {
+      return;
+    }
     setPending(`${row.key}:${op}`);
     try {
       await ledgerService.checkConsoleOp({ rowKey: row.key, op });

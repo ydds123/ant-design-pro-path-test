@@ -35,7 +35,6 @@ function approval(id: string, operations: NodeOperation[]): ApprovalNode {
     defaultComment: '',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations,
     operationsConfigured: true,
     fieldPermissionsConfigured: true,
@@ -67,7 +66,6 @@ function workflowOf(
 ): WorkflowConfig {
   return {
     statusSourceId: 'os-wf-status',
-    actionStatus: { back: null, withdraw: null, terminate: null },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes,
     edges: edges.map(([sourceId, targetId], index) => ({
@@ -133,7 +131,6 @@ describe('节点操作纯函数（契约 v2.3）', () => {
     position: { x: 0, y: 0 },
     statusOptionId: null,
     fieldPermissions: [],
-    fieldDefaults: [],
   };
   const condition: WorkflowNode = {
     id: 'cond',

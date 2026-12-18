@@ -99,6 +99,24 @@ export type NextStatusEvent =
   | { type: 'withdraw' }
   | { type: 'unchanged' };
 
+function nodeStatusOptionId(
+  config: WorkflowConfig,
+  nodeId: ID,
+): ID | null | undefined {
+  const node = config.nodes.find((item) => item.id === nodeId);
+  if (!node) {
+    return undefined;
+  }
+  if (
+    node.kind === 'start' ||
+    node.kind === 'approval' ||
+    node.kind === 'end'
+  ) {
+    return node.statusOptionId;
+  }
+  return undefined;
+}
+
 export type NextStatusResult =
   | { action: 'set'; statusOptionId: ID | null }
   | { action: 'keep' };
@@ -113,12 +131,14 @@ function setOption(optionId: ID | null | undefined): NextStatusResult {
 }
 
 /**
- * 返回要写入的选项 id（或「不变」）：
+ * 返回要写入的选项 id（或「不变」，契约 v3.0 的 sys.status 规则）：
  * - notInvolved：不涉及审批的台账写 null；
  * - saveDraft：开始节点的状态；
  * - advanceToNode：到达的审批节点的状态；
  * - advanceToEnd：到达的结束节点的状态；
- * - terminate / backToStart / backToNode / withdraw：取 actionStatus 对应项；
+ * - backToStart / backToNode：写退回目标节点的节点状态（退回发起人即开始节点的状态）；
+ * - withdraw：写开始节点的状态；
+ * - terminate：不改 sys.status（展示时按实例 terminated 显示灰色「已终止」）；
  * - unchanged：比例未达成、转办等不变更状态。
  */
 export function nextStatus(
@@ -149,12 +169,19 @@ export function nextStatus(
         : KEEP;
     }
     case 'terminate':
-      return setOption(config.actionStatus.terminate);
-    case 'backToStart':
-    case 'backToNode':
-      return setOption(config.actionStatus.back);
-    case 'withdraw':
-      return setOption(config.actionStatus.withdraw);
+      return KEEP;
+    case 'backToStart': {
+      const start = config.nodes.find((node) => node.kind === 'start');
+      return start ? setOption(start.statusOptionId) : KEEP;
+    }
+    case 'backToNode': {
+      const optionId = nodeStatusOptionId(config, event.nodeId);
+      return optionId === undefined ? KEEP : setOption(optionId ?? null);
+    }
+    case 'withdraw': {
+      const start = config.nodes.find((node) => node.kind === 'start');
+      return start ? setOption(start.statusOptionId) : KEEP;
+    }
     case 'unchanged':
       return KEEP;
   }

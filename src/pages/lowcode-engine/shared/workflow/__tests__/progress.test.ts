@@ -32,7 +32,6 @@ function startNode(id: string, name: string): StartNode {
     position: { x: 0, y: 0 },
     statusOptionId: null,
     fieldPermissions: [],
-    fieldDefaults: [],
   };
 }
 
@@ -49,7 +48,6 @@ function approvalNode(
     defaultComment: '',
     statusOptionId: null,
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',
@@ -102,7 +100,6 @@ function endNode(
 function definitionWithEffect(): WorkflowConfig {
   return {
     statusSourceId: 'os-wf-status',
-    actionStatus: { back: null, withdraw: null, terminate: null },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes: [
       startNode('start', '申请阶段'),

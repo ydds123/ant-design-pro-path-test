@@ -6,7 +6,7 @@ import {
 } from '../../../engine/constants';
 import { createCustomOptionId } from '../../../engine/rules/fieldFactory';
 import { validateFieldForPublish } from '../../../engine/rules/fieldProps';
-import { removeWorkflowHiddenOptionRefs } from '../../../engine/rules/fieldRefCleanup';
+import { removeOptionRuleRefs } from '../../../engine/rules/fieldRefCleanup';
 import {
   canHaveDefault,
   canHaveRules,
@@ -533,11 +533,7 @@ export default function SelectProps({
             target.logicRules = target.logicRules.filter((rule) =>
               rule.triggerOptionIds.every((id) => validIds.has(id)),
             );
-            removeWorkflowHiddenOptionRefs(
-              draft.workflow,
-              field.id,
-              removedIds,
-            );
+            removeOptionRuleRefs(target, removedIds);
           });
         }}
       />

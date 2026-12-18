@@ -9,6 +9,7 @@ import { run } from './core';
 
 const MENU_DELETED = '该菜单已删除，请重新选择上级或台账';
 const OP_FORBIDDEN = '当前无权执行此操作，请核对角色授权';
+const NOT_IMPLEMENTED_UX5 = '未实现（UX5）';
 
 /** 读取当前演示身份及其角色；用户不存在时抛 NOT_FOUND。 */
 function currentUserRoles() {
@@ -28,7 +29,11 @@ function currentUserRoles() {
 /** 控制台（PRD 3.1）由 T02 实现。 */
 export const consoleService: Pick<
   LedgerService,
-  'listConsoleTree' | 'listPublishHistory' | 'checkConsoleOp'
+  | 'listConsoleTree'
+  | 'listPublishHistory'
+  | 'setLedgerStatus'
+  | 'deleteLedger'
+  | 'checkConsoleOp'
 > = {
   listConsoleTree(query) {
     return run('listConsoleTree', () => {
@@ -53,6 +58,20 @@ export const consoleService: Pick<
         }
         return right.version - left.version;
       });
+    });
+  },
+
+  /** v3.0 启用/停用台账：由 UX5 实现，FX15 先留空实现。 */
+  setLedgerStatus() {
+    return run('setLedgerStatus', () => {
+      throw new ServiceError('NOT_IMPLEMENTED', NOT_IMPLEMENTED_UX5);
+    });
+  },
+
+  /** v3.0 逻辑删除台账：由 UX5 实现，FX15 先留空实现。 */
+  deleteLedger() {
+    return run('deleteLedger', () => {
+      throw new ServiceError('NOT_IMPLEMENTED', NOT_IMPLEMENTED_UX5);
     });
   },
 

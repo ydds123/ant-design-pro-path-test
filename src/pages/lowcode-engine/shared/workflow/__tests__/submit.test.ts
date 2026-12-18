@@ -10,7 +10,6 @@ const emptySpec = {
 
 const workflow: WorkflowConfig = {
   statusSourceId: 'os-wf-status',
-  actionStatus: { back: null, withdraw: null, terminate: null },
   document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
   nodes: [
     {
@@ -20,7 +19,6 @@ const workflow: WorkflowConfig = {
       position: { x: 0, y: 0 },
       statusOptionId: 'oi-wf-draft',
       fieldPermissions: [],
-      fieldDefaults: [],
     },
     {
       id: 'a1',
@@ -39,7 +37,6 @@ const workflow: WorkflowConfig = {
       mode: 'any',
       ratio: null,
       fieldPermissions: [],
-      fieldDefaults: [],
       operations: [
         {
           key: 'approve',

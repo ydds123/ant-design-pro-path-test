@@ -81,7 +81,6 @@ function approvalFixture(signRequired: boolean): ApprovalForm {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',

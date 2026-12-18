@@ -156,6 +156,8 @@ describe('新增抽屉的选择器默认值（FX3 第 1 节）', () => {
         defaultOptionIds: [item.id],
         conditionalDefaults: [],
         logicRules: [],
+        optionRules: [],
+        valueDefault: { mode: 'manual', nodeId: null },
       };
       const group = version.snapshot.form.canvas.find(
         (node) => node.kind === 'group',

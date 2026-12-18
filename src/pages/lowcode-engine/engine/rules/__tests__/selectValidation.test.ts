@@ -52,6 +52,8 @@ function selectField(overrides: Partial<SelectField> = {}): SelectField {
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }

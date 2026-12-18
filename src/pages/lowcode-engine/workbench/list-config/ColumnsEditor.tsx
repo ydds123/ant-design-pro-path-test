@@ -1,6 +1,15 @@
 import { HolderOutlined, PlusOutlined } from '@ant-design/icons';
 import type { TableColumnsType } from 'antd';
-import { Alert, App, Button, InputNumber, Select, Table, Tooltip } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Checkbox,
+  InputNumber,
+  Select,
+  Table,
+  Tooltip,
+} from 'antd';
 import { useRef, useState } from 'react';
 import {
   applyColumnSelection,
@@ -11,6 +20,7 @@ import {
 } from '../../engine/rules/listColumns';
 import type { ValidationIssue } from '../../engine/serviceContract';
 import type { FormConfig, ListColumn, ListConfig } from '../../engine/types';
+import { filterSpecOf } from '../../shared/filters/filterSpec';
 import AddFieldModal from './AddFieldModal';
 
 const WIDTH_MESSAGE = '请输入 80 至 600 之间的整数列宽';
@@ -193,6 +203,31 @@ export default function ColumnsEditor({
               </div>
             ) : null}
           </div>
+        );
+      },
+    },
+    {
+      key: 'filterable',
+      title: '筛选',
+      width: 88,
+      align: 'center',
+      render: (_, row) => {
+        const name = fieldName(row.column.ref, form);
+        const supported = filterSpecOf(row.column.ref, form).kind !== 'none';
+        const checkbox = (
+          <Checkbox
+            aria-label={`${name} 筛选`}
+            checked={row.column.filterable}
+            disabled={!supported}
+            onChange={(event) =>
+              updateColumn(row.index, { filterable: event.target.checked })
+            }
+          />
+        );
+        return supported ? (
+          checkbox
+        ) : (
+          <Tooltip title="该字段类型不支持筛选">{checkbox}</Tooltip>
         );
       },
     },

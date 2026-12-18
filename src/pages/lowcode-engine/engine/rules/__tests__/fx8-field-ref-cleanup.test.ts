@@ -107,9 +107,9 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
     snapshot.list.columns.push({
       ref: { kind: 'field', fieldId: NEW_FIELD },
       width: 160,
+      filterable: true,
       appStyle: 'subtitle',
     });
-    snapshot.list.filters.push({ kind: 'field', fieldId: NEW_FIELD });
 
     const before = JSON.stringify(snapshot);
     const result = deleteFieldWithRefCleanup(snapshot, NEW_FIELD);
@@ -154,12 +154,12 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
 
     expect(result.summary).toEqual({
       workflow: 3,
-      list: 2,
+      list: 1,
       form: 0,
-      total: 5,
+      total: 4,
     });
     expect(fieldRefCleanupMessage('检修设备', result.summary)).toBe(
-      '已移除「检修设备」，并同步清理 5 处引用：流程 3、列表 2',
+      '已移除「检修设备」，并同步清理 4 处引用：流程 3、列表 1',
     );
   });
 
@@ -240,8 +240,14 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
     if (!planDate || planDate.type !== 'datetime') {
       throw new Error('缺少计划日期');
     }
-    planDate.logic = 'after';
-    planDate.refFieldId = NEW_FIELD;
+    planDate.range = {
+      min: {
+        kind: 'field',
+        fieldId: NEW_FIELD,
+        offset: { value: 0, unit: 'day' },
+      },
+      max: null,
+    };
 
     const result = deleteFieldWithRefCleanup(snapshot, NEW_FIELD);
 
@@ -272,10 +278,8 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
     ]);
     const nextPlanDate = result.snapshot.form.fields['fld-l4-plan-date'];
     expect(
-      nextPlanDate?.type === 'datetime'
-        ? { logic: nextPlanDate.logic, refFieldId: nextPlanDate.refFieldId }
-        : null,
-    ).toEqual({ logic: 'normal', refFieldId: null });
+      nextPlanDate?.type === 'datetime' ? nextPlanDate.range : null,
+    ).toEqual({ min: null, max: null });
 
     expect(result.summary).toEqual({
       workflow: 2,
@@ -306,6 +310,7 @@ describe('直接删除字段时同步清理草稿引用（FX8 UX1-2）', () => {
     base.list.columns.push({
       ref: { kind: 'field', fieldId: NEW_FIELD },
       width: 160,
+      filterable: false,
       appStyle: 'subtitle',
     });
 

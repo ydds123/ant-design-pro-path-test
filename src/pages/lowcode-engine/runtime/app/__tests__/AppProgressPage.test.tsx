@@ -41,7 +41,6 @@ function approvalNode(id: string, name: string): ApprovalNode {
     defaultComment: '',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',
@@ -116,7 +115,6 @@ const START_NODE: WorkflowNode = {
   position: { x: 0, y: 0 },
   statusOptionId: 'oi-wf-draft',
   fieldPermissions: [],
-  fieldDefaults: [],
 };
 const DEPT_NODE = approvalNode('wf-dept', '部门负责人审批');
 const EQUIP_NODE = approvalNode('wf-equip', '设备部审批');
@@ -129,11 +127,6 @@ const CONDITION_NODE: WorkflowNode = {
 
 const DEFINITION: WorkflowConfig = {
   statusSourceId: 'os-wf-status',
-  actionStatus: {
-    back: 'oi-wf-rejected',
-    withdraw: 'oi-wf-withdrawn',
-    terminate: 'oi-wf-terminated',
-  },
   document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
   nodes: [START_NODE, DEPT_NODE, CONDITION_NODE, EQUIP_NODE],
   edges: [],

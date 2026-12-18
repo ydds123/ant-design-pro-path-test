@@ -18,6 +18,8 @@ beforeAll(() => {
 const LEDGER: LedgerFunction = {
   id: 'L1',
   code: 'LDG0001',
+  status: 'active',
+  deletedAt: null,
   createdAt: '2026-12-17 09:00:00',
   tableStatus: 'ready',
   draft: null,

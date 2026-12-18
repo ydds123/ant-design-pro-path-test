@@ -37,7 +37,6 @@ function startNode(id = 'start'): WorkflowNode {
     position: nodePos(),
     statusOptionId: 'oi-wf-draft',
     fieldPermissions: [],
-    fieldDefaults: [],
   };
 }
 
@@ -69,7 +68,6 @@ function approvalNode(
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',
@@ -114,11 +112,6 @@ function approvalNode(
 function workflowOf(nodes: WorkflowNode[], edges: WorkflowConfig['edges']) {
   return {
     statusSourceId: 'os-wf-status',
-    actionStatus: {
-      back: 'oi-wf-rejected',
-      withdraw: 'oi-wf-withdrawn',
-      terminate: 'oi-wf-terminated',
-    },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes,
     edges,
@@ -482,11 +475,7 @@ describe('字段权限与默认流程（契约 v2.0）', () => {
     let index = 0;
     const workflow = defaultWorkflow(form, () => ids[index++] ?? 'x');
     expect(workflow.statusSourceId).toBe('os-wf-status');
-    expect(workflow.actionStatus).toEqual({
-      back: 'oi-wf-rejected',
-      withdraw: 'oi-wf-withdrawn',
-      terminate: 'oi-wf-terminated',
-    });
+    expect('actionStatus' in workflow).toBe(false);
     expect(workflow.nodes.map((node) => node.kind)).toEqual([
       'start',
       'approval',

@@ -1,6 +1,7 @@
 import { Select, TreeSelect } from 'antd';
 import { formatFieldValue } from '../../engine/rules/fieldDisplay';
 import { isOptionRefArray } from '../../engine/rules/formValues';
+import { filterVisibleOptions } from '../../engine/rules/optionRules';
 import {
   emptySelectSourceCtx,
   type SelectSourceCtx,
@@ -82,6 +83,7 @@ export default function SelectField({
   error,
   optionSources,
   selectCtx,
+  formValues,
   disabled,
   controlId,
   describedBy,
@@ -92,6 +94,12 @@ export default function SelectField({
   }
   const ctx: SelectSourceCtx = selectCtx ?? emptySelectSourceCtx(optionSources);
   const { items, hierarchical } = selectCandidates(field, ctx);
+  const values = formValues as
+    | Record<string, import('../../engine/types').FieldValue | undefined>
+    | undefined;
+  const visibleItems = values
+    ? filterVisibleOptions(field, items, values)
+    : items;
   const sourceKey = selectSourceKey(field) ?? '';
   const refs = isOptionRefArray(value) ? value : [];
   const multiple = field.selectMode === 'multiple';
@@ -110,7 +118,7 @@ export default function SelectField({
     return (
       <TreeSelect
         {...common}
-        treeData={buildTree(items)}
+        treeData={buildTree(visibleItems)}
         treeDefaultExpandAll
         showSearch={{ treeNodeFilterProp: 'title' }}
         labelInValue
@@ -123,7 +131,10 @@ export default function SelectField({
   return (
     <Select
       {...common}
-      options={items.map((item) => ({ value: item.id, label: item.label }))}
+      options={visibleItems.map((item) => ({
+        value: item.id,
+        label: item.label,
+      }))}
       showSearch={{ optionFilterProp: 'label' }}
       labelInValue
       {...(multiple ? { mode: 'multiple' as const } : {})}

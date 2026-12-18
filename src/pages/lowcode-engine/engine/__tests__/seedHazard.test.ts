@@ -67,11 +67,6 @@ describe('种子 L5「隐患治理」', () => {
     expect(snapshot.menu.involveApproval).toBe(false);
     expect(snapshot.workflow).toEqual({
       statusSourceId: 'os-wf-status',
-      actionStatus: {
-        back: 'oi-wf-rejected',
-        withdraw: 'oi-wf-withdrawn',
-        terminate: 'oi-wf-terminated',
-      },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],

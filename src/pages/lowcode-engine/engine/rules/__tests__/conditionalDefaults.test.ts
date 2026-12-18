@@ -101,9 +101,10 @@ function datetimeField(
     type: 'datetime',
     name,
     format: 'date',
-    logic: 'normal',
-    refFieldId: null,
+    range: { min: null, max: null },
+    rangeMessage: '',
     defaultValue: null,
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -128,6 +129,8 @@ function selectField(
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }

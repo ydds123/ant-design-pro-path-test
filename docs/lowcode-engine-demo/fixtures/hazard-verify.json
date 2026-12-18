@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "platform": {
     "menus": [
       {
@@ -2755,7 +2755,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l1-cycle": {
                   "id": "fld-l1-cycle",
@@ -2781,7 +2786,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l1-start": {
                   "id": "fld-l1-start",
@@ -2800,9 +2810,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-sys-update-time": {
                   "id": "fld-sys-update-time",
@@ -2916,7 +2933,8 @@
                     "fieldId": "fld-l1-name"
                   },
                   "width": 160,
-                  "appStyle": "title"
+                  "appStyle": "title",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -2924,7 +2942,8 @@
                     "fieldId": "fld-l1-area"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -2932,7 +2951,8 @@
                     "fieldId": "fld-l1-cycle"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -2940,7 +2960,8 @@
                     "key": "updateTime"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -2948,7 +2969,8 @@
                     "key": "version"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": false
                 }
               ],
               "pageSize": 50,
@@ -3004,32 +3026,10 @@
                 "showTree": true,
                 "showCount": true
               },
-              "filters": [
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-name"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-area"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-cycle"
-                },
-                {
-                  "kind": "system",
-                  "key": "updateTime"
-                }
-              ]
+              "rowOpsWidth": 160
             },
             "workflow": {
               "statusSourceId": "os-wf-status",
-              "actionStatus": {
-                "back": "oi-wf-rejected",
-                "withdraw": "oi-wf-withdrawn",
-                "terminate": "oi-wf-terminated"
-              },
               "document": {
                 "titleFieldId": null,
                 "codeFieldId": null,
@@ -3117,7 +3117,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l1-cycle": {
                   "id": "fld-l1-cycle",
@@ -3143,7 +3148,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l1-start": {
                   "id": "fld-l1-start",
@@ -3162,9 +3172,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-sys-update-time": {
                   "id": "fld-sys-update-time",
@@ -3298,7 +3315,8 @@
                     "fieldId": "fld-l1-name"
                   },
                   "width": 160,
-                  "appStyle": "title"
+                  "appStyle": "title",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -3306,7 +3324,8 @@
                     "fieldId": "fld-l1-area"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -3314,7 +3333,8 @@
                     "fieldId": "fld-l1-cycle"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -3322,7 +3342,8 @@
                     "fieldId": "fld-l1-start"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -3330,7 +3351,8 @@
                     "key": "updateTime"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -3338,7 +3360,8 @@
                     "key": "version"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": false
                 }
               ],
               "pageSize": 50,
@@ -3394,36 +3417,10 @@
                 "showTree": true,
                 "showCount": true
               },
-              "filters": [
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-name"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-area"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-cycle"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l1-start"
-                },
-                {
-                  "kind": "system",
-                  "key": "updateTime"
-                }
-              ]
+              "rowOpsWidth": 160
             },
             "workflow": {
               "statusSourceId": "os-wf-status",
-              "actionStatus": {
-                "back": "oi-wf-rejected",
-                "withdraw": "oi-wf-withdrawn",
-                "terminate": "oi-wf-terminated"
-              },
               "document": {
                 "titleFieldId": null,
                 "codeFieldId": null,
@@ -3457,7 +3454,9 @@
           "edit": "ledger:LDG0001:app:edit",
           "delete": "ledger:LDG0001:app:delete"
         }
-      }
+      },
+      "status": "active",
+      "deletedAt": null
     },
     {
       "id": "L2",
@@ -3635,15 +3634,10 @@
             "app": []
           },
           "category": null,
-          "filters": []
+          "rowOpsWidth": 160
         },
         "workflow": {
           "statusSourceId": "os-wf-status",
-          "actionStatus": {
-            "back": "oi-wf-rejected",
-            "withdraw": "oi-wf-withdrawn",
-            "terminate": "oi-wf-terminated"
-          },
           "document": {
             "titleFieldId": null,
             "codeFieldId": null,
@@ -3659,7 +3653,9 @@
       "currentVersion": 0,
       "versions": [],
       "registeredMenuIds": {},
-      "registeredButtons": {}
+      "registeredButtons": {},
+      "status": "active",
+      "deletedAt": null
     },
     {
       "id": "L3",
@@ -3754,9 +3750,16 @@
                 "columnStatus": "ready"
               },
               "format": "date",
-              "logic": "normal",
-              "refFieldId": null,
-              "defaultValue": null
+              "defaultValue": null,
+              "range": {
+                "min": null,
+                "max": null
+              },
+              "rangeMessage": "",
+              "valueDefault": {
+                "mode": "manual",
+                "nodeId": null
+              }
             },
             "fld-l3-hazard-level": {
               "id": "fld-l3-hazard-level",
@@ -3805,7 +3808,12 @@
                     "fld-l3-supervise-unit"
                   ]
                 }
-              ]
+              ],
+              "optionRules": [],
+              "valueDefault": {
+                "mode": "manual",
+                "nodeId": null
+              }
             },
             "fld-l3-rectify-mode": {
               "id": "fld-l3-rectify-mode",
@@ -3858,7 +3866,12 @@
                   ]
                 }
               ],
-              "logicRules": []
+              "logicRules": [],
+              "optionRules": [],
+              "valueDefault": {
+                "mode": "manual",
+                "nodeId": null
+              }
             },
             "fld-l3-rectifier": {
               "id": "fld-l3-rectifier",
@@ -3897,9 +3910,23 @@
                 "columnStatus": "ready"
               },
               "format": "date",
-              "logic": "after",
-              "refFieldId": "fld-l3-register-date",
-              "defaultValue": null
+              "defaultValue": null,
+              "range": {
+                "min": {
+                  "kind": "field",
+                  "fieldId": "fld-l3-register-date",
+                  "offset": {
+                    "value": 0,
+                    "unit": "day"
+                  }
+                },
+                "max": null
+              },
+              "rangeMessage": "",
+              "valueDefault": {
+                "mode": "manual",
+                "nodeId": null
+              }
             },
             "fld-l3-supervise-unit": {
               "id": "fld-l3-supervise-unit",
@@ -4016,7 +4043,8 @@
                 "fieldId": "fld-l3-desc"
               },
               "width": 200,
-              "appStyle": "title"
+              "appStyle": "title",
+              "filterable": true
             },
             {
               "ref": {
@@ -4024,7 +4052,8 @@
                 "fieldId": "fld-l3-rectify-mode"
               },
               "width": 160,
-              "appStyle": "hidden"
+              "appStyle": "hidden",
+              "filterable": true
             },
             {
               "ref": {
@@ -4032,7 +4061,8 @@
                 "fieldId": "fld-l3-rectifier"
               },
               "width": 160,
-              "appStyle": "hidden"
+              "appStyle": "hidden",
+              "filterable": true
             },
             {
               "ref": {
@@ -4040,7 +4070,8 @@
                 "key": "updateTime"
               },
               "width": 160,
-              "appStyle": "hidden"
+              "appStyle": "hidden",
+              "filterable": true
             }
           ],
           "pageSize": 50,
@@ -4081,32 +4112,10 @@
             "app": []
           },
           "category": null,
-          "filters": [
-            {
-              "kind": "field",
-              "fieldId": "fld-l3-desc"
-            },
-            {
-              "kind": "field",
-              "fieldId": "fld-l3-rectify-mode"
-            },
-            {
-              "kind": "field",
-              "fieldId": "fld-l3-rectifier"
-            },
-            {
-              "kind": "system",
-              "key": "updateTime"
-            }
-          ]
+          "rowOpsWidth": 160
         },
         "workflow": {
           "statusSourceId": "os-wf-status",
-          "actionStatus": {
-            "back": "oi-wf-rejected",
-            "withdraw": "oi-wf-withdrawn",
-            "terminate": "oi-wf-terminated"
-          },
           "document": {
             "titleFieldId": null,
             "codeFieldId": null,
@@ -4122,7 +4131,9 @@
       "currentVersion": 0,
       "versions": [],
       "registeredMenuIds": {},
-      "registeredButtons": {}
+      "registeredButtons": {},
+      "status": "active",
+      "deletedAt": null
     },
     {
       "id": "L4",
@@ -4220,7 +4231,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l4-plan-date": {
                   "id": "fld-l4-plan-date",
@@ -4239,9 +4255,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l4-content": {
                   "id": "fld-l4-content",
@@ -4378,7 +4401,8 @@
                     "fieldId": "fld-l4-device"
                   },
                   "width": 200,
-                  "appStyle": "title"
+                  "appStyle": "title",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -4386,7 +4410,8 @@
                     "fieldId": "fld-l4-level"
                   },
                   "width": 120,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -4394,7 +4419,8 @@
                     "fieldId": "fld-l4-plan-date"
                   },
                   "width": 140,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -4402,7 +4428,8 @@
                     "key": "createDept"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -4410,7 +4437,8 @@
                     "key": "createBy"
                   },
                   "width": 120,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -4418,7 +4446,8 @@
                     "key": "status"
                   },
                   "width": 120,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -4426,7 +4455,8 @@
                     "key": "taskNodeName"
                   },
                   "width": 180,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -4434,7 +4464,8 @@
                     "key": "taskAssignee"
                   },
                   "width": 180,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -4442,7 +4473,8 @@
                     "key": "updateTime"
                   },
                   "width": 180,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 }
               ],
               "pageSize": 50,
@@ -4489,28 +4521,10 @@
                 ]
               },
               "category": null,
-              "filters": [
-                {
-                  "kind": "system",
-                  "key": "status"
-                },
-                {
-                  "kind": "system",
-                  "key": "taskNodeName"
-                },
-                {
-                  "kind": "system",
-                  "key": "taskAssignee"
-                }
-              ]
+              "rowOpsWidth": 160
             },
             "workflow": {
               "statusSourceId": "os-wf-status",
-              "actionStatus": {
-                "back": "oi-wf-rejected",
-                "withdraw": "oi-wf-withdrawn",
-                "terminate": "oi-wf-terminated"
-              },
               "document": {
                 "titleFieldId": "fld-l4-device",
                 "codeFieldId": "fld-l4-business-no",
@@ -4572,8 +4586,7 @@
                       "editable": false,
                       "required": false
                     }
-                  ],
-                  "fieldDefaults": []
+                  ]
                 },
                 {
                   "id": "wf-l4-dept",
@@ -4632,7 +4645,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -4775,7 +4787,6 @@
                       "required": true
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -4989,7 +5000,9 @@
           "approve": "ledger:LDG0004:app:approve",
           "approvalRecord": "ledger:LDG0004:app:approvalRecord"
         }
-      }
+      },
+      "status": "active",
+      "deletedAt": null
     },
     {
       "id": "L5",
@@ -5170,7 +5183,8 @@
                     "ZIP",
                     "RAR"
                   ],
-                  "forcePhoto": false
+                  "forcePhoto": false,
+                  "displayImages": true
                 },
                 "fld-l5-area": {
                   "id": "fld-l5-area",
@@ -5233,7 +5247,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-dept": {
                   "id": "fld-l5-dept",
@@ -5290,7 +5309,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-dept-person": {
                   "id": "fld-l5-dept-person",
@@ -5347,7 +5371,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-handled": {
                   "id": "fld-l5-handled",
@@ -5386,7 +5415,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-category-class": {
                   "id": "fld-l5-category-class",
@@ -5439,7 +5473,12 @@
                     "co-fld-l5-category-class-1"
                   ],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-create-by": {
                   "id": "fld-l5-create-by",
@@ -5552,7 +5591,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-source": {
                   "id": "fld-l5-source",
@@ -5639,7 +5683,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-type": {
                   "id": "fld-l5-type",
@@ -5912,7 +5961,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-opinion": {
                   "id": "fld-l5-opinion",
@@ -6069,7 +6123,12 @@
                         "fld-l5-accept-time"
                       ]
                     }
-                  ]
+                  ],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-confirmer": {
                   "id": "fld-l5-confirmer",
@@ -6126,7 +6185,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-confirm-time": {
                   "id": "fld-l5-confirm-time",
@@ -6145,9 +6209,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-deadline": {
                   "id": "fld-l5-deadline",
@@ -6166,9 +6237,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-rectifier": {
                   "id": "fld-l5-rectifier",
@@ -6225,7 +6303,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-budget": {
                   "id": "fld-l5-budget",
@@ -6266,9 +6349,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-after-photo": {
                   "id": "fld-l5-after-photo",
@@ -6300,7 +6390,8 @@
                     "ZIP",
                     "RAR"
                   ],
-                  "forcePhoto": false
+                  "forcePhoto": false,
+                  "displayImages": true
                 },
                 "fld-l5-status": {
                   "id": "fld-l5-status",
@@ -6347,7 +6438,12 @@
                     "co-fld-l5-status-1"
                   ],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-acceptance": {
                   "id": "fld-l5-acceptance",
@@ -6424,7 +6520,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-l5-accept-time": {
                   "id": "fld-l5-accept-time",
@@ -6443,9 +6544,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-sys-createDept": {
                   "id": "fld-sys-createDept",
@@ -6525,7 +6633,8 @@
                     "fieldId": "fld-l5-name"
                   },
                   "width": 200,
-                  "appStyle": "title"
+                  "appStyle": "title",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -6533,7 +6642,8 @@
                     "fieldId": "fld-l5-type"
                   },
                   "width": 160,
-                  "appStyle": "subtitle"
+                  "appStyle": "subtitle",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -6541,7 +6651,8 @@
                     "fieldId": "fld-l5-level"
                   },
                   "width": 120,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -6549,7 +6660,8 @@
                     "fieldId": "fld-l5-status"
                   },
                   "width": 120,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -6557,7 +6669,8 @@
                     "fieldId": "fld-l5-dept"
                   },
                   "width": 140,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -6565,7 +6678,8 @@
                     "fieldId": "fld-l5-deadline"
                   },
                   "width": 180,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -6573,7 +6687,8 @@
                     "key": "updateTime"
                   },
                   "width": 180,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 }
               ],
               "pageSize": 50,
@@ -6623,36 +6738,10 @@
                 "showTree": true,
                 "showCount": true
               },
-              "filters": [
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l5-name"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l5-type"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l5-level"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l5-status"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-l5-dept"
-                }
-              ]
+              "rowOpsWidth": 160
             },
             "workflow": {
               "statusSourceId": "os-wf-status",
-              "actionStatus": {
-                "back": "oi-wf-rejected",
-                "withdraw": "oi-wf-withdrawn",
-                "terminate": "oi-wf-terminated"
-              },
               "document": {
                 "titleFieldId": null,
                 "codeFieldId": null,
@@ -6686,7 +6775,9 @@
           "edit": "ledger:LDG0005:app:edit",
           "delete": "ledger:LDG0005:app:delete"
         }
-      }
+      },
+      "status": "active",
+      "deletedAt": null
     },
     {
       "id": "ledger-1",
@@ -6952,7 +7043,8 @@
                     "ZIP",
                     "RAR"
                   ],
-                  "forcePhoto": false
+                  "forcePhoto": false,
+                  "displayImages": true
                 },
                 "fld-1797483887130-6170": {
                   "id": "fld-1797483887130-6170",
@@ -6978,7 +7070,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797483915138-2884": {
                   "id": "fld-1797483915138-2884",
@@ -7004,7 +7101,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797483933577-8441": {
                   "id": "fld-1797483933577-8441",
@@ -7030,7 +7132,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484014551-8286": {
                   "id": "fld-1797484014551-8286",
@@ -7071,7 +7178,12 @@
                     "co-1797484068277-5102"
                   ],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484086289-7957": {
                   "id": "fld-1797484086289-7957",
@@ -7097,7 +7209,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "wf-mxr39lg0-1"
+                  }
                 },
                 "fld-1797484097287-2118": {
                   "id": "fld-1797484097287-2118",
@@ -7116,9 +7233,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "wf-mxr39lg0-1"
+                  }
                 },
                 "fld-1797484116846-3792": {
                   "id": "fld-1797484116846-3792",
@@ -7197,7 +7321,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484154849-2617": {
                   "id": "fld-1797484154849-2617",
@@ -7248,7 +7377,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484194734-1288": {
                   "id": "fld-1797484194734-1288",
@@ -7323,7 +7457,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484237732-3457": {
                   "id": "fld-1797484237732-3457",
@@ -7381,7 +7520,12 @@
                       ]
                     }
                   ],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484262735-8177": {
                   "id": "fld-1797484262735-8177",
@@ -7488,7 +7632,12 @@
                       ]
                     }
                   ],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484293741-3704": {
                   "id": "fld-1797484293741-3704",
@@ -7514,7 +7663,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0h6x2vo"
+                  }
                 },
                 "fld-1797484304747-1502": {
                   "id": "fld-1797484304747-1502",
@@ -7533,9 +7687,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0h6x2vo"
+                  }
                 },
                 "fld-1797484322746-5591": {
                   "id": "fld-1797484322746-5591",
@@ -7554,9 +7715,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484327887-9596": {
                   "id": "fld-1797484327887-9596",
@@ -7582,7 +7750,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484332896-8573": {
                   "id": "fld-1797484332896-8573",
@@ -7623,9 +7796,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484342898-0115": {
                   "id": "fld-1797484342898-0115",
@@ -7657,7 +7837,8 @@
                     "ZIP",
                     "RAR"
                   ],
-                  "forcePhoto": false
+                  "forcePhoto": false,
+                  "displayImages": true
                 },
                 "fld-1797484385755-4729": {
                   "id": "fld-1797484385755-4729",
@@ -7703,7 +7884,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0hrqwqe"
+                  }
                 },
                 "fld-1797484402765-7812": {
                   "id": "fld-1797484402765-7812",
@@ -7722,9 +7908,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0hrqwqe"
+                  }
                 }
               }
             },
@@ -7736,7 +7929,8 @@
                     "fieldId": "fld-1797483801439-5157"
                   },
                   "width": 160,
-                  "appStyle": "title"
+                  "appStyle": "title",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -7744,7 +7938,8 @@
                     "fieldId": "fld-1797484014551-8286"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -7752,7 +7947,8 @@
                     "fieldId": "fld-1797484129958-7974"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -7760,7 +7956,8 @@
                     "fieldId": "fld-1797484194734-1288"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -7768,7 +7965,8 @@
                     "fieldId": "fld-1797484237732-3457"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -7776,7 +7974,8 @@
                     "fieldId": "fld-1797484262735-8177"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -7784,7 +7983,8 @@
                     "fieldId": "fld-1797484327887-9596"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -7792,7 +7992,8 @@
                     "fieldId": "fld-1797484322746-5591"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -7800,7 +8001,8 @@
                     "key": "status"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -7808,7 +8010,8 @@
                     "key": "taskNodeName"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 }
               ],
               "pageSize": 50,
@@ -7849,32 +8052,10 @@
                 "app": []
               },
               "category": null,
-              "filters": [
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797484129958-7974"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797484194734-1288"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797484237732-3457"
-                },
-                {
-                  "kind": "system",
-                  "key": "status"
-                }
-              ]
+              "rowOpsWidth": 160
             },
             "workflow": {
               "statusSourceId": "os-hazard-status",
-              "actionStatus": {
-                "back": "hs-pending",
-                "withdraw": "hs-pending",
-                "terminate": "hs-terminated"
-              },
               "document": {
                 "titleFieldId": null,
                 "codeFieldId": null,
@@ -8133,20 +8314,6 @@
                       "visible": false,
                       "editable": false,
                       "required": false
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484086289-7957",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484097287-2118",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ]
                 },
@@ -8459,7 +8626,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -8698,10 +8864,7 @@
                       },
                       "visible": true,
                       "editable": true,
-                      "required": true,
-                      "hiddenOptionIds": [
-                        "co-1797484279739-0884"
-                      ]
+                      "required": true
                     },
                     {
                       "ref": {
@@ -8792,20 +8955,6 @@
                       "visible": false,
                       "editable": false,
                       "required": false
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484293741-3704",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484304747-1502",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -9156,7 +9305,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -9485,7 +9633,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -9821,7 +9968,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -10155,20 +10301,6 @@
                       "visible": true,
                       "editable": true,
                       "required": true
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484390900-4638",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484402765-7812",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -10515,20 +10647,6 @@
                       "visible": true,
                       "editable": true,
                       "required": true
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484293741-3704",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484304747-1502",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -10879,7 +10997,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -11220,7 +11337,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -11547,20 +11663,6 @@
                       "visible": true,
                       "editable": true,
                       "required": true
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484390900-4638",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484402765-7812",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -12358,7 +12460,8 @@
                     "ZIP",
                     "RAR"
                   ],
-                  "forcePhoto": false
+                  "forcePhoto": false,
+                  "displayImages": true
                 },
                 "fld-1797483887130-6170": {
                   "id": "fld-1797483887130-6170",
@@ -12384,7 +12487,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797483915138-2884": {
                   "id": "fld-1797483915138-2884",
@@ -12410,7 +12518,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797483933577-8441": {
                   "id": "fld-1797483933577-8441",
@@ -12436,7 +12549,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484014551-8286": {
                   "id": "fld-1797484014551-8286",
@@ -12477,7 +12595,12 @@
                     "co-1797484068277-5102"
                   ],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484086289-7957": {
                   "id": "fld-1797484086289-7957",
@@ -12503,7 +12626,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "wf-mxr39lg0-1"
+                  }
                 },
                 "fld-1797484097287-2118": {
                   "id": "fld-1797484097287-2118",
@@ -12522,9 +12650,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "wf-mxr39lg0-1"
+                  }
                 },
                 "fld-1797484116846-3792": {
                   "id": "fld-1797484116846-3792",
@@ -12603,7 +12738,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484154849-2617": {
                   "id": "fld-1797484154849-2617",
@@ -12654,7 +12794,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484194734-1288": {
                   "id": "fld-1797484194734-1288",
@@ -12729,7 +12874,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484237732-3457": {
                   "id": "fld-1797484237732-3457",
@@ -12787,7 +12937,12 @@
                       ]
                     }
                   ],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484262735-8177": {
                   "id": "fld-1797484262735-8177",
@@ -12924,7 +13079,12 @@
                       ]
                     }
                   ],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484293741-3704": {
                   "id": "fld-1797484293741-3704",
@@ -12950,7 +13110,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0h6x2vo"
+                  }
                 },
                 "fld-1797484304747-1502": {
                   "id": "fld-1797484304747-1502",
@@ -12969,9 +13134,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0h6x2vo"
+                  }
                 },
                 "fld-1797484322746-5591": {
                   "id": "fld-1797484322746-5591",
@@ -12990,9 +13162,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484327887-9596": {
                   "id": "fld-1797484327887-9596",
@@ -13018,7 +13197,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484332896-8573": {
                   "id": "fld-1797484332896-8573",
@@ -13059,9 +13243,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "date",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "manual",
+                    "nodeId": null
+                  }
                 },
                 "fld-1797484342898-0115": {
                   "id": "fld-1797484342898-0115",
@@ -13093,7 +13284,8 @@
                     "ZIP",
                     "RAR"
                   ],
-                  "forcePhoto": false
+                  "forcePhoto": false,
+                  "displayImages": true
                 },
                 "fld-1797484385755-4729": {
                   "id": "fld-1797484385755-4729",
@@ -13139,7 +13331,12 @@
                   "selectMode": "single",
                   "defaultOptionIds": [],
                   "conditionalDefaults": [],
-                  "logicRules": []
+                  "logicRules": [],
+                  "optionRules": [],
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0hrqwqe"
+                  }
                 },
                 "fld-1797484402765-7812": {
                   "id": "fld-1797484402765-7812",
@@ -13158,9 +13355,16 @@
                     "columnStatus": "ready"
                   },
                   "format": "datetime",
-                  "logic": "normal",
-                  "refFieldId": null,
-                  "defaultValue": null
+                  "defaultValue": null,
+                  "range": {
+                    "min": null,
+                    "max": null
+                  },
+                  "rangeMessage": "",
+                  "valueDefault": {
+                    "mode": "node",
+                    "nodeId": "Activity_0hrqwqe"
+                  }
                 }
               }
             },
@@ -13172,7 +13376,8 @@
                     "fieldId": "fld-1797483801439-5157"
                   },
                   "width": 160,
-                  "appStyle": "title"
+                  "appStyle": "title",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -13180,7 +13385,8 @@
                     "fieldId": "fld-1797484014551-8286"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -13188,7 +13394,8 @@
                     "fieldId": "fld-1797484129958-7974"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -13196,7 +13403,8 @@
                     "fieldId": "fld-1797484194734-1288"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -13204,7 +13412,8 @@
                     "fieldId": "fld-1797484237732-3457"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -13212,7 +13421,8 @@
                     "fieldId": "fld-1797484262735-8177"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -13220,7 +13430,8 @@
                     "fieldId": "fld-1797484327887-9596"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -13228,7 +13439,8 @@
                     "fieldId": "fld-1797484322746-5591"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -13236,7 +13448,8 @@
                     "key": "status"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": true
                 },
                 {
                   "ref": {
@@ -13244,7 +13457,8 @@
                     "key": "taskNodeName"
                   },
                   "width": 160,
-                  "appStyle": "hidden"
+                  "appStyle": "hidden",
+                  "filterable": false
                 },
                 {
                   "ref": {
@@ -13252,6 +13466,16 @@
                     "fieldId": "fld-1797483798207-4714"
                   },
                   "width": 160,
+                  "appStyle": "hidden",
+                  "filterable": false
+                },
+                {
+                  "ref": {
+                    "kind": "field",
+                    "fieldId": "fld-1797483915138-2884"
+                  },
+                  "width": 160,
+                  "filterable": true,
                   "appStyle": "hidden"
                 }
               ],
@@ -13293,36 +13517,10 @@
                 "app": []
               },
               "category": null,
-              "filters": [
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797484129958-7974"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797484194734-1288"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797484237732-3457"
-                },
-                {
-                  "kind": "system",
-                  "key": "status"
-                },
-                {
-                  "kind": "field",
-                  "fieldId": "fld-1797483915138-2884"
-                }
-              ]
+              "rowOpsWidth": 160
             },
             "workflow": {
               "statusSourceId": "os-hazard-status",
-              "actionStatus": {
-                "back": "hs-pending",
-                "withdraw": "hs-pending",
-                "terminate": "hs-terminated"
-              },
               "document": {
                 "titleFieldId": null,
                 "codeFieldId": null,
@@ -13581,20 +13779,6 @@
                       "visible": false,
                       "editable": false,
                       "required": false
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484086289-7957",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484097287-2118",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ]
                 },
@@ -13907,7 +14091,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -14146,10 +14329,7 @@
                       },
                       "visible": true,
                       "editable": true,
-                      "required": true,
-                      "hiddenOptionIds": [
-                        "co-1797484279739-0884"
-                      ]
+                      "required": true
                     },
                     {
                       "ref": {
@@ -14240,20 +14420,6 @@
                       "visible": false,
                       "editable": false,
                       "required": false
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484293741-3704",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484304747-1502",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -14604,7 +14770,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -14933,7 +15098,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -15269,7 +15433,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -15603,20 +15766,6 @@
                       "visible": true,
                       "editable": true,
                       "required": true
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484390900-4638",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484402765-7812",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -15963,20 +16112,6 @@
                       "visible": true,
                       "editable": true,
                       "required": false
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484293741-3704",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484304747-1502",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -16327,7 +16462,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -16668,7 +16802,6 @@
                       "required": false
                     }
                   ],
-                  "fieldDefaults": [],
                   "operations": [
                     {
                       "key": "approve",
@@ -16995,20 +17128,6 @@
                       "visible": true,
                       "editable": true,
                       "required": true
-                    }
-                  ],
-                  "fieldDefaults": [
-                    {
-                      "targetFieldId": "fld-1797484390900-4638",
-                      "source": {
-                        "kind": "currentUser"
-                      }
-                    },
-                    {
-                      "targetFieldId": "fld-1797484402765-7812",
-                      "source": {
-                        "kind": "now"
-                      }
                     }
                   ],
                   "operations": [
@@ -17578,7 +17697,9 @@
           "approve": "ledger:LDG0006:app:approve",
           "approvalRecord": "ledger:LDG0006:app:approvalRecord"
         }
-      }
+      },
+      "status": "active",
+      "deletedAt": null
     }
   ],
   "records": [

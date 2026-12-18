@@ -120,7 +120,6 @@ function createFallbackNode(
         position,
         statusOptionId: null,
         fieldPermissions: [],
-        fieldDefaults: [],
       };
     case 'approval':
       return {
@@ -131,7 +130,6 @@ function createFallbackNode(
         defaultComment: '',
         statusOptionId: null,
         fieldPermissions: [],
-        fieldDefaults: [],
         operations: [
           {
             key: 'approve',

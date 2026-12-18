@@ -74,6 +74,8 @@ describe('5. formatFieldValue', () => {
       defaultOptionIds: [],
       conditionalDefaults: [],
       logicRules: [],
+      optionRules: [],
+      valueDefault: { mode: 'manual', nodeId: null },
     };
     const value = [
       { sourceId: 'src-equip-status', id: 'oi-es-normal', label: '正常' },
@@ -90,6 +92,7 @@ describe('5. formatFieldValue', () => {
       maxCount: 10,
       accept: ['PDF'],
       forcePhoto: false,
+      displayImages: true,
     };
     expect(
       formatFieldValue(
@@ -111,9 +114,10 @@ describe('5. formatFieldValue', () => {
       id: 'fld-date',
       type: 'datetime',
       format: 'date',
-      logic: 'normal',
-      refFieldId: null,
+      range: { min: null, max: null },
+      rangeMessage: '',
       defaultValue: null,
+      valueDefault: { mode: 'manual', nodeId: null },
     };
     expect(formatFieldValue(date, '2026-11-23 00:00:00', ctx())).toBe(
       '2026-11-23',

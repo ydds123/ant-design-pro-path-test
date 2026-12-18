@@ -1,6 +1,7 @@
 import { App, Button, Result, Skeleton, theme } from 'antd';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deepClone } from '../../engine/clone';
+import { resetNodeValueDefaultsForRemovedNodes } from '../../engine/rules/nodeValueDefault';
 import {
   defaultWorkflow,
   isApprovalInvolved,
@@ -22,7 +23,6 @@ import { focusInvolveApprovalField } from '../menu/involveApprovalAnchor';
 import { useWorkbench } from '../WorkbenchContext';
 import EdgeConditionModal from './EdgeConditionModal';
 import FieldPermissionModal from './FieldPermissionModal';
-import NodeDefaultsModal from './NodeDefaultsModal';
 import NodeLibrary from './NodeLibrary';
 import NodeOperationsModal from './NodeOperationsModal';
 import NodePropertyPanel from './NodePropertyPanel';
@@ -73,7 +73,6 @@ export default function WorkflowTab() {
   );
   const [permissionNodeId, setPermissionNodeId] = useState<ID | null>(null);
   const [operationsNodeId, setOperationsNodeId] = useState<ID | null>(null);
-  const [defaultsNodeId, setDefaultsNodeId] = useState<ID | null>(null);
   const [conditionEdgeId, setConditionEdgeId] = useState<ID | null>(null);
   const [history, setHistory] = useState<CanvasHistoryState>({
     canUndo: false,
@@ -114,6 +113,11 @@ export default function WorkflowTab() {
       workflowRef.current = next;
       updateSnapshot((draft) => {
         draft.workflow = next;
+        // 节点被删除时，把指向该节点的字段「节点取值」置回 manual。
+        resetNodeValueDefaultsForRemovedNodes(
+          draft.form,
+          new Set(next.nodes.map((node) => node.id)),
+        );
       });
     },
     [updateSnapshot],
@@ -405,9 +409,6 @@ export default function WorkflowTab() {
   const operationsNode = operationsNodeId
     ? workflow.nodes.find((node) => node.id === operationsNodeId)
     : undefined;
-  const defaultsNode = defaultsNodeId
-    ? workflow.nodes.find((node) => node.id === defaultsNodeId)
-    : undefined;
   const conditionEdge = conditionEdgeId
     ? workflow.edges.find((edge) => edge.id === conditionEdgeId)
     : undefined;
@@ -456,7 +457,6 @@ export default function WorkflowTab() {
             renameNode={renameNode}
             onOpenPermissions={(nodeId) => setPermissionNodeId(nodeId)}
             onOpenOperations={(nodeId) => setOperationsNodeId(nodeId)}
-            onOpenDefaults={(nodeId) => setDefaultsNodeId(nodeId)}
             onOpenCondition={(edgeId) => {
               setConditionEdgeId(edgeId);
             }}
@@ -473,7 +473,6 @@ export default function WorkflowTab() {
           nodeName={permissionNode.name}
           permissions={permissionNode.fieldPermissions}
           categoryFieldId={snapshot.list.category?.fieldId ?? null}
-          selectCtx={platform}
           onCancel={() => setPermissionNodeId(null)}
           onChange={(permissions) => {
             patchWorkflow((draft) => {
@@ -497,31 +496,6 @@ export default function WorkflowTab() {
                 target.fieldPermissionsConfigured = true;
               }
             });
-          }}
-        />
-      ) : null}
-
-      {defaultsNode &&
-      (defaultsNode.kind === 'approval' || defaultsNode.kind === 'start') ? (
-        <NodeDefaultsModal
-          open
-          node={defaultsNode}
-          form={form}
-          platform={platform}
-          onCancel={() => setDefaultsNodeId(null)}
-          onSave={(assignments) => {
-            patchWorkflow((draft) => {
-              const target = draft.nodes.find(
-                (node) => node.id === defaultsNode.id,
-              );
-              if (
-                target &&
-                (target.kind === 'approval' || target.kind === 'start')
-              ) {
-                target.fieldDefaults = assignments;
-              }
-            });
-            setDefaultsNodeId(null);
           }}
         />
       ) : null}

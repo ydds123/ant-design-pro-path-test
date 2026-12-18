@@ -46,7 +46,6 @@ function workflow(
 ): WorkflowConfig {
   return {
     statusSourceId: 'os-wf-status',
-    actionStatus: { back: null, withdraw: null, terminate: null },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes,
     edges,

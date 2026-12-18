@@ -158,7 +158,7 @@ describe('v5 → v6 迁移（契约 v2.2）', () => {
       throw new Error('v2 夹具迁移失败');
     }
     expect(first.from).toBe(2);
-    expect(first.state.schemaVersion).toBe(8);
+    expect(first.state.schemaVersion).toBe(9);
 
     let sourceCountAfter = 0;
     for (const ledger of first.state.ledgers) {
@@ -191,7 +191,7 @@ describe('v5 → v6 迁移（契约 v2.2）', () => {
     expect(JSON.stringify(second.state)).toBe(JSON.stringify(first.state));
   });
 
-  it('v5 快照迁移：补齐 fieldDefaults、转换条件默认、补隐患状态字典，且幂等', () => {
+  it('v5 快照迁移：转换条件默认、补隐患状态字典并升级到 v9，且幂等', () => {
     const v5 = buildV5State();
     const beforeL5 = conditionalDefaultShape(l5SnapshotOf(v5).form);
     expect(Object.keys(beforeL5).length).toBeGreaterThan(0);
@@ -202,12 +202,12 @@ describe('v5 → v6 迁移（契约 v2.2）', () => {
     }
     expect(first.from).toBe(5);
     const state = first.state;
-    expect(state.schemaVersion).toBe(8);
+    expect(state.schemaVersion).toBe(9);
 
     // 1. 条件默认 sourceRef → source，内容与数量不变
     expect(conditionalDefaultShape(l5SnapshotOf(state).form)).toEqual(beforeL5);
 
-    // 2. 开始/审批节点补 fieldDefaults
+    // 2. 节点不再有 fieldDefaults；字段补齐节点取值默认结构
     for (const ledger of state.ledgers) {
       const snapshots = [
         ...(ledger.draft ? [ledger.draft] : []),
@@ -217,8 +217,14 @@ describe('v5 → v6 迁移（契约 v2.2）', () => {
         for (const node of snapshot.workflow.nodes as Array<
           WorkflowNode & { fieldDefaults?: unknown }
         >) {
-          if (node.kind === 'start' || node.kind === 'approval') {
-            expect(Array.isArray(node.fieldDefaults)).toBe(true);
+          expect('fieldDefaults' in node).toBe(false);
+        }
+        for (const field of Object.values(snapshot.form.fields)) {
+          if (field.type === 'datetime' || field.type === 'select') {
+            expect(field.valueDefault).toEqual({
+              mode: 'manual',
+              nodeId: null,
+            });
           }
         }
       }

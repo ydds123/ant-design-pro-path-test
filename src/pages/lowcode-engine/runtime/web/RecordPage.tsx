@@ -1,17 +1,14 @@
 import { PageContainer } from '@ant-design/pro-components';
 import { useNavigate, useParams } from '@umijs/max';
-import { App, Button, Card, Drawer, Modal, Result, Space, Tag } from 'antd';
+import { App, Button, Card, Modal, Result, Space, Tag } from 'antd';
 import { useMemo, useState } from 'react';
+import { displayStatus } from '../../engine/rules/displayStatus';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { pendingOperationTagLabel } from '../../engine/rules/workflowOperations';
 import { ledgerService } from '../../engine/service';
-import type {
-  RuntimeMeta,
-  ServiceError,
-  ValidationIssue,
-} from '../../engine/serviceContract';
+import type { RuntimeMeta, ServiceError } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
 import type { ID } from '../../engine/types';
 import { useBackButtonLabel } from '../../shared/a11y';
@@ -60,6 +57,7 @@ function RecordDetail({
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const workflowInstances = useDemoState((state) => state.workflowInstances);
   const recordReq = useServiceRequest(
     () => ledgerService.getRecord(meta.ledger.id, recordId),
     [meta.ledger.id, recordId, currentUserId, refreshTick],
@@ -171,6 +169,11 @@ function RecordDetail({
     );
   }
   const record = recordReq.data;
+  const recordInstance = record.sys.workflowInstanceId
+    ? (workflowInstances.find(
+        (instance) => instance.id === record.sys.workflowInstanceId,
+      ) ?? null)
+    : null;
   const optionFailed = Boolean(
     sourcesReq.error || usersReq.error || deptsReq.error,
   );
@@ -339,6 +342,11 @@ function RecordDetail({
               <span style={{ color: 'rgba(0,0,0,0.65)' }}>状态：</span>
               <StatusTag
                 status={record.sys.status}
+                info={displayStatus(
+                  record,
+                  recordInstance,
+                  sourcesReq.data ?? [],
+                )}
                 optionSources={sourcesReq.data}
                 statusSourceId={snapshot.workflow.statusSourceId}
               />

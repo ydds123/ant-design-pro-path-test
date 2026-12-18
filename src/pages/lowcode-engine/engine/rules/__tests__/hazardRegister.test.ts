@@ -113,20 +113,23 @@ function buildFixture(): Fixture {
       {
         ref: { kind: 'field', fieldId: CUSTOM_REGIST_TIME },
         width: 170,
+        filterable: false,
         appStyle: 'subtitle',
       },
       {
         ref: { kind: 'system', key: 'createTime' },
         width: 170,
+        filterable: false,
         appStyle: 'subtitle',
       },
       {
         ref: { kind: 'field', fieldId: CUSTOM_REGISTRANT },
         width: 120,
+        filterable: false,
         appStyle: 'subtitle',
       },
     ],
-    filters: [],
+    rowOpsWidth: 160,
     pageSize: 10,
     fixFirstColumn: true,
     defaultSort: {
@@ -177,11 +180,6 @@ function buildFixture(): Fixture {
       list,
       workflow: {
         statusSourceId: 'os-wf-status',
-        actionStatus: {
-          back: 'oi-wf-rejected',
-          withdraw: 'oi-wf-withdrawn',
-          terminate: 'oi-wf-terminated',
-        },
         document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
         nodes: [],
         edges: [],

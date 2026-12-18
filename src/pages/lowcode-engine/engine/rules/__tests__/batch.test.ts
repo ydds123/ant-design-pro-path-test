@@ -72,7 +72,7 @@ function numberField(id: string, name: string): NumberField {
 function dateField(
   id: string,
   name: string,
-  logic: DateTimeField['logic'],
+  notBeforeNow = false,
 ): DateTimeField {
   return {
     ...BASE,
@@ -81,9 +81,12 @@ function dateField(
     name,
     binding: { kind: 'column', column: `c_${id}`, columnStatus: 'ready' },
     format: 'date',
-    logic,
-    refFieldId: null,
+    range: notBeforeNow
+      ? { min: { kind: 'now' }, max: null }
+      : { min: null, max: null },
+    rangeMessage: '',
     defaultValue: null,
+    valueDefault: { mode: 'manual', nodeId: null },
   };
 }
 
@@ -101,6 +104,7 @@ function attachmentField(
     maxCount: 10,
     accept: ['PDF'],
     forcePhoto: false,
+    displayImages: true,
   };
 }
 
@@ -230,7 +234,7 @@ describe('validateBatchValues（PRD 5.7 第 2 条）', () => {
           required: true,
           maxLength: 5,
         },
-        'f-date': dateField('f-date', '启用日期', 'notBeforeNow'),
+        'f-date': dateField('f-date', '启用日期', true),
       },
     };
 

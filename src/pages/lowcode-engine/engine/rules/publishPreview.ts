@@ -75,8 +75,22 @@ function columnOfField(snapshot: ConfigSnapshot, fieldId: ID): ListColumn[] {
 /** 该字段是否被条件默认 / 逻辑表单 / 日期比较引用（PRD 3.5「联动」）。 */
 function isLinked(snapshot: ConfigSnapshot, fieldId: ID): boolean {
   for (const field of Object.values(snapshot.form.fields)) {
-    if (field.type === 'datetime' && field.refFieldId === fieldId) {
+    if (
+      field.type === 'datetime' &&
+      [field.range.min, field.range.max].some(
+        (bound) => bound?.kind === 'field' && bound.fieldId === fieldId,
+      )
+    ) {
       return true;
+    }
+    if (field.type === 'select') {
+      if (
+        field.optionRules.some((rule) =>
+          rule.conditions.some((condition) => condition.fieldId === fieldId),
+        )
+      ) {
+        return true;
+      }
     }
     if (field.type !== 'select' && field.type !== 'categoryTree') {
       continue;
@@ -157,17 +171,6 @@ function workflowReferencesField(
         return true;
       }
       if (
-        node.fieldDefaults.some(
-          (assignment) =>
-            assignment.targetFieldId === fieldId ||
-            (assignment.source.kind === 'field' &&
-              assignment.source.ref.kind === 'field' &&
-              assignment.source.ref.fieldId === fieldId),
-        )
-      ) {
-        return true;
-      }
-      if (
         node.kind === 'approval' &&
         (specUsesField(node.assignee, fieldId) ||
           specUsesField(node.sign.signers, fieldId))
@@ -200,8 +203,11 @@ export function pendingDeleteImpacts(
     impacts.push('列表');
   }
   if (
-    snapshot.list.filters.some(
-      (ref) => ref.kind === 'field' && ref.fieldId === fieldId,
+    snapshot.list.columns.some(
+      (column) =>
+        column.filterable === true &&
+        column.ref.kind === 'field' &&
+        column.ref.fieldId === fieldId,
     )
   ) {
     impacts.push('筛选');

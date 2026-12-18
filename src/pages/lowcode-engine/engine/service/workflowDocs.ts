@@ -3,7 +3,6 @@
  * 只做读模型与纯规则调用，所有入口由 service/workflow.ts 用 run() 包装。
  */
 import { DASH } from '../../shared/format';
-import { DEFAULT_WORKFLOW_STATUS_LABELS } from '../constants';
 import {
   effectiveCountScope,
   matchCategory,
@@ -16,6 +15,7 @@ import {
   isPendingTaskForUser,
   latestInstanceOf,
 } from '../rules/dataScope';
+import { displayStatus } from '../rules/displayStatus';
 import { formatFieldValue, formatSystemValue } from '../rules/fieldDisplay';
 import { currentSnapshotOf } from '../rules/publishPreview';
 import { compareRecords, matchFilter } from '../rules/recordQuery';
@@ -41,6 +41,7 @@ import type {
   LedgerRecord,
   User,
   WorkflowAction,
+  WorkflowInstance,
 } from '../types';
 
 const NOT_FOUND_LEDGER = '台账不存在或尚未发布';
@@ -132,22 +133,22 @@ function ledgerOfRecord(
 function statusOf(
   state: DemoState,
   snapshot: ConfigSnapshot,
-  statusOptionId: ID | null,
+  record: LedgerRecord,
+  instance: WorkflowInstance | null,
 ): WorkflowDocRow['status'] {
-  if (!statusOptionId) {
+  void snapshot;
+  const resolved = displayStatus(
+    record,
+    instance,
+    state.platform.optionSources,
+  );
+  if (!resolved) {
     return null;
   }
-  const source = state.platform.optionSources.find(
-    (item) => item.id === snapshot.workflow.statusSourceId,
-  );
-  const option = source?.items.find((item) => item.id === statusOptionId);
   return {
-    optionId: statusOptionId,
-    label:
-      option?.label ??
-      DEFAULT_WORKFLOW_STATUS_LABELS[statusOptionId] ??
-      statusOptionId,
-    color: option?.color ?? 'default',
+    optionId: resolved.optionId,
+    label: resolved.label,
+    color: resolved.color,
   };
 }
 
@@ -252,7 +253,7 @@ function buildCandidates(
         initiatorName: initiator?.name ?? initiatorId,
         deptName,
         currentNodeName,
-        status: statusOf(state, snapshot, record.sys.status),
+        status: statusOf(state, snapshot, record, latest),
         startedAt: latest?.startedAt ?? null,
         updatedAt: record.sys.updateTime,
         ops: docOps({
@@ -363,7 +364,7 @@ export function listWorkflowDocsImpl(
       );
     }
     const selection = query.category ?? 'all';
-    if (snapshot && snapshot.list.category && selection !== 'all') {
+    if (snapshot?.list.category && selection !== 'all') {
       const resolved = resolveCategoryNodes(
         snapshot,
         state.platform.optionSources,
@@ -635,7 +636,7 @@ export function listAddableWorkflowLedgersImpl(
   }> = [];
   for (const ledger of state.ledgers) {
     const snapshot = currentSnapshotOf(ledger);
-    if (!snapshot || !snapshot.menu.involveApproval) {
+    if (!snapshot?.menu.involveApproval) {
       continue;
     }
     if (!canEnterLedger(state, ledger, terminal)) {

@@ -5,7 +5,6 @@ import { normalizeSort } from '../../engine/rules/listColumns';
 import type { ListConfig } from '../../engine/types';
 import { useWorkbench } from '../WorkbenchContext';
 import ColumnsEditor from './ColumnsEditor';
-import FiltersEditor from './FiltersEditor';
 import PagingSortEditor from './PagingSortEditor';
 import ToolbarOpsEditor from './ToolbarOpsEditor';
 
@@ -141,18 +140,6 @@ export default function ListSettingsDrawer({
                         form={snapshot.form}
                         supportApp={snapshot.menu.supportApp}
                         issues={listIssues}
-                        onChange={handleChange}
-                      />
-                    </div>
-                    <div
-                      style={{
-                        background: token.colorBgContainer,
-                        marginTop: 24,
-                      }}
-                    >
-                      <FiltersEditor
-                        list={local}
-                        form={snapshot.form}
                         onChange={handleChange}
                       />
                     </div>

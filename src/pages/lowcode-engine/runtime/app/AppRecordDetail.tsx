@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from '@umijs/max';
 import { App, Button, Modal, Result, Space, Tag, Tooltip } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { recordWorkflowStage } from '../../engine/rules/dataScope';
+import { displayStatus } from '../../engine/rules/displayStatus';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import { formatSystemValue } from '../../engine/rules/fieldDisplay';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
@@ -24,7 +25,6 @@ import {
   recordOpLabel,
 } from '../../shared/workflow/operations';
 import StatusTag from '../../shared/workflow/StatusTag';
-import AppOverlay from './AppOverlay';
 import AppRecordForm from './AppRecordForm';
 import { type AppDetailOpKey, appDetailOps } from './appWorkflow';
 import PhoneFrame from './PhoneFrame';
@@ -65,6 +65,7 @@ export default function AppRecordDetail() {
     [code, currentUserId],
   );
   const meta = metaReq.data;
+  const workflowInstances = useDemoState((state) => state.workflowInstances);
   const workflowStage = useDemoState((state) =>
     meta
       ? recordWorkflowStage(state, {
@@ -535,6 +536,14 @@ export default function AppRecordDetail() {
                   <span style={{ color: 'rgba(0,0,0,0.65)' }}>状态：</span>
                   <StatusTag
                     status={record.sys.status}
+                    info={displayStatus(
+                      record,
+                      workflowInstances.find(
+                        (instance) =>
+                          instance.id === record.sys.workflowInstanceId,
+                      ) ?? null,
+                      sourcesReq.data ?? [],
+                    )}
                     optionSources={sourcesReq.data}
                     statusSourceId={snapshot.workflow.statusSourceId}
                   />

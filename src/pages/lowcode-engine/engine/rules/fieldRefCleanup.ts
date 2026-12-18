@@ -1,10 +1,10 @@
 /**
  * 删除/发布清除字段时同步清理草稿引用（FX8 / UX1-2 / FX9 / 契约 v2.2）。
  * 直接删除字段与发布写入共用同一套裁剪规则：
- * - 流程：节点字段权限、节点默认值（目标与来源）、审批/签字/抄送人员维度引用表单字段、连线条件、文档字段；
- * - 列表：列（含筛选属性）、默认排序、分类来源、批量白名单；
- * - 表单：逻辑表单目标、条件默认赋值项、日期比较参考字段。
- * 另提供删除自定义选项时清理节点 hiddenOptionIds 的辅助函数。
+ * - 流程：节点字段权限、审批/签字/抄送人员维度引用表单字段、连线条件、文档字段；
+ * - 列表：列（含筛选勾选）、默认排序、分类来源、批量白名单；
+ * - 表单：逻辑表单目标、条件默认赋值项、日期范围参照字段、逻辑选项条件。
+ * 另提供删除自定义选项时清理逻辑选项规则的辅助函数。
  * 纯函数，不依赖 React 与 store。
  */
 import { deepClone } from '../clone';
@@ -16,6 +16,7 @@ import type {
   ID,
   ListConfig,
   LogicRule,
+  SelectField,
   ValueAssignment,
   WorkflowConfig,
 } from '../types';
@@ -118,14 +119,6 @@ function trimWorkflow(workflow: WorkflowConfig, deleted: Set<ID>): number {
           !deleted.has(permission.ref.fieldId),
       );
       removed += before - node.fieldPermissions.length;
-      const defaults = Array.isArray(node.fieldDefaults)
-        ? node.fieldDefaults
-        : [];
-      const nextDefaults = defaults.filter(
-        (assignment) => !assignmentUsesDeletedField(assignment, deleted),
-      );
-      removed += defaults.length - nextDefaults.length;
-      node.fieldDefaults = nextDefaults;
     }
     if (node.kind === 'approval') {
       const assignee = trimSpec(node.assignee, deleted);
@@ -190,11 +183,6 @@ function trimList(
   );
   removed += list.columns.length - columns.length;
 
-  const filters = list.filters.filter(
-    (ref) => ref.kind !== 'field' || !deleted.has(ref.fieldId),
-  );
-  removed += list.filters.length - filters.length;
-
   const sortRef = list.defaultSort.ref;
   if (sortRef.kind === 'field' && deleted.has(sortRef.fieldId)) {
     removed += 1;
@@ -216,7 +204,6 @@ function trimList(
   const next: ListConfig = {
     ...list,
     columns,
-    filters,
     category,
     batchWhitelist: { web, app },
   };
@@ -226,16 +213,37 @@ function trimList(
 function trimFormRules(form: FormConfig, deleted: Set<ID>): number {
   let removed = 0;
   for (const field of Object.values(form.fields)) {
-    if (
-      field.type === 'datetime' &&
-      field.refFieldId !== null &&
-      deleted.has(field.refFieldId)
-    ) {
-      field.refFieldId = null;
-      if (field.logic !== 'normal') {
-        field.logic = 'normal';
+    if (field.type === 'datetime') {
+      for (const key of ['min', 'max'] as const) {
+        const bound = field.range[key];
+        if (bound?.kind === 'field' && deleted.has(bound.fieldId)) {
+          field.range[key] = null;
+          removed += 1;
+        }
       }
-      removed += 1;
+    }
+    if (field.type === 'select') {
+      let ruleChanged = false;
+      const optionRules = [];
+      for (const rule of field.optionRules) {
+        const conditions = rule.conditions.filter(
+          (condition) => !deleted.has(condition.fieldId),
+        );
+        const count = rule.conditions.length - conditions.length;
+        if (count > 0) {
+          ruleChanged = true;
+          removed += count;
+        }
+        if (conditions.length > 0) {
+          optionRules.push({ ...rule, conditions });
+        } else {
+          ruleChanged = true;
+          removed += 1;
+        }
+      }
+      if (ruleChanged) {
+        field.optionRules = optionRules;
+      }
     }
     if (field.type !== 'select' && field.type !== 'categoryTree') {
       continue;
@@ -335,44 +343,44 @@ export function deleteFieldWithRefCleanup(
 }
 
 /**
- * 删除自定义选项后，清理各节点字段权限 hiddenOptionIds 中对应的选项 id。
- * 直接修改传入的 workflow，返回清理条数（沿用 FX8 的计数口径：每条移除的 id 记 1 处）。
+ * 删除自定义选项后，清理字段逻辑选项规则里对被删除选项的引用：
+ * 规则目标选项被删除时整条规则删除；条件里引用的选项被删除时从 optionIds 中去掉，
+ * 条件选项为空时该条件删除，规则没有条件时整条规则删除。
+ * 直接修改传入的字段，返回清理条数。
  */
-export function removeWorkflowHiddenOptionRefs(
-  workflow: WorkflowConfig,
-  fieldId: ID,
+export function removeOptionRuleRefs(
+  field: SelectField,
   removedOptionIds: ReadonlySet<ID>,
 ): number {
-  if (removedOptionIds.size === 0) {
+  if (removedOptionIds.size === 0 || field.optionRules.length === 0) {
     return 0;
   }
   let removed = 0;
-  for (const node of workflow.nodes) {
-    if (node.kind !== 'start' && node.kind !== 'approval') {
+  const rules = [];
+  for (const rule of field.optionRules) {
+    if (removedOptionIds.has(rule.optionId)) {
+      removed += 1;
       continue;
     }
-    for (const permission of node.fieldPermissions) {
-      if (
-        permission.ref.kind !== 'field' ||
-        permission.ref.fieldId !== fieldId ||
-        !permission.hiddenOptionIds?.length
-      ) {
-        continue;
-      }
-      const next = permission.hiddenOptionIds.filter(
-        (id) => !removedOptionIds.has(id),
-      );
-      const count = permission.hiddenOptionIds.length - next.length;
-      if (count > 0) {
-        removed += count;
-        if (next.length > 0) {
-          permission.hiddenOptionIds = next;
-        } else {
-          delete permission.hiddenOptionIds;
-        }
-      }
+    const remainingConditionIds = rule.conditions
+      .flatMap((condition) => condition.optionIds)
+      .filter((id) => removedOptionIds.has(id)).length;
+    removed += remainingConditionIds;
+    const conditions = rule.conditions
+      .map((condition) => ({
+        ...condition,
+        optionIds: condition.optionIds.filter(
+          (id) => !removedOptionIds.has(id),
+        ),
+      }))
+      .filter((condition) => condition.optionIds.length > 0);
+    if (conditions.length === 0) {
+      removed += 1;
+      continue;
     }
+    rules.push({ ...rule, conditions });
   }
+  field.optionRules = rules;
   return removed;
 }
 

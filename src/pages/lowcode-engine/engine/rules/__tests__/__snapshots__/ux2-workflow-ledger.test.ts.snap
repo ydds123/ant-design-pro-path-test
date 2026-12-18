@@ -102,7 +102,7 @@ exports[`UX2 服务端：listWorkflowDocs 按台账限定（v2.4） 不传 ledge
       "recordId": "10038",
       "startedAt": "2026-12-17 08:35:00",
       "status": {
-        "color": "error",
+        "color": "default",
         "label": "已终止",
         "optionId": "oi-wf-terminated",
       },

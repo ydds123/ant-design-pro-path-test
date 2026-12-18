@@ -22,6 +22,7 @@ function attachmentField(
     maxCount: 2,
     accept: ['PDF', 'JPG'],
     forcePhoto: false,
+    displayImages: true,
     ...overrides,
   };
 }

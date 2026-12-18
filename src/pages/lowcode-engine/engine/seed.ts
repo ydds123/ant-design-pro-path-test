@@ -28,7 +28,6 @@ import type {
   LedgerOpKey,
   LedgerRecord,
   ListColumn,
-  ListConfig,
   NodeFieldPermission,
   OptionItem,
   OptionRef,
@@ -1703,6 +1702,8 @@ function l1Fields(withNote: boolean): Record<string, FieldConfig> {
       defaultOptionIds: [],
       conditionalDefaults: [],
       logicRules: [],
+      optionRules: [],
+      valueDefault: { mode: 'manual', nodeId: null },
     },
     [FIELD.cycle]: {
       id: FIELD.cycle,
@@ -1725,6 +1726,8 @@ function l1Fields(withNote: boolean): Record<string, FieldConfig> {
       defaultOptionIds: [],
       conditionalDefaults: [],
       logicRules: [],
+      optionRules: [],
+      valueDefault: { mode: 'manual', nodeId: null },
     },
     [FIELD.start]: {
       id: FIELD.start,
@@ -1739,9 +1742,10 @@ function l1Fields(withNote: boolean): Record<string, FieldConfig> {
       createdAt: '2026-11-10 09:13:00',
       binding: { kind: 'column', column: COLUMN.start, columnStatus: 'ready' },
       format: 'date',
-      logic: 'normal',
-      refFieldId: null,
+      range: { min: null, max: null },
+      rangeMessage: '',
       defaultValue: null,
+      valueDefault: { mode: 'manual', nodeId: null },
     },
     [FIELD.updateTime]: {
       id: FIELD.updateTime,
@@ -1784,16 +1788,19 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
     {
       ref: { kind: 'field', fieldId: FIELD.name },
       width: 160,
+      filterable: true,
       appStyle: 'title',
     },
     {
       ref: { kind: 'field', fieldId: FIELD.area },
       width: 160,
+      filterable: true,
       appStyle: 'subtitle',
     },
     {
       ref: { kind: 'field', fieldId: FIELD.cycle },
       width: 160,
+      filterable: true,
       appStyle: 'subtitle',
     },
   ];
@@ -1801,6 +1808,7 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
     columns.push({
       ref: { kind: 'field', fieldId: FIELD.start },
       width: 160,
+      filterable: true,
       appStyle: 'hidden',
     });
   }
@@ -1808,39 +1816,23 @@ function l1Columns(withStartDate: boolean): ListColumn[] {
     {
       ref: { kind: 'system', key: 'updateTime' },
       width: 160,
+      filterable: true,
       appStyle: 'hidden',
     },
     {
       ref: { kind: 'system', key: 'version' },
       width: 160,
+      filterable: false,
       appStyle: 'subtitle',
     },
   );
   return columns;
 }
 
-function l1Filters(withStartDate: boolean): ListConfig['filters'] {
-  const filters: ListConfig['filters'] = [
-    { kind: 'field', fieldId: FIELD.name },
-    { kind: 'field', fieldId: FIELD.area },
-    { kind: 'field', fieldId: FIELD.cycle },
-  ];
-  if (withStartDate) {
-    filters.push({ kind: 'field', fieldId: FIELD.start });
-  }
-  filters.push({ kind: 'system', key: 'updateTime' });
-  return filters;
-}
-
-/** 不涉及审批的台账使用空流程配置（契约 v2.0 必填字段齐全）。 */
+/** 不涉及审批的台账使用空流程配置（契约 v3.0 必填字段齐全）。 */
 export function createEmptyWorkflowConfig(): WorkflowConfig {
   return {
     statusSourceId: WORKFLOW_STATUS_DICT_ID,
-    actionStatus: {
-      back: WORKFLOW_STATUS_OPTION_IDS.rejected,
-      withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
-      terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
-    },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes: [],
     edges: [],
@@ -1887,7 +1879,7 @@ function l1Snapshot(withNote: boolean): ConfigSnapshot {
     },
     list: {
       columns: l1Columns(withNote),
-      filters: l1Filters(withNote),
+      rowOpsWidth: 160,
       pageSize: 50,
       fixFirstColumn: true,
       defaultSort: {
@@ -1989,7 +1981,7 @@ function l2Draft(): ConfigSnapshot {
     },
     list: {
       columns: [],
-      filters: [],
+      rowOpsWidth: 160,
       pageSize: 50,
       fixFirstColumn: true,
       defaultSort: {
@@ -2100,9 +2092,10 @@ function l3Draft(): ConfigSnapshot {
             columnStatus: 'ready',
           },
           format: 'date',
-          logic: 'normal',
-          refFieldId: null,
+          range: { min: null, max: null },
+          rangeMessage: '',
           defaultValue: null,
+          valueDefault: { mode: 'manual', nodeId: null },
         },
         [L3_FIELD.level]: {
           id: L3_FIELD.level,
@@ -2143,6 +2136,8 @@ function l3Draft(): ConfigSnapshot {
               targetFieldIds: [L3_FIELD.superviseUnit],
             },
           ],
+          optionRules: [],
+          valueDefault: { mode: 'manual', nodeId: null },
         },
         [L3_FIELD.rectifyMode]: {
           id: L3_FIELD.rectifyMode,
@@ -2196,6 +2191,8 @@ function l3Draft(): ConfigSnapshot {
             },
           ],
           logicRules: [],
+          optionRules: [],
+          valueDefault: { mode: 'manual', nodeId: null },
         },
         [L3_FIELD.rectifier]: {
           id: L3_FIELD.rectifier,
@@ -2234,9 +2231,17 @@ function l3Draft(): ConfigSnapshot {
             columnStatus: 'ready',
           },
           format: 'date',
-          logic: 'after',
-          refFieldId: L3_FIELD.registerDate,
+          range: {
+            min: {
+              kind: 'field',
+              fieldId: L3_FIELD.registerDate,
+              offset: { value: 0, unit: 'day' },
+            },
+            max: null,
+          },
+          rangeMessage: '',
           defaultValue: null,
+          valueDefault: { mode: 'manual', nodeId: null },
         },
         [L3_FIELD.superviseUnit]: {
           id: L3_FIELD.superviseUnit,
@@ -2265,30 +2270,29 @@ function l3Draft(): ConfigSnapshot {
         {
           ref: { kind: 'field', fieldId: L3_FIELD.desc },
           width: 200,
+          filterable: true,
           appStyle: 'title',
         },
         {
           ref: { kind: 'field', fieldId: L3_FIELD.rectifyMode },
           width: 160,
+          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'field', fieldId: L3_FIELD.rectifier },
           width: 160,
+          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'updateTime' },
           width: 160,
+          filterable: true,
           appStyle: 'hidden',
         },
       ],
-      filters: [
-        { kind: 'field', fieldId: L3_FIELD.desc },
-        { kind: 'field', fieldId: L3_FIELD.rectifyMode },
-        { kind: 'field', fieldId: L3_FIELD.rectifier },
-        { kind: 'system', key: 'updateTime' },
-      ],
+      rowOpsWidth: 160,
       pageSize: 50,
       fixFirstColumn: true,
       defaultSort: {
@@ -2381,7 +2385,6 @@ function l4Workflow(): WorkflowConfig {
       position: { x: 0, y: 0 },
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
       fieldPermissions: l4FieldPermissions('start'),
-      fieldDefaults: [],
     },
     {
       id: L4_WORKFLOW_NODE.dept,
@@ -2391,7 +2394,6 @@ function l4Workflow(): WorkflowConfig {
       defaultComment: '同意。',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.pending,
       fieldPermissions: l4FieldPermissions('dept'),
-      fieldDefaults: [],
       operations: [
         {
           key: 'approve',
@@ -2455,7 +2457,6 @@ function l4Workflow(): WorkflowConfig {
       defaultComment: '',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
       fieldPermissions: l4FieldPermissions('equip'),
-      fieldDefaults: [],
       operations: [
         {
           key: 'approve',
@@ -2535,7 +2536,6 @@ function l4Workflow(): WorkflowConfig {
       defaultComment: '同意。',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
       fieldPermissions: l4FieldPermissions('dept'),
-      fieldDefaults: [],
       operations: [
         {
           key: 'approve',
@@ -2576,11 +2576,6 @@ function l4Workflow(): WorkflowConfig {
   ];
   const config: WorkflowConfig = {
     statusSourceId: WORKFLOW_STATUS_DICT_ID,
-    actionStatus: {
-      back: WORKFLOW_STATUS_OPTION_IDS.rejected,
-      withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
-      terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
-    },
     document: {
       titleFieldId: L4_FIELD.device,
       codeFieldId: L4_FIELD.businessNo,
@@ -2734,6 +2729,8 @@ function l4Snapshot(): ConfigSnapshot {
       defaultOptionIds: [],
       conditionalDefaults: [],
       logicRules: [],
+      optionRules: [],
+      valueDefault: { mode: 'manual', nodeId: null },
     },
     [L4_FIELD.planDate]: {
       id: L4_FIELD.planDate,
@@ -2752,9 +2749,10 @@ function l4Snapshot(): ConfigSnapshot {
         columnStatus: 'ready',
       },
       format: 'date',
-      logic: 'normal',
-      refFieldId: null,
+      range: { min: null, max: null },
+      rangeMessage: '',
       defaultValue: null,
+      valueDefault: { mode: 'manual', nodeId: null },
     },
     [L4_FIELD.content]: {
       id: L4_FIELD.content,
@@ -2860,54 +2858,59 @@ function l4Snapshot(): ConfigSnapshot {
         {
           ref: { kind: 'field', fieldId: L4_FIELD.device },
           width: 200,
+          filterable: false,
           appStyle: 'title',
         },
         {
           ref: { kind: 'field', fieldId: L4_FIELD.level },
           width: 120,
+          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'field', fieldId: L4_FIELD.planDate },
           width: 140,
+          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'createDept' },
           width: 160,
+          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'createBy' },
           width: 120,
+          filterable: false,
           appStyle: 'subtitle',
         },
         {
           ref: { kind: 'system', key: 'status' },
           width: 120,
+          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'taskNodeName' },
           width: 180,
+          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'taskAssignee' },
           width: 180,
+          filterable: true,
           appStyle: 'hidden',
         },
         {
           ref: { kind: 'system', key: 'updateTime' },
           width: 180,
+          filterable: false,
           appStyle: 'hidden',
         },
       ],
-      filters: [
-        { kind: 'system', key: 'status' },
-        { kind: 'system', key: 'taskNodeName' },
-        { kind: 'system', key: 'taskAssignee' },
-      ],
+      rowOpsWidth: 160,
       pageSize: 50,
       fixFirstColumn: true,
       defaultSort: {
@@ -2937,6 +2940,8 @@ function hazardLedger(): LedgerFunction {
   return {
     id: L5_ID,
     code: HAZARD_SEED_LEDGER_CODE,
+    status: 'active',
+    deletedAt: null,
     createdAt: '2026-12-12 09:00:00',
     tableStatus: 'ready',
     tableName: `ldg_${HAZARD_SEED_LEDGER_CODE.toLowerCase()}`,
@@ -2980,6 +2985,8 @@ function ledgers(): LedgerFunction[] {
     {
       id: L1_ID,
       code: 'LDG0001',
+      status: 'active',
+      deletedAt: null,
       createdAt: '2026-11-10 09:20:00',
       tableStatus: 'ready',
       tableName: 'ldg_ldg0001',
@@ -3008,6 +3015,8 @@ function ledgers(): LedgerFunction[] {
     {
       id: L2_ID,
       code: 'LDG0002',
+      status: 'active',
+      deletedAt: null,
       createdAt: '2026-12-05 14:05:00',
       tableStatus: 'ready',
       tableName: 'ldg_ldg0002',
@@ -3023,6 +3032,8 @@ function ledgers(): LedgerFunction[] {
     {
       id: L3_ID,
       code: 'LDG0003',
+      status: 'active',
+      deletedAt: null,
       createdAt: '2026-12-08 09:25:00',
       tableStatus: 'ready',
       tableName: 'ldg_ldg0003',
@@ -3038,6 +3049,8 @@ function ledgers(): LedgerFunction[] {
     {
       id: L4_ID,
       code: 'LDG0004',
+      status: 'active',
+      deletedAt: null,
       createdAt: '2026-12-10 09:00:00',
       tableStatus: 'ready',
       tableName: 'ldg_ldg0004',
@@ -4540,7 +4553,7 @@ function l4WorkflowActions(): WorkflowAction[] {
 
 export function createSeedState(): DemoState {
   const state: DemoState = {
-    schemaVersion: 8,
+    schemaVersion: 9,
     platform: {
       menus: [...webMenus(), ...appMenus()],
       icons: icons(),

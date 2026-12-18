@@ -44,6 +44,7 @@ import type {
   ListConfig,
   NodeFieldPermission,
   NodeOperation,
+  OptionVisibilityRule,
   PlatformMenu,
   Role,
   SignMethod,
@@ -58,7 +59,7 @@ import type {
   WorkflowTask,
 } from './types';
 
-export const CURRENT_SCHEMA_VERSION = 8;
+export const CURRENT_SCHEMA_VERSION = 9;
 
 const WORKFLOW_OP_KEYS: LedgerOpKey[] = ['submit', 'approve', 'approvalRecord'];
 
@@ -474,7 +475,6 @@ function convertLegacyNode(
         kind: 'start',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
         fieldPermissions: startPermissionsFromFields(form),
-        fieldDefaults: [],
       };
     case 'approval': {
       const legacyMode = legacy.mode ?? 'any';
@@ -523,7 +523,6 @@ function convertLegacyNode(
         defaultComment: legacy.defaultComment ?? '',
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
         fieldPermissions,
-        fieldDefaults: [],
         operations: legacyOperations,
         // 旧版默认开启终止，任一开关为真即视为已配置。
         operationsConfigured: true,
@@ -575,17 +574,6 @@ function migrateWorkflowV4ToV5(
   const legacy = snapshot.workflow as unknown as
     | LegacyWorkflowConfig
     | undefined;
-  const actionStatus = legacy?.actionStatus
-    ? {
-        back: legacy.actionStatus.back ?? null,
-        withdraw: legacy.actionStatus.withdraw ?? null,
-        terminate: legacy.actionStatus.terminate ?? null,
-      }
-    : {
-        back: WORKFLOW_STATUS_OPTION_IDS.rejected,
-        withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
-        terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
-      };
   const document = legacy?.document
     ? {
         titleFieldId: legacy.document.titleFieldId ?? null,
@@ -599,7 +587,6 @@ function migrateWorkflowV4ToV5(
   const edges = Array.isArray(legacy?.edges) ? legacy.edges : [];
   const config: WorkflowConfig = {
     statusSourceId: legacy?.statusSourceId ?? WORKFLOW_STATUS_DICT_ID,
-    actionStatus,
     document,
     nodes,
     edges,
@@ -862,17 +849,6 @@ function migrateConditionalDefaultsV5ToV6(form: FormConfig): void {
   }
 }
 
-function migrateNodeDefaultsV5ToV6(workflow: WorkflowConfig): void {
-  for (const node of workflow.nodes) {
-    if (node.kind === 'start' || node.kind === 'approval') {
-      const legacy = node as unknown as { fieldDefaults?: ValueAssignment[] };
-      if (!Array.isArray(legacy.fieldDefaults)) {
-        legacy.fieldDefaults = [];
-      }
-    }
-  }
-}
-
 function migrateSnapshotV5ToV6(
   snapshot: ConfigSnapshot | null | undefined,
 ): void {
@@ -880,12 +856,9 @@ function migrateSnapshotV5ToV6(
     return;
   }
   migrateConditionalDefaultsV5ToV6(snapshot.form);
-  if (snapshot.workflow) {
-    migrateNodeDefaultsV5ToV6(snapshot.workflow);
-  }
 }
 
-/** v5 → v6：条件默认 sourceRef→source；开始/审批节点补 fieldDefaults；补隐患状态字典。 */
+/** v5 → v6：条件默认 sourceRef→source；补隐患状态字典。 */
 function migrateV5ToV6(state: DemoState): DemoState {
   for (const ledger of state.ledgers) {
     migrateSnapshotV5ToV6(ledger.draft);
@@ -1051,12 +1024,23 @@ function migrateV6ToV7(state: DemoState): DemoState {
 // ============================================================
 
 /** v2.5 之前的列带 filterable 布尔值；迁移后移除，改为 ListConfig.filters。 */
-type LegacyListColumn = ListColumn & { filterable?: boolean };
+type LegacyListColumn = Omit<ListColumn, 'filterable'> & {
+  filterable?: boolean;
+};
+type LegacyListConfig = Omit<
+  ListConfig,
+  'columns' | 'filters' | 'rowOpsWidth'
+> & {
+  columns: LegacyListColumn[];
+  filters?: FieldRef[];
+  rowOpsWidth?: number;
+};
 
 function migrateListV7ToV8(list: ListConfig): void {
-  const columns = list.columns as LegacyListColumn[];
-  if (!Array.isArray(list.filters)) {
-    list.filters = columns
+  const legacy = list as unknown as LegacyListConfig;
+  const columns = legacy.columns;
+  if (!Array.isArray(legacy.filters)) {
+    legacy.filters = columns
       .filter((column) => column.filterable === true)
       .map((column) => ({ ...column.ref }));
   }
@@ -1129,6 +1113,312 @@ function migrateV7ToV8(state: DemoState): DemoState {
   return state;
 }
 
+// ============================================================
+// v8 → v9：契约 v3.0（台账状态与删除、字段节点取值、逻辑选项、
+// 日期范围、附件直接显示图片、列表筛选并回列、移除动作状态与节点默认值/隐藏选项）
+// ============================================================
+
+interface LegacyDateTimeField {
+  logic?: 'normal' | 'notBeforeNow' | 'after' | 'before';
+  refFieldId?: ID | null;
+  range?: { min: unknown; max: unknown } | null;
+  rangeMessage?: unknown;
+  valueDefault?: unknown;
+}
+
+interface LegacySelectField {
+  optionRules?: OptionVisibilityRule[];
+  valueDefault?: unknown;
+}
+
+interface LegacyAttachmentField {
+  displayImages?: unknown;
+}
+
+interface LegacyNodePermission {
+  hiddenOptionIds?: ID[];
+}
+
+interface LegacyV8Workflow extends WorkflowConfig {
+  actionStatus?: unknown;
+}
+
+interface LegacyV8Ledger {
+  status?: 'active' | 'disabled';
+  deletedAt?: string | null;
+}
+
+interface LegacyNodeDefaultsNode {
+  id: ID;
+  kind: string;
+  fieldDefaults?: ValueAssignment[];
+}
+
+function isPersonSelectField(field: FieldConfig): boolean {
+  return (
+    field.type === 'select' &&
+    (field.sourceType === 'employee' ||
+      field.sourceType === 'contractorPerson' ||
+      field.sourceType === 'mixPerson')
+  );
+}
+
+function isDefaultNodeValueTarget(field: FieldConfig): boolean {
+  return field.type === 'datetime' || isPersonSelectField(field);
+}
+
+function defaultNodeValueForField(field: FieldConfig): {
+  mode: 'manual';
+  nodeId: null;
+} {
+  void field;
+  return { mode: 'manual', nodeId: null };
+}
+
+function topologicalNodeOrder(workflow: WorkflowConfig): WorkflowNode[] {
+  const nodeById = new Map<ID, WorkflowNode>(
+    workflow.nodes.map((node) => [node.id, node]),
+  );
+  const adjacency = new Map<ID, ID[]>();
+  const indegree = new Map<ID, number>();
+  for (const node of workflow.nodes) {
+    indegree.set(node.id, 0);
+  }
+  for (const edge of workflow.edges) {
+    const list = adjacency.get(edge.sourceId) ?? [];
+    list.push(edge.targetId);
+    adjacency.set(edge.sourceId, list);
+    if (indegree.has(edge.targetId)) {
+      indegree.set(edge.targetId, (indegree.get(edge.targetId) ?? 0) + 1);
+    }
+  }
+  const start = workflow.nodes.find((node) => node.kind === 'start');
+  // 从开始节点出发、按连线顺序优先走完一条分支的拓扑顺序（栈式 Kahn）：
+  // 同一字段被分支上多个节点赋值时，先走到的（更靠前的）节点保留。
+  const initialSeeds = workflow.nodes
+    .filter((node) => (indegree.get(node.id) ?? 0) === 0)
+    .map((node) => node.id)
+    .filter((id) => id !== start?.id);
+  const stack: ID[] = [...initialSeeds].reverse();
+  if (start) {
+    stack.push(start.id);
+  }
+  const ordered: WorkflowNode[] = [];
+  const emitted = new Set<ID>();
+  while (stack.length > 0) {
+    const id = stack.pop();
+    if (!id || emitted.has(id)) {
+      continue;
+    }
+    const node = nodeById.get(id);
+    if (!node) {
+      continue;
+    }
+    emitted.add(id);
+    ordered.push(node);
+    const targets = adjacency.get(id) ?? [];
+    for (const next of [...targets].reverse()) {
+      if (!indegree.has(next)) {
+        continue;
+      }
+      const remaining = (indegree.get(next) ?? 0) - 1;
+      indegree.set(next, remaining);
+      if (remaining === 0) {
+        stack.push(next);
+      }
+    }
+  }
+  for (const node of workflow.nodes) {
+    if (!emitted.has(node.id)) {
+      ordered.push(node);
+    }
+  }
+  return ordered;
+}
+
+function migrateSnapshotV8ToV9(
+  snapshot: ConfigSnapshot | null | undefined,
+  ledgerLabel: string,
+): void {
+  if (!snapshot) {
+    return;
+  }
+  for (const field of Object.values(snapshot.form.fields)) {
+    if (field.type === 'datetime') {
+      const legacy = field as unknown as LegacyDateTimeField;
+      const logic = legacy.logic ?? 'normal';
+      const refFieldId = legacy.refFieldId ?? null;
+      if (!legacy.range || typeof legacy.range !== 'object') {
+        if (logic === 'notBeforeNow') {
+          field.range = { min: { kind: 'now' }, max: null };
+        } else if ((logic === 'after' || logic === 'before') && refFieldId) {
+          const bound = {
+            kind: 'field' as const,
+            fieldId: refFieldId,
+            offset: { value: 0, unit: 'day' as const },
+          };
+          field.range =
+            logic === 'after'
+              ? { min: bound, max: null }
+              : { min: null, max: bound };
+        } else {
+          field.range = { min: null, max: null };
+        }
+      }
+      if (typeof legacy.rangeMessage !== 'string') {
+        field.rangeMessage = '';
+      }
+      if (!field.valueDefault || typeof field.valueDefault !== 'object') {
+        field.valueDefault = defaultNodeValueForField(field);
+      }
+      delete legacy.logic;
+      delete legacy.refFieldId;
+    } else if (field.type === 'select') {
+      const legacy = field as unknown as LegacySelectField;
+      if (!Array.isArray(legacy.optionRules)) {
+        field.optionRules = [];
+      }
+      if (!field.valueDefault || typeof field.valueDefault !== 'object') {
+        field.valueDefault = defaultNodeValueForField(field);
+      }
+    } else if (field.type === 'attachment') {
+      const legacy = field as unknown as LegacyAttachmentField;
+      if (typeof legacy.displayImages !== 'boolean') {
+        field.displayImages = true;
+      }
+    }
+  }
+
+  const workflow = snapshot.workflow as unknown as LegacyV8Workflow | undefined;
+  if (workflow) {
+    const orderedNodes = topologicalNodeOrder(workflow);
+    for (const node of orderedNodes as LegacyNodeDefaultsNode[]) {
+      if (node.kind !== 'start' && node.kind !== 'approval') {
+        continue;
+      }
+      const permissions = (
+        node as unknown as { fieldPermissions?: LegacyNodePermission[] }
+      ).fieldPermissions;
+      for (const permission of permissions ?? []) {
+        if (Array.isArray(permission.hiddenOptionIds)) {
+          const dropped = permission.hiddenOptionIds;
+          if (dropped.length > 0) {
+            console.info(
+              `迁移 v8→v9：丢弃 ${ledgerLabel} 节点「${
+                (node as unknown as { name?: string }).name ?? node.id
+              }」的隐藏选项`,
+              dropped,
+            );
+          }
+          delete permission.hiddenOptionIds;
+        }
+      }
+      const assignments = Array.isArray(node.fieldDefaults)
+        ? node.fieldDefaults
+        : [];
+      for (const assignment of assignments) {
+        const nodeName = (node as unknown as { name?: string }).name ?? node.id;
+        const target = snapshot.form.fields[assignment.targetFieldId];
+        if (!target || !isDefaultNodeValueTarget(target)) {
+          console.info(
+            `迁移 v8→v9：丢弃 ${ledgerLabel} 节点「${nodeName}」的节点默认值（目标字段不支持节点取值）`,
+            assignment,
+          );
+          continue;
+        }
+        const isPersonTarget = isPersonSelectField(target);
+        const eligible =
+          (assignment.source.kind === 'currentUser' && isPersonTarget) ||
+          (assignment.source.kind === 'now' && target.type === 'datetime');
+        if (!eligible) {
+          console.info(
+            `迁移 v8→v9：丢弃 ${ledgerLabel} 节点「${nodeName}」的节点默认值（来源与目标组合不支持节点取值）`,
+            assignment,
+          );
+          continue;
+        }
+        const valueField = target as Extract<
+          FieldConfig,
+          { type: 'datetime' | 'select' }
+        >;
+        if (valueField.valueDefault.mode === 'node') {
+          console.info(
+            `迁移 v8→v9：丢弃 ${ledgerLabel} 节点「${nodeName}」的节点默认值（字段已由更靠前的节点赋值）`,
+            assignment,
+          );
+          continue;
+        }
+        valueField.valueDefault = { mode: 'node', nodeId: node.id };
+      }
+      delete node.fieldDefaults;
+    }
+    delete workflow.actionStatus;
+  }
+
+  const list = snapshot.list as unknown as LegacyListConfig | undefined;
+  if (list) {
+    if (typeof list.rowOpsWidth !== 'number') {
+      list.rowOpsWidth = 160;
+    }
+    const filters = Array.isArray(list.filters) ? list.filters : [];
+    const filterKeys = new Set(filters.map((ref) => refKeyOf(ref)));
+    const columnKeys = new Set<string>();
+    const columns: ListColumn[] = list.columns.map((column) => {
+      const key = refKeyOf(column.ref);
+      columnKeys.add(key);
+      return {
+        ...column,
+        filterable:
+          filterKeys.has(key) ||
+          (column as { filterable?: boolean }).filterable === true,
+      };
+    });
+    for (const ref of filters) {
+      const key = refKeyOf(ref);
+      if (columnKeys.has(key)) {
+        continue;
+      }
+      columnKeys.add(key);
+      columns.push({
+        ref: { ...ref },
+        width: 160,
+        filterable: true,
+        appStyle: 'hidden',
+      });
+    }
+    (
+      snapshot.list as unknown as {
+        columns: ListColumn[];
+        filters?: FieldRef[];
+      }
+    ).columns = columns;
+    delete list.filters;
+  }
+}
+
+function refKeyOf(ref: FieldRef): string {
+  return ref.kind === 'system' ? `sys:${ref.key}` : `f:${ref.fieldId}`;
+}
+
+/** v8 → v9：契约 v3.0 迁移；幂等（对已是 v9 的数据无改动）。 */
+function migrateV8ToV9(state: DemoState): DemoState {
+  for (const ledger of state.ledgers) {
+    const legacy = ledger as unknown as LegacyV8Ledger;
+    if (legacy.status !== 'active' && legacy.status !== 'disabled') {
+      ledger.status = 'active';
+    }
+    if (legacy.deletedAt === undefined) {
+      ledger.deletedAt = null;
+    }
+    const label = ledgerDisplayName(ledger) || ledger.id;
+    migrateSnapshotV8ToV9(ledger.draft, label);
+    for (const version of ledger.versions) {
+      migrateSnapshotV8ToV9(version.snapshot, label);
+    }
+  }
+  return state;
+}
+
 const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
   {
     2: migrateV2ToV3,
@@ -1137,6 +1427,7 @@ const migrationSteps: Partial<Record<number, (state: DemoState) => DemoState>> =
     5: migrateV5ToV6,
     6: migrateV6ToV7,
     7: migrateV7ToV8,
+    8: migrateV8ToV9,
   };
 
 // ============================================================

@@ -68,7 +68,10 @@ async function publishBatch(
   if (options.startLogic) {
     const field = snapshot.form.fields[START];
     if (field && field.type === 'datetime') {
-      field.logic = options.startLogic;
+      field.range =
+        options.startLogic === 'notBeforeNow'
+          ? { min: { kind: 'now' }, max: null }
+          : { min: null, max: null };
     }
   }
   const saved = await ledgerService.saveDraft({
@@ -247,7 +250,7 @@ describe('batchUpdateRecords（PRD 5.7）', () => {
       {
         targetId: record.id,
         ok: false,
-        message: '启用日期不能早于当前日期，请重新选择',
+        message: '启用日期不能早于当前时间',
       },
     ]);
   });

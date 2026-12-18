@@ -29,13 +29,6 @@ function l4Snapshot(): { snapshot: ConfigSnapshot; ledger: LedgerFunction } {
   snapshot.workflow = {
     ...snapshot.workflow,
     statusSourceId: 'os-wf-status',
-    actionStatus: {
-      back: 'oi-wf-rejected',
-      withdraw: 'oi-wf-withdrawn',
-      terminate: 'oi-wf-terminated',
-    },
-    nodes: [],
-    edges: [],
   };
   return { snapshot, ledger: deepClone(ledger) };
 }
@@ -59,12 +52,12 @@ function renderTab(snapshot: ConfigSnapshot, ledger: LedgerFunction) {
   );
 }
 
-describe('菜单配置：状态字典下方的三项动作状态（契约 v2.2）', () => {
+describe('菜单配置：动作状态已移除（契约 v3.0）', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('状态字典下方显示退回/撤回/终止后状态；换字典后清空并有提示', async () => {
+  it('状态字典下方不再显示退回/撤回/终止后状态；换字典后清空节点状态并有提示', async () => {
     jest
       .spyOn(ledgerService, 'listMenus')
       .mockResolvedValue(seed.platform.menus);
@@ -77,9 +70,10 @@ describe('菜单配置：状态字典下方的三项动作状态（契约 v2.2�
     const { snapshot, ledger } = l4Snapshot();
     renderTab(snapshot, ledger);
 
-    expect(await screen.findByText('退回后状态')).toBeTruthy();
-    expect(screen.getByText('撤回后状态')).toBeTruthy();
-    expect(screen.getByText('终止后状态')).toBeTruthy();
+    await screen.findByRole('combobox', { name: '状态字典' });
+    expect(screen.queryByText('退回后状态')).toBeNull();
+    expect(screen.queryByText('撤回后状态')).toBeNull();
+    expect(screen.queryByText('终止后状态')).toBeNull();
 
     const statusSelect = await screen.findByRole('combobox', {
       name: '状态字典',
@@ -91,8 +85,8 @@ describe('菜单配置：状态字典下方的三项动作状态（契约 v2.2�
     fireEvent.click(await screen.findByText('隐患状态'));
 
     expect(
-      await screen.findByText('已清空 3 个不在新字典中的状态，请重新选择'),
+      await screen.findByText(/已清空 \d+ 个不在新字典中的状态，请重新选择/),
     ).toBeTruthy();
-    expect(await screen.findByText('退回、撤回、终止')).toBeTruthy();
+    expect(screen.queryByText('退回、撤回、终止')).toBeNull();
   });
 });

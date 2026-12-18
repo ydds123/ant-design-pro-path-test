@@ -6,6 +6,7 @@ import { createSeedState } from '../seed';
 import type {
   ConfigSnapshot,
   DemoState,
+  FieldRef,
   ListColumn,
   ListConfig,
   WorkflowAction,
@@ -21,10 +22,19 @@ function readFixture(path: string): DemoState {
   return JSON.parse(readFileSync(path, 'utf-8')) as DemoState;
 }
 
-/** 把 v8 种子降级为 v7 形状：列上带 filterable、无 list.filters、无签字识别字段。 */
+type LegacyListConfig = Omit<
+  ListConfig,
+  'columns' | 'filters' | 'rowOpsWidth'
+> & {
+  columns: Array<Omit<ListColumn, 'filterable'> & { filterable?: boolean }>;
+  filters?: FieldRef[];
+  rowOpsWidth?: number;
+};
+
+/** 把 v9 种子降级为 v7 形状：列带 filterable、无 rowOpsWidth、无 v8 签字识别字段。 */
 function buildV7State(): DemoState {
-  const state = deepClone(createSeedState()) as DemoState;
-  state.schemaVersion = 7 as unknown as 8;
+  const state = deepClone(createSeedState()) as unknown as DemoState;
+  state.schemaVersion = 7 as unknown as 9;
   const platform = state.platform as unknown as Record<string, unknown>;
   delete platform.signatureMethod;
   delete platform.userSignatures;
@@ -33,22 +43,8 @@ function buildV7State(): DemoState {
     if (!snapshot?.list) {
       return;
     }
-    const list = snapshot.list as unknown as {
-      columns: Array<ListColumn & { filterable?: boolean }>;
-      filters?: ListConfig['filters'];
-    };
-    const filterKeys = new Set(
-      (list.filters ?? []).map((ref) =>
-        ref.kind === 'system' ? `sys:${ref.key}` : `f:${ref.fieldId}`,
-      ),
-    );
-    for (const column of list.columns) {
-      const key =
-        column.ref.kind === 'system'
-          ? `sys:${column.ref.key}`
-          : `f:${column.ref.fieldId}`;
-      column.filterable = filterKeys.has(key);
-    }
+    const list = snapshot.list as unknown as LegacyListConfig;
+    delete list.rowOpsWidth;
     delete list.filters;
   };
 
@@ -77,24 +73,25 @@ function buildV7State(): DemoState {
   return state;
 }
 
-describe('v7 → v8 迁移（契约 v2.5：筛选项独立、逐笔签字字段、平台签字设置）', () => {
-  it('v2 夹具迁移两次结果一致，列表筛选项由 filterable 列推导', () => {
+describe('v7 → v8 → v9 列表筛选与签字迁移（契约 v2.5 / v3.0）', () => {
+  it('v2 夹具迁移两次结果一致，最终为 v9：无 filters、列带 filterable、补 rowOpsWidth', () => {
     const fixture = readFixture(V2_FIXTURE_PATH);
     const first = migrateState(deepClone(fixture));
     if (!first) {
       throw new Error('v2 夹具迁移失败');
     }
     expect(first.from).toBe(2);
-    expect(first.state.schemaVersion).toBe(8);
+    expect(first.state.schemaVersion).toBe(9);
     for (const ledger of first.state.ledgers) {
       const snapshots = [
         ...(ledger.draft ? [ledger.draft] : []),
         ...ledger.versions.map((version) => version.snapshot),
       ];
       for (const snapshot of snapshots) {
-        expect(Array.isArray(snapshot.list.filters)).toBe(true);
+        expect('filters' in snapshot.list).toBe(false);
+        expect(snapshot.list.rowOpsWidth).toBe(160);
         for (const column of snapshot.list.columns) {
-          expect('filterable' in column).toBe(false);
+          expect(typeof column.filterable).toBe('boolean');
         }
       }
     }
@@ -105,18 +102,14 @@ describe('v7 → v8 迁移（契约 v2.5：筛选项独立、逐笔签字字段�
     expect(JSON.stringify(second.state)).toBe(JSON.stringify(first.state));
   });
 
-  it('v7 快照：按列顺序生成筛选项、删掉 filterable、补齐签字字段与平台设置，二次迁移一致', () => {
+  it('v7 快照：列 filterable 往返保持、补 rowOpsWidth，签字字段回填，二次迁移一致', () => {
     const v7 = buildV7State();
     const l1Before = deepClone(v7.ledgers.find((item) => item.id === 'L1'));
     const beforeSnapshot = l1Before?.versions[1]?.snapshot;
     if (!beforeSnapshot) {
       throw new Error('缺少 L1 V2 快照');
     }
-    const expectedFilters = (
-      beforeSnapshot.list.columns as Array<
-        ListColumn & { filterable?: boolean }
-      >
-    )
+    const expectedFilterable = beforeSnapshot.list.columns
       .filter((column) => column.filterable === true)
       .map((column) => ({ ...column.ref }));
 
@@ -125,16 +118,19 @@ describe('v7 → v8 迁移（契约 v2.5：筛选项独立、逐笔签字字段�
       throw new Error('v7 迁移失败');
     }
     expect(first.from).toBe(7);
-    expect(first.state.schemaVersion).toBe(8);
+    expect(first.state.schemaVersion).toBe(9);
     const l1After = first.state.ledgers.find((item) => item.id === 'L1')
       ?.versions[1]?.snapshot;
     if (!l1After) {
       throw new Error('迁移后缺少 L1 V2 快照');
     }
-    expect(l1After.list.filters).toEqual(expectedFilters);
-    for (const column of l1After.list.columns) {
-      expect('filterable' in column).toBe(false);
-    }
+    expect('filters' in l1After.list).toBe(false);
+    expect(l1After.list.rowOpsWidth).toBe(160);
+    expect(
+      l1After.list.columns
+        .filter((column) => column.filterable === true)
+        .map((column) => ({ ...column.ref })),
+    ).toEqual(expectedFilterable);
     expect(first.state.platform.signatureMethod).toBe('face');
     expect(first.state.platform.userSignatures).toEqual({});
 
@@ -162,14 +158,14 @@ describe('v7 → v8 迁移（契约 v2.5：筛选项独立、逐笔签字字段�
     expect(JSON.stringify(second.state)).toBe(JSON.stringify(first.state));
   });
 
-  it('fixtures/hazard-verify.json 迁移两次结果一致，且为 v8 含 3 条补配条件默认、隐患编码列、责任部门筛选和非必填验收组', () => {
+  it('fixtures/hazard-verify.json（v9）迁移两次结果一致，责任部门已追加为可筛选列', () => {
     const fixture = readFixture(HAZARD_FIXTURE_PATH);
-    expect(fixture.schemaVersion).toBe(8);
+    expect(fixture.schemaVersion).toBe(9);
     const first = migrateState(deepClone(fixture));
     if (!first) {
       throw new Error('hazard-verify.json 迁移失败');
     }
-    expect(first.from).toBe(8);
+    expect(first.from).toBe(9);
     const second = migrateState(deepClone(first.state));
     if (!second) {
       throw new Error('hazard-verify.json 二次迁移失败');
@@ -184,75 +180,18 @@ describe('v7 → v8 迁移（契约 v2.5：筛选项独立、逐笔签字字段�
     if (!ledger || !snapshot) {
       throw new Error('缺少隐患治理（验证）当前正式版');
     }
-    expect(snapshot.list.columns.length).toBe(11);
-    expect(
-      snapshot.list.columns.some(
-        (column) =>
-          column.ref.kind === 'field' &&
-          column.ref.fieldId === 'fld-1797483798207-4714',
-      ),
-    ).toBe(true);
-    expect(
-      snapshot.list.filters.some(
-        (ref) =>
-          ref.kind === 'field' && ref.fieldId === 'fld-1797483915138-2884',
-      ),
-    ).toBe(true);
-
-    const opinion = snapshot.form.fields['fld-1797484262735-8177'];
-    if (!opinion || opinion.type !== 'select') {
-      throw new Error('缺少属地意见字段');
-    }
-    const assignments = opinion.conditionalDefaults.flatMap(
-      (rule) => rule.assignments,
+    expect(snapshot.list.columns.length).toBe(12);
+    const deptColumn = snapshot.list.columns.find(
+      (column) =>
+        column.ref.kind === 'field' &&
+        column.ref.fieldId === 'fld-1797483915138-2884',
     );
-    expect(assignments).toEqual(
-      expect.arrayContaining([
-        {
-          targetFieldId: 'fld-1797484327887-9596',
-          source: {
-            kind: 'field',
-            ref: { kind: 'field', fieldId: 'fld-1797484086289-7957' },
-          },
-        },
-        {
-          targetFieldId: 'fld-1797484390900-4638',
-          source: {
-            kind: 'field',
-            ref: { kind: 'field', fieldId: 'fld-1797484293741-3704' },
-          },
-        },
-        {
-          targetFieldId: 'fld-1797484327887-9596',
-          source: {
-            kind: 'field',
-            ref: { kind: 'field', fieldId: 'fld-1797484293741-3704' },
-          },
-        },
-      ]),
-    );
-
-    const b2 = snapshot.workflow.nodes.find(
-      (node) => node.id === 'Activity_0h6x2vo',
-    );
-    expect(b2?.kind).toBe('approval');
-    if (b2?.kind === 'approval') {
-      const acceptanceIds = [
-        'fld-1797484385755-4729',
-        'fld-1797484390900-4638',
-        'fld-1797484402765-7812',
-      ];
-      const permissions = b2.fieldPermissions.filter(
-        (permission) =>
-          permission.ref.kind === 'field' &&
-          acceptanceIds.includes(permission.ref.fieldId),
-      );
-      expect(permissions).toHaveLength(3);
-      for (const permission of permissions) {
-        expect(permission.visible).toBe(true);
-        expect(permission.editable).toBe(true);
-        expect(permission.required).toBe(false);
-      }
-    }
+    expect(deptColumn).toMatchObject({
+      width: 160,
+      filterable: true,
+      appStyle: 'hidden',
+    });
+    expect('filters' in snapshot.list).toBe(false);
+    expect(snapshot.list.rowOpsWidth).toBe(160);
   });
 });
