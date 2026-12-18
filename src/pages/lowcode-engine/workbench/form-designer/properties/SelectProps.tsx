@@ -28,13 +28,21 @@ import { useWorkbench } from '../../WorkbenchContext';
 import {
   ERROR_STYLE,
   HINT_STYLE,
+  PropGroup,
   PropItem,
   type UpdateField,
 } from './CommonProps';
 import CustomOptionsModal from './CustomOptionsModal';
 import DeptRangeModal from './DeptRangeModal';
 import DictPickerModal from './DictPickerModal';
+import LogicOptionsModal from './LogicOptionsModal';
 import LogicRulesModal from './LogicRulesModal';
+import NodeValueDefaultEditor from './NodeValueDefaultEditor';
+import { canShowNodeValueDefault } from './nodeValueConfig';
+import {
+  optionRuleSummary,
+  validateOptionRulesForPublish,
+} from './optionRuleValidation';
 import PersonRangeModal from './PersonRangeModal';
 
 export interface SelectPropsProps {
@@ -95,12 +103,13 @@ export default function SelectProps({
   conditionalSlot,
 }: SelectPropsProps) {
   const { modal } = App.useApp();
-  const { ledger, updateSnapshot } = useWorkbench();
+  const { ledger, snapshot, updateSnapshot } = useWorkbench();
   const [dictOpen, setDictOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [personOpen, setPersonOpen] = useState(false);
   const [deptOpen, setDeptOpen] = useState(false);
   const [logicOpen, setLogicOpen] = useState(false);
+  const [logicOptionsOpen, setLogicOptionsOpen] = useState(false);
 
   const sourcesRequest = useServiceRequest(
     () => ledgerService.listOptionSources(),
@@ -151,6 +160,10 @@ export default function SelectProps({
   );
 
   const publishMessages = validateFieldForPublish(field, form, selectCtx);
+  const optionRuleWarning =
+    validateOptionRulesForPublish(field, form, selectCtx).join('；') ||
+    undefined;
+  const showNodeValue = canShowNodeValueDefault(snapshot, field);
   const { items, hierarchical } = selectCandidates(field, selectCtx);
   const selectableItems = items.filter((item) => item.selectable);
   const update = (mutator: (target: SelectField) => void) =>
@@ -174,7 +187,8 @@ export default function SelectProps({
     hasRangeConfig ||
     field.defaultOptionIds.length > 0 ||
     field.conditionalDefaults.length > 0 ||
-    field.logicRules.length > 0;
+    field.logicRules.length > 0 ||
+    field.optionRules.length > 0;
 
   const applySourceType = (next: SelectSourceType) => {
     update((target) => {
@@ -196,7 +210,15 @@ export default function SelectProps({
       target.defaultOptionIds = [];
       target.conditionalDefaults = [];
       target.logicRules = [];
+      target.optionRules = [];
       target.selectMode = 'single';
+      if (
+        next !== 'employee' &&
+        next !== 'contractorPerson' &&
+        next !== 'mixPerson'
+      ) {
+        target.valueDefault = { mode: 'manual', nodeId: null };
+      }
     });
   };
 
@@ -208,7 +230,7 @@ export default function SelectProps({
       modal.confirm({
         title: '更换选项来源',
         content:
-          '更换来源会清空可选范围、默认选项、条件默认和逻辑表单，是否继续？',
+          '更换来源会清空可选范围、默认选项、条件默认、逻辑表单和逻辑选项，是否继续？',
         okText: '继续',
         okButtonProps: { danger: true },
         cancelText: '取消',
@@ -429,6 +451,29 @@ export default function SelectProps({
 
       {conditionalSlot}
 
+      {showNodeValue ? (
+        <div style={{ marginBottom: 16 }}>
+          <PropGroup title="默认值">
+            <NodeValueDefaultEditor
+              field={field}
+              snapshot={snapshot}
+              onUpdateField={onUpdateField}
+            />
+          </PropGroup>
+        </div>
+      ) : null}
+
+      {canHaveRules(field.sourceType) ? (
+        <PropItem label="逻辑选项" warning={optionRuleWarning}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Button size="small" onClick={() => setLogicOptionsOpen(true)}>
+              配置
+            </Button>
+            <span style={HINT_STYLE}>{optionRuleSummary(field)}</span>
+          </div>
+        </PropItem>
+      ) : null}
+
       <PropItem label="选择方式" required warning={publishMessages.selectMode}>
         <Radio.Group
           value={field.selectMode}
@@ -534,6 +579,15 @@ export default function SelectProps({
               rule.triggerOptionIds.every((id) => validIds.has(id)),
             );
             removeOptionRuleRefs(target, removedIds);
+            if (removedIds.size > 0) {
+              // 其他字段的逻辑选项条件引用了本字段被删除的选项时同步清理。
+              for (const other of Object.values(draft.form.fields)) {
+                if (other.type !== 'select' || other.id === field.id) {
+                  continue;
+                }
+                removeOptionRuleRefs(other, removedIds);
+              }
+            }
           });
         }}
       />
@@ -573,6 +627,19 @@ export default function SelectProps({
           setLogicOpen(false);
           update((target) => {
             target.logicRules = rules;
+          });
+        }}
+      />
+      <LogicOptionsModal
+        open={logicOptionsOpen}
+        field={field}
+        form={form}
+        selectCtx={selectCtx}
+        onCancel={() => setLogicOptionsOpen(false)}
+        onSave={(rules) => {
+          setLogicOptionsOpen(false);
+          update((target) => {
+            target.optionRules = rules;
           });
         }}
       />

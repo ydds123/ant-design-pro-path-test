@@ -5,7 +5,8 @@ import {
 } from '../../../engine/constants';
 import { validateFieldForSave } from '../../../engine/rules/fieldProps';
 import type { AttachmentField } from '../../../engine/types';
-import { PropItem, type UpdateField } from './CommonProps';
+import { isImageOnlyAccept } from '../../../shared/fields/attachmentContent';
+import { PropItem, PropSwitch, type UpdateField } from './CommonProps';
 
 export interface AttachmentPropsProps {
   field: AttachmentField;
@@ -25,6 +26,7 @@ export default function AttachmentProps({
       }
     });
   const maxSizeMb = Math.round(ATTACHMENT_MAX_BYTES / (1024 * 1024));
+  const imageOnly = isImageOnlyAccept(field.accept);
 
   return (
     <>
@@ -73,6 +75,19 @@ export default function AttachmentProps({
           }}
         />
       </PropItem>
+
+      {imageOnly ? (
+        <PropSwitch
+          label="列表、详情直接显示图片"
+          checked={field.displayImages}
+          hint="开启后列表和详情直接显示缩略图，点击可预览；关闭后显示文件名"
+          onChange={(checked) => {
+            update((target) => {
+              target.displayImages = checked;
+            });
+          }}
+        />
+      ) : null}
     </>
   );
 }

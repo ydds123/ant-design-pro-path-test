@@ -6,6 +6,7 @@ import type {
   FieldConfig,
   FieldType,
   FieldValue,
+  FormConfig,
   LedgerRecord,
   OptionSource,
   Terminal,
@@ -33,6 +34,8 @@ export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
   selectCtx?: SelectSourceCtx;
   /** 当前表单值：逻辑选项判断给定表单值下哪些选项可见。 */
   formValues?: Record<string, unknown>;
+  /** 当前表单配置：日期范围校验/自动提示需要参照字段的名称。 */
+  form?: FormConfig;
   disabled?: boolean;
   /**
    * 当前表单模式与记录上下文：单据编号、系统字段的回显需要

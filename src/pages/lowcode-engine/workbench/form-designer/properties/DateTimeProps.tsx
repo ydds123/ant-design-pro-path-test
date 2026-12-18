@@ -1,9 +1,23 @@
-import { DatePicker, Radio, theme } from 'antd';
+import { DatePicker, Input, InputNumber, Radio, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { dateRangeSummary } from '../../../engine/rules/dateCompare';
-import { validateFieldForSave } from '../../../engine/rules/fieldProps';
-import type { DateTimeField, FormConfig } from '../../../engine/types';
+import {
+  dateRefCandidates,
+  validateFieldForSave,
+} from '../../../engine/rules/fieldProps';
+import type {
+  DateBound,
+  DateTimeField,
+  FormConfig,
+  ID,
+} from '../../../engine/types';
+import { useWorkbench } from '../../WorkbenchContext';
 import { PropGroup, PropItem, type UpdateField } from './CommonProps';
+import {
+  autoRangeMessage,
+  boundReferenceOptions,
+  isBoundReferenceInvalid,
+} from './dateRangeConfig';
+import NodeValueDefaultEditor from './NodeValueDefaultEditor';
 
 export interface DateTimePropsProps {
   field: DateTimeField;
@@ -13,13 +27,130 @@ export interface DateTimePropsProps {
 
 const STORAGE_FORMAT = 'YYYY-MM-DD HH:mm:ss';
 
-/** 日期时间的高级属性（PRD 3.3）。 */
+interface BoundEditorProps {
+  label: '最早' | '最晚';
+  field: DateTimeField;
+  form: FormConfig;
+  bound: DateBound | null;
+  onChange: (next: DateBound | null) => void;
+}
+
+function BoundEditor({
+  label,
+  field,
+  form,
+  bound,
+  onChange,
+}: BoundEditorProps) {
+  const candidates = dateRefCandidates(form, field.id);
+  const kind = bound?.kind ?? 'none';
+  const invalidReference = isBoundReferenceInvalid(field, form, bound);
+  return (
+    <PropItem
+      label={label}
+      warning={
+        invalidReference
+          ? '参考日期字段已不可用，请重选参考字段或修改取值范围'
+          : undefined
+      }
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <Select
+          aria-label={`${label}范围`}
+          style={{ width: '100%' }}
+          value={kind}
+          options={[
+            { value: 'none', label: '不限' },
+            { value: 'now', label: '当前时间' },
+            {
+              value: 'field',
+              label: '参照字段',
+              disabled: candidates.length === 0 && kind !== 'field',
+            },
+          ]}
+          onChange={(value: 'none' | 'now' | 'field') => {
+            if (value === 'none') {
+              onChange(null);
+              return;
+            }
+            if (value === 'now') {
+              onChange({ kind: 'now' });
+              return;
+            }
+            const preserved =
+              bound?.kind === 'field' &&
+              candidates.some((candidate) => candidate.id === bound.fieldId)
+                ? bound.fieldId
+                : candidates[0]?.id;
+            if (!preserved) {
+              return;
+            }
+            onChange({
+              kind: 'field',
+              fieldId: preserved,
+              offset:
+                bound?.kind === 'field'
+                  ? bound.offset
+                  : { value: 0, unit: 'hour' },
+            });
+          }}
+        />
+        {bound?.kind === 'field' ? (
+          <>
+            <Select
+              aria-label={`${label}参照字段`}
+              style={{ width: '100%' }}
+              placeholder="请选择参照字段"
+              value={bound.fieldId}
+              options={boundReferenceOptions(field, form, bound)}
+              onChange={(fieldId: ID) => onChange({ ...bound, fieldId })}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <InputNumber
+                aria-label={`${label}偏移值`}
+                style={{ flex: 1, minWidth: 0 }}
+                step={1}
+                value={bound.offset.value}
+                onChange={(value) =>
+                  onChange({
+                    ...bound,
+                    offset: {
+                      ...bound.offset,
+                      value: typeof value === 'number' ? value : 0,
+                    },
+                  })
+                }
+              />
+              <Select
+                aria-label={`${label}偏移单位`}
+                style={{ width: 96 }}
+                value={bound.offset.unit}
+                options={[
+                  { value: 'hour', label: '小时' },
+                  { value: 'day', label: '天' },
+                ]}
+                onChange={(unit: 'hour' | 'day') =>
+                  onChange({
+                    ...bound,
+                    offset: { ...bound.offset, unit },
+                  })
+                }
+              />
+            </div>
+          </>
+        ) : null}
+      </div>
+    </PropItem>
+  );
+}
+
+/** 日期时间的高级属性（PRD 3.3；契约 v3.0 取值范围与节点取值）。 */
 export default function DateTimeProps({
   field,
   form,
   onUpdateField,
 }: DateTimePropsProps) {
-  const { token } = theme.useToken();
+  const { snapshot } = useWorkbench();
   const messages = validateFieldForSave(field);
   const update = (mutator: (target: DateTimeField) => void) =>
     onUpdateField(field.id, (target) => {
@@ -28,10 +159,10 @@ export default function DateTimeProps({
       }
     });
 
-  const rangeSummary = dateRangeSummary(field, form);
   const defaultValue: Dayjs | null = field.defaultValue
     ? dayjs(field.defaultValue)
     : null;
+  const placeholder = autoRangeMessage(field, form);
 
   return (
     <>
@@ -52,27 +183,56 @@ export default function DateTimeProps({
           />
         </PropItem>
 
-        <PropItem label="逻辑取值" hint="取值范围由字段规则配置，此处只读预览">
-          <div
-            style={{
-              padding: '4px 11px',
-              border: `1px solid ${token.colorBorder}`,
-              borderRadius: 6,
-              minHeight: 32,
-              lineHeight: '22px',
-              fontSize: 13,
-              color: token.colorText,
-              whiteSpace: 'normal',
-              wordBreak: 'break-all',
+        <BoundEditor
+          label="最早"
+          field={field}
+          form={form}
+          bound={field.range.min}
+          onChange={(next) =>
+            update((target) => {
+              target.range.min = next;
+            })
+          }
+        />
+
+        <BoundEditor
+          label="最晚"
+          field={field}
+          form={form}
+          bound={field.range.max}
+          onChange={(next) =>
+            update((target) => {
+              target.range.max = next;
+            })
+          }
+        />
+
+        <PropItem
+          label="超出范围提示"
+          hint="留空时按上面的边界自动生成提示文案，最多 100 字"
+        >
+          <Input
+            value={field.rangeMessage}
+            placeholder={placeholder}
+            maxLength={100}
+            allowClear
+            onChange={(event) => {
+              const value = event.target.value;
+              update((target) => {
+                target.rangeMessage = value;
+              });
             }}
-          >
-            {rangeSummary}
-          </div>
+          />
         </PropItem>
       </PropGroup>
 
-      {field.valueDefault.mode === 'manual' ? (
-        <PropGroup title="默认值">
+      <PropGroup title="默认值">
+        <NodeValueDefaultEditor
+          field={field}
+          snapshot={snapshot}
+          onUpdateField={onUpdateField}
+        />
+        {field.valueDefault.mode === 'manual' ? (
           <PropItem
             label="默认值"
             error={messages.defaultValue}
@@ -100,8 +260,8 @@ export default function DateTimeProps({
               }}
             />
           </PropItem>
-        </PropGroup>
-      ) : null}
+        ) : null}
+      </PropGroup>
     </>
   );
 }

@@ -8,18 +8,19 @@ import type {
   AttachmentValue,
 } from '../../engine/types';
 import { DASH } from '../format';
+import {
+  forgetFileContent,
+  getSessionFileUrl,
+  hasSessionFileContent,
+  IMAGE_EXTS,
+  isImageOnlyAccept,
+  rememberFileContent,
+} from './attachmentContent';
+import ImageThumbs from './ImageThumbs';
 import type { FieldEditProps, FieldViewProps } from './registry';
-
-/**
- * 本次会话内选择的文件内容（attachmentId → object URL）。
- * 不进状态、不持久化：刷新或他人上传的附件只保留文件信息（PRD 3.3、5.1）。
- */
-const SESSION_FILE_URLS = new Map<string, string>();
 
 const MISSING_CONTENT_HINT = '演示环境未保存文件内容，仅保留文件信息';
 
-/** 只读预览：图片用 antd Image 的预览，PDF 用弹窗内 iframe（参考现有系统 FileOffice）。 */
-const IMAGE_EXTS = ['PNG', 'JPG', 'JPEG', 'GIF', 'WEBP', 'BMP', 'SVG'];
 const UNSUPPORTED_PREVIEW_HINT = '该格式不支持在线预览，请下载后查看';
 
 /** APP 端强制拍照时只接受图片（PRD 4.2「新增」）。 */
@@ -53,22 +54,6 @@ export function createAttachmentValue(file: {
     ext: extOf(file.name),
     size: file.size,
   };
-}
-
-function rememberFileContent(id: string, file: File): void {
-  const current = SESSION_FILE_URLS.get(id);
-  if (current) {
-    URL.revokeObjectURL(current);
-  }
-  SESSION_FILE_URLS.set(id, URL.createObjectURL(file));
-}
-
-function forgetFileContent(id: string): void {
-  const current = SESSION_FILE_URLS.get(id);
-  if (current) {
-    URL.revokeObjectURL(current);
-    SESSION_FILE_URLS.delete(id);
-  }
 }
 
 function formatSize(bytes: number): string {
@@ -105,7 +90,7 @@ function problemMessage(problem: AttachmentProblem): string {
 }
 
 function openFileContent(id: string): void {
-  const url = SESSION_FILE_URLS.get(id);
+  const url = getSessionFileUrl(id);
   if (!url) {
     message.info(MISSING_CONTENT_HINT);
     return;
@@ -115,7 +100,7 @@ function openFileContent(id: string): void {
 }
 
 function downloadFileContent(id: string, fileName: string): void {
-  const url = SESSION_FILE_URLS.get(id);
+  const url = getSessionFileUrl(id);
   if (!url) {
     message.info(MISSING_CONTENT_HINT);
     return;
@@ -219,7 +204,7 @@ export default function AttachmentField({
         <div style={{ marginTop: 8 }}>
           {items.map((item) => {
             const problem = attachmentProblem(config, item);
-            const hasContent = SESSION_FILE_URLS.has(item.id);
+            const hasContent = hasSessionFileContent(item.id);
             return (
               <div
                 key={item.id}
@@ -312,8 +297,12 @@ export function AttachmentFieldView({ field, value }: FieldViewProps) {
   if (items.length === 0) {
     return <span>{DASH}</span>;
   }
+  // 只允许图片且开启「列表、详情直接显示图片」时，只读态和详情直接显示缩略图。
+  if (field.displayImages && isImageOnlyAccept(field.accept)) {
+    return <ImageThumbs items={items} size={48} />;
+  }
   const preview = (item: AttachmentValue) => {
-    const url = SESSION_FILE_URLS.get(item.id);
+    const url = getSessionFileUrl(item.id);
     if (!url) {
       message.info(MISSING_CONTENT_HINT);
       return;

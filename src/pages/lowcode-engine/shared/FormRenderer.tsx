@@ -120,6 +120,8 @@ interface FieldBlockProps {
   readOnly?: boolean;
   /** 当前表单全部值：逻辑选项按给定表单值过滤候选项。 */
   formValues: FormValues;
+  /** 当前表单配置：字段控件做范围校验时读取参照字段。 */
+  form: FormConfig;
 }
 
 function FieldBlock({
@@ -136,6 +138,7 @@ function FieldBlock({
   idPrefix,
   readOnly = false,
   formValues,
+  form: formConfig,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
   const fieldMode = readOnly && mode !== 'view' ? 'view' : mode;
@@ -196,6 +199,7 @@ function FieldBlock({
           optionSources={optionSources}
           selectCtx={selectCtx}
           formValues={formValues}
+          form={formConfig}
           mode={mode}
           record={record}
           ctx={ctx}
@@ -217,6 +221,7 @@ function FieldBlock({
             optionSources={optionSources}
             selectCtx={selectCtx}
             formValues={formValues}
+            form={formConfig}
             mode={mode}
             record={record}
             ctx={ctx}
@@ -387,6 +392,7 @@ export default function FormRenderer({
       idPrefix={formUid}
       readOnly={readOnlyFieldIds?.includes(field.id) ?? false}
       formValues={values}
+      form={form}
     />
   );
 
