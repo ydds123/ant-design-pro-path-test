@@ -12448,17 +12448,9 @@
                   },
                   "maxCount": 5,
                   "accept": [
-                    "DOCX",
-                    "DOC",
-                    "PDF",
-                    "XLSX",
-                    "XLS",
                     "JPG",
                     "PNG",
-                    "JPEG",
-                    "MP4",
-                    "ZIP",
-                    "RAR"
+                    "JPEG"
                   ],
                   "forcePhoto": false,
                   "displayImages": true
@@ -13080,7 +13072,21 @@
                     }
                   ],
                   "logicRules": [],
-                  "optionRules": [],
+                  "optionRules": [
+                    {
+                      "id": "or-1797484262735-8177-1",
+                      "optionId": "co-1797484279739-0884",
+                      "conditions": [
+                        {
+                          "fieldId": "fld-1797484014551-8286",
+                          "op": "in",
+                          "optionIds": [
+                            "co-1797484025071-9187"
+                          ]
+                        }
+                      ]
+                    }
+                  ],
                   "valueDefault": {
                     "mode": "manual",
                     "nodeId": null
@@ -13114,7 +13120,7 @@
                   "optionRules": [],
                   "valueDefault": {
                     "mode": "node",
-                    "nodeId": "Activity_0h6x2vo"
+                    "nodeId": "Activity_18ms0eq"
                   }
                 },
                 "fld-1797484304747-1502": {
@@ -13142,7 +13148,7 @@
                   "rangeMessage": "",
                   "valueDefault": {
                     "mode": "node",
-                    "nodeId": "Activity_0h6x2vo"
+                    "nodeId": "Activity_18ms0eq"
                   }
                 },
                 "fld-1797484322746-5591": {
