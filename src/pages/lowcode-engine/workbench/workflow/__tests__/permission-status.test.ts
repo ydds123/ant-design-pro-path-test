@@ -206,17 +206,8 @@ describe('更换状态字典（Q02 验收 8.1.3）', () => {
     if (endApproved?.kind === 'end') {
       expect(endApproved.statusOptionId).toBeNull();
     }
-    // 已撤回在精简字典里 → 保留；已驳回 / 已终止不在 → 清空
-    expect(result.workflow.actionStatus).toEqual({
-      back: null,
-      withdraw: 'oi-wf-withdrawn',
-      terminate: null,
-    });
-    expect(result.clearedActions).toEqual(['back', 'terminate']);
     expect(result.clearedNodeNames).toContain('部门负责人审批');
-    expect(result.clearedCount).toBe(
-      result.clearedNodeNames.length + result.clearedActions.length,
-    );
+    expect(result.clearedCount).toBe(result.clearedNodeNames.length);
   });
 
   it('换回包含全部状态的字典时不清空任何状态', () => {
@@ -229,7 +220,6 @@ describe('更换状态字典（Q02 验收 8.1.3）', () => {
     const result = switchStatusSource(workflow, defaultDict.id, defaultDict);
     expect(result.clearedCount).toBe(0);
     expect(result.workflow.nodes).toEqual(workflow.nodes);
-    expect(result.workflow.actionStatus).toEqual(workflow.actionStatus);
   });
 });
 
@@ -256,7 +246,6 @@ describe('预估通过人数三种显示（Q02 验收 8.1.4）', () => {
       defaultComment: '',
       statusOptionId: null,
       fieldPermissions: [],
-      fieldDefaults: [],
       operations: [
         {
           key: 'approve',

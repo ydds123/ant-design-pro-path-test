@@ -23,7 +23,7 @@ describe('新建台账的空白快照（PRD 3.2 / 3.4）', () => {
       },
       list: {
         columns: [],
-        filters: [],
+        rowOpsWidth: 160,
         pageSize: 50,
         fixFirstColumn: false,
         defaultSort: {
@@ -44,11 +44,6 @@ describe('新建台账的空白快照（PRD 3.2 / 3.4）', () => {
       },
       workflow: {
         statusSourceId: 'os-wf-status',
-        actionStatus: {
-          back: 'oi-wf-rejected',
-          withdraw: 'oi-wf-withdrawn',
-          terminate: 'oi-wf-terminated',
-        },
         document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
         nodes: [],
         edges: [],

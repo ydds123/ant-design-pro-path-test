@@ -1,11 +1,7 @@
-import { DatePicker, Radio, Select } from 'antd';
+import { DatePicker, Radio, theme } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import {
-  dateRefCandidates,
-  validateFieldForPublish,
-  validateFieldForSave,
-} from '../../../engine/rules/fieldProps';
-import { emptySelectSourceCtx } from '../../../engine/rules/selectSource';
+import { dateRangeSummary } from '../../../engine/rules/dateCompare';
+import { validateFieldForSave } from '../../../engine/rules/fieldProps';
 import type { DateTimeField, FormConfig } from '../../../engine/types';
 import { PropGroup, PropItem, type UpdateField } from './CommonProps';
 
@@ -15,13 +11,6 @@ export interface DateTimePropsProps {
   onUpdateField: UpdateField;
 }
 
-const LOGIC_OPTIONS = [
-  { label: '常规', value: 'normal' },
-  { label: '不小于当前', value: 'notBeforeNow' },
-  { label: '在指定日期之后', value: 'after' },
-  { label: '在指定日期之前', value: 'before' },
-];
-
 const STORAGE_FORMAT = 'YYYY-MM-DD HH:mm:ss';
 
 /** 日期时间的高级属性（PRD 3.3）。 */
@@ -30,12 +19,8 @@ export default function DateTimeProps({
   form,
   onUpdateField,
 }: DateTimePropsProps) {
+  const { token } = theme.useToken();
   const messages = validateFieldForSave(field);
-  const publishMessages = validateFieldForPublish(
-    field,
-    form,
-    emptySelectSourceCtx(),
-  );
   const update = (mutator: (target: DateTimeField) => void) =>
     onUpdateField(field.id, (target) => {
       if (target.type === 'datetime') {
@@ -43,8 +28,7 @@ export default function DateTimeProps({
       }
     });
 
-  const needsRef = field.logic === 'after' || field.logic === 'before';
-  const candidates = dateRefCandidates(form, field.id);
+  const rangeSummary = dateRangeSummary(field, form);
   const defaultValue: Dayjs | null = field.defaultValue
     ? dayjs(field.defaultValue)
     : null;
@@ -68,51 +52,26 @@ export default function DateTimeProps({
           />
         </PropItem>
 
-        <PropItem label="逻辑取值" required>
-          <Select
-            style={{ width: '100%' }}
-            value={field.logic}
-            options={LOGIC_OPTIONS}
-            onChange={(value: DateTimeField['logic']) => {
-              update((target) => {
-                target.logic = value;
-              });
+        <PropItem label="逻辑取值" hint="取值范围由字段规则配置，此处只读预览">
+          <div
+            style={{
+              padding: '4px 11px',
+              border: `1px solid ${token.colorBorder}`,
+              borderRadius: 6,
+              minHeight: 32,
+              lineHeight: '22px',
+              fontSize: 13,
+              color: token.colorText,
+              whiteSpace: 'normal',
+              wordBreak: 'break-all',
             }}
-          />
-        </PropItem>
-
-        {needsRef ? (
-          <div style={{ paddingLeft: 12 }}>
-            <PropItem
-              label="参考字段"
-              required
-              warning={publishMessages.refFieldId}
-            >
-              <Select
-                style={{ width: '100%' }}
-                placeholder="请选择参考字段"
-                showSearch={{ optionFilterProp: 'label' }}
-                allowClear
-                value={field.refFieldId ?? undefined}
-                options={candidates.map((candidate) => ({
-                  label: candidate.name,
-                  value: candidate.id,
-                }))}
-                notFoundContent={
-                  candidates.length === 0 ? '暂无可选项' : '未找到匹配选项'
-                }
-                onChange={(value: string | undefined) => {
-                  update((target) => {
-                    target.refFieldId = value ?? null;
-                  });
-                }}
-              />
-            </PropItem>
+          >
+            {rangeSummary}
           </div>
-        ) : null}
+        </PropItem>
       </PropGroup>
 
-      {field.logic === 'normal' ? (
+      {field.valueDefault.mode === 'manual' ? (
         <PropGroup title="默认值">
           <PropItem
             label="默认值"

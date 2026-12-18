@@ -28,7 +28,7 @@ const MENU: MenuConfig = {
 
 const LIST: ListConfig = {
   columns: [],
-  filters: [],
+  rowOpsWidth: 160,
   pageSize: 10,
   fixFirstColumn: false,
   defaultSort: { ref: { kind: 'system', key: 'createTime' }, order: 'desc' },
@@ -79,11 +79,6 @@ function legacySnapshot(): ConfigSnapshot {
     list: LIST,
     workflow: {
       statusSourceId: 'os-wf-status',
-      actionStatus: {
-        back: 'oi-wf-rejected',
-        withdraw: 'oi-wf-withdrawn',
-        terminate: 'oi-wf-terminated',
-      },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],

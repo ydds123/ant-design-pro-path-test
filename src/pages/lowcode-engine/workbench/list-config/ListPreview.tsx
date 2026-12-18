@@ -7,7 +7,11 @@ import {
 import type { TableColumnsType } from 'antd';
 import { Button, Card, Empty, Pagination, Table } from 'antd';
 import { useEffect, useState } from 'react';
-import { fieldName, refKey } from '../../engine/rules/listColumns';
+import {
+  fieldName,
+  filterableRefs,
+  refKey,
+} from '../../engine/rules/listColumns';
 import type { FilterValue } from '../../engine/serviceContract';
 import { FilterControl } from '../../shared/filters/FilterControl';
 import { filterSpecOf } from '../../shared/filters/filterSpec';
@@ -53,14 +57,14 @@ export default function ListPreview({
     Record<string, FilterValue | undefined>
   >({});
 
-  const filterableRefs = list.filters.filter(
+  const filterRefs = filterableRefs(list).filter(
     (ref) => filterSpecOf(ref, form).kind !== 'none',
   );
 
-  // 筛选项被删除后，丢弃该条件已输入的值，避免重新加回时旧值残留。
+  // 列取消筛选后，丢弃该条件已输入的值，避免重新勾选时旧值残留。
   useEffect(() => {
     const active = new Set(
-      list.filters
+      filterableRefs(list)
         .filter((ref) => filterSpecOf(ref, form).kind !== 'none')
         .map((ref) => refKey(ref)),
     );
@@ -77,7 +81,7 @@ export default function ListPreview({
       }
       return next;
     });
-  }, [list.filters, form]);
+  }, [list, form]);
 
   const tableColumns: TableColumnsType<PreviewRow> = list.columns.map(
     (column, index) => ({
@@ -116,7 +120,7 @@ export default function ListPreview({
   const enabledToolbarOps = list.toolbarOps.filter((op) => op.enabled);
 
   const renderFilterBody = () => {
-    if (filterableRefs.length === 0) {
+    if (filterRefs.length === 0) {
       return <CenterHint text={NO_FILTER_TEXT} />;
     }
     return (
@@ -128,7 +132,7 @@ export default function ListPreview({
           gap: '12px 16px',
         }}
       >
-        {filterableRefs.map((ref) => {
+        {filterRefs.map((ref) => {
           const key = refKey(ref);
           const spec = filterSpecOf(ref, form);
           const controlId = `lc-preview-filter-${key.replace(/[^a-zA-Z0-9_-]/g, '-')}`;

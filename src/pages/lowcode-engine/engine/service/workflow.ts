@@ -1,8 +1,5 @@
 import { deepClone } from '../clone';
-import {
-  WORKFLOW_STATUS_DICT_ID,
-  WORKFLOW_STATUS_OPTION_IDS,
-} from '../constants';
+import { WORKFLOW_STATUS_DICT_ID } from '../constants';
 import { applyAllConditionalDefaults } from '../rules/conditionalDefaults';
 import {
   allowedOps,
@@ -11,6 +8,7 @@ import {
   latestInstanceOf,
 } from '../rules/dataScope';
 import { normalizeFormValues, validateFormValues } from '../rules/formValues';
+import { nodeValueServerWrites } from '../rules/nodeValueDefault';
 import { currentSnapshotOf } from '../rules/publishPreview';
 import { effectiveFormFor } from '../rules/recordSave/permissions';
 import {
@@ -108,11 +106,6 @@ const APPROVAL_ATTACHMENT_EXTS = new Set([
 function emptyWorkflowFallback(): WorkflowConfig {
   return {
     statusSourceId: WORKFLOW_STATUS_DICT_ID,
-    actionStatus: {
-      back: WORKFLOW_STATUS_OPTION_IDS.rejected,
-      withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
-      terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
-    },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes: [],
     edges: [],
@@ -1038,15 +1031,27 @@ export const workflowService: Pick<
         now,
         record,
       );
-      const finalValues = applyAllConditionalDefaults(
+      const withDefaults = applyAllConditionalDefaults(
         snapshot.form,
         record.values,
         defaultsCtx,
       );
-      const finalRecord: LedgerRecord = { ...record, values: finalValues };
-
       // 按开始节点的表单内容校验必填，问题定位到字段。
       const startForm = effectiveFormFor(snapshot, 'start');
+      // 本节点不可编辑或不可见字段的节点取值由服务端在提交时写入。
+      const nodeWrites = nodeValueServerWrites({
+        form: snapshot.form,
+        nodeId: start.id,
+        actor: { id: user.id, name: user.name },
+        time: now,
+        editableFieldIds: startForm.editableFieldIds,
+      });
+      const finalValues =
+        Object.keys(nodeWrites).length > 0
+          ? { ...withDefaults, ...nodeWrites }
+          : withDefaults;
+      const finalRecord: LedgerRecord = { ...record, values: finalValues };
+
       const fieldErrors = validateFormValues(startForm.form, finalValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
@@ -1348,11 +1353,23 @@ export const workflowService: Pick<
         now,
         record,
       );
-      const nextValues = applyAllConditionalDefaults(
+      const withDefaults = applyAllConditionalDefaults(
         snapshot.form,
         baseValues,
         defaultsCtx,
       );
+      // 本节点不可编辑或不可见字段的节点取值由服务端在审批成功时写入。
+      const nodeWrites = nodeValueServerWrites({
+        form: snapshot.form,
+        nodeId: node.id,
+        actor: { id: user.id, name: user.name },
+        time: now,
+        editableFieldIds: effective.editableFieldIds,
+      });
+      const nextValues =
+        Object.keys(nodeWrites).length > 0
+          ? { ...withDefaults, ...nodeWrites }
+          : withDefaults;
       const fieldErrors = validateFormValues(effective.form, nextValues, {
         mode: 'edit',
         optionSources: state.platform.optionSources,
@@ -1957,7 +1974,7 @@ export const workflowService: Pick<
         input.terminal,
         '当前无权终止该记录',
       );
-      const { user, task, instance, ledger, record, snapshot, config, node } =
+      const { user, instance, ledger, record, snapshot, config, node } =
         context;
       ensureNodeOperationOpen(node, instance, 'terminate');
       const reason = requireReason(input.comment, node.id);

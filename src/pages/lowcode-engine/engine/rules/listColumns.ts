@@ -28,11 +28,6 @@ const CANDIDATE_TYPES: ReadonlySet<FieldConfig['type']> = new Set<
   'attachment',
 ]);
 
-/** 可作为筛选项的表单字段类型，与 filterSpec.ts 的筛选控件规格一致。 */
-const FILTERABLE_TYPES: ReadonlySet<FieldConfig['type']> = new Set<
-  FieldConfig['type']
->(['text', 'textarea', 'number', 'datetime', 'select', 'categoryTree']);
-
 /** 表单字段在「添加字段」弹窗类型列的展示名（组件类型名称）。 */
 const FORM_TYPE_LABEL: Partial<Record<FieldConfig['type'], string>> = {
   text: '单行文本',
@@ -133,86 +128,19 @@ export function listCandidates(form: FormConfig): ColumnCandidate[] {
 }
 
 /**
- * 「筛选项」配置的候选（契约 v2.5）：所有可筛选类型的表单字段与系统字段，
- * 不要求是列；也不要求字段已建列（筛选只读记录值）。顺序同添加字段候选。
+ * 运行端筛选区读取的列引用（契约 v3.0：筛选项并回列，筛选区顺序 = 列顺序）。
  */
-export function filterCandidates(form: FormConfig): ColumnCandidate[] {
-  const system: ColumnCandidate[] = SYSTEM_FIELDS.filter(
-    (meta) => meta.filterable,
-  ).map((meta) => ({
-    ref: { kind: 'system', key: meta.key },
-    name: meta.label,
-    typeLabel: '系统字段',
-    group: { kind: 'system' },
-    state: 'available',
-  }));
-  const formGroup: ColumnCandidate[] = [];
-  for (const node of form.canvas) {
-    if (node.kind !== 'group') {
-      continue;
-    }
-    for (const fieldId of node.fieldIds) {
-      const field = form.fields[fieldId];
-      if (!field || field.pendingDelete || field.removedFromCanvas) {
-        continue;
-      }
-      if (field.type === 'system' || !FILTERABLE_TYPES.has(field.type)) {
-        continue;
-      }
-      formGroup.push({
-        ref: { kind: 'field', fieldId },
-        name: field.name,
-        typeLabel: FORM_TYPE_LABEL[field.type] ?? '—',
-        group: { kind: 'form', groupId: node.id, groupName: node.name },
-        state: field.status === 'disabled' ? 'disabled' : 'available',
-      });
-    }
-  }
-  return [...system, ...formGroup];
+export function filterableRefs(list: ListConfig): FieldRef[] {
+  return list.columns
+    .filter((column) => column.filterable === true)
+    .map((column) => ({ ...column.ref }));
 }
 
-/** 添加筛选项：忽略已存在的引用，按传入顺序追加。 */
-export function addFilterRefs(list: ListConfig, refs: FieldRef[]): ListConfig {
-  const existing = new Set(list.filters.map((ref) => refKey(ref)));
-  const next = [...list.filters];
-  for (const ref of refs) {
-    const key = refKey(ref);
-    if (existing.has(key)) {
-      continue;
-    }
-    existing.add(key);
-    next.push(ref);
-  }
-  return { ...list, filters: next };
-}
-
-/** 删除一个筛选项。 */
-export function removeFilterRef(list: ListConfig, key: string): ListConfig {
-  return {
-    ...list,
-    filters: list.filters.filter((ref) => refKey(ref) !== key),
-  };
-}
-
-/** 调整筛选项顺序（拖动或键盘上移/下移）。 */
-export function moveFilterRef(
-  list: ListConfig,
-  from: number,
-  to: number,
-): ListConfig {
-  if (
-    from === to ||
-    from < 0 ||
-    to < 0 ||
-    from >= list.filters.length ||
-    to >= list.filters.length
-  ) {
-    return list;
-  }
-  const filters = [...list.filters];
-  const [moved] = filters.splice(from, 1);
-  filters.splice(to, 0, moved);
-  return { ...list, filters };
+/** 某个列引用当前是否勾选了筛选。 */
+export function isFilterableRef(list: ListConfig, key: string): boolean {
+  return list.columns.some(
+    (column) => column.filterable === true && refKey(column.ref) === key,
+  );
 }
 
 /**
@@ -241,6 +169,7 @@ export function applyColumnSelection(
     added.push({
       ref,
       width: DEFAULT_COLUMN_WIDTH,
+      filterable: false,
       // 「版本」只可作副标题（PRD 3.4「APP 列表样式」）。
       appStyle:
         ref.kind === 'system' && ref.key === 'version' ? 'subtitle' : 'hidden',

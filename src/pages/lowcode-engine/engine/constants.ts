@@ -231,6 +231,8 @@ export const SERVICE_OPS: Record<keyof LedgerService, string> & {
   // 控制台
   listConsoleTree: '读取控制台树',
   listPublishHistory: '读取发布历史',
+  setLedgerStatus: '启用/停用台账',
+  deleteLedger: '删除台账',
   checkConsoleOp: '校验控制台操作',
   // 工作台与草稿
   openWorkbench: '打开工作台',

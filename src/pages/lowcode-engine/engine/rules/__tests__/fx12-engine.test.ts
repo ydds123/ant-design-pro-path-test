@@ -16,14 +16,12 @@ import type {
 } from '../../types';
 import { cleanupFieldReferences } from '../fieldRefCleanup';
 import {
-  addFilterRefs,
   applyColumnSelection,
   fieldName,
-  filterCandidates,
+  filterableRefs,
   isColumnSourceValid,
+  isFilterableRef,
   listCandidates,
-  moveFilterRef,
-  removeFilterRef,
 } from '../listColumns';
 import { normalizeSystemFieldNames } from '../systemFieldNames';
 import {
@@ -69,9 +67,10 @@ function datetimeField(id: string, name: string): DateTimeField {
     type: 'datetime',
     name,
     format: 'datetime',
-    logic: 'normal',
-    refFieldId: null,
+    range: { min: null, max: null },
+    rangeMessage: '',
     defaultValue: null,
+    valueDefault: { mode: 'manual', nodeId: null },
   };
 }
 
@@ -94,6 +93,8 @@ function selectField(
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -130,7 +131,7 @@ function formOf(fields: FieldConfig[]): FormConfig {
 function baseList(columns: ListColumn[]): ListConfig {
   return {
     columns,
-    filters: [],
+    rowOpsWidth: 160,
     pageSize: 50,
     fixFirstColumn: false,
     defaultSort: { ref: { kind: 'system', key: 'updateTime' }, order: 'desc' },
@@ -442,41 +443,23 @@ describe('FX12 列表：单据编号列、筛选项独立于列、系统字段�
       { kind: 'field', fieldId: 'f-serial' },
       { kind: 'field', fieldId: 'f-name' },
     ]);
-    expect(next.columns.every((column) => !('filterable' in column))).toBe(
+    expect(next.columns.every((column) => column.filterable === false)).toBe(
       true,
     );
   });
 
-  it('筛选项候选包含非列字段与系统字段，不含单据编号和版本', () => {
-    const serial: FieldConfig = {
-      ...textField('f-serial', '隐患编码'),
-      type: 'serialNo',
-      binding: { kind: 'system', systemKey: 'businessNo' },
-      prefix: '',
-      suffix: '',
-      vars: ['Y'],
-      ruleSource: 'createTime',
-    };
+  it('系统字段显示名：流程状态、当前节点', () => {
     const form = formOf([
-      serial,
       textField('f-dept', '责任部门'),
-      datetimeField('f-date', '日期'),
       systemField('f-status', 'status', '流程状态'),
     ]);
-    const candidates = filterCandidates(form);
-    const names = candidates.map((candidate) => candidate.name);
-    expect(names).toContain('责任部门');
-    expect(names).toContain('流程状态');
-    expect(names).toContain('当前节点');
-    expect(names).not.toContain('数据版本');
-    expect(names).not.toContain('隐患编码');
     expect(fieldName({ kind: 'system', key: 'status' }, form)).toBe('流程状态');
     expect(fieldName({ kind: 'system', key: 'taskNodeName' }, form)).toBe(
       '当前节点',
     );
   });
 
-  it('筛选项独立于列：增删排序按 ref 操作，删除字段时同步清理筛选引用', () => {
+  it('筛选项并回列：按列顺序读取勾选 filterable 的列，删除字段时同步清理', () => {
     const form = formOf([
       textField('f-a', '字段A'),
       textField('f-b', '字段B'),
@@ -486,30 +469,28 @@ describe('FX12 列表：单据编号列、筛选项独立于列、系统字段�
       {
         ref: { kind: 'field', fieldId: 'f-a' },
         width: 160,
+        filterable: true,
         appStyle: 'title',
       },
+      {
+        ref: { kind: 'field', fieldId: 'f-b' },
+        width: 160,
+        filterable: true,
+        appStyle: 'hidden',
+      },
+      {
+        ref: { kind: 'system', key: 'status' },
+        width: 160,
+        filterable: false,
+        appStyle: 'hidden',
+      },
     ]);
-    let next = addFilterRefs(list, [
-      { kind: 'field', fieldId: 'f-b' },
-      { kind: 'field', fieldId: 'f-b' },
-      { kind: 'system', key: 'status' },
-    ]);
-    expect(next.filters).toEqual([
-      { kind: 'field', fieldId: 'f-b' },
-      { kind: 'system', key: 'status' },
-    ]);
-    next = addFilterRefs(next, [{ kind: 'field', fieldId: 'f-c' }]);
-    next = moveFilterRef(next, 0, 2);
-    expect(next.filters).toEqual([
-      { kind: 'system', key: 'status' },
-      { kind: 'field', fieldId: 'f-c' },
-      { kind: 'field', fieldId: 'f-b' },
-    ]);
-    next = removeFilterRef(next, 'sys:status');
-    expect(next.filters).toEqual([
-      { kind: 'field', fieldId: 'f-c' },
+    expect(filterableRefs(list)).toEqual([
+      { kind: 'field', fieldId: 'f-a' },
       { kind: 'field', fieldId: 'f-b' },
     ]);
+    expect(isFilterableRef(list, 'f:f-a')).toBe(true);
+    expect(isFilterableRef(list, 'sys:status')).toBe(false);
 
     const snapshot = {
       menu: {
@@ -523,17 +504,20 @@ describe('FX12 列表：单据编号列、筛选项独立于列、系统字段�
         involveApproval: false,
       },
       form,
-      list: { ...list, filters: [{ kind: 'field' as const, fieldId: 'f-b' }] },
+      list,
       workflow: {
         statusSourceId: 'os-wf-status',
-        actionStatus: { back: null, withdraw: null, terminate: null },
         document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
         nodes: [],
         edges: [],
       },
     };
     const cleaned = cleanupFieldReferences(snapshot, 'f-b');
-    expect(cleaned.snapshot.list.filters).toEqual([]);
+    expect(
+      cleaned.snapshot.list.columns.some(
+        (column) => column.ref.kind === 'field' && column.ref.fieldId === 'f-b',
+      ),
+    ).toBe(false);
     expect(cleaned.summary.list).toBe(1);
   });
 

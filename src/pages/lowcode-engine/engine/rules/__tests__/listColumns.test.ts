@@ -346,9 +346,10 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
       ...baseField({ id: 'f-extra-date', name: '额外日期' }),
       type: 'datetime',
       format: 'datetime',
-      logic: 'normal',
-      refFieldId: null,
+      range: { min: null, max: null },
+      rangeMessage: '',
       defaultValue: null,
+      valueDefault: { mode: 'manual', nodeId: null },
     };
     group.fieldIds.push('f-extra-date');
     expect(
@@ -365,9 +366,10 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
       ...baseField({ id, name }),
       type: 'datetime' as const,
       format: 'datetime' as const,
-      logic: 'normal' as const,
-      refFieldId: null,
+      range: { min: null, max: null },
+      rangeMessage: '',
       defaultValue: null,
+      valueDefault: { mode: 'manual' as const, nodeId: null },
     });
     form.fields['f-early'] = dateField('f-early', '更早日期');
     form.fields['f-late'] = dateField('f-late', '更晚日期');
@@ -383,6 +385,7 @@ describe('列表候选与增删列（PRD 3.4、2.6、2.7）', () => {
     const listedDate = (fieldId: string) => ({
       ref: { kind: 'field' as const, fieldId },
       width: 160,
+      filterable: false,
       appStyle: 'hidden' as const,
     });
     snapshot.list.columns = [

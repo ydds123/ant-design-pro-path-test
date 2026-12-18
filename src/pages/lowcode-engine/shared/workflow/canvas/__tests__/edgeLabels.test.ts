@@ -155,7 +155,6 @@ describe('edgeLabels（连线标签尺寸与位置）', () => {
     };
     const freeWorkflow: WorkflowConfig = {
       statusSourceId: 'os-wf-status',
-      actionStatus: { back: null, withdraw: null, terminate: null },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [end],
       edges: [],

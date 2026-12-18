@@ -57,6 +57,8 @@ function selectField(): SelectField {
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
   };
 }
 

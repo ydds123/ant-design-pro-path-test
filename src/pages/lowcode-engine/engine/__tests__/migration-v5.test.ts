@@ -177,7 +177,7 @@ function migrated(): DemoState {
 describe('v4 → v5 迁移（Q01 验收 1）', () => {
   it('平台补岗位、用户岗位与状态字典', () => {
     const state = migrated();
-    expect(state.schemaVersion).toBe(8);
+    expect(state.schemaVersion).toBe(9);
     expect(state.platform.posts.map((item) => item.name)).toEqual([
       '部门负责人',
       '安全主管',
@@ -210,7 +210,7 @@ describe('v4 → v5 迁移（Q01 验收 1）', () => {
     ]);
   });
 
-  it('流程配置转成 v2.0：状态、动作状态、文档、节点坐标与节点配置', () => {
+  it('流程配置转成 v2.0 并迁移到 v9：状态、文档、节点坐标与节点配置，不再含动作状态', () => {
     const state = migrated();
     const l4 = state.ledgers.find((item) => item.id === 'L4');
     const snapshot = l4?.versions[0]?.snapshot;
@@ -219,11 +219,7 @@ describe('v4 → v5 迁移（Q01 验收 1）', () => {
     }
     const workflow = snapshot.workflow;
     expect(workflow.statusSourceId).toBe('os-wf-status');
-    expect(workflow.actionStatus).toEqual({
-      back: 'oi-wf-rejected',
-      withdraw: 'oi-wf-withdrawn',
-      terminate: 'oi-wf-terminated',
-    });
+    expect('actionStatus' in workflow).toBe(false);
     expect(workflow.document).toEqual({
       titleFieldId: null,
       codeFieldId: null,

@@ -42,7 +42,6 @@ function approvalNode(
     defaultComment: '',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations,
     operationsConfigured: true,
     fieldPermissionsConfigured: true,
@@ -174,7 +173,6 @@ describe('FX11 节点操作运行端纯函数', () => {
 describe('FX11 审批进度：生效目标未走到算 skipped', () => {
   const workflow: WorkflowConfig = {
     statusSourceId: 'os-wf-status',
-    actionStatus: { back: null, withdraw: null, terminate: null },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes: [
       {
@@ -184,7 +182,6 @@ describe('FX11 审批进度：生效目标未走到算 skipped', () => {
         position: { x: 0, y: 0 },
         statusOptionId: null,
         fieldPermissions: [],
-        fieldDefaults: [],
       },
       approvalNode('n1', [
         operation('approve'),

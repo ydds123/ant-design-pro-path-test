@@ -173,6 +173,8 @@ export const workbenchService: Pick<
           draft.ledgers.push({
             id,
             code,
+            status: 'active',
+            deletedAt: null,
             createdAt,
             tableStatus,
             tableName:

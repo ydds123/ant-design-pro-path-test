@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   Checkbox,
-  Drawer,
   Modal,
   Result,
   Space,
@@ -21,19 +20,23 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { effectiveBatchFields } from '../../engine/rules/batch';
 import { resolveCategoryNodes } from '../../engine/rules/category';
+import { displayStatus } from '../../engine/rules/displayStatus';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   formatFieldValue,
   formatSystemValue,
 } from '../../engine/rules/fieldDisplay';
-import { fieldName, refKey } from '../../engine/rules/listColumns';
+import {
+  fieldName,
+  filterableRefs,
+  refKey,
+} from '../../engine/rules/listColumns';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { ledgerService } from '../../engine/service';
 import type {
   FilterValue,
   RuntimeMeta,
   ServiceError,
-  ValidationIssue,
 } from '../../engine/serviceContract';
 import { useDemoState } from '../../engine/store';
 import type { FieldConfig, ID, LedgerRecord } from '../../engine/types';
@@ -203,6 +206,7 @@ function StandardLedgerPage({
   const [expandedFilters, setExpandedFilters] = useState(false);
   // 演示身份切换后，入口、数据范围与操作权限都要重新读取。
   const currentUserId = useDemoState((state) => state.demo.currentUserId);
+  const workflowInstances = useDemoState((state) => state.workflowInstances);
   const fill = useFillHeight<HTMLDivElement>();
   const [tableEl, setTableEl] = useState<HTMLDivElement | null>(null);
   const [tableAreaHeight, setTableAreaHeight] = useState(0);
@@ -402,7 +406,7 @@ function StandardLedgerPage({
     if (!snapshot) {
       return [];
     }
-    return snapshot.list.filters
+    return filterableRefs(snapshot.list)
       .map((ref) => ({
         key: refKey(ref),
         spec: filterSpecOf(ref, snapshot.form),
@@ -670,9 +674,19 @@ function StandardLedgerPage({
         isTime = systemKey === 'createTime' || systemKey === 'updateTime';
         render = (record) => {
           if (systemKey === 'status') {
+            const resolved = displayStatus(
+              record,
+              record.sys.workflowInstanceId
+                ? (workflowInstances.find(
+                    (instance) => instance.id === record.sys.workflowInstanceId,
+                  ) ?? null)
+                : null,
+              optionSources,
+            );
             return (
               <StatusTag
                 status={record.sys.status}
+                info={resolved}
                 optionSources={optionSources}
                 statusSourceId={snapshot.workflow.statusSourceId}
               />

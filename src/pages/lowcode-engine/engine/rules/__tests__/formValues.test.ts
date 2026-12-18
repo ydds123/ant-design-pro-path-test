@@ -84,9 +84,10 @@ function datetimeField(overrides: Partial<DateTimeField>): DateTimeField {
     id: 'fld-datetime',
     type: 'datetime',
     format: 'date',
-    logic: 'normal',
-    refFieldId: null,
+    range: { min: null, max: null },
+    rangeMessage: '',
     defaultValue: null,
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -105,6 +106,8 @@ function selectField(overrides: Partial<SelectField>): SelectField {
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -117,6 +120,7 @@ function attachmentField(overrides: Partial<AttachmentField>): AttachmentField {
     maxCount: 10,
     accept: ['PDF'],
     forcePhoto: false,
+    displayImages: true,
     ...overrides,
   };
 }
@@ -248,14 +252,14 @@ describe('2. initialValues', () => {
     __resetStoreForTest();
   });
 
-  it('文本默认值、数值默认值带入；逻辑非「常规」的日期默认值不带入', () => {
+  it('文本默认值、数值默认值带入；节点取值的日期不带入手动默认值', () => {
     const form = formOf([
       textField({ id: 'fld-name', name: '巡检点名称', defaultValue: '一号泵' }),
       numberField({ id: 'fld-num', name: '数量', defaultValue: 5 }),
       datetimeField({
         id: 'fld-date',
         name: '启用日期',
-        logic: 'after',
+        valueDefault: { mode: 'node', nodeId: 'wf-start' },
         defaultValue: '2026-11-23 00:00:00',
       }),
     ]);

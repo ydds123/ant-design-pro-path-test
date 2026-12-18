@@ -57,6 +57,8 @@ function customSelect(
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules,
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
   };
 }
 

@@ -218,8 +218,11 @@ export function validateBatchValues(
  * 逻辑表单的目标字段仍可批量修改：批量不计算显隐，因此清空规则。
  */
 function neutralizeField(field: FieldConfig): FieldConfig {
-  if (field.type === 'datetime' && field.logic !== 'normal') {
-    return { ...field, required: false, logic: 'normal', refFieldId: null };
+  if (
+    field.type === 'datetime' &&
+    (field.range.min !== null || field.range.max !== null)
+  ) {
+    return { ...field, required: false, range: { min: null, max: null } };
   }
   if (
     (field.type === 'select' || field.type === 'categoryTree') &&

@@ -1,5 +1,5 @@
 /**
- * 低代码引擎 demo · 数据契约（v2.5，由 Claude 维护；v2.5 签字照现有 APP（逐笔签字人/时间/方式、人员电子签名库、全局识别方式、多签至少 1 人最多 10 人）、列表筛选独立于列、结构版本 8（2026-12-17 R6 与批次复盘）；v2.3v2.3 节点操作列表（文案、主要/其他、审批后生效）、签字方式（不限/指定、单签/多签）、配置状态标记、结构版本 7（2026-12-17 需求文档 requirements/节点操作配置.md）；v2.2v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
+ * 低代码引擎 demo · 数据契约（v3.0，由 Claude 维护；v3.0 用户 12-18 体验反馈：台账状态与逻辑删除、字段节点取值（替换节点默认值）、逻辑选项（替换节点隐藏选项）、日期取值范围（替换 logic）、附件直接显示图片、列表筛选并回列与操作列宽、移除动作状态、结构版本 9；v2.5v2.5 签字照现有 APP（逐笔签字人/时间/方式、人员电子签名库、全局识别方式、多签至少 1 人最多 10 人）、列表筛选独立于列、结构版本 8（2026-12-17 R6 与批次复盘）；v2.3v2.3 节点操作列表（文案、主要/其他、审批后生效）、签字方式（不限/指定、单签/多签）、配置状态标记、结构版本 7（2026-12-17 需求文档 requirements/节点操作配置.md）；v2.2v2.2 取值来源（当前办理人/当前部门/当前时间/固定值）、节点默认值、节点隐藏选项、结构版本 6（2026-12-17 隐患治理验证）；v2.1 部门维度精确匹配、流程参与人可查看、系统字段记录常驻；v2.0 流程与审批按用户 2026-12-16 附图重做：状态字典、四维度交集、岗位、签字、转办、画布坐标；
  *   v1.4.1 补齐 R3 已用字段；v1.2 重构选择器；v1.3 新增流程与审批；
  *   v1.4 审批开关移到菜单配置「是否涉及审批」、结构版本 4、旧数据迁移不再整体重置）
  *
@@ -237,6 +237,10 @@ export interface LedgerFunction {
   registeredButtons: Partial<
     Record<Terminal, Partial<Record<LedgerOpKey, string>>>
   >;
+  /** v3.0 状态：active 正常；disabled 停用（运行端菜单隐藏、按钮权限保留，记录保留，可重新启用）。迁移补 'active' */
+  status: 'active' | 'disabled';
+  /** v3.0 逻辑删除时间：仅停用后可删除；删除后控制台不再显示，菜单注销，记录与版本保留在数据里（无恢复入口）。迁移补 null */
+  deletedAt: DateTimeStr | null;
 }
 
 export interface PublishedVersion {
@@ -266,7 +270,8 @@ export interface ConfigSnapshot {
  * 状态字典是 platform.optionSources 中的数据字典，默认用通用字典 `os-wf-status`
  * （草稿、待审批、审批中、已通过、已驳回、已撤回、已终止），台账可在流程配置中换用其他字典。
  * 写入时机：保存未提交 → 开始节点的状态；到达审批节点 → 该节点的状态；到达结束节点 → 结束节点的状态；
- * 退回、撤回、终止 → WorkflowConfig.actionStatus 中对应的状态。配置为 null 时保持原值。
+ * v3.0 动作写入的状态（用户 12-18 移除「退回/撤回/终止后状态」配置）：退回 → 退回目标节点的节点状态（退回到发起人即开始节点的状态）；
+ * 撤回 → 开始节点的状态；终止 → 不改 sys.status，展示时流程状态一律显示「已终止」（以 WorkflowInstance.status=terminated 为准，灰色）。
  * 权限（能否编辑、删除、撤回、审批）只看实例阶段 WorkflowInstance.status，不看字典值。
  */
 
@@ -302,11 +307,6 @@ export interface NodeFieldPermission {
   visible: boolean;
   editable: boolean;
   required: boolean;
-  /**
-   * v2.2：本节点不提供的选项（仅 custom、dict 选择器，且 editable 为真时生效）。
-   * 候选里去掉这些选项；记录里已有的值照常回显。不能把启用的选项全部隐藏。缺省等同空数组。
-   */
-  hiddenOptionIds?: ID[];
 }
 
 /** 连线条件：字段 等于／不等于 值，行间并且（all）或者（any），最多 10 行 */
@@ -334,11 +334,7 @@ export interface StartNode extends WorkflowNodeBase {
   statusOptionId: ID | null;
   /** 新增、编辑、提交时的表单内容 */
   fieldPermissions: NodeFieldPermission[];
-  /**
-   * v2.2 节点默认值：新增记录打开表单时，给本节点可编辑且为空的字段赋值（来源见 ValueSource）；
-   * 用户可以改；暂存、提交时随表单保存。迁移补空数组。
-   */
-  fieldDefaults: ValueAssignment[];
+  /* v3.0 删除 fieldDefaults（节点默认值）：改为字段上的「节点取值」，见 NodeValueDefault */
 }
 
 export interface ApprovalNode extends WorkflowNodeBase {
@@ -348,11 +344,7 @@ export interface ApprovalNode extends WorkflowNodeBase {
   /** 到达本节点时写入的状态 */
   statusOptionId: ID | null;
   fieldPermissions: NodeFieldPermission[];
-  /**
-   * v2.2 节点默认值：办理人打开审批表单时，给本节点可编辑且为空的字段赋值；用户可以改；暂存、审批时随表单保存。
-   * 先于条件默认：先填节点默认值，之后用户选选项再触发条件默认。迁移补空数组。
-   */
-  fieldDefaults: ValueAssignment[];
+  /* v3.0 删除 fieldDefaults，见 NodeValueDefault */
   /**
    * v2.3 节点操作（需求 requirements/节点操作配置.md §1、§3）：列表里有的才提供，顺序即按钮顺序。
    * 新建节点默认 [审批(主要), 暂存(主要)]；迁移时审批、暂存固定加入，原开关为真的 back/terminate/transfer 依次加入（其他操作）。
@@ -447,8 +439,7 @@ export interface WorkflowEdge {
 export interface WorkflowConfig {
   /** 状态字典（optionSource id），默认 `os-wf-status`；用户 12-17 起在「菜单配置」选择 */
   statusSourceId: ID;
-  /** 动作写入的状态：退回（到发起人或任一节点）、撤回、终止；v2.2 在「菜单配置」状态字典下方配置 */
-  actionStatus: { back: ID | null; withdraw: ID | null; terminate: ID | null };
+  /* v3.0 删除 actionStatus，规则见 sys.status 注释 */
   /** 流程审批集中页的取值：单据名称、单据编号、所属部门/区域取哪个字段；null 时分别用台账名称、业务编号、发起人部门 */
   document: {
     titleFieldId: ID | null;
@@ -669,13 +660,44 @@ export interface NumberField extends FieldBase {
   defaultValue: number | null;
 }
 
+/**
+ * v3.0 日期取值边界：当前时间，或参照另一个日期字段加偏移（offset 可为 0 或负数）。边界一律**含等于**。
+ */
+export type DateBound =
+  | { kind: 'now' }
+  | {
+      kind: 'field';
+      fieldId: ID;
+      offset: { value: number; unit: 'hour' | 'day' };
+    };
+
+/**
+ * v3.0 字段「节点取值」（替换 v2.2 节点默认值，用户 12-18）：仅人员类选择器（employee、contractorPerson、mixPerson）和日期字段可配；
+ * 台账涉及审批时才可选。取值：人员 = 该节点的办理人（开始节点为提交人；多人会签取实际点「审批」的人）；日期 = 该节点的办理时间（审批/提交时间）。
+ * 写入：字段在该节点可编辑时，办理人打开表单即预填（可改）；不可编辑或不可见时，该节点提交/审批成功时服务端写入（覆盖为本次办理人/时间）。
+ * 节点被删除时置回 manual（引用清理计入删除节点的影响清单）。
+ */
+export interface NodeValueDefault {
+  mode: 'manual' | 'node';
+  /** mode=node 时为开始节点或审批节点 id */
+  nodeId: ID | null;
+}
+
 export interface DateTimeField extends FieldBase {
   type: 'datetime';
   format: 'date' | 'datetime';
-  logic: 'normal' | 'notBeforeNow' | 'after' | 'before';
-  refFieldId: ID | null;
-  /** 仅 logic=normal 生效；离开 normal 时保留不生效 */
+  /**
+   * v3.0 取值范围（替换 logic/refFieldId，用户 12-18）：min 最早、max 最晚，都可为 null（不限）。
+   * 迁移：normal → 都 null；notBeforeNow → min now；after → min 参照字段 offset 0；before → max 参照字段 offset 0（由严格改为含等于）。
+   * 校验：选择器里超出范围的日期时间置灰；保存、提交、审批时再校验（需签字的节点在签字步骤之前拦截）；参照字段未填 → 「请先填写{参照字段}」。
+   */
+  range: { min: DateBound | null; max: DateBound | null };
+  /** v3.0 超出范围提示，空串 = 自动生成（如「作业延期时间不能晚于开始作业时间后 72 小时」），≤100 字 */
+  rangeMessage: string;
+  /** 手动默认值；须在范围内，否则不预填 */
   defaultValue: DateTimeStr | null;
+  /** v3.0 默认值取值方式，迁移补 { mode: 'manual', nodeId: null } */
+  valueDefault: NodeValueDefault;
 }
 
 export interface SerialNoField extends FieldBase {
@@ -738,6 +760,20 @@ export interface SelectField extends FieldBase {
   conditionalDefaults: ConditionalDefaultRule[];
   /** 逻辑表单，仅 custom、dict 可配 */
   logicRules: LogicRule[];
+  /**
+   * v3.0 逻辑选项（替换 v2.3 节点隐藏选项，用户 12-18），仅 custom、dict 可配；在表单设计器字段属性里配置，所有节点、无流程台账都生效。
+   * 某选项配了规则时，只有 conditions 全部满足（且）才提供该选项；不满足时候选里去掉，记录里已有的值照常回显。
+   * 条件字段只能是本表单的 custom、dict 选择器（不能是自己）；op：in 等于任一，notIn 不等于任一。迁移补 []。
+   */
+  optionRules: OptionVisibilityRule[];
+  /** v3.0 默认值取值方式（仅人员类来源可选 node），迁移补 { mode: 'manual', nodeId: null } */
+  valueDefault: NodeValueDefault;
+}
+
+export interface OptionVisibilityRule {
+  id: ID;
+  optionId: ID;
+  conditions: Array<{ fieldId: ID; op: 'in' | 'notIn'; optionIds: ID[] }>;
 }
 
 export interface CategoryNode {
@@ -766,6 +802,8 @@ export interface AttachmentField extends FieldBase {
   maxCount: number; // 1–10，默认 10
   accept: string[]; // 默认全选 11 种
   forcePhoto: boolean;
+  /** v3.0 仅 accept 只含图片类型时可配：列表、详情直接显示图片缩略图（点开预览），而不是文件名；默认 true，迁移补 true */
+  displayImages: boolean;
 }
 
 export interface RichTextField extends FieldBase {
@@ -824,6 +862,8 @@ export type FieldRef =
 export interface ListColumn {
   ref: FieldRef;
   width: number; // 80–600，新列 160
+  /** v3.0 筛选项并回列（用户 12-18，图 13）：勾选即作为筛选项，筛选区顺序 = 列顺序；可筛选类型规则同 v2.5（新增附件：按文件名包含关键字） */
+  filterable: boolean;
   appStyle: 'title' | 'subtitle' | 'hidden';
 }
 
@@ -848,11 +888,11 @@ export interface CategoryConfig {
 
 export interface ListConfig {
   columns: ListColumn[];
-  /**
-   * v2.5 筛选项独立于列（H02 缺口：「责任部门」不是列就不能筛选）：顺序即筛选区顺序；可筛选的字段类型规则同原 filterable。
-   * 迁移：取原 columns 里 filterable 为真的 ref，按列顺序。
+  /*
+   * v3.0 删除 filters：迁移时 filters 里的字段若已是列 → 该列 filterable=true；不是列的 → 追加为列（宽 160、appStyle hidden、filterable true）。
    */
-  filters: FieldRef[];
+  /** v3.0 操作列宽（px，80–400），「列与显示」里默认一行「操作」，只能调宽度、不能删除和排序（固定在最右）；迁移补 160 */
+  rowOpsWidth: number;
   pageSize: 10 | 20 | 50 | 100;
   fixFirstColumn: boolean;
   defaultSort: { ref: FieldRef; order: 'desc' | 'asc' };
@@ -955,11 +995,11 @@ export interface FaultRule {
 
 export interface DemoState {
   /**
-   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6，v2.3 为 7，v2.5 为 8。
+   * 结构版本。v1.2 为 2，v1.3 为 3，v1.4 为 4，v2.0 为 5，v2.2 为 6，v2.3 为 7，v2.5 为 8，v3.0 为 9。
    * v1.4 起：版本 ≥2 的本地数据逐级迁移到当前版本，保留全部台账、配置、记录；
    * 只有 v1 或无法解析的数据才重置，重置前把原始数据备份到 `${STORAGE_KEY}:backup`。
    */
-  schemaVersion: 8;
+  schemaVersion: 9;
   platform: {
     menus: PlatformMenu[];
     icons: IconOption[];

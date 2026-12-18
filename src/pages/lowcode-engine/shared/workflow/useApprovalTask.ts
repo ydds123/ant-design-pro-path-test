@@ -7,10 +7,7 @@ import {
   normalizeFormValues,
   validateFormValues,
 } from '../../engine/rules/formValues';
-import {
-  applyNodeDefaults,
-  hiddenOptionIdsForNode,
-} from '../../engine/rules/nodeDefaults';
+import { applyNodeValueDefaults } from '../../engine/rules/nodeValueDefault';
 import {
   emptyBusinessData,
   type SelectSourceCtx,
@@ -242,15 +239,7 @@ export function useApprovalTask({
     }
   };
 
-  const hiddenOptionIds = useMemo(
-    () =>
-      approval
-        ? hiddenOptionIdsForNode(approval.form, approval.node.fieldPermissions)
-        : {},
-    [approval],
-  );
-
-  // 打开审批表单时按当前节点默认值预填一次；预填后用户可修改，切换选项不再触发。
+  // 打开审批表单时按当前节点「节点取值」预填本节点可编辑且为空的字段；预填后用户可改。
   useEffect(() => {
     if (!open || !approval || !permission) {
       return;
@@ -268,50 +257,23 @@ export function useApprovalTask({
     ) {
       return;
     }
-    const assignments = approval.node.fieldDefaults ?? [];
-    if (assignments.length === 0) {
-      defaultsAppliedRef.current = taskKey;
-      return;
-    }
     const now = nowStr();
     const currentUser = users.find((user) => user.id === currentUserId) ?? null;
-    const currentDept = currentUser
-      ? (depts.find((dept) => dept.id === currentUser.deptId) ?? null)
-      : null;
-    const userName = (id: ID) =>
-      users.find((user) => user.id === id)?.name ?? id;
-    const deptName = (id: ID) =>
-      depts.find((dept) => dept.id === id)?.name ?? id;
-    const record = approval.record;
-    const sysValues = {
-      createBy: userName(record.sys.createBy),
-      updateBy: userName(record.sys.updateBy),
-      createDept: deptName(record.sys.createDeptId),
-      updateDept: deptName(record.sys.updateDeptId),
-      createTime: record.sys.createTime,
-      updateTime: record.sys.updateTime,
-      businessNo: record.sys.businessNo,
-    };
     defaultsAppliedRef.current = taskKey;
-    const nextDefaults = applyNodeDefaults<FormValues>({
+    const nextValues = applyNodeValueDefaults({
       form: approval.form,
       values: valuesRef.current,
-      assignments,
+      nodeId: approval.node.id,
+      actor: currentUser
+        ? { id: currentUser.id, name: currentUser.name }
+        : null,
+      time: now,
       editableFieldIds: permission.editableFieldIds,
-      ctx: {
-        currentUser,
-        currentDept,
-        now,
-        users,
-        depts,
-        roles,
-        optionSources,
-        businessData: businessReq.data ?? EMPTY_BUSINESS_DATA,
-        sysValues,
-      },
     });
-    valuesRef.current = nextDefaults;
-    setValues(nextDefaults);
+    if (nextValues !== valuesRef.current) {
+      valuesRef.current = nextValues;
+      setValues(nextValues);
+    }
   }, [
     open,
     approval,
@@ -326,7 +288,6 @@ export function useApprovalTask({
     users,
     depts,
     roles,
-    optionSources,
   ]);
 
   const cacheDraftValues = (source: FormValues) => {
@@ -570,7 +531,6 @@ export function useApprovalTask({
     approval,
     permission,
     readonlyFieldIds,
-    hiddenOptionIds,
     currentUserId,
     values,
     errors,

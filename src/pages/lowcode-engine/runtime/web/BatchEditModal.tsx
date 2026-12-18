@@ -140,7 +140,7 @@ export default function BatchEditModal({
     setStep('confirm');
   };
 
-  const mergeResults = (targetIds: ID[], items: BatchResultItem[]) => {
+  const mergeResults = (_targetIds: ID[], items: BatchResultItem[]) => {
     setResults((previous) => {
       const map = new Map(previous.map((item) => [item.targetId, item]));
       for (const item of items) {
@@ -295,6 +295,7 @@ export default function BatchEditModal({
                         onChange={(value) => changeValue(field.id, value)}
                         error={error}
                         optionSources={optionSources}
+                        formValues={values}
                         mode="edit"
                         record={null}
                         ctx={ctx}

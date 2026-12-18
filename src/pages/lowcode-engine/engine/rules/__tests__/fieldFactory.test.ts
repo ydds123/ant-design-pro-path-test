@@ -73,9 +73,10 @@ describe('字段工厂（PRD 3.3「字段类型与组件」初值）', () => {
           type: 'datetime',
           binding: { kind: 'column', column: '', columnStatus: 'pending' },
           format: 'date',
-          logic: 'normal',
-          refFieldId: null,
+          range: { min: null, max: null },
+          rangeMessage: '',
           defaultValue: null,
+          valueDefault: { mode: 'manual', nodeId: null },
         },
       },
       {
@@ -105,6 +106,8 @@ describe('字段工厂（PRD 3.3「字段类型与组件」初值）', () => {
           defaultOptionIds: [],
           conditionalDefaults: [],
           logicRules: [],
+          optionRules: [],
+          valueDefault: { mode: 'manual', nodeId: null },
         },
       },
       {
@@ -130,6 +133,7 @@ describe('字段工厂（PRD 3.3「字段类型与组件」初值）', () => {
           maxCount: 10,
           accept: [...ATTACHMENT_EXTS],
           forcePhoto: false,
+          displayImages: true,
         },
       },
       {

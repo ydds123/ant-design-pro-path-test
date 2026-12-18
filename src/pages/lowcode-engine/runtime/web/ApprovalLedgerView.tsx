@@ -21,7 +21,11 @@ import {
   formatFieldValue,
   formatSystemValue,
 } from '../../engine/rules/fieldDisplay';
-import { fieldName, refKey } from '../../engine/rules/listColumns';
+import {
+  fieldName,
+  filterableRefs,
+  refKey,
+} from '../../engine/rules/listColumns';
 import {
   buildWorkflowLedgerQuery,
   EMPTY_WORKFLOW_FLOW_FILTERS,
@@ -250,7 +254,7 @@ export default function ApprovalLedgerView({
   );
 
   const filterEntries = useMemo(() => {
-    return snapshot.list.filters
+    return filterableRefs(snapshot.list)
       .map((ref) => ({
         key: refKey(ref),
         spec: filterSpecOf(ref, snapshot.form),
@@ -262,10 +266,11 @@ export default function ApprovalLedgerView({
   const hasStatusColumn = snapshot.list.columns.some(
     (column) => column.ref.kind === 'system' && column.ref.key === 'status',
   );
-  const ledgerHasStatusFilter = snapshot.list.filters.some(
+  const ledgerFilterRefs = filterableRefs(snapshot.list);
+  const ledgerHasStatusFilter = ledgerFilterRefs.some(
     (ref) => ref.kind === 'system' && ref.key === 'status',
   );
-  const ledgerHasNodeFilter = snapshot.list.filters.some(
+  const ledgerHasNodeFilter = ledgerFilterRefs.some(
     (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
   );
 
@@ -470,7 +475,8 @@ export default function ApprovalLedgerView({
         if (systemKey === 'status') {
           return (
             <StatusTag
-              status={record?.sys.status ?? null}
+              status={row.status?.optionId ?? null}
+              info={row.status}
               optionSources={optionSources}
               statusSourceId={snapshot.workflow.statusSourceId}
             />

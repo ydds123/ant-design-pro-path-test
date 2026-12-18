@@ -26,7 +26,6 @@ export interface AppApprovalFormProps {
   ctx: DisplayCtx;
   readOnlyFieldIds: ID[];
   currentUserId?: ID | null;
-  hiddenOptionIds?: Record<ID, ID[]>;
   onChange(fieldId: ID, value: FieldValue): void;
 }
 
@@ -69,7 +68,6 @@ export default function AppApprovalForm({
   ctx,
   readOnlyFieldIds,
   currentUserId,
-  hiddenOptionIds,
   onChange,
 }: AppApprovalFormProps) {
   const layout = visibleFormLayout(form);
@@ -103,7 +101,6 @@ export default function AppApprovalForm({
                 terminal="app"
                 readOnlyFieldIds={readOnlyFieldIds}
                 currentUserId={currentUserId}
-                hiddenOptionIds={hiddenOptionIds}
               />
             ),
           }))}
@@ -130,7 +127,6 @@ export default function AppApprovalForm({
             terminal="app"
             readOnlyFieldIds={readOnlyFieldIds}
             currentUserId={currentUserId}
-            hiddenOptionIds={hiddenOptionIds}
           />
         </Card>
       ))}

@@ -99,9 +99,10 @@ export function createField(
         type: 'datetime',
         binding: columnBinding(),
         format: 'date',
-        logic: 'normal',
-        refFieldId: null,
+        range: { min: null, max: null },
+        rangeMessage: '',
         defaultValue: null,
+        valueDefault: { mode: 'manual', nodeId: null },
       };
     case 'serialNo':
       return {
@@ -128,6 +129,8 @@ export function createField(
         defaultOptionIds: [],
         conditionalDefaults: [],
         logicRules: [],
+        optionRules: [],
+        valueDefault: { mode: 'manual', nodeId: null },
       };
     case 'categoryTree':
       return {
@@ -149,6 +152,7 @@ export function createField(
         maxCount: 10,
         accept: [...ATTACHMENT_EXTS],
         forcePhoto: false,
+        displayImages: true,
       };
     case 'richText':
       return {

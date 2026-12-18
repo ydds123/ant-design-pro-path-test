@@ -22,6 +22,7 @@ const FIELD: AttachmentFieldConfig = {
   maxCount: 2,
   accept: ['PNG', 'PDF', 'DOCX'],
   forcePhoto: false,
+  displayImages: true,
 };
 
 const CTX: DisplayCtx = { users: [], depts: [], currentVersion: 1 };

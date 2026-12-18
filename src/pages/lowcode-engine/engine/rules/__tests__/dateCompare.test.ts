@@ -1,5 +1,10 @@
-import type { DateTimeField, FieldConfig, FormConfig } from '../../types';
-import { checkDateCompare } from '../dateCompare';
+import type {
+  DateBound,
+  DateTimeField,
+  FieldConfig,
+  FormConfig,
+} from '../../types';
+import { checkDateCompare, dateRangeSummary } from '../dateCompare';
 import { validateFormValues } from '../formValues';
 
 const BASE = {
@@ -24,9 +29,10 @@ function datetimeField(overrides: Partial<DateTimeField>): DateTimeField {
     id: 'fld-date',
     type: 'datetime',
     format: 'date',
-    logic: 'normal',
-    refFieldId: null,
+    range: { min: null, max: null },
+    rangeMessage: '',
     defaultValue: null,
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -49,17 +55,72 @@ function formOf(fields: FieldConfig[]): FormConfig {
   return form;
 }
 
+function fieldBound(
+  fieldId: string,
+  value = 0,
+  unit: 'hour' | 'day' = 'day',
+): DateBound {
+  return {
+    kind: 'field',
+    fieldId,
+    offset: { value, unit },
+  };
+}
+
 const NOW = '2026-12-10 10:00:00';
 
-describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
-  it('之后：目标须严格晚于参考；相等与更早都报错', () => {
+describe('checkDateCompare（契约 v3.0 日期取值范围）', () => {
+  it('最晚边界：晚于边界报错，等于边界通过（含等于）', () => {
+    const form = formOf([
+      datetimeField({
+        id: 'fld-start',
+        name: '开始作业时间',
+        format: 'datetime',
+      }),
+      datetimeField({
+        id: 'fld-delay',
+        name: '作业延期时间',
+        format: 'datetime',
+        range: {
+          min: { kind: 'now' },
+          max: fieldBound('fld-start', 72, 'hour'),
+        },
+      }),
+    ]);
+    const base = { 'fld-start': '2026-12-10 08:00:00' };
+    expect(
+      checkDateCompare(
+        form,
+        { ...base, 'fld-delay': '2026-12-13 09:00:00' },
+        NOW,
+      ),
+    ).toEqual({
+      'fld-delay': '作业延期时间不能晚于开始作业时间后 72 小时',
+    });
+    // 等于边界通过。
+    expect(
+      checkDateCompare(
+        form,
+        { ...base, 'fld-delay': '2026-12-13 08:00:00' },
+        NOW,
+      ),
+    ).toEqual({});
+    expect(
+      checkDateCompare(
+        form,
+        { ...base, 'fld-delay': '2026-12-12 09:00:00' },
+        NOW,
+      ),
+    ).toEqual({});
+  });
+
+  it('最早边界：早于边界报错，等于边界通过；默认文案按契约生成', () => {
     const form = formOf([
       datetimeField({ id: 'fld-register', name: '登记日期' }),
       datetimeField({
         id: 'fld-rectify',
         name: '整改日期',
-        logic: 'after',
-        refFieldId: 'fld-register',
+        range: { min: fieldBound('fld-register'), max: null },
       }),
     ]);
     expect(
@@ -68,64 +129,42 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
         { 'fld-register': '2026-12-10', 'fld-rectify': '2026-12-09' },
         NOW,
       ),
-    ).toEqual({ 'fld-rectify': '整改日期须晚于登记日期' });
+    ).toEqual({ 'fld-rectify': '整改日期不能早于登记日期' });
     expect(
       checkDateCompare(
         form,
         { 'fld-register': '2026-12-10', 'fld-rectify': '2026-12-10' },
         NOW,
       ),
-    ).toEqual({ 'fld-rectify': '整改日期须晚于登记日期' });
-    expect(
-      checkDateCompare(
-        form,
-        { 'fld-register': '2026-12-10', 'fld-rectify': '2026-12-11' },
-        NOW,
-      ),
     ).toEqual({});
   });
 
-  it('之前：目标须严格早于参考', () => {
-    const form = formOf([
-      datetimeField({ id: 'fld-start', name: '开始日期' }),
-      datetimeField({
-        id: 'fld-end',
-        name: '结束日期',
-        logic: 'before',
-        refFieldId: 'fld-start',
-      }),
-    ]);
-    expect(
-      checkDateCompare(
-        form,
-        { 'fld-start': '2026-12-10', 'fld-end': '2026-12-10' },
-        NOW,
-      ),
-    ).toEqual({ 'fld-end': '结束日期须早于开始日期' });
-    expect(
-      checkDateCompare(
-        form,
-        { 'fld-start': '2026-12-10', 'fld-end': '2026-12-11' },
-        NOW,
-      ),
-    ).toEqual({ 'fld-end': '结束日期须早于开始日期' });
-    expect(
-      checkDateCompare(
-        form,
-        { 'fld-start': '2026-12-10', 'fld-end': '2026-12-09' },
-        NOW,
-      ),
-    ).toEqual({});
-  });
-
-  it('参考为空提示「请先填写{参考字段名称}」', () => {
+  it('自定义超出范围提示优先于自动生成', () => {
     const form = formOf([
       datetimeField({ id: 'fld-register', name: '登记日期' }),
       datetimeField({
         id: 'fld-rectify',
         name: '整改日期',
-        logic: 'after',
-        refFieldId: 'fld-register',
+        rangeMessage: '整改日期不能早于登记日期，请调整',
+        range: { min: fieldBound('fld-register'), max: null },
+      }),
+    ]);
+    expect(
+      checkDateCompare(
+        form,
+        { 'fld-register': '2026-12-10', 'fld-rectify': '2026-12-09' },
+        NOW,
+      ),
+    ).toEqual({ 'fld-rectify': '整改日期不能早于登记日期，请调整' });
+  });
+
+  it('参考字段未填提示「请先填写{参照字段}」', () => {
+    const form = formOf([
+      datetimeField({ id: 'fld-register', name: '登记日期' }),
+      datetimeField({
+        id: 'fld-rectify',
+        name: '整改日期',
+        range: { min: fieldBound('fld-register'), max: null },
       }),
     ]);
     expect(
@@ -133,70 +172,12 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
     ).toEqual({ 'fld-rectify': '请先填写登记日期' });
   });
 
-  it('两个字段都是年月日时分按分钟比较，否则按自然日', () => {
-    const dateForm = formOf([
-      datetimeField({ id: 'fld-register', name: '登记日期' }),
-      datetimeField({
-        id: 'fld-rectify',
-        name: '整改日期',
-        logic: 'after',
-        refFieldId: 'fld-register',
-      }),
-    ]);
-    // 同一天但时分更晚：按自然日比较仍报错。
-    expect(
-      checkDateCompare(
-        dateForm,
-        {
-          'fld-register': '2026-12-10 09:00:00',
-          'fld-rectify': '2026-12-10 18:00:00',
-        },
-        NOW,
-      ),
-    ).toEqual({ 'fld-rectify': '整改日期须晚于登记日期' });
-
-    const minuteForm = formOf([
-      datetimeField({
-        id: 'fld-register',
-        name: '登记时间',
-        format: 'datetime',
-      }),
-      datetimeField({
-        id: 'fld-rectify',
-        name: '整改时间',
-        format: 'datetime',
-        logic: 'after',
-        refFieldId: 'fld-register',
-      }),
-    ]);
-    expect(
-      checkDateCompare(
-        minuteForm,
-        {
-          'fld-register': '2026-12-10 09:00:00',
-          'fld-rectify': '2026-12-10 09:01:00',
-        },
-        NOW,
-      ),
-    ).toEqual({});
-    expect(
-      checkDateCompare(
-        minuteForm,
-        {
-          'fld-register': '2026-12-10 09:00:00',
-          'fld-rectify': '2026-12-10 09:00:00',
-        },
-        NOW,
-      ),
-    ).toEqual({ 'fld-rectify': '整改时间须晚于登记时间' });
-  });
-
-  it('不小于当前：相等通过；按日与按分钟分别提示日期或时间', () => {
+  it('不小于当前时间：日期按日、日期时间按分钟，相等通过', () => {
     const dateForm = formOf([
       datetimeField({
         id: 'fld-date',
         name: '登记日期',
-        logic: 'notBeforeNow',
+        range: { min: { kind: 'now' }, max: null },
       }),
     ]);
     expect(
@@ -205,7 +186,7 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
     expect(
       checkDateCompare(dateForm, { 'fld-date': '2026-12-09' }, NOW),
     ).toEqual({
-      'fld-date': '登记日期不能早于当前日期，请重新选择',
+      'fld-date': '登记日期不能早于当前时间',
     });
 
     const minuteForm = formOf([
@@ -213,7 +194,7 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
         id: 'fld-time',
         name: '登记时间',
         format: 'datetime',
-        logic: 'notBeforeNow',
+        range: { min: { kind: 'now' }, max: null },
       }),
     ]);
     expect(
@@ -221,9 +202,32 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
     ).toEqual({});
     expect(
       checkDateCompare(minuteForm, { 'fld-time': '2026-12-10 09:59:00' }, NOW),
-    ).toEqual({
-      'fld-time': '登记时间不能早于当前时间，请重新选择',
-    });
+    ).toEqual({ 'fld-time': '登记时间不能早于当前时间' });
+  });
+
+  it('支持负数偏移；日期按自然日比较', () => {
+    const form = formOf([
+      datetimeField({ id: 'fld-start', name: '开始日期' }),
+      datetimeField({
+        id: 'fld-end',
+        name: '结束日期',
+        range: { min: null, max: fieldBound('fld-start', -1, 'day') },
+      }),
+    ]);
+    expect(
+      checkDateCompare(
+        form,
+        { 'fld-start': '2026-12-10', 'fld-end': '2026-12-09' },
+        NOW,
+      ),
+    ).toEqual({});
+    expect(
+      checkDateCompare(
+        form,
+        { 'fld-start': '2026-12-10', 'fld-end': '2026-12-10' },
+        NOW,
+      ),
+    ).toEqual({ 'fld-end': '结束日期不能晚于开始日期前 1 天' });
   });
 
   it('目标为空跳过；参考字段停用或不在表单中跳过', () => {
@@ -232,8 +236,7 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
       datetimeField({
         id: 'fld-rectify',
         name: '整改日期',
-        logic: 'after',
-        refFieldId: 'fld-register',
+        range: { min: fieldBound('fld-register'), max: null },
       }),
     ]);
     expect(checkDateCompare(form, {}, NOW)).toEqual({});
@@ -247,8 +250,7 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
       datetimeField({
         id: 'fld-rectify',
         name: '整改日期',
-        logic: 'after',
-        refFieldId: 'fld-register',
+        range: { min: fieldBound('fld-register'), max: null },
       }),
     ]);
     expect(
@@ -256,14 +258,13 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
     ).toEqual({});
   });
 
-  it('validateFormValues 末尾合并日期比较结果', () => {
+  it('validateFormValues 末尾合并日期范围结果', () => {
     const form = formOf([
       datetimeField({ id: 'fld-register', name: '登记日期' }),
       datetimeField({
         id: 'fld-rectify',
         name: '整改日期',
-        logic: 'after',
-        refFieldId: 'fld-register',
+        range: { min: fieldBound('fld-register'), max: null },
       }),
     ]);
     const errors = validateFormValues(
@@ -271,6 +272,24 @@ describe('checkDateCompare（PRD 5.4 VR-01、VR-02）', () => {
       { 'fld-register': '2026-12-10', 'fld-rectify': '2026-12-01' },
       { mode: 'create', optionSources: [], now: NOW },
     );
-    expect(errors['fld-rectify']).toBe('整改日期须晚于登记日期');
+    expect(errors['fld-rectify']).toBe('整改日期不能早于登记日期');
+  });
+
+  it('属性面板范围摘要文字', () => {
+    const field = datetimeField({
+      id: 'fld-delay',
+      name: '作业延期时间',
+      range: {
+        min: { kind: 'now' },
+        max: fieldBound('fld-start', 72, 'hour'),
+      },
+    });
+    const form = formOf([
+      datetimeField({ id: 'fld-start', name: '开始作业时间' }),
+      field,
+    ]);
+    expect(dateRangeSummary(field, form)).toBe(
+      '最早：当前时间；最晚：开始作业时间 + 72 小时',
+    );
   });
 });

@@ -83,7 +83,6 @@ function defaultWorkflowConfig(
       position: { x: 0, y: 0 },
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
       fieldPermissions: startFieldPermissions(form),
-      fieldDefaults: [],
     },
     {
       id: approvalId,
@@ -93,7 +92,6 @@ function defaultWorkflowConfig(
       defaultComment: '',
       statusOptionId: WORKFLOW_STATUS_OPTION_IDS.processing,
       fieldPermissions: defaultFieldPermissions(form),
-      fieldDefaults: [],
       operations: [
         {
           key: 'approve',
@@ -159,11 +157,6 @@ function defaultWorkflowConfig(
   ];
   const config: WorkflowConfig = {
     statusSourceId: WORKFLOW_STATUS_DICT_ID,
-    actionStatus: {
-      back: WORKFLOW_STATUS_OPTION_IDS.rejected,
-      withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
-      terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
-    },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes,
     edges,

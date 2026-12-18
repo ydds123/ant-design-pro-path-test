@@ -74,7 +74,6 @@ function newApprovalNode(id: string, name: string): ApprovalNode {
     defaultComment: '',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [operation('approve'), operation('draft')],
     operationsConfigured: true,
     fieldPermissionsConfigured: true,

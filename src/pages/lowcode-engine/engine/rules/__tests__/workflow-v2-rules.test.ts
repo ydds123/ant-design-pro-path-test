@@ -245,6 +245,8 @@ const DEPT_FIELD_FORM: FormConfig = {
       defaultOptionIds: [],
       conditionalDefaults: [],
       logicRules: [],
+      optionRules: [],
+      valueDefault: { mode: 'manual', nodeId: null },
     },
   },
 };
@@ -537,30 +539,28 @@ describe('nextStatus 状态写值（Q01 验收 5）', () => {
         nodeId: 'wf-l4-end-terminate',
       }),
     ).toEqual({ action: 'set', statusOptionId: 'oi-wf-terminated' });
-    // 7. 办理人终止
+    // 7. 办理人终止 → 不改 sys.status（展示时按实例 terminated 显示「已终止」）
     expect(nextStatus(config, { type: 'terminate' })).toEqual({
-      action: 'set',
-      statusOptionId: 'oi-wf-terminated',
+      action: 'keep',
     });
-    // 8. 退回发起人 / 9. 退回到已完成的审批节点
+    // 8. 退回发起人 → 开始节点的节点状态 / 9. 退回到已完成的审批节点 → 目标节点状态
     expect(nextStatus(config, { type: 'backToStart' })).toEqual({
       action: 'set',
-      statusOptionId: 'oi-wf-rejected',
+      statusOptionId: 'oi-wf-draft',
     });
     expect(
       nextStatus(config, { type: 'backToNode', nodeId: 'wf-l4-dept' }),
-    ).toEqual({ action: 'set', statusOptionId: 'oi-wf-rejected' });
-    // 10. 撤回
+    ).toEqual({ action: 'set', statusOptionId: 'oi-wf-pending' });
+    // 10. 撤回 → 开始节点的节点状态
     expect(nextStatus(config, { type: 'withdraw' })).toEqual({
       action: 'set',
-      statusOptionId: 'oi-wf-withdrawn',
+      statusOptionId: 'oi-wf-draft',
     });
   });
 
   it('配置为 null 时保持原值不变', () => {
     const nulled: WorkflowConfig = {
       ...config,
-      actionStatus: { back: null, withdraw: null, terminate: null },
       nodes: config.nodes.map((node) =>
         node.kind === 'start' || node.kind === 'approval' || node.kind === 'end'
           ? { ...node, statusOptionId: null }
@@ -782,7 +782,6 @@ describe('validateWorkflowGraph（Q01 验收 7）', () => {
           position: { x: 0, y: 0 },
           statusOptionId: 'oi-wf-draft',
           fieldPermissions: [],
-          fieldDefaults: [],
         });
       }).some((issue) => issue.message.includes('开始节点')),
     ).toBe(true);

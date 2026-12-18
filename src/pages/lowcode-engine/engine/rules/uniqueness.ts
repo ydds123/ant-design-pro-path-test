@@ -78,6 +78,7 @@ function defaultColumn(ref: FieldRef): ListColumn {
   return {
     ref,
     width: DEFAULT_COLUMN_WIDTH,
+    filterable: false,
     appStyle: 'hidden',
   };
 }

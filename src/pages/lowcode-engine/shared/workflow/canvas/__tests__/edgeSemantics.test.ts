@@ -27,7 +27,6 @@ function approvalNode(id: string, name: string): ApprovalNode {
     defaultComment: '',
     statusOptionId: null,
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',
@@ -59,7 +58,6 @@ function approvalNode(id: string, name: string): ApprovalNode {
 function workflow(): WorkflowConfig {
   return {
     statusSourceId: 'os-wf-status',
-    actionStatus: { back: null, withdraw: null, terminate: null },
     document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
     nodes: [
       approvalNode('source', '部门负责人审批'),

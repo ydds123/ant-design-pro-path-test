@@ -90,9 +90,10 @@ function datetimeField(overrides: Partial<DateTimeField>): DateTimeField {
     id: 'fld-datetime',
     type: 'datetime',
     format: 'date',
-    logic: 'normal',
-    refFieldId: null,
+    range: { min: null, max: null },
+    rangeMessage: '',
     defaultValue: null,
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -125,6 +126,8 @@ function selectField(overrides: Partial<SelectField>): SelectField {
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }
@@ -137,6 +140,7 @@ function attachmentField(overrides: Partial<AttachmentField>): AttachmentField {
     maxCount: 10,
     accept: ['DOCX'],
     forcePhoto: false,
+    displayImages: true,
     ...overrides,
   };
 }
@@ -270,16 +274,14 @@ describe('字段属性保存校验（PRD 3.3、5.2）', () => {
     ).toEqual({ unit: '单位最多 32 个字符' });
   });
 
-  it('1. 日期「年月日」格式下带时分默认值报错，仅在「常规」时检查', () => {
+  it('1. 日期「年月日」格式下带时分默认值报错', () => {
     const invalid = datetimeField({
       format: 'date',
-      logic: 'normal',
       defaultValue: '2026-11-23 09:30:00',
     });
     expect(validateFieldForSave(invalid)).toEqual({
       defaultValue: '默认值与显示格式不符，请重新选择',
     });
-    expect(validateFieldForSave({ ...invalid, logic: 'after' })).toEqual({});
     expect(
       validateFieldForSave({
         ...invalid,
@@ -362,20 +364,22 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
     ).toEqual({});
   });
 
-  it('2. 日期：未选参考字段、参考字段被标记删除', () => {
+  it('2. 日期范围：参考字段被删除或不存在时提示', () => {
     expect(
-      validateFieldForPublish(
-        datetimeField({ logic: 'before' }),
-        form,
-        ctxOf(),
-      ),
-    ).toEqual({ refFieldId: '请选择参考字段' });
+      validateFieldForPublish(datetimeField({}), formWith([]), ctxOf()),
+    ).toEqual({});
 
     const reference = datetimeField({ id: 'fld-ref' });
     const self = datetimeField({
       id: 'fld-self',
-      logic: 'after',
-      refFieldId: 'fld-ref',
+      range: {
+        min: {
+          kind: 'field',
+          fieldId: 'fld-ref',
+          offset: { value: 0, unit: 'day' },
+        },
+        max: null,
+      },
     });
     expect(
       validateFieldForPublish(self, formWith([reference, self]), ctxOf()),
@@ -387,7 +391,7 @@ describe('字段属性发布提醒（PRD 3.3、5.3、5.4）', () => {
         ctxOf(),
       ),
     ).toEqual({
-      refFieldId: '参考日期字段已不可用，请重选参考字段或修改逻辑取值',
+      range: '参考日期字段已不可用，请重选参考字段或修改取值范围',
     });
   });
 

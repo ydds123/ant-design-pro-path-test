@@ -13,7 +13,6 @@ import {
   applyLogicVisibility,
   hiddenByLogic,
 } from '../engine/rules/logicRules';
-import { visibleOptionsForNode } from '../engine/rules/nodeDefaults';
 import {
   emptyBusinessData,
   type SelectSourceCtx,
@@ -70,8 +69,6 @@ export interface FormRendererProps {
   sysValues?: SysValues;
   /** 当前操作人（演示身份）：当前操作人/当前部门来源与条件默认需要。 */
   currentUserId?: ID | null;
-  /** 当前节点隐藏的选项（按字段 id）：节点隐藏选项在候选里去掉，已有值照常显示。 */
-  hiddenOptionIds?: Record<ID, ID[]>;
   /** 布局：web=按字段占比两列；app=单列、分组为卡片（PRD 4.2）。默认 web。 */
   layout?: 'web' | 'app';
   /** 运行端，透传给字段控件（如附件强制拍照）。默认 web。 */
@@ -121,8 +118,8 @@ interface FieldBlockProps {
   idPrefix: string;
   /** 审批模式只读覆盖：即使 mode=edit 也按查看态展示。 */
   readOnly?: boolean;
-  /** 当前节点隐藏的选项 id。 */
-  hiddenOptionIds?: ID[];
+  /** 当前表单全部值：逻辑选项按给定表单值过滤候选项。 */
+  formValues: FormValues;
 }
 
 function FieldBlock({
@@ -138,10 +135,9 @@ function FieldBlock({
   terminal,
   idPrefix,
   readOnly = false,
-  hiddenOptionIds,
+  formValues,
 }: FieldBlockProps) {
   const entry = FIELD_REGISTRY[field.type];
-  const optionView = visibleOptionsForNode(field, hiddenOptionIds, selectCtx);
   const fieldMode = readOnly && mode !== 'view' ? 'view' : mode;
   const withStar = fieldMode !== 'view' && field.required;
   const labelable = fieldMode !== 'view' && LABELABLE_TYPES.has(field.type);
@@ -193,12 +189,13 @@ function FieldBlock({
         />
       ) : labelable ? (
         <entry.Edit
-          field={optionView.field}
+          field={field}
           value={value}
           onChange={(next) => onChange?.(field.id, next)}
           error={error}
           optionSources={optionSources}
-          selectCtx={optionView.selectCtx}
+          selectCtx={selectCtx}
+          formValues={formValues}
           mode={mode}
           record={record}
           ctx={ctx}
@@ -213,12 +210,13 @@ function FieldBlock({
           style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}
         >
           <entry.Edit
-            field={optionView.field}
+            field={field}
             value={value}
             onChange={(next) => onChange?.(field.id, next)}
             error={error}
             optionSources={optionSources}
-            selectCtx={optionView.selectCtx}
+            selectCtx={selectCtx}
+            formValues={formValues}
             mode={mode}
             record={record}
             ctx={ctx}
@@ -258,7 +256,6 @@ export default function FormRenderer({
   ctx,
   sysValues,
   currentUserId,
-  hiddenOptionIds,
   layout = 'web',
   terminal = 'web',
   readOnlyFieldIds,
@@ -389,7 +386,7 @@ export default function FormRenderer({
       terminal={terminal}
       idPrefix={formUid}
       readOnly={readOnlyFieldIds?.includes(field.id) ?? false}
-      hiddenOptionIds={hiddenOptionIds?.[field.id]}
+      formValues={values}
     />
   );
 

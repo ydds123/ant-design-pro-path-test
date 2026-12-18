@@ -60,6 +60,8 @@ function selectField(
     defaultOptionIds: [],
     conditionalDefaults: [],
     logicRules: [],
+    optionRules: [],
+    valueDefault: { mode: 'manual', nodeId: null },
     ...overrides,
   };
 }

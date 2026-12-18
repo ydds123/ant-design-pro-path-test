@@ -181,7 +181,6 @@ function approvalFixture(options: {
     defaultComment: '同意实施',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',

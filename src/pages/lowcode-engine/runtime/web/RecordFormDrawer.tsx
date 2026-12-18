@@ -9,11 +9,10 @@ import {
   visibleFormLayout,
 } from '../../engine/rules/formValues';
 import {
-  applyNodeDefaults,
-  hiddenOptionIdsForNode,
   nodeEditableFieldIds,
   startNodeOf,
 } from '../../engine/rules/nodeDefaults';
+import { applyNodeValueDefaults } from '../../engine/rules/nodeValueDefault';
 import {
   emptyBusinessData,
   type SelectSourceCtx,
@@ -131,7 +130,7 @@ export default function RecordFormDrawer({
   // 业务数据异步到达时才补齐默认值，用户已输入时不覆盖。
   const dirtyRef = useRef(false);
 
-  /** 新增表单初始值：字段默认值 + 开始节点默认值（只填可编辑且为空的字段）。 */
+  /** 新增表单初始值：字段默认值 + 开始节点字段「节点取值」（只填可编辑且为空的字段）。 */
   const buildCreateValues = (
     targetSnapshot: RuntimeMeta['version']['snapshot'],
     sourceCtx: SelectSourceCtx,
@@ -139,57 +138,24 @@ export default function RecordFormDrawer({
     const targetForm = targetSnapshot.form;
     const base = initialValues(targetForm, optionSources, sourceCtx);
     const startNode = startNodeOf(targetSnapshot.workflow.nodes);
-    if (!startNode || (startNode.fieldDefaults?.length ?? 0) === 0) {
+    if (!startNode) {
       return base;
     }
     const now = nowStr();
     const currentUser =
       displayCtx.users.find((user) => user.id === currentUserId) ?? null;
-    const currentDept = currentUser
-      ? (displayCtx.depts.find((dept) => dept.id === currentUser.deptId) ??
-        null)
-      : null;
-    const userNames = new Map(
-      displayCtx.users.map((user) => [user.id, user.name]),
-    );
-    const deptNames = new Map(
-      displayCtx.depts.map((dept) => [dept.id, dept.name]),
-    );
-    return applyNodeDefaults({
+    return applyNodeValueDefaults({
       form: targetForm,
       values: base,
-      assignments: startNode.fieldDefaults,
+      nodeId: startNode.id,
+      actor: currentUser
+        ? { id: currentUser.id, name: currentUser.name }
+        : null,
+      time: now,
       editableFieldIds: nodeEditableFieldIds(
         targetForm,
         startNode.fieldPermissions,
       ),
-      ctx: {
-        currentUser,
-        currentDept,
-        now,
-        users: displayCtx.users,
-        depts: displayCtx.depts,
-        roles: sourceCtx.roles,
-        optionSources: sourceCtx.optionSources,
-        businessData: sourceCtx.businessData,
-        sysValues: currentUser
-          ? {
-              createBy: currentUser.name,
-              updateBy: currentUser.name,
-              createDept: currentDept?.name ?? null,
-              updateDept: currentDept?.name ?? null,
-              createTime: now,
-              updateTime: now,
-              businessNo: null,
-            }
-          : {
-              createBy: userNames.get(currentUserId) ?? null,
-              createDept: currentDept ? deptNames.get(currentDept.id) : null,
-              createTime: now,
-              updateTime: now,
-              businessNo: null,
-            },
-      },
     });
   };
 
@@ -224,10 +190,6 @@ export default function RecordFormDrawer({
   const form = snapshot.form;
   const menuName = snapshot.menu.name;
   const approvalInvolved = isApprovalInvolved(snapshot);
-  const startNode = startNodeOf(snapshot.workflow.nodes);
-  const hiddenOptionIds = startNode
-    ? hiddenOptionIdsForNode(form, startNode.fieldPermissions)
-    : {};
   const dirty = JSON.stringify(values) !== baseline;
   dirtyRef.current = dirty;
 
@@ -475,7 +437,6 @@ export default function RecordFormDrawer({
           selectCtx={selectCtx}
           ctx={displayCtx}
           currentUserId={currentUserId}
-          hiddenOptionIds={hiddenOptionIds}
         />
       </div>
     </Drawer>

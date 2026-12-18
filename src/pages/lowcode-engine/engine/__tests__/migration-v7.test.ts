@@ -62,7 +62,7 @@ function downgradeSnapshot(snapshot: ConfigSnapshot | null): void {
 
 function buildV6State(): DemoState {
   const state = deepClone(createSeedState()) as unknown as DemoState;
-  state.schemaVersion = 6 as unknown as 8;
+  state.schemaVersion = 6 as unknown as 9;
   for (const ledger of state.ledgers) {
     downgradeSnapshot(ledger.draft);
     for (const version of ledger.versions) {
@@ -125,7 +125,7 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
       throw new Error('v2 夹具迁移失败');
     }
     expect(first.from).toBe(2);
-    expect(first.state.schemaVersion).toBe(8);
+    expect(first.state.schemaVersion).toBe(9);
     const second = migrateState(deepClone(first.state));
     if (!second) {
       throw new Error('v2 夹具二次迁移失败');
@@ -140,7 +140,7 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
       throw new Error('v6 迁移失败');
     }
     expect(first.from).toBe(6);
-    expect(first.state.schemaVersion).toBe(8);
+    expect(first.state.schemaVersion).toBe(9);
     const l4 = first.state.ledgers.find((ledger) => ledger.id === 'L4');
     const snapshot = l4?.versions[0]?.snapshot;
     if (!snapshot) {
@@ -227,15 +227,15 @@ describe('v6 → v7 迁移（契约 v2.3）', () => {
     expect(JSON.stringify(second.state)).toBe(JSON.stringify(first.state));
   });
 
-  it('H3 导出的 hazard-verify.json（v8）迁移两次结果一致，且含 FX12 更正配置', () => {
+  it('H3 导出的 hazard-verify.json（已重新导出为 v9）两次结果一致，且含 FX12 更正配置', () => {
     const fixture = readFixture(HAZARD_FIXTURE_PATH);
-    expect(fixture.schemaVersion).toBe(8);
+    expect(fixture.schemaVersion).toBe(9);
     const first = migrateState(deepClone(fixture));
     if (!first) {
       throw new Error('hazard-verify.json 迁移失败');
     }
-    expect(first.from).toBe(8);
-    expect(first.state.schemaVersion).toBe(8);
+    expect(first.from).toBe(9);
+    expect(first.state.schemaVersion).toBe(9);
     const l4 = first.state.ledgers.find((ledger) => ledger.id === 'L4');
     const l4Snapshot = l4?.versions[0]?.snapshot;
     if (!l4Snapshot) {

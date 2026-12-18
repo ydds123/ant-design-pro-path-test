@@ -409,7 +409,6 @@ export default function AppApprovalPage() {
                 ctx={task.displayCtx}
                 readOnlyFieldIds={task.readonlyFieldIds}
                 currentUserId={task.currentUserId}
-                hiddenOptionIds={task.hiddenOptionIds}
                 onChange={task.handleChange}
               />
             </div>

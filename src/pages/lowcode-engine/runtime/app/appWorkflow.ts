@@ -11,6 +11,7 @@ import {
 } from '../../engine/rules/fieldDisplay';
 import {
   fieldName,
+  filterableRefs,
   isColumnSourceValid,
   refKey,
 } from '../../engine/rules/listColumns';
@@ -47,7 +48,7 @@ export interface AppFilterEntryModel {
 export function buildAppFilterEntries(
   snapshot: ConfigSnapshot,
 ): AppFilterEntryModel[] {
-  return snapshot.list.filters
+  return filterableRefs(snapshot.list)
     .map((ref) => ({
       key: refKey(ref),
       spec: filterSpecOf(ref, snapshot.form),

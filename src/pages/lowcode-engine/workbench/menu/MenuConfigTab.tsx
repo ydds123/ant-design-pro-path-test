@@ -33,22 +33,11 @@ import InfoTip from '../../shared/InfoTip';
 import { MenuIcon } from '../../shared/MenuIcon';
 import { useServiceRequest } from '../../shared/useServiceRequest';
 import { useWorkbench } from '../WorkbenchContext';
-import {
-  createWorkflowIdGen,
-  statusOptionsOf,
-  switchStatusSource,
-} from '../workflow/ops';
+import { createWorkflowIdGen, switchStatusSource } from '../workflow/ops';
 import { INVOLVE_APPROVAL_ANCHOR_ID } from './involveApprovalAnchor';
-
-const ACTION_LABELS: Record<string, string> = {
-  back: '退回',
-  withdraw: '撤回',
-  terminate: '终止',
-};
 
 interface StatusClearedNotice {
   nodeNames: string[];
-  actions: string[];
   count: number;
 }
 
@@ -270,19 +259,6 @@ export default function MenuConfigTab({
     });
   };
 
-  const statusDictOptions = statusOptionsOf(
-    optionSourcesReq.data ?? [],
-    snapshot.workflow.statusSourceId,
-  );
-  const actionStatusFields: Array<{
-    key: keyof ConfigSnapshot['workflow']['actionStatus'];
-    label: string;
-  }> = [
-    { key: 'back', label: '退回后状态' },
-    { key: 'withdraw', label: '撤回后状态' },
-    { key: 'terminate', label: '终止后状态' },
-  ];
-
   const handleStatusSourceChange = (nextSourceId: ID) => {
     const dict = (optionSourcesReq.data ?? []).find(
       (item) => item.id === nextSourceId,
@@ -297,7 +273,6 @@ export default function MenuConfigTab({
     if (result.clearedCount > 0) {
       setStatusCleared({
         nodeNames: result.clearedNodeNames,
-        actions: result.clearedActions,
         count: result.clearedCount,
       });
     } else {
@@ -584,46 +559,10 @@ export default function MenuConfigTab({
                       showIcon
                       style={{ marginTop: 8 }}
                       title={`已清空 ${statusCleared.count} 个不在新字典中的状态，请重新选择`}
-                      description={[
-                        ...statusCleared.nodeNames,
-                        ...statusCleared.actions.map(
-                          (key) => ACTION_LABELS[key] ?? key,
-                        ),
-                      ].join('、')}
+                      description={statusCleared.nodeNames.join('、')}
                     />
                   ) : null}
                 </Field>
-                {actionStatusFields.map((item) => {
-                  const inputId = `menu-action-${item.key}`;
-                  return (
-                    <Field key={item.key} id={inputId} label={item.label}>
-                      <Select
-                        id={inputId}
-                        style={{ width: '100%' }}
-                        allowClear
-                        showSearch={{ optionFilterProp: 'label' }}
-                        aria-label={item.label}
-                        disabled={optionSourcesReq.loading}
-                        loading={optionSourcesReq.loading}
-                        placeholder="请选择状态"
-                        notFoundContent="暂无可选项"
-                        value={
-                          snapshot.workflow.actionStatus[item.key] ?? undefined
-                        }
-                        options={statusDictOptions.map((option) => ({
-                          value: option.id,
-                          label: option.label,
-                        }))}
-                        onChange={(next: ID | undefined) => {
-                          update((draft) => {
-                            draft.workflow.actionStatus[item.key] =
-                              next ?? null;
-                          });
-                        }}
-                      />
-                    </Field>
-                  );
-                })}
               </Col>
             ) : null}
           </Row>

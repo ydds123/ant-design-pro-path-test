@@ -44,7 +44,7 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
     },
     list: {
       columns: [],
-      filters: [],
+      rowOpsWidth: 160,
       pageSize: 50,
       fixFirstColumn: false,
       defaultSort: {
@@ -65,11 +65,6 @@ function snapshotWith(fields: FieldConfig[]): ConfigSnapshot {
     },
     workflow: {
       statusSourceId: 'os-wf-status',
-      actionStatus: {
-        back: 'oi-wf-rejected',
-        withdraw: 'oi-wf-withdrawn',
-        terminate: 'oi-wf-terminated',
-      },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],

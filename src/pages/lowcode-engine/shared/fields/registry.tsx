@@ -31,6 +31,8 @@ export interface FieldEditProps<F extends FieldConfig = FieldConfig> {
   optionSources: OptionSource[];
   /** 选择器候选上下文（v1.2）：自定义选项、字典、人员、部门与 13 种业务来源。 */
   selectCtx?: SelectSourceCtx;
+  /** 当前表单值：逻辑选项判断给定表单值下哪些选项可见。 */
+  formValues?: Record<string, unknown>;
   disabled?: boolean;
   /**
    * 当前表单模式与记录上下文：单据编号、系统字段的回显需要

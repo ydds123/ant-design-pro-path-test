@@ -69,7 +69,6 @@ describe('禁止自环', () => {
       position: { x: 0, y: 0 },
       statusOptionId: null,
       fieldPermissions: [],
-      fieldDefaults: [],
     };
     const endNode = (id: string, name: string): EndNode => ({
       id,
@@ -81,7 +80,6 @@ describe('禁止自环', () => {
     });
     const workflow: WorkflowConfig = {
       statusSourceId: 'os-wf-status',
-      actionStatus: { back: null, withdraw: null, terminate: null },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [
         startNode,

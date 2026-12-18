@@ -78,8 +78,22 @@ function withoutWorkflow(snapshot: ConfigSnapshot): Record<string, unknown> {
     list?: {
       columns?: Array<{ filterable?: boolean; ref?: unknown }>;
       filters?: unknown[];
+      rowOpsWidth?: number;
     };
-    form?: { fields?: Record<string, { type?: string; systemKey?: string }> };
+    form?: {
+      fields?: Record<
+        string,
+        {
+          type?: string;
+          systemKey?: string;
+          optionRules?: unknown;
+          valueDefault?: unknown;
+          range?: unknown;
+          rangeMessage?: unknown;
+          displayImages?: unknown;
+        }
+      >;
+    };
   };
   delete copy.workflow;
   if (copy.menu) {
@@ -95,9 +109,17 @@ function withoutWorkflow(snapshot: ConfigSnapshot): Record<string, unknown> {
     if (!Array.isArray(copy.list.filters)) {
       copy.list.filters = oldFilters;
     }
+    delete copy.list.rowOpsWidth;
   }
   if (copy.form?.fields) {
     for (const [fieldId, field] of Object.entries(copy.form.fields)) {
+      if (field) {
+        delete field.optionRules;
+        delete field.valueDefault;
+        delete field.range;
+        delete field.rangeMessage;
+        delete field.displayImages;
+      }
       if (
         field?.type === 'system' &&
         field.systemKey !== undefined &&
@@ -172,11 +194,6 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     const newSnapshot = newLedger.versions[0].snapshot;
     expect(newSnapshot.workflow).toEqual({
       statusSourceId: 'os-wf-status',
-      actionStatus: {
-        back: 'oi-wf-rejected',
-        withdraw: 'oi-wf-withdrawn',
-        terminate: 'oi-wf-terminated',
-      },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],
@@ -399,7 +416,7 @@ describe('FX4 数据迁移（v2 夹具）', () => {
   it('loadState 迁移 v2 夹具：备份原始数据，张三能打开 L4 的 Web 列表', async () => {
     const storage = memoryStorage({ [STORAGE_KEY]: fixtureRaw });
     __resetStoreForTest(storage);
-    expect(getState().schemaVersion).toBe(8);
+    expect(getState().schemaVersion).toBe(9);
     expect(readBackupText()).toBe(fixtureRaw);
     const meta = await ledgerService.getRuntimeMeta('LDG0005', 'web');
     expect(meta.ledger.id).toBe('L4');
@@ -422,11 +439,11 @@ describe('FX4 数据迁移（v2 夹具）', () => {
     __resetStoreForTest(storage);
     expect(readBackupText()).toBeNull();
     const exported = JSON.parse(exportStateText()) as DemoState;
-    expect(exported.schemaVersion).toBe(8);
+    expect(exported.schemaVersion).toBe(9);
     expect(exported.ledgers).toHaveLength(5);
 
     const imported = importStateText(fixtureRaw);
-    expect(imported.schemaVersion).toBe(8);
+    expect(imported.schemaVersion).toBe(9);
     expect(
       imported.ledgers.some((item) => ledgerName(item) === '设备检修申请'),
     ).toBe(true);

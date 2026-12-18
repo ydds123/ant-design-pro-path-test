@@ -188,7 +188,6 @@ export function createDefaultNode(
         position,
         statusOptionId: WORKFLOW_STATUS_OPTION_IDS.draft,
         fieldPermissions: defaultFieldPermissions(form),
-        fieldDefaults: [],
       };
     case 'approval':
       return {
@@ -224,7 +223,6 @@ export function createDefaultNode(
         mode: 'any',
         ratio: null,
         fieldPermissions: defaultFieldPermissions(form),
-        fieldDefaults: [],
       };
     case 'condition':
       return { id, kind: 'condition', name, position };
@@ -543,9 +541,6 @@ function sanitizePermission(
     visible,
     editable,
     required,
-    ...(perm.hiddenOptionIds && perm.hiddenOptionIds.length > 0
-      ? { hiddenOptionIds: perm.hiddenOptionIds }
-      : {}),
   };
 }
 
@@ -611,7 +606,6 @@ export interface PermissionRow {
   visible: boolean;
   editable: boolean;
   required: boolean;
-  hiddenOptionIds: ID[];
 }
 
 export interface PermissionRowsResult {
@@ -662,7 +656,6 @@ export function buildPermissionRows(
         visible: perm.visible,
         editable: perm.editable,
         required: perm.required,
-        hiddenOptionIds: [...(initial.hiddenOptionIds ?? [])],
       });
     }
   }
@@ -684,27 +677,10 @@ export function rowsToPermissions(
         visible: row.visible,
         editable: row.editable,
         required: row.required,
-        ...(row.hiddenOptionIds.length > 0
-          ? { hiddenOptionIds: row.hiddenOptionIds }
-          : {}),
       }),
     ),
     ...extras,
   ];
-}
-
-/** 设置某个字段在节点上的隐藏选项（空数组即清除）。 */
-export function setHiddenOptionIdsForField(
-  form: FormConfig,
-  perms: NodeFieldPermission[],
-  fieldId: ID,
-  hiddenOptionIds: ID[],
-): NodeFieldPermission[] {
-  const { rows, extras } = buildPermissionRows(form, perms);
-  const nextRows = rows.map((row) =>
-    row.field.id === fieldId ? { ...row, hiddenOptionIds } : row,
-  );
-  return rowsToPermissions(nextRows, extras);
 }
 
 /** 「全部显示」：所有字段显示，保留已有编辑/必填设置。 */
@@ -788,7 +764,6 @@ export interface PermissionTreeNode {
   visible: boolean;
   editable: boolean;
   required: boolean;
-  hiddenOptionIds: ID[];
   children?: PermissionTreeNode[];
 }
 
@@ -827,7 +802,6 @@ export function buildPermissionTree(
       visible,
       editable,
       required,
-      hiddenOptionIds: [...(row?.hiddenOptionIds ?? [])],
     };
   };
   const tree: PermissionTreeNode[] = [];
@@ -846,7 +820,6 @@ export function buildPermissionTree(
         visible: children.some((child) => child.visible),
         editable: children.some((child) => child.editable),
         required: children.some((child) => child.required),
-        hiddenOptionIds: [],
         children,
       });
       continue;
@@ -916,12 +889,11 @@ export function statusOptionsOf(
 export interface StatusSwitchResult {
   workflow: WorkflowConfig;
   clearedNodeNames: string[];
-  clearedActions: Array<keyof WorkflowConfig['actionStatus']>;
   clearedCount: number;
 }
 
 /**
- * 更换状态字典：不在新字典里的节点状态与动作状态清空（Q02 规格第 4 节）。
+ * 更换状态字典：不在新字典里的节点状态清空（Q02 规格第 4 节）。
  */
 export function switchStatusSource(
   workflow: WorkflowConfig,
@@ -944,25 +916,10 @@ export function switchStatusSource(
       clearedNodeNames.push(node.name || node.id);
     }
   }
-  const clearedActions: Array<keyof WorkflowConfig['actionStatus']> = [];
-  const actionEntries: Array<
-    [keyof WorkflowConfig['actionStatus'], ID | null]
-  > = [
-    ['back', next.actionStatus.back],
-    ['withdraw', next.actionStatus.withdraw],
-    ['terminate', next.actionStatus.terminate],
-  ];
-  for (const [key, value] of actionEntries) {
-    if (value !== null && !items.has(value)) {
-      next.actionStatus[key] = null;
-      clearedActions.push(key);
-    }
-  }
   return {
     workflow: next,
     clearedNodeNames,
-    clearedActions,
-    clearedCount: clearedNodeNames.length + clearedActions.length,
+    clearedCount: clearedNodeNames.length,
   };
 }
 

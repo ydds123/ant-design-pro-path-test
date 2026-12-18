@@ -96,7 +96,6 @@ function Harness({ workflow }: { workflow: WorkflowConfig }) {
         renameNode={jest.fn()}
         onOpenPermissions={jest.fn()}
         onOpenOperations={jest.fn()}
-        onOpenDefaults={jest.fn()}
       />
       <pre data-testid="sign-json">{JSON.stringify(node.sign)}</pre>
     </App>

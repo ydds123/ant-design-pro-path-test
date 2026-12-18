@@ -106,7 +106,6 @@ function approvalFixture(operations: ApprovalNode['operations']): ApprovalForm {
     defaultComment: '同意。',
     statusOptionId: 'oi-wf-pending',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations,
     operationsConfigured: true,
     fieldPermissionsConfigured: true,

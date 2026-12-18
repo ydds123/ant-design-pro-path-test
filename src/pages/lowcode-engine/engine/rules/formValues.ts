@@ -178,7 +178,7 @@ export function fieldDefaultValue(
     case 'number':
       return field.defaultValue;
     case 'datetime':
-      return field.logic === 'normal' && field.defaultValue
+      return field.valueDefault.mode === 'manual' && field.defaultValue
         ? field.defaultValue
         : null;
     case 'select': {

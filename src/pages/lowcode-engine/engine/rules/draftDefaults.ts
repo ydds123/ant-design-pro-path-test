@@ -1,7 +1,4 @@
-import {
-  WORKFLOW_STATUS_DICT_ID,
-  WORKFLOW_STATUS_OPTION_IDS,
-} from '../constants';
+import { WORKFLOW_STATUS_DICT_ID } from '../constants';
 import type { ConfigSnapshot, ID } from '../types';
 
 /**
@@ -26,7 +23,7 @@ export function createEmptySnapshot(webParentId: ID | null): ConfigSnapshot {
     },
     list: {
       columns: [],
-      filters: [],
+      rowOpsWidth: 160,
       pageSize: 50,
       fixFirstColumn: false,
       defaultSort: {
@@ -47,11 +44,6 @@ export function createEmptySnapshot(webParentId: ID | null): ConfigSnapshot {
     },
     workflow: {
       statusSourceId: WORKFLOW_STATUS_DICT_ID,
-      actionStatus: {
-        back: WORKFLOW_STATUS_OPTION_IDS.rejected,
-        withdraw: WORKFLOW_STATUS_OPTION_IDS.withdrawn,
-        terminate: WORKFLOW_STATUS_OPTION_IDS.terminated,
-      },
       document: { titleFieldId: null, codeFieldId: null, deptFieldId: null },
       nodes: [],
       edges: [],

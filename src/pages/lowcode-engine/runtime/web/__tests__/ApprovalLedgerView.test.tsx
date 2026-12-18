@@ -291,13 +291,19 @@ describe('UX2 Web 台账审批列表（ApprovalLedgerView）', () => {
     }));
     mockPlatform(listDocs);
     expect(
-      l4Snapshot.list.filters.some(
-        (ref) => ref.kind === 'system' && ref.key === 'status',
+      l4Snapshot.list.columns.some(
+        (column) =>
+          column.filterable === true &&
+          column.ref.kind === 'system' &&
+          column.ref.key === 'status',
       ),
     ).toBe(true);
     expect(
-      l4Snapshot.list.filters.some(
-        (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
+      l4Snapshot.list.columns.some(
+        (column) =>
+          column.filterable === true &&
+          column.ref.kind === 'system' &&
+          column.ref.key === 'taskNodeName',
       ),
     ).toBe(true);
     const view = renderApprovalView(metaOf(l4, l4Snapshot));
@@ -309,7 +315,15 @@ describe('UX2 Web 台账审批列表（ApprovalLedgerView）', () => {
 
     const withoutFlowFilters = {
       ...l4Snapshot,
-      list: { ...l4Snapshot.list, filters: [] },
+      list: {
+        ...l4Snapshot.list,
+        columns: l4Snapshot.list.columns.map((column) =>
+          column.ref.kind === 'system' &&
+          (column.ref.key === 'status' || column.ref.key === 'taskNodeName')
+            ? { ...column, filterable: false }
+            : column,
+        ),
+      },
     };
     renderApprovalView(metaOf(l4, withoutFlowFilters));
     await screen.findByText('3号装车泵');

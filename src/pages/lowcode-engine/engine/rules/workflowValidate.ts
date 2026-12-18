@@ -12,7 +12,6 @@ import type {
   FieldRef,
   FormConfig,
   ID,
-  NodeFieldPermission,
   OptionSource,
   Post,
   Role,
@@ -20,9 +19,6 @@ import type {
   WorkflowConfig,
   WorkflowNode,
 } from '../types';
-import { isFieldEditableInNode } from './nodeDefaults';
-import { emptySelectSourceCtx, selectCandidates } from './selectSource';
-import { checkValueAssignment } from './valueSource';
 import {
   EFFECT_AFTER_OPERATION_KEYS,
   effectTargets,
@@ -45,22 +41,15 @@ function issue(target: ID, message: string): ValidationIssue {
   return { tab: 'workflow', target, message };
 }
 
-function fieldRefFieldId(
-  ref: FieldRef,
-  form: FormConfig,
-): { fieldId: ID | null; field: FieldConfig | null } {
+function refAvailable(ref: FieldRef, form: FormConfig): boolean {
   if (ref.kind === 'field') {
-    return { fieldId: ref.fieldId, field: form.fields[ref.fieldId] ?? null };
+    const field = form.fields[ref.fieldId];
+    return Boolean(field && field.status === 'enabled' && !field.pendingDelete);
   }
   const match = Object.values(form.fields).find(
     (field) => field.type === 'system' && field.systemKey === ref.key,
   );
-  return { fieldId: match?.id ?? null, field: match ?? null };
-}
-
-function refAvailable(ref: FieldRef, form: FormConfig): boolean {
-  const { field } = fieldRefFieldId(ref, form);
-  return Boolean(field && field.status === 'enabled' && !field.pendingDelete);
+  return Boolean(match && match.status === 'enabled' && !match.pendingDelete);
 }
 
 function fieldIdAvailable(fieldId: ID, form: FormConfig): boolean {
@@ -194,7 +183,7 @@ function checkStatusOptions(
       return true;
     }
     const item = dict.items.find((option) => option.id === optionId);
-    return Boolean(item && item.enabled);
+    return Boolean(item?.enabled);
   };
   for (const node of config.nodes) {
     if (node.kind === 'approval' || node.kind === 'start') {
@@ -205,18 +194,6 @@ function checkStatusOptions(
       if (node.statusOptionId !== null && !itemExists(node.statusOptionId)) {
         issues.push(issue(node.id, `${node.name}选择的结束状态不存在或已停用`));
       }
-    }
-  }
-  const actionEntries: Array<
-    [keyof WorkflowConfig['actionStatus'], ID | null]
-  > = [
-    ['back', config.actionStatus.back],
-    ['withdraw', config.actionStatus.withdraw],
-    ['terminate', config.actionStatus.terminate],
-  ];
-  for (const [, optionId] of actionEntries) {
-    if (!itemExists(optionId)) {
-      issues.push(issue('actionStatus', '动作状态不存在或已停用'));
     }
   }
   return { dict, issues };
@@ -429,53 +406,6 @@ function checkNodeOperations(
   return issues;
 }
 
-function hiddenOptionMessages(
-  node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
-  permission: NodeFieldPermission,
-  form: FormConfig,
-  platform: WorkflowPlatform,
-): string[] {
-  const hidden = permission.hiddenOptionIds;
-  if (
-    !hidden ||
-    hidden.length === 0 ||
-    permission.visible !== true ||
-    permission.editable !== true
-  ) {
-    return [];
-  }
-  const { field } = fieldRefFieldId(permission.ref, form);
-  if (!field || field.type !== 'select') {
-    return [];
-  }
-  if (field.sourceType !== 'custom' && field.sourceType !== 'dict') {
-    return [];
-  }
-  const rawIds =
-    field.sourceType === 'custom'
-      ? new Set(field.customOptions.map((option) => option.id))
-      : new Set(
-          (platform.optionSources ?? [])
-            .find((source) => source.id === field.sourceId)
-            ?.items.map((option) => option.id) ?? [],
-        );
-  const messages: string[] = [];
-  if (hidden.some((id) => !rawIds.has(id))) {
-    messages.push(`${node.name}的隐藏选项引用了不存在的选项`);
-  }
-  const enabledItems = selectCandidates(
-    field,
-    emptySelectSourceCtx(platform.optionSources ?? []),
-  ).items;
-  if (
-    enabledItems.length > 0 &&
-    enabledItems.every((item) => hidden.includes(item.id))
-  ) {
-    messages.push(`${node.name}不能隐藏全部选项，至少保留一个可选选项`);
-  }
-  return messages;
-}
-
 function checkFieldPermissions(
   node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
   form: FormConfig,
@@ -487,49 +417,9 @@ function checkFieldPermissions(
       issues.push(
         issue(node.id, `${node.name}的字段权限引用了不存在或已停用的字段`),
       );
-      continue;
-    }
-    for (const message of hiddenOptionMessages(
-      node,
-      permission,
-      form,
-      platform,
-    )) {
-      issues.push(issue(node.id, message));
     }
   }
-  return issues;
-}
-
-function checkFieldDefaults(
-  node: Extract<WorkflowNode, { kind: 'start' | 'approval' }>,
-  form: FormConfig,
-  platform: WorkflowPlatform,
-): ValidationIssue[] {
-  const issues: ValidationIssue[] = [];
-  const assignments = Array.isArray(node.fieldDefaults)
-    ? node.fieldDefaults
-    : [];
-  for (const assignment of assignments) {
-    for (const message of checkValueAssignment(assignment, form, platform)) {
-      issues.push(issue(node.id, `${node.name}的默认值：${message}`));
-    }
-    const target = form.fields[assignment.targetFieldId];
-    if (
-      target &&
-      target.status === 'enabled' &&
-      !target.pendingDelete &&
-      !target.removedFromCanvas &&
-      !isFieldEditableInNode(form, node.fieldPermissions, target.id)
-    ) {
-      issues.push(
-        issue(
-          node.id,
-          `${node.name}的默认值目标字段「${target.name}」在本节点不可编辑`,
-        ),
-      );
-    }
-  }
+  void platform;
   return issues;
 }
 
@@ -683,7 +573,6 @@ export function validateWorkflowGraph(
         }
       }
       issues.push(...checkFieldPermissions(node, form, platform));
-      issues.push(...checkFieldDefaults(node, form, platform));
       issues.push(...checkNodeOperations(node, config));
       issues.push(
         ...checkAssigneeSpec(node.id, node.name, node.assignee, form, platform),
@@ -714,7 +603,6 @@ export function validateWorkflowGraph(
       }
     } else if (node.kind === 'start') {
       issues.push(...checkFieldPermissions(node, form, platform));
-      issues.push(...checkFieldDefaults(node, form, platform));
     } else if (node.kind === 'cc') {
       issues.push(
         ...checkAssigneeSpec(

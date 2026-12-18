@@ -177,6 +177,7 @@ async function savedL2WithColumn(): Promise<LedgerFunction> {
     {
       ref: { kind: 'field', fieldId: L2_ITEM },
       width: 160,
+      filterable: false,
       appStyle: 'hidden',
     },
   ];
@@ -253,14 +254,15 @@ describe('发布：确认框数据（PRD 3.5）', () => {
     );
     if (noteColumn) {
       noteColumn.appStyle = 'subtitle';
+      noteColumn.filterable = true;
     } else {
       snapshot.list.columns.push({
         ref: { kind: 'field', fieldId: FIELD.note },
         width: 160,
+        filterable: true,
         appStyle: 'subtitle',
       });
     }
-    snapshot.list.filters.push({ kind: 'field', fieldId: FIELD.note });
     snapshot.list.defaultSort = {
       ref: { kind: 'field', fieldId: FIELD.note },
       order: 'desc',
@@ -293,9 +295,17 @@ describe('发布：确认框数据（PRD 3.5）', () => {
         columnStatus: 'ready',
       },
       format: 'date',
-      logic: 'after',
-      refFieldId: FIELD.note,
+      range: {
+        min: {
+          kind: 'field',
+          fieldId: FIELD.note,
+          offset: { value: 0, unit: 'day' },
+        },
+        max: null,
+      },
+      rangeMessage: '',
       defaultValue: null,
+      valueDefault: { mode: 'manual', nodeId: null },
     };
     const group = snapshot.form.canvas.find((node) => node.kind === 'group');
     if (group && group.kind === 'group') {
@@ -319,9 +329,6 @@ describe('发布：确认框数据（PRD 3.5）', () => {
     snapshot.list.columns = snapshot.list.columns.filter(
       (column) =>
         column.ref.kind !== 'field' || column.ref.fieldId !== FIELD.cycle,
-    );
-    snapshot.list.filters = snapshot.list.filters.filter(
-      (ref) => ref.kind !== 'field' || ref.fieldId !== FIELD.cycle,
     );
     snapshot.list.defaultSort = {
       ref: { kind: 'system', key: 'updateTime' },

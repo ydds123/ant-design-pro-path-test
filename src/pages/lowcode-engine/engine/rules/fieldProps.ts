@@ -35,7 +35,7 @@ export type FieldPropKey =
   | 'defaultValue'
   | 'intDigits'
   | 'unit'
-  | 'refFieldId'
+  | 'range'
   | 'prefix'
   | 'suffix'
   | 'vars'
@@ -194,11 +194,7 @@ export function validateFieldForSave(field: FieldConfig): FieldPropMessages {
       break;
     }
     case 'datetime': {
-      if (
-        field.logic === 'normal' &&
-        field.format === 'date' &&
-        field.defaultValue
-      ) {
+      if (field.format === 'date' && field.defaultValue) {
         const time = field.defaultValue.split(' ')[1] ?? '';
         const [hour = '0', minute = '0', second = '0'] = time.split(':');
         if (
@@ -410,17 +406,19 @@ export function validateFieldForPublish(
       break;
     }
     case 'datetime': {
-      if (field.logic === 'after' || field.logic === 'before') {
-        if (!field.refFieldId) {
-          messages.refFieldId = '请选择参考字段';
-        } else if (
-          !dateRefCandidates(form, field.id).some(
-            (candidate) => candidate.id === field.refFieldId,
-          )
-        ) {
-          messages.refFieldId =
-            '参考日期字段已不可用，请重选参考字段或修改逻辑取值';
-        }
+      const references = [field.range.min, field.range.max].filter(
+        (bound) => bound?.kind === 'field',
+      );
+      if (
+        references.some(
+          (bound) =>
+            bound?.kind === 'field' &&
+            !dateRefCandidates(form, field.id).some(
+              (candidate) => candidate.id === bound.fieldId,
+            ),
+        )
+      ) {
+        messages.range = '参考日期字段已不可用，请重选参考字段或修改取值范围';
       }
       break;
     }

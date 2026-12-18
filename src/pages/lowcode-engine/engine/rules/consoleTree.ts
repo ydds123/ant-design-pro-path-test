@@ -93,6 +93,12 @@ function menuRow(
   if (isEngine && (ledger?.currentVersion ?? 0) >= 1 && perms.enter) {
     ops.push('versionNotes');
   }
+  const involveApproval =
+    isEngine && ledger
+      ? (formalVersion(ledger)?.snapshot.menu.involveApproval ??
+        ledger.draft?.menu.involveApproval ??
+        false)
+      : null;
 
   return {
     key: menu.id,
@@ -109,6 +115,13 @@ function menuRow(
       isEngine && ledger ? versionLabel(ledger.currentVersion) : DASH,
     updatedAtLabel: isEngine && ledger ? ledgerUpdatedAtLabel(ledger) : DASH,
     ops,
+    functionType:
+      involveApproval === null
+        ? null
+        : involveApproval
+          ? 'ledgerWorkflow'
+          : 'ledger',
+    status: isEngine && ledger ? (ledger.status ?? 'active') : null,
     isDraftOnly: false,
     hasUnpublishedDraft: Boolean(isEngine && ledger?.draft),
   };
@@ -136,6 +149,8 @@ function draftRow(
       ? fmtDateTime(ledger.draftSavedAt)
       : DASH,
     ops,
+    functionType: snapshot.menu.involveApproval ? 'ledgerWorkflow' : 'ledger',
+    status: ledger.status ?? 'active',
     isDraftOnly: true,
   };
 }
@@ -222,7 +237,9 @@ export function hasActiveQuery(query: ConsoleQuery): boolean {
   return (
     Boolean(query.name?.trim()) ||
     (query.editable ?? 'all') !== 'all' ||
-    (query.terminals ?? 'all') !== 'all'
+    (query.terminals ?? 'all') !== 'all' ||
+    (query.functionType ?? 'all') !== 'all' ||
+    (query.status ?? 'all') !== 'all'
   );
 }
 
@@ -243,6 +260,14 @@ function rowMatches(row: ConsoleRow, query: ConsoleQuery): boolean {
     return false;
   }
   if (terminals === 'web+app' && row.terminalsLabel !== 'Web＋APP') {
+    return false;
+  }
+  const functionType = query.functionType ?? 'all';
+  if (functionType !== 'all' && row.functionType !== functionType) {
+    return false;
+  }
+  const status = query.status ?? 'all';
+  if (status !== 'all' && row.status !== status) {
     return false;
   }
   return true;

@@ -21,12 +21,17 @@ import { APP_BATCH_SIZE } from '../../engine/constants';
 import { appCardColumns } from '../../engine/rules/appCard';
 import { effectiveBatchFields } from '../../engine/rules/batch';
 import { resolveCategoryNodes } from '../../engine/rules/category';
+import { displayStatus } from '../../engine/rules/displayStatus';
 import type { DisplayCtx } from '../../engine/rules/fieldDisplay';
 import {
   formatFieldValue,
   formatSystemValue,
 } from '../../engine/rules/fieldDisplay';
-import { fieldName, refKey } from '../../engine/rules/listColumns';
+import {
+  fieldName,
+  filterableRefs,
+  refKey,
+} from '../../engine/rules/listColumns';
 import { isApprovalInvolved } from '../../engine/rules/workflow';
 import { buildWorkflowCardModel } from '../../engine/rules/workflowCard';
 import {
@@ -706,6 +711,14 @@ function AppRegularLedgerPage({
                       {isStatus ? (
                         <StatusTag
                           status={record.sys.status}
+                          info={displayStatus(
+                            record,
+                            workflowInstances.find(
+                              (instance) =>
+                                instance.id === record.sys.workflowInstanceId,
+                            ) ?? null,
+                            optionSources,
+                          )}
                           optionSources={optionSources}
                           statusSourceId={snapshot.workflow.statusSourceId}
                         />
@@ -1447,10 +1460,10 @@ function AppApprovalLedgerPage({
         }}
         onClose={() => setFilterOpen(false)}
         ledgerId={meta.ledger.id}
-        hideNode={snapshot.list.filters.some(
+        hideNode={filterableRefs(snapshot.list).some(
           (ref) => ref.kind === 'system' && ref.key === 'taskNodeName',
         )}
-        hideStatus={snapshot.list.filters.some(
+        hideStatus={filterableRefs(snapshot.list).some(
           (ref) => ref.kind === 'system' && ref.key === 'status',
         )}
         ledger={{

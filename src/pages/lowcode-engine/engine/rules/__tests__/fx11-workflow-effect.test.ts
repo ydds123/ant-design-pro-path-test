@@ -66,7 +66,6 @@ function effectApprovalNode(
     defaultComment: '',
     statusOptionId: 'oi-wf-processing',
     fieldPermissions: [],
-    fieldDefaults: [],
     operations: [
       {
         key: 'approve',
@@ -275,7 +274,8 @@ describe('FX11 审批后生效：发起、同意、退回与正常审批', () =>
       ccUserIds: [],
       signatures: [],
     });
-    expect(approved.sys.status).toBe('oi-wf-terminated');
+    // 终止不改 sys.status；展示层按实例 terminated 显示灰色「已终止」
+    expect(approved.sys.status).toBe('oi-wf-processing');
     expect(approved.sys.taskNodeName).toBeNull();
     expect(approved.sys.taskAssignee).toBeNull();
     const afterInstance = instanceOf('wfi-l4-01');
